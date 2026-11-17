@@ -1366,14 +1366,14 @@ async function doMountBoard() {
         font-size: 18px;
         font-weight: 650;
         line-height: 1.3;
-        color: var(--b3-theme-on-background);
+        color: var(--glean-ink);
     }
 
     .glean-settings__brand-sub {
         margin-top: 4px;
         font-size: 12px;
         line-height: 1.65;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
     }
 
     .glean-settings__nav-list {
@@ -1395,7 +1395,7 @@ async function doMountBoard() {
         border: none;
         border-radius: var(--glean-radius-pill, 999px);
         background: none;
-        color: var(--b3-theme-on-background);
+        color: var(--glean-ink);
         font: inherit;
         font-size: 13.5px;
         line-height: 1.5;
@@ -1422,7 +1422,7 @@ async function doMountBoard() {
     }
 
     .glean-settings__tab--on {
-        background: color-mix(in srgb, var(--glean-color-action) 12%, var(--b3-theme-surface));
+        background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
         color: var(--glean-color-action);
         font-weight: 650;
     }
@@ -1458,7 +1458,7 @@ async function doMountBoard() {
         padding: 0 8px;
         border-radius: var(--glean-radius-pill, 999px);
         background: var(--glean-inset-surface);
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
         font-size: 11px;
         line-height: 20px;
     }
@@ -1493,8 +1493,8 @@ async function doMountBoard() {
         gap: var(--glean-space-3);
         padding: var(--glean-space-3) var(--glean-space-4);
         border-radius: var(--glean-radius-lg);
-        background: color-mix(in srgb, var(--b3-theme-primary) 8%, var(--b3-theme-surface));
-        border: 1px solid color-mix(in srgb, var(--b3-theme-primary) 28%, var(--glean-border-soft));
+        background: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-card-surface));
+        border: 1px solid color-mix(in srgb, var(--glean-color-action) 28%, var(--glean-border-soft));
         box-shadow: var(--glean-shadow-card);
     }
 
@@ -1506,8 +1506,8 @@ async function doMountBoard() {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: color-mix(in srgb, var(--b3-theme-primary) 18%, transparent);
-        color: var(--b3-theme-primary);
+        background: color-mix(in srgb, var(--glean-color-action) 18%, transparent);
+        color: var(--glean-color-action);
         margin-top: 2px;
     }
 
@@ -1522,7 +1522,7 @@ async function doMountBoard() {
     .glean-settings__newbie-banner-text {
         font-size: 13px;
         line-height: 1.6;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
         overflow-wrap: anywhere;
     }
 
@@ -1545,13 +1545,13 @@ async function doMountBoard() {
         font-weight: 650;
         line-height: 1.3;
         overflow-wrap: anywhere;
-        color: var(--b3-theme-on-background);
+        color: var(--glean-ink);
     }
 
     .glean-settings__page-desc {
         font-size: 14px;
         line-height: 1.65;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
     }
 
     /* 锚点笔记本工具行：搜索 + 计数 + 清空 */
@@ -1574,8 +1574,8 @@ async function doMountBoard() {
         padding: 6px 12px;
         border: 1px solid var(--glean-border-soft);
         border-radius: var(--glean-radius-md);
-        background: var(--b3-theme-background);
-        color: var(--b3-theme-on-surface);
+        background: var(--glean-app-background);
+        color: var(--glean-ink-2);
     }
 
     .glean-nb-search:focus-within {
@@ -1588,7 +1588,7 @@ async function doMountBoard() {
         min-width: 0;
         border: none;
         background: none;
-        color: var(--b3-theme-on-background);
+        color: var(--glean-ink);
         font: inherit;
         font-size: 13px;
         outline: none;
@@ -1607,7 +1607,7 @@ async function doMountBoard() {
 
     .glean-nb-count {
         flex: 0 0 auto;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
         font-size: 12px;
         font-variant-numeric: tabular-nums;
         overflow-wrap: anywhere;
@@ -1652,14 +1652,14 @@ async function doMountBoard() {
         margin-top: 4px;
         font-size: 12px;
         line-height: 1.65;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
     }
 
     .glean-settings .glean-mini-input,
     .glean-settings .b3-select {
         min-height: 38px;
         border-radius: var(--glean-radius-pill);
-        background: var(--b3-theme-background);
+        background: var(--glean-app-background);
         border: 1px solid var(--glean-border-soft);
         padding-inline: var(--glean-space-3);
         font-size: 13px;
@@ -1709,9 +1709,9 @@ async function doMountBoard() {
     }
 
     .glean-settings .glean-nb.glean-nb--on {
-        border-color: color-mix(in srgb, var(--b3-theme-primary) 52%, var(--glean-border-soft));
+        border-color: color-mix(in srgb, var(--glean-color-action) 52%, var(--glean-border-soft));
         background: var(--glean-primary-soft);
-        color: var(--b3-theme-primary);
+        color: var(--glean-color-action);
     }
 
     /* 本组件作为尺寸容器：窄容器（移动端 / 窄 Dock）时导航降级为顶部横向 tab */
@@ -1728,7 +1728,7 @@ async function doMountBoard() {
         gap: var(--glean-space-2);
         min-width: 0;
         padding: var(--glean-space-2) 0;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
     }
 
     .glean-settings__close-confirm-actions {
@@ -1751,7 +1751,7 @@ async function doMountBoard() {
         align-items: center;
         gap: var(--glean-space-1);
         font-size: 11px;
-        color: var(--b3-theme-on-surface);
+        color: var(--glean-ink-2);
         opacity: 0.85;
         white-space: nowrap;
         overflow: hidden;

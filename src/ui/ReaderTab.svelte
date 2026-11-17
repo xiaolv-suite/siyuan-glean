@@ -2877,7 +2877,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         aria-checked={currentThemePalette === p.id}
                                         class="glean-reader__palette-opt"
                                         class:glean-reader__palette-opt--active={currentThemePalette === p.id}
-                                        style="width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 50%; padding: 0; background: {p.brand}; border: {currentThemePalette === p.id ? '2.5px solid var(--b3-theme-primary)' : '1px solid var(--glean-border-soft)'}; box-shadow: {currentThemePalette === p.id ? '0 0 0 2px color-mix(in srgb, var(--b3-theme-primary) 30%, transparent)' : 'none'}; cursor: pointer; touch-action: manipulation;"
+                                        style="width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 50%; padding: 0; background: {p.brand}; border: {currentThemePalette === p.id ? '2.5px solid var(--glean-color-action)' : '1px solid var(--glean-border-soft)'}; box-shadow: {currentThemePalette === p.id ? '0 0 0 2px color-mix(in srgb, var(--glean-color-action) 30%, transparent)' : 'none'}; cursor: pointer; touch-action: manipulation;"
                                         title={t(i18n, p.nameKey)}
                                         onclick={() => void selectPalette(p.id)}
                                     ></button>
