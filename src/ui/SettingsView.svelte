@@ -1,6 +1,8 @@
 <script lang="ts">
 /** 设置视图：分类导航与连续配置分组，保留草稿、保存回执及维护任务入口。 */
 import { onMount, tick } from "svelte";
+// DL2 阶段0：生态统一「外观与动效」偏好分组（庆祝/吉祥物/光效可关）
+import { createLvUiPrefsSection } from "../libs/lv-ui-prefs";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
 import { listNotebooks, type NotebookMeta } from "../api/client";
@@ -53,6 +55,13 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; labelKey: string; titleK
 ];
 let activeSection = $state<SettingsSectionId>("workspace");
 const activeSectionMeta = $derived(SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0]);
+
+
+/** DL2 阶段0：挂载生态「外观与动效」偏好分组（svelte action：随工作区分组挂载/卸载） */
+function mountLvUiPrefsGroup(node: HTMLElement) {
+    node.appendChild(createLvUiPrefsSection());
+    return {};
+}
 
 let notebooks = $state<NotebookMeta[]>([]);
 let notebookLoading = $state(false);
@@ -850,6 +859,8 @@ async function doMountBoard() {
                 <button class="glean-sw" class:glean-sw--on={snapshotOnCapture} aria-label={t(i18n, "settings.snapshotOnCapture")} aria-pressed={snapshotOnCapture} onclick={() => { snapshotOnCapture = !snapshotOnCapture; }}></button>
             </div>
         </div>
+        <!-- DL2 阶段0：生态统一外观与动效偏好分组 -->
+        <div class="glean-set-group" use:mountLvUiPrefsGroup></div>
     </div>
 
     {/if}
