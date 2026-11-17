@@ -1814,6 +1814,62 @@ test('ECO-031: lv-ui v1 factory renders kit components with alignment iron rule 
     } finally { c.close(); }
 });
 
+test('ECO-032: lvx skeleton and error state follow loading/whitelist and alert semantics', () => {
+    const makeEl = tag => {
+        const listeners = {};
+        const classSet = new Set();
+        const el = {
+            tagName: tag, children: [], className: '', textContent: '', id: '',
+            style: {}, dataset: {},
+            classList: {
+                add: c => classSet.add(c), remove: c => classSet.delete(c),
+                contains: c => classSet.has(c),
+                toggle: (c, force) => { if (force === undefined ? !classSet.has(c) : force) classSet.add(c); else classSet.delete(c); },
+            },
+            setAttribute(k, v) { el[`attr:${k}`] = String(v); },
+            getAttribute(k) { return el[`attr:${k}`] !== undefined ? el[`attr:${k}`] : null; },
+            appendChild(child) { el.children.push(child); return child; },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            dispatch(type, evt) { for (const fn of (listeners[type] || []).slice()) fn(evt || {}); },
+        };
+        return el;
+    };
+    const mockDoc = { createElement: tag => makeEl(tag), createTextNode: t => ({ nodeType: 3, textContent: String(t) }) };
+    const c = load('lv-ui.ts', {}, { document: mockDoc });
+    const findAll = (root, predicate) => { const out = []; const walk = el => { if (predicate(el)) out.push(el); for (const ch of el.children || []) walk(ch); }; walk(root); return out; };
+    try {
+        const api = c.api;
+        // 1. Skeleton：多行 group + 末行收窄；加载指示域 role=status
+        const group = api.lvxSkeleton({ variant: 'text', lines: 3, ariaLabel: '加载中' });
+        assert.equal(group.className, 'lvx-skeleton-group');
+        const lines = findAll(group, el => el.className === 'lvx-skeleton lvx-skeleton--text');
+        assert.equal(lines.length, 3);
+        assert.equal(lines[2].style.width, '62%');
+        assert.equal(group.getAttribute('role'), 'status');
+        const rect = api.lvxSkeleton({ variant: 'rect', width: 160, height: 36 });
+        assert.equal(rect.style.width, '160px');
+        assert.ok(rect.className.includes('lvx-skeleton--rect'));
+
+        // 2. ErrorState：role=alert + 三段式结构 + warn 变体 + 操作行
+        let clicked = false;
+        const err = api.lvxErrorState({
+            icon: '⚠️', title: '加载失败', desc: '网络异常',
+            actions: [api.lvxButton({ label: '重试', variant: 'primary', sm: true, onClick: () => { clicked = true; } })],
+        });
+        assert.equal(err.getAttribute('role'), 'alert');
+        assert.ok(err.className.includes('lvx-error'));
+        assert.equal(err.children.length, 4, 'icon + title + desc + actions');
+        const retryBtn = findAll(err, el => el.tagName === 'button')[0];
+        retryBtn.dispatch('click');
+        assert.equal(clicked, true);
+        const warn = api.lvxErrorState({ title: '提示', tone: 'warn' });
+        assert.ok(warn.className.includes('lvx-error--warn'));
+        // 3. 错误警示域白名单语义：error 结构自身不携带装饰动效属性
+        const decorativeAttrs = Object.keys(err).filter(k => k.indexOf('attr:data-lv') === 0);
+        assert.equal(decorativeAttrs.length, 0);
+    } finally { c.close(); }
+});
+
 test('ECO-032: 罗盘设置重构为 760×560px 独立分类窗口与 Section 驱动扩展架构', async () => {
     let customRendered = false;
     const bodyChildren = [];
