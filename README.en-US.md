@@ -184,12 +184,16 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.10 (2026-11-17)**: Multi-level daily note probing and conflict prevention, typing latency optimization, settings page UX alignment with $ui-checker, and lightweight ecosystem sentinel timers.
+**v1.4.10 (2026-11-17 · Cumulative Updates)**:
+- **Mobile Immersion Space Compaction**: Compacted mobile toolbar height, eliminating clutter and maximizing viewport real estate for focused article reading;
+- **Annotation & Companion Bar Polish**: Enhanced hover annotation bar layout on high-density documents with smoother companion drawer transitions;
+- **Daily Note Sync Hardening & Conflict Prevention**: Reading footprints automatically reuse today's existing daily note across all notebooks with native default fallbacks and double conflict copy exclusions;
+- **Zero Typing Latency**: Scoped mutation and position tracking during typing to eliminate background scans and frame drops;
+- **Launchpad Anchor Stabilization**: Jitter-free topbar presence with instant Bento Launchpad access even in single-plugin installations;
+- **Settings UX & Low Power**: Form inputs aligned with `$ui-checker` 47-point standards, and background sentinel timers extended to 30s.
 
 <details>
-<summary>View v1.4.9 Highlights & Historical Releases</summary>
-
-- **v1.4.9 (2026-11-13)**: Mobile toolbar compaction for immersion reading, annotation bar visual polish and high-density overlap fix, companion bar layered folding optimization, Launchpad jitter-free anchor stabilization, and notification deduplication with persistent mute.
+<summary>View Historical Releases</summary>
 
 - **SiYuan 3.8.10+ Native Adaptations**: Immersive Zen reading mode (`F11`) automatically coordinates folding/restoring native docks; preview card titles and reader entry support native document tree context menus (`showDocTreeNativeMenu`).
 - **Interaction & Shortcut Hardening**: Tag alias manager modal supports Escape key dismissal; ecosystem-wide clipboard error-handling contracts enforced.
