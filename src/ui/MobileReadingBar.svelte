@@ -270,8 +270,18 @@
         // 监听焦点元素被直接从 DOM 移除的场景
         let observer: MutationObserver | null = null;
         if (typeof MutationObserver !== "undefined" && document.body) {
-            observer = new MutationObserver(() => {
-                recomputeKeyboardState();
+            observer = new MutationObserver((mutations) => {
+                // 性能护栏：打字输入（无节点移除）直接早退，仅在有节点被移除时复查焦点状态
+                let hasRemovedNodes = false;
+                for (const m of mutations) {
+                    if (m.removedNodes.length > 0) {
+                        hasRemovedNodes = true;
+                        break;
+                    }
+                }
+                if (hasRemovedNodes) {
+                    recomputeKeyboardState();
+                }
             });
             observer.observe(document.body, { childList: true, subtree: true });
         }

@@ -105,6 +105,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { buildHighlightFlashcardPayload } from "../domain/highlight-pipeline";
     import { dispatchHighlightToFlashcard } from "../services/highlight-pipeline-service";
     import { extractDeliveryKey } from "../domain/extract-delivery";
+    import { recordDailyNoteReading } from "../services/daily-note-service";
 
     interface Props {
         facade: GleanFacade;
@@ -2264,6 +2265,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
+        } catch (error) {
+            console.warn("[glean] AI 摘要异常:", error);
+            showMessage(t(i18n, "reader.actionFailed"), 3000);
         } finally {
             aiBusy = "";
         }
@@ -2286,6 +2290,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
+        } catch (error) {
+            console.warn("[glean] AI 翻译异常:", error);
+            showMessage(t(i18n, "reader.actionFailed"), 3000);
         } finally {
             aiBusy = "";
         }
@@ -2322,6 +2329,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
+        } catch (error) {
+            console.warn("[glean] 文章提问异常:", error);
+            showMessage(t(i18n, "reader.actionFailed"), 3000);
         } finally {
             aiBusy = "";
         }
@@ -2454,14 +2464,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleRecordDailyNote(): Promise<void> {
         if (!docId || recordingDailyNote || statusBusy) return;
-        const notebookId = facade.settings.anchorNotebooks?.[0];
-        if (!notebookId) {
-            showMessage(t(i18n, "settings.notebookHint"), 3000);
-            return;
-        }
+        const notebookId = facade.settings.anchorNotebooks?.[0] || "";
         recordingDailyNote = true;
         try {
-            const { recordDailyNoteReading } = await import("../services/daily-note-service");
             const res = await recordDailyNoteReading(notebookId, docId);
             if (res.ok) {
                 showMessage(t(i18n, res.updated ? "dailyNote.entryUpdated" : "dailyNote.entryCreated"), 3000);
@@ -2567,13 +2572,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
                 void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title, displayedReadMinutes || estReadingMinutes || 1);
             }
-            if (status === "done" && facade.settings.integration.dailyNoteEnabled && facade.settings.anchorNotebooks?.[0]) {
-                const notebookId = facade.settings.anchorNotebooks[0];
+            if (status === "done" && facade.settings.integration.dailyNoteEnabled) {
+                const notebookId = facade.settings.anchorNotebooks?.[0] || "";
                 const targetDocId = current.id;
-                void (async () => {
-                    const { recordDailyNoteReading } = await import("../services/daily-note-service");
-                    await recordDailyNoteReading(notebookId, targetDocId);
-                })().catch(() => undefined);
+                void recordDailyNoteReading(notebookId, targetDocId).catch(() => undefined);
             }
             if (currentSession(current.id, generation)) {
                 contextRequests.invalidate();
@@ -4306,7 +4308,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                     {/if}
                                     {#if articleQuestionOn}
                                         <div class="glean-reader__question">
-                                            <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
+                                            <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
                                             <div class="glean-reader__preset-prompts" role="group" aria-label={t(i18n, "reader.articleQuestion.action")}>
                                                 <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptPoints"))}>
                                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>

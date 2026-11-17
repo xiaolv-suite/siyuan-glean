@@ -283,6 +283,8 @@ export function autoEnrich(plugin: Plugin, docId: string, settings: GleanSetting
     // enrichClip 已负责入队；这里再次 enqueue 会让当前任务等待排在自己后面的任务，永远无法结束。
     void enrichClip(plugin, docId, settings).then((result) => {
         if (result.ok) onChanged?.();
+    }).catch((err) => {
+        console.warn("[glean] autoEnrich 失败:", err);
     });
 }
 

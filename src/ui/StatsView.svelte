@@ -322,6 +322,7 @@ async function copyCompletedSummaryList(): Promise<void> {
 
 async function exportCompletedCsv(): Promise<void> {
     if (visibleCompletedItems.length === 0 || busy) return;
+    busy = true;
     const ids = visibleCompletedItems.map((item) => item.id);
     try {
         const csvContent = await exportSelectedClipsCsv(facade.pluginInstance, facade.settings, ids);
@@ -340,6 +341,8 @@ async function exportCompletedCsv(): Promise<void> {
     } catch (err) {
         console.warn("[LvGlean] 导出已完成 CSV 失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
+    } finally {
+        busy = false;
     }
 }
 

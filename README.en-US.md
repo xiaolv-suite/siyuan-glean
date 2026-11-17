@@ -184,10 +184,12 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.8 (2026-11-12)**: SiYuan 3.8.10+ native adaptations (Zen mode dock coordination & doc tree context menus), Escape dismissal on tag alias manager, mobile status-pill/safe-area/16px companion bar polish, passive scroll & lazy avatar loading, and ecosystem regression contracts.
+**v1.4.10 (2026-11-17)**: Multi-level daily note probing and conflict prevention, typing latency optimization, settings page UX alignment with $ui-checker, and lightweight ecosystem sentinel timers.
 
 <details>
-<summary>View v1.4.8 Highlights & Historical Releases</summary>
+<summary>View v1.4.9 Highlights & Historical Releases</summary>
+
+- **v1.4.9 (2026-11-13)**: Mobile toolbar compaction for immersion reading, annotation bar visual polish and high-density overlap fix, companion bar layered folding optimization, Launchpad jitter-free anchor stabilization, and notification deduplication with persistent mute.
 
 - **SiYuan 3.8.10+ Native Adaptations**: Immersive Zen reading mode (`F11`) automatically coordinates folding/restoring native docks; preview card titles and reader entry support native document tree context menus (`showDocTreeNativeMenu`).
 - **Interaction & Shortcut Hardening**: Tag alias manager modal supports Escape key dismissal; ecosystem-wide clipboard error-handling contracts enforced.

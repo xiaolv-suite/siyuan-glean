@@ -335,7 +335,7 @@
                 </div>
             </header>
 
-            <div class="glean-ann-editor__body">
+            <div class="glean-ann-editor__body" data-prevent-swipe="true">
                 <!-- 原文摘录展示卡片 -->
                 <section class="glean-ann-editor__quote-box glean-ann-editor__quote-box--{colorDraft}">
                     <div class="glean-ann-editor__section-head">
@@ -719,6 +719,7 @@
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         padding: 18px 20px;
         display: flex;
         flex-direction: column;

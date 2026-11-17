@@ -222,8 +222,8 @@
             if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
                 void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title);
             }
-            if (status === "done" && facade.settings.integration.dailyNoteEnabled && facade.settings.anchorNotebooks?.[0]) {
-                const notebookId = facade.settings.anchorNotebooks[0];
+            if (status === "done" && facade.settings.integration.dailyNoteEnabled) {
+                const notebookId = facade.settings.anchorNotebooks?.[0] || "";
                 const docId = current.id;
                 void (async () => {
                     const { recordDailyNoteReading } = await import("../services/daily-note-service");

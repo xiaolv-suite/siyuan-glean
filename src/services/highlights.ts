@@ -96,7 +96,8 @@ function mapWhaleColorToChipColor(styleColor: string, customColor: string): stri
 }
 
 function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOptions = {}): HighlightItem | null {
-    const ial = row.ial ?? "";
+    const rawIal = row.ial ?? "";
+    const ial = typeof rawIal === "string" ? rawIal : (rawIal && typeof rawIal === "object" ? JSON.stringify(rawIal) : String(rawIal));
     const highlight = highlightMarker(ial);
     const isSiyuanComment = ial.includes('custom-siyuan-comment="true"') || ial.includes("custom-siyuan-comment=true");
     const ialMemo = parseIalAttr(ial, "memo");

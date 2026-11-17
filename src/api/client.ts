@@ -733,7 +733,9 @@ export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]):
         rowMap.set(row.id, row);
         if (rootSet.has(row.root_id)) continue; // 同文档已由 listHighlightBlocks 拾取
         if (commentIdToSourceRoot.has(row.id)) continue;
-        const srcMatch = /(?:^|[\s{])custom-comment-source="([^"]*)"/.exec(row.ial ?? "");
+        const ialStr = typeof row.ial === "string" ? row.ial : (row.ial && typeof row.ial === "object" ? JSON.stringify(row.ial) : "");
+        const srcMatch = /(?:^|[\s{])custom-comment-source="([^"]*)"/.exec(ialStr)
+            || (typeof row.ial === "object" && (row.ial as any)?.["custom-comment-source"] ? [, (row.ial as any)["custom-comment-source"]] : null);
         const srcId = srcMatch?.[1]?.trim() ?? "";
         if (/^\d{14}-[0-9a-z]{7}$/.test(srcId)) {
             rowSourceBlockId.set(row.id, srcId);
@@ -779,7 +781,8 @@ export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]):
         const row = rowMap.get(commentId);
         if (!row) continue;
         if (rootSet.has(row.root_id)) continue; // 同文档交给 collectHighlights 避免重复
-        if (row.ial?.includes("custom-siyuan-comment-zone")) continue;
+        const ialStr = typeof row.ial === "string" ? row.ial : (row.ial && typeof row.ial === "object" ? JSON.stringify(row.ial) : String(row.ial || ""));
+        if (ialStr.includes("custom-siyuan-comment-zone")) continue;
         hits.push({ row, sourceRootId });
     }
     return hits;
@@ -1011,8 +1014,10 @@ export async function appendBlock(parentBlockId: string, data: string, dataType:
 }
 
 /** 创建或获取今日 Daily Note（返回文档 ID）。 */
-export async function createDailyNote(notebookId: string): Promise<string> {
-    const data = await kernelPost<{ id?: string }>("/api/filetree/createDailyNote", { notebook: notebookId }, {
+export async function createDailyNote(notebookId?: string): Promise<string> {
+    const payload: Record<string, unknown> = {};
+    if (notebookId?.trim()) payload.notebook = notebookId.trim();
+    const data = await kernelPost<{ id?: string }>("/api/filetree/createDailyNote", payload, {
         retryable: true,
         retry: { attempts: 3, delayMs: 150, maxDelayMs: 600 },
     });

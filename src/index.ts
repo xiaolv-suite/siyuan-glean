@@ -501,19 +501,21 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
 
     onLayoutReady() {
         void (async () => {
-            const prefs = await loadUiPrefs(this);
-            if (!this.loaded) return;
-            applyThemePaletteToDom(null, prefs.themePalette);
-            if (!this.isMobile) {
-                const onboardingInProgress = prefs.onboardingInterrupted || prefs.onboardingStep !== 1;
-                if (prefs.onboardingDone || (this.settings.anchorNotebooks.length > 0 && !onboardingInProgress)) return;
-                this.onboardingTimer = window.setTimeout(() => this.openOnboarding(), 800);
-            }
+            try {
+                const prefs = await loadUiPrefs(this);
+                if (!this.loaded) return;
+                applyThemePaletteToDom(null, prefs.themePalette);
+                if (!this.isMobile) {
+                    const onboardingInProgress = prefs.onboardingInterrupted || prefs.onboardingStep !== 1;
+                    if (prefs.onboardingDone || (this.settings.anchorNotebooks.length > 0 && !onboardingInProgress)) return;
+                    this.onboardingTimer = window.setTimeout(() => this.openOnboarding(), 800);
+                }
+            } catch { /* soft */ }
         })();
 
         // BL-43: 每日自动本地轮转备份（7 份快照）
         void import("./services/backup-service").then(({ runDailyAutoBackup }) => {
-            void runDailyAutoBackup(this, this.settings);
+            return runDailyAutoBackup(this, this.settings);
         }).catch(() => undefined);
 
         // Epoch 7 Phase 2: 接入全生态统一主时钟跨日监听，零点自动刷新今日池与每日备份
@@ -522,7 +524,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
                 if (!this.loaded) return;
                 this.notifyDataChanged();
                 void import("./services/backup-service").then(({ runDailyAutoBackup }) => {
-                    void runDailyAutoBackup(this, this.settings);
+                    return runDailyAutoBackup(this, this.settings);
                 }).catch(() => undefined);
             });
         }
@@ -905,6 +907,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
                 for (const clip of candidates) {
                     void enrichClip(this, clip.id, this.settings).then(() => {
                         this.notifyDataChanged();
+                    }).catch((err) => {
+                        console.warn("[glean] 自动摘要单篇失败:", err);
                     });
                 }
             } catch (err) {
@@ -1191,6 +1195,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
             if (targetView) {
                 document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
             }
+        }).catch((err) => {
+            console.warn("[glean] 打开工作台页签失败:", err);
         });
     }
 

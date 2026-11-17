@@ -733,7 +733,7 @@
   "flashcard.make": "制卡",
   "flashcard.done": "已制卡，进「拾遗卡片」牌组",
   "flashcard.noSelection": "请先在编辑器里选中要制卡的文本",
-  "flashcard.menuMake": "摘录制卡（选中 ${n} 字）",
+  "flashcard.menuMake": "小驴拾遗：摘录制卡（选中 ${n} 字）",
   "flashcard.previewTitle": "制卡预览",
   "flashcard.saving": "正在保存卡片并登记牌组，请稍候…",
   "import.progress.title": "导入进度与恢复",

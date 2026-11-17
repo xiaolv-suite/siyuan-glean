@@ -623,7 +623,10 @@ async function toggleCheckin() {
     if (!checkinEnabled) {
         checkinEnabled = true;
         await loadCheckinItems();
-        if (checkinLoadError) checkinEnabled = false;
+        if (checkinLoadError) {
+            checkinEnabled = false;
+            showMessage("未检测到小驴打卡插件或打卡项加载失败", 3000, "info");
+        }
         return;
     }
     checkinEnabled = false;
@@ -649,6 +652,7 @@ async function toggleAiLog() {
 }
 
 async function doMountBoard() {
+    if (boardBusy) return;
     boardBusy = true;
     try {
         const result = await bindAllClipsToLibrary(facade.pluginInstance, buildDraftSettings());

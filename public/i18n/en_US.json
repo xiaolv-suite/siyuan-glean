@@ -733,7 +733,7 @@
   "flashcard.make": "Make card",
   "flashcard.done": "Card created in the Glean deck",
   "flashcard.noSelection": "Select text in the editor first",
-  "flashcard.menuMake": "Make card (selected ${n} chars)",
+  "flashcard.menuMake": "XiaoLv Glean: Make card (${n} chars selected)",
   "flashcard.previewTitle": "Flashcard preview",
   "flashcard.saving": "Saving the card and registering it in the deck. Please wait…",
   "import.progress.title": "Import progress and recovery",

@@ -19,15 +19,17 @@ export function installReadingContext(facade: GleanFacade): () => void {
     let activeDocId = "";
 
     function detach(element: HTMLElement): void {
+        if (!element) return;
         if (activeElement === element) {
             activeElement = null;
             activeDocId = "";
         }
+        element.classList?.remove?.("glean-protyle--reader-context");
         const previous = mounted.get(element);
         if (!previous) return;
         mounted.delete(element);
         void unmount(previous.instance);
-        previous.target.remove();
+        previous.target?.remove?.();
     }
 
     function attach(protyle: IProtyle): void {
@@ -47,6 +49,7 @@ export function installReadingContext(facade: GleanFacade): () => void {
         detach(element);
         if (!docId) return;
 
+        element.classList?.add?.("glean-protyle--reader-context");
         const target = document.createElement("div");
         target.className = "glean-reading-context-host";
         element.prepend(target);

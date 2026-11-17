@@ -113,16 +113,21 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         }
     }
 
-    // 监听滚动进行补位防抖采样（双保险机制）
+    // 监听滚动进行补位防抖采样（rAF 节流，杜绝高速滚动时的强制布局雪崩）
+    let scrollRaf: number | null = null;
     const scrollHandler = () => {
-        if (disposed) return;
-        const center = findCenterBlock();
-        if (center) {
-            const id = center.getAttribute("data-node-id");
-            if (id && BLOCK_ID_PATTERN.test(id) && id !== docId) {
-                onTargetBlockCandidate(id);
+        if (disposed || scrollRaf !== null) return;
+        scrollRaf = requestAnimationFrame(() => {
+            scrollRaf = null;
+            if (disposed) return;
+            const center = findCenterBlock();
+            if (center) {
+                const id = center.getAttribute("data-node-id");
+                if (id && BLOCK_ID_PATTERN.test(id) && id !== docId) {
+                    onTargetBlockCandidate(id);
+                }
             }
-        }
+        });
     };
 
     viewport.addEventListener("scroll", scrollHandler, { passive: true });
@@ -131,6 +136,10 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         disconnect() {
             disposed = true;
             clearDwell();
+            if (scrollRaf !== null) {
+                cancelAnimationFrame(scrollRaf);
+                scrollRaf = null;
+            }
             if (observer) {
                 observer.disconnect();
                 observer = null;

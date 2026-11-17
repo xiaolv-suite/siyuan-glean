@@ -1309,6 +1309,8 @@ body.b3-theme-dark,
     gap: var(--glean-space-1-5);
     padding: var(--glean-space-micro) var(--glean-space-3) var(--glean-space-2-5);
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
     flex-shrink: 0;
 
@@ -14682,6 +14684,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 /* ============ 手机端原生查看器字号与行距生效 ============ */
 
+.protyle.glean-protyle--reader-context .protyle-wysiwyg,
 .protyle:has(.glean-reading-context-host) .protyle-wysiwyg,
 .protyle:has(.glean-mobile-reading-bar) .protyle-wysiwyg {
     font-size: var(--glean-reader-font-size, inherit) !important;

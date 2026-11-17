@@ -57,24 +57,27 @@ export function captureReadingPosition(host: HTMLElement | null, now = new Date(
     const top = viewportTop(viewport);
     const bottom = top + viewport.clientHeight;
     const blocks = readingBlocks(host!, viewport, docId);
-    const candidates = blocks.filter((element) => {
-        const rect = element.getBoundingClientRect();
-        return rect.bottom > top && rect.top < bottom;
-    });
-    const crossing = candidates.filter((element) => element.getBoundingClientRect().top <= top);
+    // 性能优化：单次测量映射，彻底消减 filter 与 sort(O(N log N)) 中反复触发强制布局
+    const measured = blocks.map((element) => ({
+        element,
+        rect: element.getBoundingClientRect(),
+    }));
+    const candidates = measured.filter(({ rect }) => rect.bottom > top && rect.top < bottom);
+    const crossing = candidates.filter(({ rect }) => rect.top <= top);
     const pool = crossing.length ? crossing : candidates;
     pool.sort((left, right) => {
-        const distance = left.getBoundingClientRect().top - right.getBoundingClientRect().top;
+        const distance = left.rect.top - right.rect.top;
         if (distance) return crossing.length ? -distance : distance;
-        if (left.contains(right)) return 1;
-        if (right.contains(left)) return -1;
+        if (left.element.contains(right.element)) return 1;
+        if (right.element.contains(left.element)) return -1;
         return 0;
     });
-    const block = pool[0];
-    if (!block) return null;
+    const blockItem = pool[0];
+    if (!blockItem) return null;
+    const block = blockItem.element;
     const blockId = readingBlockId(block);
     if (blocks.filter((element) => readingBlockId(element) === blockId).length !== 1) return null;
-    const rect = block.getBoundingClientRect();
+    const rect = blockItem.rect;
     const offset = Math.min(10000, Math.max(0, Math.min(Math.round(top - rect.top), Math.max(0, Math.floor(rect.height) - 1))));
     if (!Number.isFinite(now.getTime())) return null;
     return parseReadingPosition({ version: 1, blockId, offset, at: now.toISOString() });

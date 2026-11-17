@@ -465,3 +465,30 @@ test("跨文档鲸鱼批注（日记/目标文档/子文档）完整读取、去
     assert.equal(fixture.block(whaleInDailyId), undefined);
     assert.equal(fixture.attributes.get(sourceParaId)["custom-comment-refs"], "");
 });
+
+test("当 block.ial 为 Object 或包含特殊形状时，listLibraryHighlights 能够安全解析不抛出 ial.includes is not a function 异常", async () => {
+    const fixture = harness();
+    const originalPost = globalThis.__gleanHighlightsPost;
+    globalThis.__gleanHighlightsPost = async (route, body) => {
+        const res = await originalPost(route, body);
+        if (route === "/api/query/sql" && Array.isArray(res?.data)) {
+            return {
+                ...res,
+                data: res.data.map((row) => ({
+                    ...row,
+                    ial: { "custom-clip-highlight": "yellow", "custom-siyuan-comment": "true" },
+                })),
+            };
+        }
+        return res;
+    };
+    try {
+        const items = await listLibraryHighlights(fixture.plugin, fixture.settings);
+        assert.ok(Array.isArray(items));
+        const target = items.find((i) => i.id === quoteId(1));
+        assert.ok(target, "对象格式的 ial 应被正确解析且不发生 TypeError");
+    } finally {
+        globalThis.__gleanHighlightsPost = originalPost;
+    }
+});
+

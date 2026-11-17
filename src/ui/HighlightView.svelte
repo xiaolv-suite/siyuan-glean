@@ -793,6 +793,9 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
         if (res.success) {
             enrolledFlashcardIds.add(item.id);
         }
+    } catch (err) {
+        console.warn("[glean] 高亮制卡失败:", err);
+        showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         cardingPipelineId = "";
     }

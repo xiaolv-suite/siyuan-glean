@@ -65,6 +65,12 @@ export function mountPlatformDialogTitleWrap(
     return wrap;
 }
 
+function resolveSafeDialogWidth(w?: string): string | undefined {
+    if (!w) return undefined;
+    if (w.includes("min(") || w.endsWith("vw") || w.endsWith("%")) return w;
+    return `min(${w}, 92vw)`;
+}
+
 export const simpleDialog = (args: {
     title: string, ele: HTMLElement | DocumentFragment,
     closeLabel?: string,
@@ -95,7 +101,7 @@ export const simpleDialog = (args: {
     const dialog = new Dialog({
         title: args.title,
         content: `<div class="dialog-content" style="display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box;"></div>`,
-        width: args.width,
+        width: resolveSafeDialogWidth(args.width),
         height: args.height,
         destroyCallback: () => {
             if (closed) return;
