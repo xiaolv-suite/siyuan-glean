@@ -459,7 +459,7 @@ test("status semantics and accessibility modes do not rely on color or motion al
     assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
     assert.match(styles, /@media \(prefers-contrast: more\)/);
     assert.match(styles, /@media \(forced-colors: active\)/);
-    assert.match(styles, /:focus-visible[\s\S]*outline:\s*2px solid var\(--b3-theme-primary\)/);
+    assert.match(styles, /:focus-visible[\s\S]*outline:\s*2px solid var\(--glean-color-action\)/);
     assert.match(styles, /forced-colors: active[\s\S]*outline-color:\s*Highlight/);
 });
 

@@ -71,7 +71,7 @@ test("mobile dock keeps touch-sized, theme-driven bottom navigation styles", () 
     assert.doesNotMatch(source, /\.glean-panel--mobile\s*>\s*\.glean-mobile-nav/);
     assert.doesNotMatch(source, /\.glean-panel--mobile\s*>\s*\.glean-panel__head/);
     assert.match(source, /min-height:\s*48px/);
-    assert.match(source, /var\(--b3-theme-surface\)/);
+    assert.match(source, /var\(--glean-card-surface\)/);
     assert.match(source, /env\(safe-area-inset-bottom/);
 });
 
@@ -95,8 +95,8 @@ test("mobile top actions keep a 44px touch target and theme variables", () => {
     assert.match(source, /\.glean-mobile-topbar__back,/);
     assert.match(source, /min-width:\s*44px/);
     assert.match(source, /min-height:\s*44px/);
-    assert.match(source, /var\(--b3-theme-background-light\)/);
-    assert.match(source, /var\(--b3-border-color\)/);
+    assert.match(source, /var\(--glean-app-background\)/);
+    assert.match(source, /var\(--glean-line\)/);
 });
 
 test("mobile library filters use a draft drawer with explicit apply and clear actions", () => {
@@ -120,7 +120,7 @@ test("mobile library filter drawer keeps safe-area and touch-sized controls", ()
     assert.match(source, /env\(safe-area-inset-bottom/);
     assert.match(source, /\.glean-mobile-filter-sheet__close/);
     assert.match(source, /min-height:\s*44px/);
-    assert.match(source, /var\(--b3-theme-surface\)/);
+    assert.match(source, /var\(--glean-card-surface\)/);
 });
 
 test("mobile filter drawer traps keyboard focus and returns it on close", () => {

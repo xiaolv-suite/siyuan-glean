@@ -30,8 +30,8 @@ test("labels are enabled only by the wide canvas container and keep theme colors
     assert.match(styles, /@container\s+glean-workbench\s*\(min-width:\s*760px\)/);
     assert.match(styles, /\.glean-head-action__label\s*\{\s*display:\s*none;/);
     assert.match(styles, /\.glean-head-action__label\s*\{\s*display:\s*inline;/);
-    assert.match(styles, /border:\s*1px solid var\(--b3-border-color\)/);
-    assert.match(styles, /background:\s*var\(--b3-theme-surface\)/);
+    assert.match(styles, /border:\s*1px solid var\(--glean-line\)/);
+    assert.match(styles, /background:\s*var\(--glean-card-surface\)/);
     assert.match(styles, /\.glean-head-action--primary\s*\{[\s\S]*var\(--glean-grad\)/);
 });
 
@@ -624,7 +624,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     // 41. 弹窗通用组件样式松青勾选框、彻底删除聚焦光圈与移动端断点
     assert.match(dialogsScss, /\.glean-import-confirm__check input\s*\{[\s\S]*accent-color:\s*var\(--glean-color-action\);/);
-    assert.match(dialogsScss, /\.glean-archive-dlg__purge\s*\{[\s\S]*&:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--b3-theme-error\);/);
+    assert.match(dialogsScss, /\.glean-archive-dlg__purge\s*\{[\s\S]*&:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--glean-danger\);/);
     assert.match(dialogsScss, /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*\.glean-mstats \.glean-mstat\s*\{[\s\S]*min-height:\s*48px;/);
     assert.match(dialogsScss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.glean-archive-dlg__opt,\s*\.glean-archive-dlg__purge\s*\{[\s\S]*transition:\s*var\(--glean-motion-none\)\s*!important;/);
 
@@ -877,7 +877,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     assert.match(styles, /\.glean-icon--bolt\s*\{\s*color:\s*#EAB308;/);
     assert.match(styles, /\.glean-icon--star\s*\{\s*color:\s*#F59E0B;/);
-    assert.match(styles, /\.glean-icon--clock\s*\{\s*color:\s*var\(--b3-theme-on-surface\);/);
+    assert.match(styles, /\.glean-icon--clock\s*\{\s*color:\s*var\(--glean-ink-2\);/);
     assert.match(styles, /\.glean-tier-badge\s*\{[\s\S]*font-variant-numeric:\s*tabular-nums;/);
     assert.match(slicingScss, /\.glean-star-btn\s*\{[\s\S]*\.glean-icon\s*\{[\s\S]*width:\s*13px;/);
 

@@ -72,8 +72,8 @@ test("forced-colors handles body-level .b3-dialog isolation without leaking into
 test("prefers-contrast: more enhances borders, tabs, and body dialogs", () => {
     assert.match(styles, /@media \(prefers-contrast: more\)/);
     const contrastBlock = styles.slice(styles.indexOf("@media (prefers-contrast: more)"));
-    assert.match(contrastBlock, /--glean-border-soft:\s*var\(--b3-theme-on-background\);/);
+    assert.match(contrastBlock, /--glean-border-soft:\s*var\(--glean-ink\);/);
     assert.match(contrastBlock, /\.glean-tabs__item\.is-active[\s\S]*?font-weight:\s*700;/);
     assert.match(contrastBlock, /\.b3-dialog:has\(\.b3-dialog__content\)/);
-    assert.match(contrastBlock, /\.b3-dialog__container\s*\{[\s\S]*?border:\s*2px solid var\(--b3-theme-on-background\);/);
+    assert.match(contrastBlock, /\.b3-dialog__container\s*\{[\s\S]*?border:\s*2px solid var\(--glean-ink\);/);
 });
