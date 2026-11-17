@@ -5109,6 +5109,16 @@ mark.glean-search-highlight {
     color: var(--glean-ink);
 }
 
+/* DL2 阶段3：空态吉祥物（受 mascot 偏好门控，关闭回退麦穗线性图标） */
+.glean-empty__mascot {
+    color: var(--glean-color-action);
+}
+
+.glean-empty__mascot svg {
+    width: 76px;
+    height: 67px;
+}
+
 .glean-empty__art {
     width: 64px;
     height: 64px;
