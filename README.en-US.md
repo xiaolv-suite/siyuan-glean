@@ -185,6 +185,8 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 ## 📝 Recent Updates
 
 **v1.4.10 (2026-11-17 · Cumulative Updates)**:
+Full version history: [CHANGELOG.md](CHANGELOG.md)
+
 - **Mobile Immersion Space Compaction**: Compacted mobile toolbar height, eliminating clutter and maximizing viewport real estate for focused article reading;
 - **Annotation & Companion Bar Polish**: Enhanced hover annotation bar layout on high-density documents with smoother companion drawer transitions;
 - **Daily Note Sync Hardening & Conflict Prevention**: Reading footprints automatically reuse today's existing daily note across all notebooks with native default fallbacks and double conflict copy exclusions;
