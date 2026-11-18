@@ -957,6 +957,18 @@ export async function insertBlockAfter(previousBlockId: string, dom: string): Pr
     return (await insertBlockAfterIds(previousBlockId, dom))[0];
 }
 
+/** 在指定块之后插入同级 Markdown 块。 */
+export async function insertBlockMarkdownAfter(previousBlockId: string, markdown: string): Promise<string> {
+    const data = await kernelPost<unknown>('/api/block/insertBlock', {
+        dataType: 'markdown',
+        previousID: previousBlockId,
+        data: markdown,
+    });
+    const ids = extractInsertBlockIds(data);
+    if (ids.length === 0) throw new Error('insertBlock 未返回节点 ID');
+    return ids[0];
+}
+
 /** 向父块开头插入 DOM 块，返回事务中所有新节点 ID（按 DOM 操作顺序）。 */
 export async function prependBlockDomIds(parentBlockId: string, dom: string): Promise<string[]> {
     const data = await kernelPost<unknown>('/api/block/prependBlock', {
