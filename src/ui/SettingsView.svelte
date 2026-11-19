@@ -3,6 +3,7 @@
 import { onMount, tick } from "svelte";
 // DL2 阶段0：生态统一「外观与动效」偏好分组（庆祝/吉祥物/光效可关）
 import { createLvUiPrefsSection } from "../libs/lv-ui-prefs";
+import { lvxAutoRoot } from "../libs/ui/svelte-action";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
 import { listNotebooks, type NotebookMeta } from "../api/client";
@@ -57,10 +58,18 @@ let activeSection = $state<SettingsSectionId>("workspace");
 const activeSectionMeta = $derived(SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0]);
 
 
-/** DL2 阶段0：挂载生态「外观与动效」偏好分组（svelte action：随工作区分组挂载/卸载） */
+/** DL2 阶段0：挂载生态「外观与动效」偏好分组（svelte action：随工作区分组挂载/卸载，严格清理全局监听防内存泄漏） */
 function mountLvUiPrefsGroup(node: HTMLElement) {
-    node.appendChild(createLvUiPrefsSection());
-    return {};
+    const sec = createLvUiPrefsSection();
+    node.appendChild(sec);
+    return {
+        destroy() {
+            try {
+                ((sec as any).__lv_destroy || (sec as any).__lvDestroy)?.();
+                sec.remove();
+            } catch { /* ignore */ }
+        },
+    };
 }
 
 let notebooks = $state<NotebookMeta[]>([]);
@@ -677,7 +686,7 @@ async function doMountBoard() {
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<section class="glean-settings" bind:this={settingsRoot} aria-labelledby={titleId} aria-busy={saveBusy || testBusy || boardBusy || rebuildBusy || Boolean(exportBusy) || dismissHintBusy || notebookLoading || checkinLoading || aiLogLoading}>
+<section class="glean-settings" use:lvxAutoRoot bind:this={settingsRoot} aria-labelledby={titleId} aria-busy={saveBusy || testBusy || boardBusy || rebuildBusy || Boolean(exportBusy) || dismissHintBusy || notebookLoading || checkinLoading || aiLogLoading}>
     {#if validationError}<div class="glean-load-error" role="alert" aria-live="assertive">{validationError}</div>{/if}
     <div class="glean-settings__layout">
         <nav class="glean-settings__nav" aria-labelledby={navLabelId}>
