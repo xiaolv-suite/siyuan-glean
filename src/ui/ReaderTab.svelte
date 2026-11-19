@@ -594,10 +594,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     function speechBodyText(): string {
         const root = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg") ?? protyleHost;
-        if (!root) return "";
-        const clone = root.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill, [custom-siyuan-comment-zone]").forEach((el) => el.remove());
-        return clone.innerText ?? "";
+        return root?.innerText ?? "";
     }
 
     function speakCurrent(generation: number): void {
@@ -2014,13 +2011,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             }
         }
         if (!detected) {
-            const root = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg") ?? protyleHost;
-            let snippet = "";
-            if (root) {
-                const clone = root.cloneNode(true) as HTMLElement;
-                clone.querySelectorAll(".protyle-attr, .protyle-action, .protyle-gutters, .lv-card-badge-pill").forEach((el) => el.remove());
-                snippet = (clone.innerText ?? "").slice(0, 2000);
-            }
+            const snippet = protyleHost.innerText?.slice(0, 2000) || "";
             detected = extractWechatAuthor(snippet);
         }
 
@@ -2834,13 +2825,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
     function carrierLabel(value: string | undefined): string {
         return t(i18n, `clip.type.${resolveCarrier(value)}`);
     }
-
-    import { lvxAutoRoot } from "../libs/ui/svelte-action";
 </script>
 
 <div
     class="glean-reader"
-    use:lvxAutoRoot={{ surface: "tab" }}
     class:glean-reader--immersive={immersive}
     class:glean-reader--zen={zenMode}
     class:glean-reader--has-margin-notes={marginNotesOpen && docHighlights.length > 0 && !searchOpen && !facade.isMobile && !zenMode}

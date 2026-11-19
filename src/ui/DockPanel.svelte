@@ -7,7 +7,6 @@ import { showDocTreeNativeMenu } from "../libs/lv-notice-kit";
 // DL2 阶段3：空态吉祥物（mascot 偏好门控，关闭回退麦穗线性图标）
 import { lvMascot } from "../libs/ui/mascots";
 import { resolveEffectiveMotion } from "../libs/lv-ui-prefs";
-import { lvxAutoRoot } from "../libs/ui/svelte-action";
 import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
@@ -3366,7 +3365,7 @@ $effect(() => {
 
 <svelte:window ondragend={() => { if (dragId || dragOverCol) { dragId = ""; dragOverCol = null; } }} onkeydown={(e) => { if (e.key === "Escape" && tagAliasManagerOpen) { e.preventDefault(); closeTagAliasManager(); } }} />
 
-<div class="glean-panel-host" use:lvxAutoRoot={{ surface: "dock" }} bind:this={hostEl}>
+<div class="glean-panel-host" bind:this={hostEl}>
     {#if isExternalDragActive}
         <div class="glean-dropzone-overlay" role="region" aria-label={t(i18n, "dropzone.title")}>
             <svg class="glean-dropzone-overlay__icon" aria-hidden="true"><use href="#iconGleanInbox" /></svg>
