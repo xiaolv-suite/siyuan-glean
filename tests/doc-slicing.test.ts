@@ -101,4 +101,8 @@ test("buildOutlineMindmapMarkdown 生成挂载 custom-sy-list-mindmap 的思源�
     assert.ok(md.includes("  - 核心论点 (( blk-h1 '直达正文' ))"));
     assert.ok(md.includes("    - 实践方法A (( blk-h2-1 '直达正文' ))"));
     assert.ok(md.includes("    - 实践方法B (( blk-h2-2 '直达正文' ))"));
+
+    // 单引号自动转为全角右单引号，防破坏 (( id '《标题》' ))
+    const safeMd = buildOutlineMindmapMarkdown("What's New in 2026", "20261027120000-doc0002", []);
+    assert.ok(safeMd.includes("(( 20261027120000-doc0002 '《What’s New in 2026》' ))"));
 });

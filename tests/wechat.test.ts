@@ -270,6 +270,10 @@ test("repairWechatMath：将微信公式标签精准还原为 Markdown LaTeX 公
 
     const entityMath = '<svg data-formula="a &lt; b &amp;&amp; c &gt; d"></svg>';
     assert.equal(repairWechatMath(entityMath), "$a < b && c > d$");
+
+    // 导数符号 &#x27; / &#39;
+    const derivativeMath = '<span data-formula="f&#x27;(x) = 2x"></span>';
+    assert.equal(repairWechatMath(derivativeMath), "$f'(x) = 2x$");
 });
 
 test("repairWechatCode：提取微信代码容器，剔除行号并转为标准代码块", () => {

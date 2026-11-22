@@ -62,6 +62,28 @@ test("自动快照参与设置草稿克隆、修改检测、保存与重置", ()
     assert.equal(mergeSettingsDraft(merged, cloneSettings(DEFAULT_SETTINGS)).snapshotOnCapture, false);
 });
 
+test("云端收集箱/剪藏同步默认关闭，只保留明确布尔选择（非会员零干扰）", () => {
+    assert.equal(DEFAULT_SETTINGS.cloudInboxEnabled, false);
+    assert.equal(normalizeSettings({}).cloudInboxEnabled, false);
+    for (const value of [undefined, null, "true", "false", 1, 0, {}, []]) {
+        assert.equal(normalizeSettings({ cloudInboxEnabled: value }).cloudInboxEnabled, false);
+    }
+    assert.equal(normalizeSettings({ cloudInboxEnabled: true }).cloudInboxEnabled, true);
+    assert.equal(normalizeSettings({ cloudInboxEnabled: false }).cloudInboxEnabled, false);
+});
+
+test("云端收集箱参与设置草稿克隆、修改检测、保存与重置", () => {
+    const current = normalizeSettings({});
+    const draft = cloneSettings(current);
+    draft.cloudInboxEnabled = true;
+    assert.equal(current.cloudInboxEnabled, false);
+    assert.equal(settingsEqual(current, draft), false);
+    assert.equal(cloneSettings(draft).cloudInboxEnabled, true);
+    const merged = mergeSettingsDraft(current, draft);
+    assert.equal(merged.cloudInboxEnabled, true);
+    assert.equal(mergeSettingsDraft(merged, cloneSettings(DEFAULT_SETTINGS)).cloudInboxEnabled, false);
+});
+
 test("AI 功能新用户默认关闭，保留显式布尔选择而拒绝类型漂移", () => {
     const fields = ["dedupOnEnrich", "relatedWhileReading", "presetActions", "formattingEnabled"] as const;
     for (const field of fields) {

@@ -3689,7 +3689,7 @@ $effect(() => {
     {/if}
 
     {#if view === "library"}
-        {#if !facade.isMobile}
+        {#if !facade.isMobile && facade.settings.cloudInboxEnabled}
             <InboxSection {facade} onMutated={() => void reload()} />
         {/if}
         <AiBatchPanel {facade} bind:open={aiBatchOpen} docIds={aiBatchIds} />
@@ -4560,7 +4560,9 @@ $effect(() => {
                                 {/each}
                             </div>
                         {/if}
-                        <InboxSection {facade} onMutated={() => void reload()} />
+                        {#if facade.settings.cloudInboxEnabled}
+                            <InboxSection {facade} onMutated={() => void reload()} />
+                        {/if}
                         {@render libraryContextBanners()}
                     </div>
                 {/if}

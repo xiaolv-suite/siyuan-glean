@@ -151,7 +151,19 @@
 
         ctx.fillStyle = "rgba(0,0,0,0.06)";
         ctx.beginPath();
-        ctx.roundRect(badgeX, badgeY, badgeMetrics.width + 24, 22, 11);
+        const badgeW = badgeMetrics.width + 24;
+        const badgeH = 22;
+        const badgeR = 11;
+        if (typeof (ctx as any).roundRect === "function") {
+            (ctx as any).roundRect(badgeX, badgeY, badgeW, badgeH, badgeR);
+        } else {
+            ctx.moveTo(badgeX + badgeR, badgeY);
+            ctx.arcTo(badgeX + badgeW, badgeY, badgeX + badgeW, badgeY + badgeH, badgeR);
+            ctx.arcTo(badgeX + badgeW, badgeY + badgeH, badgeX, badgeY + badgeH, badgeR);
+            ctx.arcTo(badgeX, badgeY + badgeH, badgeX, badgeY, badgeR);
+            ctx.arcTo(badgeX, badgeY, badgeX + badgeW, badgeY, badgeR);
+            ctx.closePath();
+        }
         ctx.fill();
 
         ctx.fillStyle = colorBadgeHex(source.color);

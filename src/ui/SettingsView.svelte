@@ -69,6 +69,7 @@ let notebookLoadError = $state(false);
 let notebookFilter = $state("");
 let anchorNotebooks = $state<string[]>([...DEFAULT_SETTINGS.anchorNotebooks]);
 let snapshotOnCapture = $state(DEFAULT_SETTINGS.snapshotOnCapture);
+let cloudInboxEnabled = $state(DEFAULT_SETTINGS.cloudInboxEnabled);
 let aiEnrichMode = $state<"off" | "manual" | "auto">(DEFAULT_SETTINGS.ai.enrichMode);
 let aiDailyCap = $state(DEFAULT_SETTINGS.ai.enrichDailyCap);
 let aiDedup = $state(DEFAULT_SETTINGS.ai.dedupOnEnrich);
@@ -360,6 +361,7 @@ function toggleNotebook(id: string) {
 function loadDraft(settings: GleanSettings) {
     anchorNotebooks = [...settings.anchorNotebooks];
     snapshotOnCapture = settings.snapshotOnCapture;
+    cloudInboxEnabled = settings.cloudInboxEnabled;
     aiEnrichMode = settings.ai.enrichMode;
     aiDailyCap = settings.ai.enrichDailyCap;
     aiDedup = settings.ai.dedupOnEnrich;
@@ -416,6 +418,7 @@ function buildDraftSettings(): GleanSettings {
         ...originalSettings,
         anchorNotebooks: [...anchorNotebooks],
         snapshotOnCapture,
+        cloudInboxEnabled,
         ai: {
             ...originalSettings.ai,
             enrichMode: aiEnrichMode,
@@ -503,7 +506,8 @@ function exportPortableSettings(): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `glean-settings-${new Date().toISOString().slice(0, 10)}.json`;
+    const exportDay = new Date();
+        a.download = `glean-settings-${exportDay.getFullYear()}-${String(exportDay.getMonth() + 1).padStart(2, "0")}-${String(exportDay.getDate()).padStart(2, "0")}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -634,7 +638,7 @@ async function toggleCheckin() {
         await loadCheckinItems();
         if (checkinLoadError) {
             checkinEnabled = false;
-            showMessage("未检测到小驴打卡插件或打卡项加载失败", 3000, "info");
+            showMessage(t(i18n, "msg.checkinLoadFailed"), 3000, "info");
         }
         return;
     }
@@ -857,6 +861,13 @@ async function doMountBoard() {
                     <div class="glean-set-row__desc">{t(i18n, "settings.snapshotOnCaptureHint")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={snapshotOnCapture} aria-label={t(i18n, "settings.snapshotOnCapture")} aria-pressed={snapshotOnCapture} onclick={() => { snapshotOnCapture = !snapshotOnCapture; }}></button>
+            </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.cloudInboxEnabled")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.cloudInboxEnabledDesc")}</div>
+                </div>
+                <button class="glean-sw" class:glean-sw--on={cloudInboxEnabled} aria-label={t(i18n, "settings.cloudInboxEnabled")} aria-pressed={cloudInboxEnabled} onclick={() => { cloudInboxEnabled = !cloudInboxEnabled; }}></button>
             </div>
         </div>
         <!-- DL2 阶段0：生态统一外观与动效偏好分组 -->

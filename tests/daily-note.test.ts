@@ -8,10 +8,11 @@ import {
     type DailyNoteReadingEntry,
 } from "../src/domain/daily-note.ts";
 
-test("escapeDailyNoteText：去除控制字符并转义 Markdown 符号", () => {
+test("escapeDailyNoteText：去除控制字符并转义 Markdown 符号，单引号转全角防破坏思源块引语法", () => {
     assert.equal(escapeDailyNoteText("普通文本"), "普通文本");
     assert.equal(escapeDailyNoteText("测试 [标题] (链接)"), "测试 \\[标题\\] \\(链接\\)");
     assert.equal(escapeDailyNoteText("换行1\n换行2"), "换行1 换行2");
+    assert.equal(escapeDailyNoteText("What's New in 2026"), "What’s New in 2026");
 });
 
 test("formatDailyNoteReadingMarkdown：构造已读文章的标准日记条目", () => {

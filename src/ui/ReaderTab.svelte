@@ -286,13 +286,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (res.ok && res.count > 0) {
                 foldNodes = res.nodes;
                 foldAiEnriched = true;
-                showMessage(`✨ 已通过 AI 智能提炼 ${res.count} 个段落的五阶分层！`, 3000);
+                showMessage(t(i18n, "msg.foldAiEnriched", {count: res.count}), 3000);
             } else {
-                showMessage(res.error || "AI 分层提炼未生成有效内容，请检查 AI 服务配置", 3500);
+                showMessage(res.error || t(i18n, "msg.foldAiEmpty"), 3500);
             }
         } catch (err) {
             console.warn("[glean] runFoldAiEnrich failed:", err);
-            showMessage("AI 分层提炼失败：" + (err instanceof Error ? err.message : String(err)), 3500);
+            showMessage(t(i18n, "msg.foldAiFailed") + (err instanceof Error ? err.message : String(err)), 3500);
         } finally {
             foldAiBusy = false;
         }
@@ -2355,7 +2355,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function handleGhostreader(action: GhostreaderAction, query?: string): Promise<void> {
-        if (!excerpt?.text || ghostreaderBusy) return;
+        if (!docId || !excerpt?.text || ghostreaderBusy) return;
+        // 2026-11-21 走查修复（P2）：补会话守卫——流式期间切换文章时旧分析残留新面板、
+        // 插入会把 A 文解读写进 B 文（同文件 runRelated/ai 分支均有 currentSession 守卫，唯此处缺失）。
+        const generation = sessionGeneration;
+        const srcDocId = docId;
         ghostreaderBusy = true;
         const sourceText = excerpt.text;
         const sourceBlockId = excerpt.blockId;
@@ -2379,14 +2383,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 title,
                 query,
                 (partial) => {
-                    if (ghostreaderResult) {
+                    if (ghostreaderResult && currentSession(srcDocId, generation)) {
                         ghostreaderResult.answer = partial;
                     }
                 }
             );
+            if (!currentSession(srcDocId, generation)) return; // 已切换文档：丢弃过期结果
             ghostreaderResult = res;
         } catch (err) {
-            if (ghostreaderResult) {
+            if (ghostreaderResult && currentSession(srcDocId, generation)) {
                 ghostreaderResult.status = "failed";
                 ghostreaderResult.error = err instanceof Error ? err.message : "请求失败";
             }
@@ -2397,11 +2402,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleSaveGhostreaderCallout(): Promise<void> {
         if (!docId || !ghostreaderResult || ghostreaderInserting) return;
+        // 2026-11-21 走查修复（P2）：插入前校验解读来源段落与当前选中段落一致，杜绝跨文档/跨段落串写
+        if (ghostreaderResult.sourceBlockId !== excerpt?.blockId) {
+            showMessage(t(i18n, "msg.ghostreaderStale"), 3200, "error");
+            return;
+        }
         ghostreaderInserting = true;
         try {
             const res = await insertGhostreaderCallout(docId, ghostreaderResult, excerpt?.blockId);
             if (res.ok) {
-                showMessage("✨ Ghostreader 伴读便签已成功插入文档！", 3000);
+                showMessage(t(i18n, "msg.ghostreaderInserted"), 3000);
             } else {
                 showMessage(t(i18n, "msg.actionFailed"), 3000);
             }
@@ -2428,7 +2438,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         try {
             const res = await exportHighlightOutlineAsDoc(facade.pluginInstance, highlightOutlineTree);
             if (res.ok && res.docId) {
-                showMessage("✨ 划线结构化大纲已成功导出为思源读书笔记！", 3000);
+                showMessage(t(i18n, "msg.outlineExported"), 3000);
                 void openTab({ app: facade.pluginInstance.app, doc: { id: res.docId } });
             } else {
                 showMessage(res.error || t(i18n, "msg.actionFailed"), 3000);
@@ -2442,7 +2452,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (!highlightOutlineTree) return;
         const md = renderStructuredOutlineMarkdown(highlightOutlineTree);
         await copyText(md);
-        showMessage("✨ 划线结构化大纲 Markdown 已复制到剪贴板！", 2500);
+        showMessage(t(i18n, "msg.outlineMdCopied"), 2500);
     }
 
     async function runRelated(): Promise<void> {
@@ -2862,7 +2872,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         type="button"
                         class="glean-reader__toolbar-title glean-linkish"
                         style="background: transparent; border: none; padding: 0; text-align: left; cursor: pointer;"
-                        title={`${context?.title || t(i18n, "panel.untitled")}（点击打开，右键呼出原生菜单）`}
+                        title={`${context?.title || t(i18n, "panel.untitled")}${t(i18n, "reader.openDocHint")}`}
                         onclick={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }}
                         oncontextmenu={async (e) => {
                             if (docId) {
@@ -2887,7 +2897,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     >{context?.title || t(i18n, "panel.untitled")}</button>
                     {#if context}
                         <span class="glean-reader__toolbar-meta">
-                            {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title="小驴人脉联系人: {authorPerson.name}" onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · 约 {estReadingMinutes}m{/if}
+                            {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title={t(i18n, "reader.authorContactHint", {name: authorPerson.name})} onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · 约 {estReadingMinutes}m{/if}
                         </span>
                     {/if}
                 </div>
@@ -3214,7 +3224,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         class:glean-btn--active={ghostreaderOpen}
                         disabled={excerptBusy || ghostreaderBusy}
                         onclick={() => { ghostreaderOpen = !ghostreaderOpen; }}
-                        title="Ghostreader 伴读追问"
+                        title={t(i18n, "ghost.askBtnHint")}
                     >
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
                         <span>Ghostreader</span>
@@ -3314,7 +3324,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {/if}
 
             {#if ghostreaderOpen && excerpt?.text}
-                <div class="glean-ghostreader-panel" role="region" aria-label="Ghostreader 伴读">
+                <div class="glean-ghostreader-panel" role="region" aria-label={t(i18n, "ghost.panelAria")}>
                     <div class="glean-ghostreader-actions">
                         <button
                             type="button"
@@ -3346,7 +3356,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             type="text"
                             class="glean-mini-input glean-ghostreader-input"
                             bind:value={ghostreaderCustomQuery}
-                            placeholder="自由追问选中文本 (Enter 提交)..."
+                            placeholder={t(i18n, "ghost.customPlaceholder")}
                             onkeydown={(e) => {
                                 if (e.key === "Enter" && ghostreaderCustomQuery.trim()) {
                                     void handleGhostreader("custom", ghostreaderCustomQuery);
@@ -3374,7 +3384,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {/if}
 
             {#if ghostreaderResult}
-                <div class="glean-ghostreader-card" role="region" aria-label="Ghostreader 解读结果">
+                <div class="glean-ghostreader-card" role="region" aria-label={t(i18n, "ghost.resultAria")}>
                     <div class="glean-ghostreader-card__head">
                         <div class="glean-ghostreader-card__title">
                             <span class="glean-ghostreader-card__badge">🤖 Ghostreader</span>
@@ -3779,10 +3789,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 {#if (context.tags && context.tags.length > 0) || (context.aiTags && context.aiTags.length > 0)}
                     <div class="glean-reader__tags-bar" role="group" aria-label={t(i18n, "library.filterTag")}>
                         {#each context.tags ?? [] as tag}
-                            <span class="glean-reader__tag" title={`标签: ${tag}`}>#{tag}</span>
+                            <span class="glean-reader__tag" title={t(i18n, "reader.tagHint", {tag})}>#{tag}</span>
                         {/each}
                         {#each context.aiTags ?? [] as aiTag}
-                            <span class="glean-reader__tag glean-reader__tag--ai" title={`AI 标签: ${aiTag}`}>✨{aiTag}</span>
+                            <span class="glean-reader__tag glean-reader__tag--ai" title={t(i18n, "reader.aiTagHint", {tag: aiTag})}>✨{aiTag}</span>
                         {/each}
                     </div>
                 {/if}
@@ -3957,7 +3967,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {/snippet}
 
             {#snippet outlineBody()}
-                <div class="glean-reader__outline-mode-switch" role="group" aria-label="大纲模式切换">
+                <div class="glean-reader__outline-mode-switch" role="group" aria-label={t(i18n, "reader.outlineModeAria")}>
                     <button
                         type="button"
                         class="glean-reader__outline-mode-btn"
@@ -4057,7 +4067,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 class="glean-btn glean-btn--ghost glean-btn--xs"
                                 disabled={highlightOutlineExporting || !highlightOutlineTree?.totalHighlights}
                                 onclick={() => void handleExportHighlightOutline()}
-                                title="一键导出为思源读书笔记，自带双向原文反链"
+                                title={t(i18n, "reader.exportReadingNotesHint")}
                             >
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
                                 <span>{highlightOutlineExporting ? "正在导出..." : "导出为读书笔记"}</span>
@@ -4067,7 +4077,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 class="glean-btn glean-btn--ghost glean-btn--xs"
                                 disabled={!highlightOutlineTree?.totalHighlights}
                                 onclick={() => void handleCopyHighlightOutlineMd()}
-                                title="复制大纲 Markdown"
+                                title={t(i18n, "reader.copyOutlineMdHint")}
                             >
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
                                 <span>复制大纲</span>
@@ -4077,7 +4087,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 class="glean-btn glean-btn--ghost glean-btn--xs"
                                 disabled={highlightOutlineLoading}
                                 onclick={() => void loadHighlightOutline()}
-                                title="刷新大纲"
+                                title={t(i18n, "reader.outlineRefreshHint")}
                             >
                                 <svg class="glean-icon glean-icon--xs" class:glean-spin={highlightOutlineLoading} aria-hidden="true"><use href="#iconGleanRefresh" /></svg>
                             </button>
@@ -4111,7 +4121,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     type="button"
                                                     class="glean-highlight-outline-item"
                                                     onclick={() => scrollToHighlight(hl.id)}
-                                                    title="点击平滑滚动并高亮原句"
+                                                    title={t(i18n, "reader.highlightJumpHint")}
                                                 >
                                                     <span class="glean-highlight-outline-dot glean-highlight-outline-dot--{hl.color || 'yellow'}"></span>
                                                     <div class="glean-highlight-outline-content">

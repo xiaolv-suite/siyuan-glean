@@ -331,7 +331,8 @@ async function exportCompletedCsv(): Promise<void> {
         const a = document.createElement("a");
         a.href = url;
         const parsedRef = parseReviewDate(referenceDate);
-        const dateStr = (parsedRef || new Date()).toISOString().slice(0, 10);
+        const refDate = parsedRef || new Date();
+        const dateStr = `${refDate.getFullYear()}-${String(refDate.getMonth() + 1).padStart(2, "0")}-${String(refDate.getDate()).padStart(2, "0")}`;
         a.download = `glean-completed-${period}-${dateStr}.csv`;
         document.body.append(a);
         a.click();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { enqueuePendingClip, getPendingClips, removePendingClip, flushPendingClips } from "../src/services/clip-sync-queue.ts";
+import { enqueuePendingClip, getPendingClips, removePendingClip, updatePendingClip, flushPendingClips } from "../src/services/clip-sync-queue.ts";
 
 test("clip-sync-queue: 弱网/离线剪藏暂存、查询、删除与重试刷新", async () => {
     const originalLocalStorage = globalThis.localStorage;
@@ -50,6 +50,21 @@ test("clip-sync-queue: 弱网/离线剪藏暂存、查询、删除与重试刷�
 
         // 在 mock 模块中测试刷新
         removePendingClip(item2.id);
+        assert.deepEqual(getPendingClips(), []);
+
+        // 验证幂等更新字段 (createdDocId 与 retryCount)
+        const item3 = enqueuePendingClip({
+            notebookId: "nb-001",
+            title: "离线测试文章 3",
+            md: "正文测试 3",
+            isUrl: false,
+        });
+        updatePendingClip(item3.id, { createdDocId: "20261119100000-doc0001", retryCount: 1 });
+        const updatedClips = getPendingClips();
+        assert.equal(updatedClips.length, 1);
+        assert.equal(updatedClips[0].createdDocId, "20261119100000-doc0001");
+        assert.equal(updatedClips[0].retryCount, 1);
+        removePendingClip(item3.id);
         assert.deepEqual(getPendingClips(), []);
     } finally {
         globalThis.localStorage = originalLocalStorage;

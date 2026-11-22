@@ -106,6 +106,8 @@ function harness() {
                 return { code: 0, data: failure.invalidId ? "" : draftId };
             case "/api/export/exportMdContent":
                 return { code: 0, data: { content: database.prepare("SELECT markdown FROM blocks WHERE id = ?").get(body.id)?.markdown ?? "" } };
+            case "/api/block/getBlockKramdown":
+                return { code: 0, data: { kramdown: database.prepare("SELECT markdown FROM blocks WHERE id = ?").get(body.id)?.markdown ?? "" } };
             default: throw new Error(`Unexpected endpoint ${route}`);
         }
     };
@@ -491,4 +493,27 @@ test("当 block.ial 为 Object 或包含特殊形状时，listLibraryHighlights 
         globalThis.__gleanHighlightsPost = originalPost;
     }
 });
+
+test("编辑引述块批注想法时，完整保留 Markdown 加粗、公式与链接等富文本，不退化为纯文本", async () => {
+    const fixture = harness();
+    const richQuoteId = quoteId(99);
+    fixture.addBlock(richQuoteId, originalId, {
+        type: "b",
+        content: "这是 加粗重点 和 相关论文 以及公式 E=mc^2",
+        markdown: "> 这是 **加粗重点** 和 [相关论文](https://arxiv.org/abs/123) 以及公式 $E=mc^2$",
+    });
+    fixture.setAttrs(richQuoteId, { "custom-clip-highlight": "yellow" });
+
+    const items = await listDocHighlights(originalId);
+    const target = items.find((it) => it.id === richQuoteId);
+    assert.ok(target, "找到富文本引述项");
+
+    await updateHighlightMemo(target, "这是新想法");
+    const updated = fixture.block(richQuoteId);
+    assert.ok(updated.markdown.includes("**加粗重点**"), "加粗语法必须保留");
+    assert.ok(updated.markdown.includes("[相关论文](https://arxiv.org/abs/123)"), "超链接语法必须保留");
+    assert.ok(updated.markdown.includes("$E=mc^2$"), "行内公式语法必须保留");
+    assert.ok(updated.markdown.includes("💡 这是新想法"), "新批注必须正确追加");
+});
+
 
