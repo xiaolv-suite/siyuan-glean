@@ -764,3 +764,30 @@ test("真实 onDataChanged('sync')：先刷新 index/Set 再广播，活动编�
     globalThis.__gleanStartupTestEditors = [];
     plugin.onunload();
 });
+
+test("DisposerRegistry 统一注册表：LvGleanPlugin.disposer 接管生命周期，多次 onunload 100% 幂等且异常隔离", async (t) => {
+    t.mock.method(console, "warn", () => {});
+    const plugin = new LvGleanPlugin({ app: {}, name: "siyuan-glean", displayName: "LvGlean", i18n: {} });
+    assert.ok(plugin.disposer, "plugin 必须暴露 disposer 注册表");
+
+    let cleanerRunCount = 0;
+    plugin.disposer.add(() => {
+        cleanerRunCount++;
+    });
+    plugin.disposer.add(() => {
+        throw new Error("isolated error during dispose");
+    });
+
+    await plugin.onunload();
+    assert.equal(cleanerRunCount, 1, "cleaner 必须被执行");
+    assert.equal(plugin.disposer.isDisposed, true, "disposer 必须置为已释放");
+    assert.equal(plugin.loaded, false, "loaded 必须置为 false");
+
+    // 多次连续调用 onunload 绝不报错且完全幂等
+    await assert.doesNotReject(async () => {
+        await plugin.onunload();
+        await plugin.onunload();
+    });
+    assert.equal(cleanerRunCount, 1, "重复调用 onunload 不重复执行已清理项");
+});
+

@@ -37,6 +37,7 @@ import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds, type G
 import { installBridge } from "./services/bridge";
 import pluginManifest from "../plugin.json";
 import type { GleanFacade, IGleanContext } from "./types";
+import { DisposerRegistry } from "./core/disposer";
 import { addRecentReading, pickContinueReadingDocId, type RecentReadingEntry } from "./domain/recent-reading";
 import { docUnderHostKind } from "./services/lifecycle-service";
 import { registerRaikiriModuleSafely } from "./libs/ecosystem-bridge-kit";
@@ -58,10 +59,30 @@ function safePerfMeasure(name: string, startMark: string, endMark: string): void
     }
 }
 
+function createDisposer(): DisposerRegistry {
+    try {
+        if (typeof DisposerRegistry === "function") {
+            return new DisposerRegistry();
+        }
+    } catch {
+        // Fallback for mock test harnesses
+    }
+    return {
+        isDisposed: false,
+        add: () => () => {},
+        addTimeout: () => {},
+        addInterval: () => {},
+        addEventListener: () => {},
+        createChild: () => createDisposer(),
+        dispose: () => {},
+    } as unknown as DisposerRegistry;
+}
+
 export default class LvGleanPlugin extends Plugin implements GleanFacade, IGleanContext {
     /** 基类构造器已注入 i18n；declare 只收窄类型，不生成会覆盖基类赋值的运行时字段 */
     declare i18n: I18nBundle;
 
+    readonly disposer: DisposerRegistry = createDisposer();
     isMobile = false;
     settings: GleanSettings = DEFAULT_SETTINGS;
 
@@ -530,6 +551,56 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             })
             : undefined;
 
+        // 统一纳管至 DisposerRegistry 资源释放表（S3 切片）
+        this.disposer.add(() => {
+            this.eventBus.off("open-menu-content", this.onMenuContent);
+            this.eventBus.off("open-menu-inbox", this.onMenuInbox);
+            this.eventBus.off("open-siyuan-url-plugin", this.onPluginUrl);
+            this.eventBus.off("sync-end", this.onSyncEnd);
+        });
+        this.disposer.add(() => {
+            this.cancelDeferredBackupSchedule?.();
+            this.knownClipDocIds?.clear?.();
+        });
+        this.disposer.add(() => {
+            this.disposeBridge?.();
+            this.disposeBridge = null;
+            this.unregisterRaikiri?.();
+            this.unregisterRaikiri = undefined;
+            this.disposeReadingContext?.();
+            this.disposeReadingContext = null;
+        });
+        this.disposer.add(() => {
+            if (this.onboardingTimer !== null) {
+                clearTimeout(this.onboardingTimer);
+                this.onboardingTimer = null;
+            }
+        });
+        this.disposer.add(() => {
+            if (typeof window !== "undefined" && typeof window.removeEventListener === "function" && this.cardsReviewedHandler) {
+                window.removeEventListener("lv-cards:reviewed", this.cardsReviewedHandler);
+                window.removeEventListener("lv-exam:stats", this.cardsReviewedHandler);
+                this.cardsReviewedHandler = undefined;
+            }
+        });
+        this.disposer.add(() => {
+            this.disposeSyncQueue?.();
+            this.disposeSyncQueue = undefined;
+            this.mobileEntryCleaner?.();
+            this.mobileEntryCleaner = undefined;
+            this.searchCleaner?.();
+            this.searchCleaner = undefined;
+            this.launchpadCleaner?.();
+            this.launchpadCleaner = undefined;
+            this.backupCleaner?.();
+            this.backupCleaner = undefined;
+            this.tickerUnsubscribe?.();
+            this.tickerUnsubscribe = undefined;
+            this.noticeHubCleaner?.();
+            this.noticeHubCleaner = undefined;
+            this.topBarElement = undefined;
+        });
+
         safePerfMark("lv:siyuan-glean:onload:end");
         safePerfMeasure("lv:siyuan-glean:onload", "lv:siyuan-glean:onload:start", "lv:siyuan-glean:onload:end");
     }
@@ -613,6 +684,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     async onunload() {
         this.loaded = false;
+        this.disposer?.dispose?.();
         this.cancelDeferredBackupSchedule?.();
         this.knownClipDocIds?.clear?.();
         this.disposeSyncQueue?.();
