@@ -148,6 +148,7 @@
             window.clearTimeout(timeout);
             window.clearInterval(readyCheckTimer);
             current.destroy();
+            try { element?.replaceChildren?.(); } catch {}
             if (controller === current) controller = null;
             protyleInstance = null;
         };
