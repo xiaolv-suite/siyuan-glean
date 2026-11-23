@@ -205,8 +205,26 @@ function handleConfirmKeydown(event: KeyboardEvent): void {
     }
 }
 
+function handleResetConfirmKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        confirmResetOpen = false;
+    }
+}
+
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+
+    if (confirmResetOpen) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            confirmResetOpen = false;
+        }
+        return;
+    }
 
     if (confirmDiscardOpen) {
         if (event.key === "Escape") {
@@ -1295,12 +1313,34 @@ async function doMountBoard() {
                 </div>
             </div>
         {:else if confirmResetOpen}
-            <div class="glean-settings__close-confirm" role="group" aria-live="assertive" aria-labelledby={`${idPrefix}-reset-title`} aria-describedby={`${idPrefix}-reset-description`}>
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <div class="glean-settings__close-confirm" role="group" aria-live="assertive" aria-labelledby={`${idPrefix}-reset-title`} aria-describedby={`${idPrefix}-reset-description`} onkeydown={handleResetConfirmKeydown}>
                 <strong id={`${idPrefix}-reset-title`}>{t(i18n, "settings.resetConfirmTitle")}</strong>
                 <span id={`${idPrefix}-reset-description`}>{t(i18n, "settings.resetConfirmDescription")}</span>
                 <div class="glean-settings__close-confirm-actions">
-                    <button class="glean-btn glean-btn--ghost" bind:this={cancelResetButton} onclick={() => { confirmResetOpen = false; }}>{t(i18n, "action.cancel")}</button>
-                    <button class="glean-btn glean-btn--danger" onclick={resetDefaults}>{t(i18n, "settings.resetDefaults")}</button>
+                    <button
+                        class="glean-btn glean-btn--ghost"
+                        bind:this={cancelResetButton}
+                        onclick={() => { confirmResetOpen = false; }}
+                        onkeydown={(e) => {
+                            if (e.key === "Escape") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                confirmResetOpen = false;
+                            }
+                        }}
+                    >{t(i18n, "action.cancel")}</button>
+                    <button
+                        class="glean-btn glean-btn--danger"
+                        onclick={resetDefaults}
+                        onkeydown={(e) => {
+                            if (e.key === "Escape") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                confirmResetOpen = false;
+                            }
+                        }}
+                    >{t(i18n, "settings.resetDefaults")}</button>
                 </div>
             </div>
         {:else}

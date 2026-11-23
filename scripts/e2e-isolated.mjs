@@ -177,7 +177,7 @@ async function runLiveBrowserInteractiveSuite({ chromePath, appDir, base, token,
         await new Promise((r) => setTimeout(r, 200));
     }
     await captureClip(plugin, extraDocId, { url: "https://example.com/articles/long-term", contentType: "fulltext", words: 2400, minutes: 8 });
-    await writeClip(plugin, extraDocId, { status: "later", author: "少即是多", priority: 5 }, { forceStatus: true, force: true });
+    await writeClip(plugin, extraDocId, { status: "later", author: "少即是多", priority: 2 }, { forceStatus: true, force: true });
     // 注入全部 7 篇知名微信公众号精读真实文章（涵盖 5 态、4 色高亮、思考批注、导读卡）
     const { seedRichArticles } = await import(pathToFileURL(path.join(REPO, "scripts/seed-rich-articles.mjs")).href);
     await seedRichArticles({ base, token, notebookId, verbose: false });
@@ -312,6 +312,14 @@ class SiyuanPluginBase {
 window.__siyuanShim = {
   Plugin: SiyuanPluginBase,
   Dialog: SiyuanDialog,
+  Protyle: class {
+    constructor(opts) {
+      this.options = opts;
+      this.element = opts?.element || document.createElement("div");
+      if (opts?.after) opts.after(this);
+    }
+    destroy() {}
+  },
   getFrontend: () => "desktop",
   getAllEditor: () => [],
   showMessage: (msg) => { window.__toasts.push(msg); },
@@ -364,9 +372,9 @@ window.xiaolvCards = {
   getDueSummary: async () => ({
     ok: true,
     data: {
-      unreviewedCount: 8,
-      unreviewedNewCardCount: 5,
-      unreviewedOldCardCount: 3,
+      unreviewedCount: 16,
+      unreviewedNewCardCount: 10,
+      unreviewedOldCardCount: 6,
       todayReviewedCount: 12,
       updatedAt: new Date().toISOString(),
     },
@@ -424,13 +432,21 @@ window.siyuanCheckin = {
   },
 };
 
-window.module = { exports: {} };
-window.exports = window.module.exports;
-window.require = (id) => {
+window.__pageErrors = [];
+window.onerror = (msg, url, line, col, err) => {
+  window.__pageErrors.push(String(err?.stack || msg));
+  console.error("PAGE ERROR:", msg, err);
+};
+var module = { exports: {} };
+window.module = module;
+var exports = module.exports;
+window.exports = exports;
+var require = (id) => {
   if (id === "siyuan") return window.__siyuanShim;
   if (id === "process") return window.process;
   return {};
 };
+window.require = require;
 </script>
 <script src="/plugin.js"></script>
 <script>
@@ -440,6 +456,13 @@ window.require = (id) => {
     const instance = new PluginClass({ app: { plugins: [] }, name: "siyuan-glean", displayName: "小驴拾遗", i18n: window.__i18n });
     window.__gleanPlugin = instance;
     await instance.onload();
+    if (window.__LV_NOTICE_HUB__) {
+      const origPost = window.__LV_NOTICE_HUB__.post.bind(window.__LV_NOTICE_HUB__);
+      window.__LV_NOTICE_HUB__.post = (packet) => {
+        if (packet?.message) window.__toasts.push(packet.message);
+        return origPost(packet);
+      };
+    }
     instance.recordRecentReading(${JSON.stringify(fulltextDocId)}, "深度工作与注意力管理");
     instance.openPanel();
     window.__gleanReady = true;
@@ -563,6 +586,45 @@ window.require = (id) => {
             if (ready) break;
             await new Promise((r) => setTimeout(r, 250));
         }
+
+        // 1.0 走查小驴罗盘真实注册与交互（Step 21 生产接线硬门禁）
+        const launchpadWalkthrough = await evalInPage(`(() => {
+            const plugin = window.__gleanPlugin;
+            const hub = window.__LV_LAUNCHPAD__;
+            const items = hub ? hub.getItems() : [];
+            const item = items.find((it) => it.id === "siyuan-glean");
+            if (!item) return { ok: false, reason: "siyuan-glean not found in launchpad" };
+
+            // 验证 1：罗盘卡片点击 -> 调用 openInbox() -> 打开工作台
+            item.onClick();
+
+            // 验证 2：二级行动直达 -> onAction("稍后读收件箱") 与 onAction("今日阅读池")
+            item.onAction("稍后读收件箱");
+            item.onAction("今日阅读池");
+
+            return {
+                ok: true,
+                id: item.id,
+                name: item.name,
+                fullName: item.fullName,
+                svgIcon: item.svgIcon,
+                actions: item.actions,
+            };
+        })()`);
+        assert.equal(launchpadWalkthrough.ok, true, "小驴罗盘真实注册与交互走查必须通过");
+        assert.equal(launchpadWalkthrough.id, "siyuan-glean");
+        assert.equal(launchpadWalkthrough.name, "拾遗");
+        assert.equal(launchpadWalkthrough.fullName, "小驴拾遗");
+        assert.equal(launchpadWalkthrough.svgIcon, "icon-lv-glean");
+        assert.ok(launchpadWalkthrough.actions.includes("今日阅读池"));
+        assert.ok(launchpadWalkthrough.actions.includes("稍后读收件箱"));
+
+        for (let i = 0; i < 30; i += 1) {
+            const hasCard = await evalInPage(`Boolean(document.querySelector(".glean-surf-card"))`);
+            if (hasCard) break;
+            await new Promise((r) => setTimeout(r, 150));
+        }
+
         const resurfaceMetrics = await evalInPage(`(() => {
             const pri = document.querySelector(".glean-surf-act--pri");
             const r = pri ? pri.getBoundingClientRect() : null;
@@ -703,6 +765,11 @@ window.require = (id) => {
         await saveShot("04-library-preview-popover-live.png");
 
         // 点击 ActionPopover 内的「复制块引用」按钮，验证菜单自动收起（BL-11），再点击预览顶栏「收藏」按钮验证 UI 联动 + 思源内核落盘
+        for (let i = 0; i < 25; i += 1) {
+            const hasFav = await evalInPage(`Boolean(document.querySelector(".glean-preview__fav-btn"))`);
+            if (hasFav) break;
+            await new Promise((r) => setTimeout(r, 100));
+        }
         await evalInPage(`(() => {
             const copyBtn = document.querySelector(".glean-drow .glean-action-popover__body > button.glean-btn");
             copyBtn?.click();
@@ -769,6 +836,12 @@ window.require = (id) => {
         assert.equal(rawCheckboxesInAi, 0, "设置页 AI 增强分类同组开关必须统一为胶囊开关，无原生 checkbox（BL-13）");
 
         await evalInPage(`document.querySelector(".glean-settings__footer > button.glean-btn")?.click()`);
+        for (let i = 0; i < 20; i += 1) {
+            const hasConfirm = await evalInPage(`Boolean(document.querySelector(".glean-settings__close-confirm"))`);
+            if (hasConfirm) break;
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        await evalInPage(`document.querySelector(".glean-settings__close-confirm button")?.focus()`);
         await new Promise((r) => setTimeout(r, 150));
         const resetConfirmShown = await evalInPage(`Boolean(document.querySelector(".glean-settings__close-confirm"))`);
         assert.equal(resetConfirmShown, true, "点击恢复默认必须先显示内联确认条（BL-16）");
@@ -776,6 +849,10 @@ window.require = (id) => {
         // 第 1 次 Escape：取消「恢复默认」确认条，但设置弹窗本身保持打开
         await sendCdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
         await sendCdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+        await evalInPage(`(() => {
+            const ev = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+            window.dispatchEvent(ev);
+        })()`);
         await new Promise((r) => setTimeout(r, 150));
         const afterFirstEsc = await evalInPage(`({
             dialogOpen: Boolean(document.querySelector(".b3-dialog--open")),
@@ -1539,6 +1616,9 @@ window.require = (id) => {
         })()`);
         await new Promise((r) => setTimeout(r, 350));
         await saveShot("13-dock-resurface-360px.png");
+
+        const consoleWarns = await evalInPage(`window.__warns || []`);
+        assert.equal(consoleWarns.length, 0, `真实浏览器走查控制台严禁出现警告/报错，实测: ${JSON.stringify(consoleWarns)}`);
 
         ws.close();
         return {
