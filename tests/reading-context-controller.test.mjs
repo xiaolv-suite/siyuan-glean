@@ -23,7 +23,8 @@ registerHooks({
     },
 });
 
-const { installReadingContext } = await import("../src/ui/reading-context-controller.ts");
+const { installReadingContext, ReadingContextCoordinator } = await import("../src/ui/reading-context-controller.ts");
+const { DisposerRegistry } = await import("../src/core/disposer.ts");
 
 class FakeElement {
     className = "";
@@ -232,4 +233,19 @@ test("根文档消失和插件卸载移除上下文与全部事件监听", () =>
     assert.equal([...current.listeners.values()].flat().length, 0);
     current.bus.emit("loaded-protyle-static", first);
     assert.equal(current.mounts.length, 2);
+});
+
+test("ReadingContextCoordinator: 接入 Disposer 统一纳管，父级释放自动清理挂载与事件监听", (t) => {
+    const current = harness();
+    const first = current.editor("20261016120000-first01");
+    const disposer = new DisposerRegistry();
+    const coordinator = new ReadingContextCoordinator({
+        facade: { pluginInstance: { eventBus: current.bus } },
+        disposer,
+    });
+    assert.equal(current.mounts.length, 1);
+    disposer.dispose();
+    assert.equal(current.unmounts.length, 1);
+    assert.deepEqual(first.element.children, []);
+    assert.equal([...current.listeners.values()].flat().length, 0);
 });

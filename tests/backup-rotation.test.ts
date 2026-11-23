@@ -75,3 +75,39 @@ test("BackupRotationCoordinator: in-flight 单飞 Promise 守卫与并发合并"
     await Promise.all([p1, p2]);
     assert.equal(runCount, 1);
 });
+
+test("BackupRotationCoordinator: in-flight 备份进行中遭遇 disposer 销毁时安全收尾，不抛错且不执行二次调度", async () => {
+    let backupRunCount = 0;
+    let resolveBackup: () => void = () => {};
+
+    const disposer = new DisposerRegistry();
+    let loaded = true;
+
+    const coordinator = new BackupRotationCoordinator({
+        plugin: { name: "test-plugin" } as never,
+        getSettings: () => DEFAULT_SETTINGS,
+        isLoaded: () => loaded,
+        disposer,
+    });
+
+    coordinator.deferredBackupPromise = new Promise((resolve) => {
+        resolveBackup = () => {
+            backupRunCount++;
+            resolve({ ok: true, filename: "delayed.json" });
+        };
+    });
+
+    // 正在 in-flight 时触发 disposer 销毁 / 卸载
+    loaded = false;
+    disposer.dispose();
+
+    // in-flight promise 迟到完成
+    resolveBackup();
+    const result = await coordinator.deferredBackupPromise;
+
+    assert.equal(backupRunCount, 1, "迟到任务正常结束但仅执行一次");
+    assert.deepEqual(result, { ok: true, filename: "delayed.json" });
+    assert.equal(coordinator.deferredBackupTimer, null, "卸载后不得启动任何延迟新调度");
+    assert.equal(coordinator.deferredBackupIdleId, null, "卸载后不得保留任何空闲任务句柄");
+});
+
