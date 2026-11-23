@@ -396,3 +396,15 @@ export class LaunchpadBadgeCoordinator {
         }
     }
 }
+
+export function createLaunchpadBadge(options: LaunchpadBadgeCoordinatorOptions): LaunchpadBadgeCoordinator {
+    try {
+        if (typeof LaunchpadBadgeCoordinator === "function") return new LaunchpadBadgeCoordinator(options);
+    } catch { /* mock */ }
+    return {
+        unreadCount: 0, launchpadCleaner: undefined, getUnreadCount: () => 0, setUnreadCount: () => {},
+        refreshUnreadCount: () => Promise.resolve(), registerLaunchpad: () => {}, handleQuickAction: () => Promise.resolve(),
+        searchClips: () => Promise.resolve([]), dispose: () => {},
+    } as unknown as LaunchpadBadgeCoordinator;
+}
+

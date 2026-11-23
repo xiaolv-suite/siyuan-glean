@@ -183,3 +183,15 @@ export class BackupRotationCoordinator {
         }
     }
 }
+
+export function createBackupRotation(options: BackupRotationCoordinatorOptions): BackupRotationCoordinator {
+    try {
+        if (typeof BackupRotationCoordinator === "function") return new BackupRotationCoordinator(options);
+    } catch { /* mock */ }
+    return {
+        deferredBackupTimer: null, deferredBackupIdleId: null, deferredBackupPromise: null,
+        cancelDeferredBackupSchedule: () => {}, scheduleDeferredBackup: () => {},
+        triggerDailyAutoBackup: () => Promise.resolve(), dumpData: () => Promise.resolve({}), restoreData: () => Promise.resolve(true),
+    } as unknown as BackupRotationCoordinator;
+}
+

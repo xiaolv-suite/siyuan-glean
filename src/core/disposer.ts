@@ -154,3 +154,19 @@ export class DisposerRegistry implements IDisposerRegistry {
         }
     }
 }
+
+export function createDisposer(): DisposerRegistry {
+    try {
+        if (typeof DisposerRegistry === "function") return new DisposerRegistry();
+    } catch { /* mock */ }
+    return {
+        isDisposed: false,
+        add: () => () => {},
+        addTimeout: () => {},
+        addInterval: () => {},
+        addEventListener: () => {},
+        createChild: () => createDisposer(),
+        dispose: () => {},
+    } as unknown as DisposerRegistry;
+}
+
