@@ -183,7 +183,7 @@ function findChromePath() {
     return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
-async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, notebookId, fulltextDocId, linkDocId, plugin }) {
+async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, notebookId, fulltextDocId, linkDocId, plugin, client, appearance }) {
     const outDir = path.join(REPO, "output", "e2e-browser-live");
     fs.mkdirSync(outDir, { recursive: true });
     for (const f of fs.readdirSync(outDir)) {
@@ -415,39 +415,115 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         await new Promise((r) => setTimeout(r, 500));
         await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
 
-        // 7. 390×844 移动端视口冒烟走查（检验工作台在典型移动视口下的自适应渲染）
-        await page.setViewportSize({ width: 390, height: 844 });
-        await new Promise((r) => setTimeout(r, 600));
-        const mobileRootCount = await page.locator(".glean-tab-root, .glean-panel").count();
-        assert.ok(mobileRootCount >= 1, "390×844 移动端视口下工作台必须正常挂载渲染");
-        await page.screenshot({ path: path.join(outDir, "08-mobile-390x844.png") });
-
-        // 8. 深浅双主题切换冒烟走查（深色 -> 浅色）
-        // 切换至深色主题（Dark mode）
-        await page.evaluate(() => {
-            document.documentElement.setAttribute("data-theme-mode", "dark");
-            document.documentElement.classList.add("dark");
-            document.body.classList.add("dark", "body--dark", "b3-theme-dark");
-            document.body.classList.remove("light", "body--light");
-            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "dark" } }));
+        // 7. 390×844 访问原生移动前端 /stage/build/mobile/ 验证走 mobile 分支并打开可见工作台
+        const mobilePage = await ctx.newPage();
+        await mobilePage.setViewportSize({ width: 390, height: 844 });
+        await mobilePage.addInitScript(() => {
+            window.__unhandledRejections = [];
+            window.addEventListener("unhandledrejection", (event) => {
+                window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
+            });
         });
-        await new Promise((r) => setTimeout(r, 500));
+        mobilePage.on("pageerror", (e) => pageErrors.push(`[mobile] ${String(e)}`));
+        mobilePage.on("console", (msg) => {
+            if (msg.type() === "error") {
+                const text = msg.text();
+                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
+                    consoleErrors.push(`[mobile] ${text}`);
+                }
+            }
+        });
+
+        const mobileUrl = `${base}/stage/build/mobile/`;
+        await mobilePage.goto(mobileUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await mobilePage.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
+
+        // 等待小驴拾遗插件在原生移动前端完成装载
+        for (let i = 0; i < 40; i++) {
+            const status = await mobilePage.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+                return {
+                    found: Boolean(p),
+                    loaded: Boolean(p?.loaded),
+                    isMobile: Boolean(p?.isMobile),
+                };
+            });
+            if (status.found && status.loaded) break;
+            await new Promise((r) => setTimeout(r, 500));
+        }
+
+        const mobilePluginState = await mobilePage.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            return {
+                found: Boolean(p),
+                loaded: Boolean(p?.loaded),
+                isMobile: Boolean(p?.isMobile),
+            };
+        });
+        assert.ok(mobilePluginState.found && mobilePluginState.loaded, "原生移动前端必须成功装载 siyuan-glean 插件");
+        assert.ok(mobilePluginState.isMobile, "原生移动前端下插件必须走 isMobile===true 移动分支");
+
+        // 打开移动端工作台全屏面板并硬断言真实可见且 boundingBox > 0
+        await mobilePage.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.openWorkbench?.();
+        });
+        const mobilePanel = mobilePage.locator(".glean-panel--mobile, .glean-mobile-fullscreen-dialog, .glean-panel").first();
+        await mobilePanel.waitFor({ state: "visible", timeout: 15000 });
+        const mobileBox = await mobilePanel.boundingBox();
+        assert.ok(mobileBox && mobileBox.width > 0 && mobileBox.height > 0, `390×844 原生移动前端下工作台必须真实可见且 boundingBox > 0 (width=${mobileBox?.width}, height=${mobileBox?.height})`);
+        await mobilePage.screenshot({ path: path.join(outDir, "08-mobile-native-workbench.png") });
+
+        const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
+        assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);
+        await mobilePage.close();
+
+        // 8. 经真实思源内核 /api/setting/setAppearance 切深浅主题 (mode 1: Dark ↔ mode 0: Light)
+        // 确保桌面工作台处于可见状态
+        const desktopPanel = page.locator(".glean-panel").first();
+        await desktopPanel.waitFor({ state: "attached", timeout: 10000 });
+
+        // 切至深色主题 (mode: 1)
+        await client.apiChecked("/api/setting/setAppearance", { ...(appearance || {}), mode: 1, modeOS: false });
+        for (let i = 0; i < 40; i++) {
+            const isDark = await page.evaluate(() => {
+                return document.body.classList.contains("b3-theme-dark") ||
+                       document.body.classList.contains("body--dark") ||
+                       document.documentElement.getAttribute("data-theme-mode") === "dark" ||
+                       document.documentElement.classList.contains("dark");
+            });
+            if (isDark) break;
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        await new Promise((r) => setTimeout(r, 800));
+        const darkHostBg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+        const darkPanelBg = await page.evaluate(() => {
+            const p = document.querySelector(".glean-panel");
+            return p ? window.getComputedStyle(p).backgroundColor : "";
+        });
         await page.screenshot({ path: path.join(outDir, "09-theme-dark.png") });
 
-        // 切换回浅色主题（Light mode）
-        await page.evaluate(() => {
-            document.documentElement.setAttribute("data-theme-mode", "light");
-            document.documentElement.classList.remove("dark");
-            document.body.classList.add("light", "body--light");
-            document.body.classList.remove("dark", "body--dark", "b3-theme-dark");
-            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "light" } }));
+        // 切回浅色主题 (mode: 0)
+        await client.apiChecked("/api/setting/setAppearance", { ...(appearance || {}), mode: 0, modeOS: false });
+        for (let i = 0; i < 40; i++) {
+            const isLight = await page.evaluate(() => {
+                return !document.body.classList.contains("b3-theme-dark") &&
+                       !document.body.classList.contains("body--dark") &&
+                       (document.documentElement.getAttribute("data-theme-mode") === "light" ||
+                        !document.documentElement.classList.contains("dark"));
+            });
+            if (isLight) break;
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        await new Promise((r) => setTimeout(r, 800));
+        const lightHostBg = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
+        const lightPanelBg = await page.evaluate(() => {
+            const p = document.querySelector(".glean-panel");
+            return p ? window.getComputedStyle(p).backgroundColor : "";
         });
-        await new Promise((r) => setTimeout(r, 500));
+        assert.notEqual(darkHostBg, lightHostBg, `经 /api/setting/setAppearance 切换深浅主题后宿主背景色计算样式必须发生变化 (dark=${darkHostBg}, light=${lightHostBg})`);
+        assert.notEqual(darkPanelBg, lightPanelBg, `经 /api/setting/setAppearance 切换深浅主题后拾遗面板背景色计算样式必须发生变化 (dark=${darkPanelBg}, light=${lightPanelBg})`);
         await page.screenshot({ path: path.join(outDir, "10-theme-light.png") });
-
-        // 恢复桌面视口
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await new Promise((r) => setTimeout(r, 300));
 
         // 9. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言（覆盖桌面/移动端/深浅主题全过程）
         const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
@@ -464,7 +540,7 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
                 "05-settings-reset-confirm.png",
                 "06-settings-after-first-esc.png",
                 "07-dock-sidebar.png",
-                "08-mobile-390x844.png",
+                "08-mobile-native-workbench.png",
                 "09-theme-dark.png",
                 "10-theme-light.png",
             ],
@@ -514,6 +590,11 @@ async function main() {
             packageName: PLUGIN_ID,
             enabled: true,
             frontend: "desktop",
+        });
+        await client.apiChecked("/api/petal/setPetalEnabled", {
+            packageName: PLUGIN_ID,
+            enabled: true,
+            frontend: "mobile",
         });
         recordStep("Step 0 · 隔离内核启动与插件装载", true, `SiYuan v${version}, port=${port}, pid=${child.pid}`);
 
@@ -884,9 +965,11 @@ async function main() {
             fulltextDocId,
             linkDocId,
             plugin,
+            client,
+            appearance: conf.appearance,
         });
         recordStep(
-            "Step 11 · 真实浏览器原生前端交互实测（零shim/罗盘卡片/二级行动/顶栏重开/单次真Esc/390×844移动端/深浅双主题/0报错）",
+            "Step 11 · 真实浏览器原生前端交互实测（零shim/罗盘卡片/二级行动/顶栏重开/单次真Esc/原生移动前端390×844/真实宿主切深浅主题/0报错）",
             true,
             `${liveRes.screenshots.length} 张交互态截图已输出至 output/e2e-browser-live/`,
         );
