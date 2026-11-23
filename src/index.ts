@@ -20,7 +20,8 @@ import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog";
 import { createDialogSingleton } from "./libs/dialog-singleton";
 import { t, type I18nBundle } from "./libs/i18n";
-import { captureDocument, batchSetStatusDetailed, readClip, readClipContext } from "./services/clip-store";
+import { captureDocument, batchSetStatusDetailed, readClip, readClipContext, registerAutoSnapshotHook } from "./services/clip-store";
+import { snapshotClip } from "./services/snapshot-service";
 import { autoEnrich, enrichClip } from "./services/enrich-service";
 import { excerptFromSelection, insertQuoteExcerpt } from "./services/excerpt-service";
 import { pickNextUnread } from "./services/resurface-service";
@@ -143,6 +144,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
     async onload() {
         safePerfMark("lv:siyuan-glean:onload:start");
         this.loaded = true;
+        registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();
         this.isMobile = frontend === "mobile" || frontend === "browser-mobile";
 

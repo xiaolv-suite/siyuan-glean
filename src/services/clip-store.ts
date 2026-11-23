@@ -675,6 +675,18 @@ export function writeClip(
     return withDocLock(docId, () => withClipEditQueue(plugin, docId, (write) => write(patch, options)));
 }
 
+export type AutoSnapshotHook = (
+    plugin: Plugin,
+    docId: string,
+    options?: Pick<WriteClipOptions, "expectedAttrs">,
+) => Promise<{ path: string; created: boolean; indexSyncFailed?: boolean }>;
+
+let autoSnapshotHook: AutoSnapshotHook | null = null;
+
+export function registerAutoSnapshotHook(hook: AutoSnapshotHook | null): void {
+    autoSnapshotHook = hook;
+}
+
 /** 收录（三入口共用）：首次收录补缺失字段；已带有效状态时幂等跳过。 */
 export async function captureClip(
     plugin: Plugin,
@@ -745,10 +757,9 @@ export async function captureClip(
     // article. Defer it until the index has converged; otherwise a successful
     // attribute write followed by a failed index save would create an asset that
     // the current index cannot reliably expose or reconcile.
-    if (!result.indexSyncFailed && await automaticSnapshotEnabled(plugin) && !result.attrs.snapshot) {
+    if (!result.indexSyncFailed && await automaticSnapshotEnabled(plugin) && !result.attrs.snapshot && autoSnapshotHook) {
         try {
-            const { snapshotClip } = await import("./snapshot-service");
-            const snapshot = await snapshotClip(plugin, docId, { expectedAttrs: { [ATTR.snapshot]: ial[ATTR.snapshot] ?? null } });
+            const snapshot = await autoSnapshotHook(plugin, docId, { expectedAttrs: { [ATTR.snapshot]: ial[ATTR.snapshot] ?? null } });
             const { path } = snapshot;
             result.attrs.snapshot = path;
             if (snapshot.indexSyncFailed) result.indexSyncFailed = true;
