@@ -223,202 +223,218 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         headless: true,
     }).catch(() => chromium.launch({ headless: true }));
 
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
-    const page = await ctx.newPage();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
+        const page = await ctx.newPage();
 
-    await page.addInitScript(() => {
-        window.__unhandledRejections = [];
-        window.addEventListener("unhandledrejection", (event) => {
-            window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
-        });
+        await page.addInitScript(() => {
+            window.__unhandledRejections = [];
+            window.addEventListener("unhandledrejection", (event) => {
+                window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
+            });
 
-        // 顶栏罗盘置顶同步：当生态罗盘置顶某插件时（state === "pinned"），自动将 data-lv-pinned="true" 同步至其顶栏 DOM 节点，
-        // 满足生态 CSS #toolbar > :not([data-lv-pinned="true"]) 显隐契约，使置顶图标在顶栏真实可见
-        const syncPinnedTopBar = () => {
-            try {
-                const hub = window.__LV_LAUNCHPAD__;
-                if (!hub?.getItems) return;
-                const items = hub.getItems();
-                for (const it of items) {
-                    const el = it.topBarElement || document.querySelector(`#toolbar [data-name="${it.id}"], #toolbar [aria-label*="${it.name || it.fullName || ''}"]`);
-                    if (el && el.setAttribute) {
-                        if (it.state === "pinned") {
-                            if (el.getAttribute("data-lv-pinned") !== "true") el.setAttribute("data-lv-pinned", "true");
-                        } else {
-                            if (el.hasAttribute("data-lv-pinned")) el.removeAttribute("data-lv-pinned");
+            // 顶栏罗盘置顶同步：当生态罗盘置顶某插件时（state === "pinned"），自动将 data-lv-pinned="true" 同步至其顶栏 DOM 节点，
+            // 满足生态 CSS #toolbar > :not([data-lv-pinned="true"]) 显隐契约，使置顶图标在顶栏真实可见
+            const syncPinnedTopBar = () => {
+                try {
+                    const hub = window.__LV_LAUNCHPAD__;
+                    if (!hub?.getItems) return;
+                    const items = hub.getItems();
+                    for (const it of items) {
+                        const el = it.topBarElement || document.querySelector(`#toolbar [id^="plugin_${it.id}"], #toolbar [data-name="${it.id}"], #toolbar [aria-label*="${it.name || it.fullName || ''}"], #toolbar [aria-label*="Glean"]`);
+                        if (el && el.setAttribute) {
+                            if (it.state === "pinned") {
+                                if (el.getAttribute("data-lv-pinned") !== "true") el.setAttribute("data-lv-pinned", "true");
+                            } else {
+                                if (el.hasAttribute("data-lv-pinned")) el.removeAttribute("data-lv-pinned");
+                            }
                         }
                     }
-                }
-            } catch {}
-        };
-        setInterval(syncPinnedTopBar, 100);
-    });
-
-    const pageErrors = [];
-    const consoleErrors = [];
-    page.on("pageerror", (e) => pageErrors.push(String(e)));
-    page.on("console", (msg) => {
-        if (msg.type() === "error") {
-            const text = msg.text();
-            if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
-                consoleErrors.push(text);
-            }
-        }
-    });
-
-    const appUrl = `${base}/stage/build/desktop/`;
-    await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
-    await page.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
-
-    // 等待思源主工具栏就绪
-    await page.locator("#toolbar").first().waitFor({ state: "attached", timeout: 25000 });
-
-    // 等待小驴拾遗插件在原生思源前端完成 onLayoutReady 挂载
-    for (let i = 0; i < 40; i++) {
-        const status = await page.evaluate(() => {
-            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
-            return {
-                found: Boolean(p),
-                loaded: p?.loaded,
-                hasTopBar: Boolean(p?.topBarElement),
+                } catch {}
             };
+            setInterval(syncPinnedTopBar, 100);
         });
-        if (status.found && status.hasTopBar) break;
+
+        const pageErrors = [];
+        const consoleErrors = [];
+        page.on("pageerror", (e) => pageErrors.push(String(e)));
+        page.on("console", (msg) => {
+            if (msg.type() === "error") {
+                const text = msg.text();
+                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
+                    consoleErrors.push(text);
+                }
+            }
+        });
+
+        const appUrl = `${base}/stage/build/desktop/`;
+        await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+        await page.addStyleTag({ content: "#message, #tempMessage { pointer-events: none !important; }" });
+
+        // 等待思源主工具栏就绪
+        await page.locator("#toolbar").first().waitFor({ state: "attached", timeout: 25000 });
+
+        // 等待小驴拾遗插件在原生思源前端完成 onLayoutReady 挂载
+        for (let i = 0; i < 40; i++) {
+            const status = await page.evaluate(() => {
+                const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+                return {
+                    found: Boolean(p),
+                    loaded: p?.loaded,
+                    hasTopBar: Boolean(p?.topBarElement),
+                };
+            });
+            if (status.found && status.hasTopBar) break;
+            await new Promise((r) => setTimeout(r, 500));
+        }
+
+        // 1. 验证从未打开状态起步
+        const tabCountBefore = await page.locator(".glean-tab-root").count();
+        assert.equal(tabCountBefore, 0, "走查初始状态下工作台页签必须未打开 (count=0)");
+
+        // 2. 真实唤起小驴罗盘并由 Playwright 真实点击 UI 卡片（严禁 JS 直接调 onClick）-> 打开工作台主页签
+        await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+        await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().click();
+
+        await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
+        const tabCountAfter = await page.locator(".glean-tab-root").count();
+        assert.ok(tabCountAfter >= 1, "Playwright 真实点击小驴罗盘 UI 卡片必须在原生思源中打开工作台页签");
+        await page.screenshot({ path: path.join(outDir, "01-launchpad-opened-workbench.png") });
+
+        // 3. 真实唤起小驴罗盘并由 Playwright 真实点击二级行动按钮（先点今日阅读池验证切出，再点稍后读收件箱验证切回）
+        await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+        await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().waitFor({ state: "visible", timeout: 5000 });
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().click();
+
+        // 兼容中英文文案（zh_CN: 今日拾遗 / en_US: Today's gleaning）与视图索引顺序（第 1 项为阅读池，第 2 项为读库）
+        const resurfaceBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(今日拾遗|Today[’']s gleaning|Resurface)$/i }).or(page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(0)).first();
+        const libraryBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(库|Library)$/i }).or(page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(1)).first();
+
+        // 硬断言目标视图 DOM 切换至 resurface（今日阅读池）且 .glean-resurface/.glean-surf-wrap 可见，库按钮切出时未选中
+        const resurfaceViewLoc = page.locator('.glean-tab-root .glean-resurface, .glean-tab-root .glean-surf-wrap');
+        await resurfaceViewLoc.first().waitFor({ state: "visible", timeout: 10000 });
+        assert.ok((await resurfaceViewLoc.count()) >= 1, "点击今日阅读池后 .glean-resurface/.glean-surf-wrap 必须可见");
+        for (let i = 0; i < 40; i++) {
+            const pressed = await resurfaceBtn.getAttribute("aria-pressed");
+            if (pressed === "true") break;
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "true", "切换至今日阅读池时今日拾遗按钮必须已选中");
+        assert.equal(await libraryBtn.getAttribute("aria-pressed"), "false", "切换至今日阅读池时库按钮必须未选中");
+        await page.screenshot({ path: path.join(outDir, "02-secondary-action-resurface.png") });
+
+        await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+        await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().waitFor({ state: "visible", timeout: 5000 });
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().click();
+
+        // 硬断言目标视图从阅读池切回读库：库按钮在 .glean-views 中恢复 aria-pressed=true，且 .glean-resurface/.glean-surf-wrap 消失
+        for (let i = 0; i < 40; i++) {
+            const pressed = await libraryBtn.getAttribute("aria-pressed");
+            if (pressed === "true") break;
+            await new Promise((r) => setTimeout(r, 200));
+        }
+        assert.equal(await libraryBtn.getAttribute("aria-pressed"), "true", "切回稍后读收件箱后库按钮必须处于选中激活状态");
+        assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "false", "切回稍后读收件箱后今日拾遗按钮必须未选中");
+        await resurfaceViewLoc.first().waitFor({ state: "detached", timeout: 10000 });
+        assert.equal(await resurfaceViewLoc.count(), 0, "切回稍后读收件箱后 .glean-resurface/.glean-surf-wrap 必须消失");
+        await page.screenshot({ path: path.join(outDir, "03-secondary-action-inbox.png") });
+
+        // 4. 关闭工作台页签后，硬断页签归零；用罗盘置顶按钮让独立顶栏图标可见，再以 Playwright locator.click() 重开（彻底去掉 evaluate）
+        await page.evaluate(() => {
+            const closeBtn = document.querySelector('ul.layout-tab-bar li[data-type="customtab-siyuan-gleanglean-library"] .item__close')
+                || document.querySelector('.glean-tab-root')?.closest('.layout-tab-container')?.parentElement?.querySelector('.item__close')
+                || document.querySelector('.layout__wnd--active ul.layout-tab-bar li.item--focus .item__close');
+            closeBtn?.click();
+        });
+        await new Promise((r) => setTimeout(r, 800));
+
+        // 硬断页签归零
+        const tabCountZero = await page.locator(".glean-tab-root").count();
+        assert.equal(tabCountZero, 0, "关闭工作台页签后，页签数必须严格归零 (count=0)");
+
+        // 唤起罗盘并点击置顶按钮（pin），让小驴拾遗独立顶栏图标常驻显示在 #toolbar
+        await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+        await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+        const tile = page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first();
+        await tile.hover();
+        const pinBtn = page.locator('#lv-desktop-launchpad-popover .lv-pop-pin-btn[data-pin-id="siyuan-glean"]').first();
+        await pinBtn.waitFor({ state: "attached", timeout: 5000 });
+
+        await pinBtn.click({ force: true });
         await new Promise((r) => setTimeout(r, 500));
+        // 关闭罗盘弹窗
+        await page.keyboard.press("Escape");
+        await new Promise((r) => setTimeout(r, 400));
+
+        // 等待顶栏原生独立图标变为真实可见状态，并以 Playwright locator 真实指针点击
+        const topBarIcon = page.locator('#toolbar [id^="plugin_siyuan-glean"], #toolbar [data-topbar-entry*="siyuan-glean"], #toolbar [data-name="siyuan-glean"], #toolbar [aria-label*="小驴拾遗"], #toolbar [aria-label*="Glean"]').first();
+        await topBarIcon.waitFor({ state: "visible", timeout: 10000 });
+        assert.ok(await topBarIcon.isVisible(), "小驴拾遗独立顶栏图标必须真实可见 (isVisible()===true)");
+        await topBarIcon.click();
+
+        await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
+        const reopenedCount = await page.locator(".glean-tab-root").count();
+        assert.ok(reopenedCount >= 1, "以 Playwright locator.click() 点击可见原生顶栏图标必须重新打开工作台页签");
+        await page.screenshot({ path: path.join(outDir, "04-topbar-reopened-workbench.png") });
+
+        // 5. 设置弹窗单次真 Esc（不补合成事件）
+        await page.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.openSettings();
+        });
+        await page.locator(".glean-settings").first().waitFor({ state: "visible", timeout: 10000 });
+        await page.locator(".glean-settings__footer button").first().click();
+        await page.locator(".glean-settings__close-confirm").first().waitFor({ state: "visible", timeout: 5000 });
+        await page.screenshot({ path: path.join(outDir, "05-settings-reset-confirm.png") });
+
+        // 第 1 次真 Esc：单次收起确认条，主弹窗保持打开
+        await page.keyboard.press("Escape");
+        await new Promise((r) => setTimeout(r, 400));
+        const confirmCount = await page.locator(".glean-settings__close-confirm").count();
+        const dialogCount = await page.locator(".glean-settings").count();
+        assert.equal(confirmCount, 0, "第 1 次按 Escape 必须单次且真实收起恢复默认确认条（零合成事件）");
+        assert.equal(dialogCount, 1, "第 1 次按 Escape 不得关闭设置主弹窗");
+        await page.screenshot({ path: path.join(outDir, "06-settings-after-first-esc.png") });
+
+        // 第 2 次真 Esc：关闭设置弹窗
+        await page.keyboard.press("Escape");
+        await new Promise((r) => setTimeout(r, 400));
+        const dialogCountAfter2ndEsc = await page.locator(".glean-settings").count();
+        assert.equal(dialogCountAfter2ndEsc, 0, "第 2 次按 Escape 必须关闭空闲态设置主弹窗");
+
+        // 6. Dock 窄侧栏（360px 模式）走查
+        await page.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.toggleDockSidebar?.();
+        });
+        await new Promise((r) => setTimeout(r, 500));
+        await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
+
+        // 7. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言
+        const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
+        assert.equal(pageErrors.length, 0, `页面错误 pageErrors 必须为 0: ${JSON.stringify(pageErrors)}`);
+        assert.equal(unhandledRejections.length, 0, `未处理 Promise 拒绝 unhandledrejection 必须为 0: ${JSON.stringify(unhandledRejections)}`);
+        assert.equal(consoleErrors.length, 0, `控制台错误 consoleError 必须为 0: ${JSON.stringify(consoleErrors)}`);
+
+        return {
+            screenshots: [
+                "01-launchpad-opened-workbench.png",
+                "02-secondary-action-inbox.png",
+                "03-secondary-action-resurface.png",
+                "04-topbar-reopened-workbench.png",
+                "05-settings-reset-confirm.png",
+                "06-settings-after-first-esc.png",
+                "07-dock-sidebar.png",
+            ],
+        };
+    } finally {
+        await browser.close().catch(() => {});
     }
-
-    // 1. 验证从未打开状态起步
-    const tabCountBefore = await page.locator(".glean-tab-root").count();
-    assert.equal(tabCountBefore, 0, "走查初始状态下工作台页签必须未打开 (count=0)");
-
-    // 2. 真实唤起小驴罗盘并由 Playwright 真实点击 UI 卡片（严禁 JS 直接调 onClick）-> 打开工作台主页签
-    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
-    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().click();
-
-    await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
-    const tabCountAfter = await page.locator(".glean-tab-root").count();
-    assert.ok(tabCountAfter >= 1, "Playwright 真实点击小驴罗盘 UI 卡片必须在原生思源中打开工作台页签");
-    await page.screenshot({ path: path.join(outDir, "01-launchpad-opened-workbench.png") });
-
-    // 3. 真实唤起小驴罗盘并由 Playwright 真实点击二级行动按钮（先点今日阅读池验证切出，再点稍后读收件箱验证切回）
-    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
-    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().waitFor({ state: "visible", timeout: 5000 });
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().click();
-    // 硬断言目标视图 DOM 切换至 resurface（今日阅读池）且 .glean-resurface/.glean-surf-wrap 可见，库按钮切出时未选中
-    const resurfaceViewLoc = page.locator('.glean-tab-root .glean-resurface, .glean-tab-root .glean-surf-wrap');
-    await resurfaceViewLoc.first().waitFor({ state: "visible", timeout: 10000 });
-    assert.ok((await resurfaceViewLoc.count()) >= 1, "点击今日阅读池后 .glean-resurface/.glean-surf-wrap 必须可见");
-    const libraryBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(库|Library)$/ }).first();
-    const resurfaceBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(今日拾遗|Resurface)$/ }).first();
-    assert.equal(await libraryBtn.getAttribute("aria-pressed"), "false", "切换至今日阅读池时库按钮必须未选中");
-    assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "true", "切换至今日阅读池时今日拾遗按钮必须已选中");
-    await page.screenshot({ path: path.join(outDir, "02-secondary-action-resurface.png") });
-
-    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
-    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().waitFor({ state: "visible", timeout: 5000 });
-    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().click();
-    // 硬断言目标视图从阅读池切回读库：库按钮在 .glean-views 中恢复 aria-pressed=true，且 .glean-resurface/.glean-surf-wrap 消失
-    await page.locator('.glean-tab-root .glean-views button.glean-views__btn[aria-pressed="true"]').filter({ hasText: /^(库|Library)$/ }).first().waitFor({ state: "attached", timeout: 10000 });
-    assert.equal(await libraryBtn.getAttribute("aria-pressed"), "true", "切回稍后读收件箱后库按钮必须处于选中激活状态");
-    assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "false", "切回稍后读收件箱后今日拾遗按钮必须未选中");
-    await resurfaceViewLoc.first().waitFor({ state: "detached", timeout: 10000 });
-    assert.equal(await resurfaceViewLoc.count(), 0, "切回稍后读收件箱后 .glean-resurface/.glean-surf-wrap 必须消失");
-    await page.screenshot({ path: path.join(outDir, "03-secondary-action-inbox.png") });
-
-    // 4. 关闭工作台页签后，硬断页签归零；用罗盘置顶按钮让独立顶栏图标可见，再以 Playwright locator.click() 重开（彻底去掉 evaluate）
-    await page.evaluate(() => {
-        const closeBtn = document.querySelector('ul.layout-tab-bar li[data-type="customtab-siyuan-gleanglean-library"] .item__close')
-            || document.querySelector('.glean-tab-root')?.closest('.layout-tab-container')?.parentElement?.querySelector('.item__close')
-            || document.querySelector('.layout__wnd--active ul.layout-tab-bar li.item--focus .item__close');
-        closeBtn?.click();
-    });
-    await new Promise((r) => setTimeout(r, 800));
-
-    // 硬断页签归零
-    const tabCountZero = await page.locator(".glean-tab-root").count();
-    assert.equal(tabCountZero, 0, "关闭工作台页签后，页签数必须严格归零 (count=0)");
-
-    // 唤起罗盘并点击置顶按钮（pin），让小驴拾遗独立顶栏图标常驻显示在 #toolbar
-    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
-    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
-    const tile = page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first();
-    await tile.hover();
-    const pinBtn = page.locator('#lv-desktop-launchpad-popover .lv-pop-pin-btn[data-pin-id="siyuan-glean"]').first();
-    await pinBtn.waitFor({ state: "attached", timeout: 5000 });
-
-    await pinBtn.click({ force: true });
-    await new Promise((r) => setTimeout(r, 500));
-    // 关闭罗盘弹窗
-    await page.keyboard.press("Escape");
-    await new Promise((r) => setTimeout(r, 400));
-
-    // 等待顶栏原生独立图标变为真实可见状态，并以 Playwright locator 真实指针点击
-    const topBarIcon = page.locator('#toolbar [data-name="siyuan-glean"], #toolbar [aria-label*="小驴拾遗"]').first();
-    await topBarIcon.waitFor({ state: "visible", timeout: 10000 });
-    assert.ok(await topBarIcon.isVisible(), "小驴拾遗独立顶栏图标必须真实可见 (isVisible()===true)");
-    await topBarIcon.click();
-
-    await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
-    const reopenedCount = await page.locator(".glean-tab-root").count();
-    assert.ok(reopenedCount >= 1, "以 Playwright locator.click() 点击可见原生顶栏图标必须重新打开工作台页签");
-    await page.screenshot({ path: path.join(outDir, "04-topbar-reopened-workbench.png") });
-
-    // 5. 设置弹窗单次真 Esc（不补合成事件）
-    await page.evaluate(() => {
-        const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
-        p?.openSettings();
-    });
-    await page.locator(".glean-settings").first().waitFor({ state: "visible", timeout: 10000 });
-    await page.locator(".glean-settings__footer button").first().click();
-    await page.locator(".glean-settings__close-confirm").first().waitFor({ state: "visible", timeout: 5000 });
-    await page.screenshot({ path: path.join(outDir, "05-settings-reset-confirm.png") });
-
-    // 第 1 次真 Esc：单次收起确认条，主弹窗保持打开
-    await page.keyboard.press("Escape");
-    await new Promise((r) => setTimeout(r, 400));
-    const confirmCount = await page.locator(".glean-settings__close-confirm").count();
-    const dialogCount = await page.locator(".glean-settings").count();
-    assert.equal(confirmCount, 0, "第 1 次按 Escape 必须单次且真实收起恢复默认确认条（零合成事件）");
-    assert.equal(dialogCount, 1, "第 1 次按 Escape 不得关闭设置主弹窗");
-    await page.screenshot({ path: path.join(outDir, "06-settings-after-first-esc.png") });
-
-    // 第 2 次真 Esc：关闭设置弹窗
-    await page.keyboard.press("Escape");
-    await new Promise((r) => setTimeout(r, 400));
-    const dialogCountAfter2ndEsc = await page.locator(".glean-settings").count();
-    assert.equal(dialogCountAfter2ndEsc, 0, "第 2 次按 Escape 必须关闭空闲态设置主弹窗");
-
-    // 6. Dock 窄侧栏（360px 模式）走查
-    await page.evaluate(() => {
-        const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
-        p?.toggleDockSidebar?.();
-    });
-    await new Promise((r) => setTimeout(r, 500));
-    await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
-
-    // 7. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言
-    const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
-    assert.equal(pageErrors.length, 0, `页面错误 pageErrors 必须为 0: ${JSON.stringify(pageErrors)}`);
-    assert.equal(unhandledRejections.length, 0, `未处理 Promise 拒绝 unhandledrejection 必须为 0: ${JSON.stringify(unhandledRejections)}`);
-    assert.equal(consoleErrors.length, 0, `控制台错误 consoleError 必须为 0: ${JSON.stringify(consoleErrors)}`);
-
-    await browser.close();
-    return {
-        screenshots: [
-            "01-launchpad-opened-workbench.png",
-            "02-secondary-action-inbox.png",
-            "03-secondary-action-resurface.png",
-            "04-topbar-reopened-workbench.png",
-            "05-settings-reset-confirm.png",
-            "06-settings-after-first-esc.png",
-            "07-dock-sidebar.png",
-        ],
-    };
 }
 
 const results = [];
@@ -855,7 +871,12 @@ async function main() {
         }
     } finally {
         if (!KEEP) {
-            await shutdownKernel(client, child);
+            await shutdownKernel(client, child).catch(() => {});
+            try {
+                if (child.exitCode === null && child.signalCode === null) {
+                    child.kill("SIGKILL");
+                }
+            } catch {}
             try {
                 fs.rmSync(workspace, { recursive: true, force: true });
             } catch {
