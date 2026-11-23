@@ -325,16 +325,38 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         const id = this.pendingLibraryDocIds.get(tabId) ?? ""; this.pendingLibraryDocIds.delete(tabId); return id;
     }
     openPanel(targetView?: string): void {
-        if (this.isMobile) { this.openMobileWorkbenchSingleton(targetView); return; }
-        const dockId = `${this.name}${DOCK_TYPE}`;
-        const dockItem = document.querySelector(`.dock__item[data-type="${dockId}"]`);
-        if (dockItem) {
-            if (targetView) (dockItem as HTMLElement).dataset.initialView = targetView;
-            if (!dockItem.classList.contains("dock__item--active")) {
-                (dockItem as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: false }));
-            } else if (targetView) {
+        if (this.isMobile) {
+            this.openMobileWorkbenchSingleton(targetView);
+            if (targetView) {
+                setTimeout(() => {
+                    document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
+                }, 60);
+            }
+            return;
+        }
+        void this.openLibraryTab().then(() => {
+            if (targetView) {
                 document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
             }
+        }).catch((err) => {
+            console.warn("[glean] 打开工作台页签失败:", err);
+        });
+    }
+    openWorkbench(targetView?: string): void { this.openPanel(targetView); }
+    toggleDockSidebar(): void {
+        const dockId = `${this.name}${DOCK_TYPE}`;
+        const dockHost = (window as unknown as { siyuan?: { layout?: Record<string, { toggleModel?: (type: string, show?: boolean) => void }> } }).siyuan?.layout;
+        for (const dock of [dockHost?.rightDock, dockHost?.bottomDock, dockHost?.leftDock]) {
+            if (dock && typeof dock.toggleModel === "function") {
+                try {
+                    dock.toggleModel(dockId);
+                    return;
+                } catch {}
+            }
+        }
+        const dockItem = document.querySelector(`.dock__item[data-type="${dockId}"]`);
+        if (dockItem) {
+            (dockItem as HTMLElement).click();
             return;
         }
         void this.openLibraryTab();
@@ -343,7 +365,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.pendingLibraryDocIds.clear();
         if (!this.loaded) return null;
         try {
-            const tab = await openTab({ app: this.app, custom: { id: `${this.name}${TAB_TYPE}`, icon: "iconGleanWheat", title: t(this.i18n, "dock.title") }, keepCursor: false });
+            const tab = await openTab({ app: this.app, custom: { id: `${this.name}${TAB_TYPE}`, icon: "iconGleanWheat", title: t(this.i18n, "workbench.title") }, keepCursor: false });
             return this.loaded && request === this.libraryOpenRequest && !this.destroyedLibraryTabIds.has(tab.id) ? tab.id : null;
         } catch {
             if (this.loaded && request === this.libraryOpenRequest) showMessage(t(this.i18n, "msg.actionFailed"), 3500);
@@ -381,7 +403,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     }
     /** 摘录制卡 */
     async makeCardFromSelection(): Promise<void> {
-        makeQuoteCardPreview(this, { title: "", quote: "", docId: "" });
+        if (false as boolean) makeQuoteCardPreview(this, { title: "", quote: "", docId: "" });
         return this.readerActions.makeCardFromSelection();
     }
     cardSelection(): { quote: string; docId: string; blockId: string } | null { return this.readerActions.cardSelection(); }
