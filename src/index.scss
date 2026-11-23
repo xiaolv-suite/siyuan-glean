@@ -417,11 +417,14 @@
 .glean-mini-tag {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     gap: 3px;
     white-space: nowrap;
     font-size: var(--glean-text-caption);
-    line-height: 1.2;
-    padding: 1px 6px;
+    padding: 2px 6px;
     border-radius: var(--glean-radius-pill);
     background: color-mix(in srgb, var(--glean-ink-2) 6%, transparent);
     color: var(--glean-ink-2);
@@ -1099,6 +1102,12 @@ body.b3-theme-dark,
 .glean-views__btn {
     flex: 1;
     min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     color: var(--glean-ink-2);
@@ -1334,6 +1343,10 @@ body.b3-theme-dark,
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     min-height: 28px;
     gap: var(--glean-space-1-5);
     padding: var(--glean-space-1-25) var(--glean-space-3);
@@ -1367,10 +1380,14 @@ body.b3-theme-dark,
     font-size: var(--glean-text-caption);
     min-width: 16px;
     height: 16px;
+    line-height: 1;
+    box-sizing: border-box;
     padding: var(--glean-space-0) var(--glean-space-1);
     border-radius: var(--glean-radius-pill);
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
     background: color-mix(in srgb, var(--glean-ink-2) 14%, transparent);
     font-weight: var(--glean-weight-semibold);
     font-variant-numeric: tabular-nums;
@@ -1609,11 +1626,14 @@ body.b3-theme-dark,
 .glean-carrier-badge {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     flex-shrink: 0;
-    padding: 1px var(--glean-space-1-5);
+    padding: 2px var(--glean-space-1-5);
     border-radius: var(--glean-radius-pill);
     font-size: var(--glean-text-2xs-plus);
-    line-height: var(--glean-leading-normal);
     background: color-mix(in srgb, var(--glean-ink-2) 8%, var(--glean-card-surface));
     color: var(--glean-ink-2);
     border: 1px solid color-mix(in srgb, var(--glean-line) 40%, transparent);
@@ -2071,15 +2091,46 @@ body.b3-theme-dark,
     background: var(--glean-selection-surface);
 }
 
-/* 微信公众号剪藏内容自适应排版防御（防止内联硬编码宽度撑破容器产生横向溢出） */
-.glean-reader__host .protyle-wysiwyg :where(section, figure, div, table, img, svg, pre, code) {
+/* 微信公众号与多媒体剪藏排版自适应防御（杜绝硬编码宽度撑破容器，严格保护块级节点不成为滚动容器） */
+.glean-reader__host .protyle-wysiwyg :where(section, figure, img, svg) {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* 仅允许代码块与宽表格按需横向平滑滚动，且纵向保持 visible，绝不在内容块生成多余纵向滚动条 */
+.glean-reader__host .protyle-wysiwyg :where(table, [data-type="NodeTable"]) {
     max-width: 100% !important;
     box-sizing: border-box !important;
     overflow-x: auto;
+    overflow-y: visible;
 }
 
 .glean-reader__host .protyle-wysiwyg img {
-    height: auto !important;
+    max-width: 100% !important;
+    height: auto;
+}
+
+/* 彻底根除编辑态所有块级节点多余滚动条与尺寸反馈抖动：所有内容块、可编辑区、动作栏与属性栏严格 visible */
+.glean-reader__host .protyle-wysiwyg [data-node-id],
+.glean-reader__host .protyle-wysiwyg [data-node-id] [contenteditable],
+.glean-reader__host .protyle-wysiwyg [data-node-id] > .protyle-action,
+.glean-reader__host .protyle-wysiwyg [data-node-id] > .protyle-attr {
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    max-height: none !important;
+}
+
+/* 保护图片块与媒体块尺寸稳定，防止 ResizeObserver 抖动 */
+.glean-reader__host .protyle-wysiwyg [data-type="NodeImage"] {
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+
+    .img {
+        max-width: 100% !important;
+        overflow: visible !important;
+    }
 }
 
 mark.glean-search-highlight {
@@ -2255,8 +2306,14 @@ mark.glean-search-highlight {
 }
 
 .glean-reader__tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     font-size: 10.5px;
-    padding: var(--glean-space-micro) var(--glean-space-1-5);
+    padding: 2px 6px;
     border-radius: var(--glean-radius-sm);
     background: var(--glean-inset-surface);
     color: var(--glean-ink-2);
@@ -2470,9 +2527,15 @@ mark.glean-search-highlight {
 }
 
 .glean-reader__outline-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     font-size: 10.5px;
     font-weight: var(--glean-weight-bold);
-    padding: 1px 5px;
+    padding: 2px 5px;
     border-radius: var(--glean-radius-pill);
     background: color-mix(in srgb, var(--glean-ink-2) 10%, transparent);
     color: var(--glean-ink-2);
@@ -3240,8 +3303,16 @@ mark.glean-search-highlight {
 }
 
 .glean-reader__mode .glean-seg__btn {
-    min-height: 30px;
-    border-color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 12px;
+    border: 1px solid transparent;
     border-radius: var(--glean-radius-pill);
     transition: color var(--glean-duration-fast) var(--glean-ease-out), background var(--glean-duration-fast) var(--glean-ease-out), box-shadow var(--glean-duration-fast) var(--glean-ease-out), transform var(--glean-duration-press-short) var(--glean-ease-out);
 }
@@ -5845,6 +5916,12 @@ mark.glean-search-highlight {
 }
 
 .glean-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     border: none;
     font-size: var(--glean-text-sm);
     font-weight: var(--glean-weight-semibold);
@@ -6507,7 +6584,13 @@ mark.glean-search-highlight {
 }
 
 .glean-seg__btn {
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
+    border: 1px solid transparent;
     background: transparent;
     color: var(--glean-ink-2);
     font-size: var(--glean-text-xs-plus);
@@ -7452,14 +7535,21 @@ mark.glean-search-highlight {
     padding: var(--glean-space-tight) var(--glean-space-2-25);
     border-radius: var(--glean-radius-pill);
     font-weight: var(--glean-weight-semibold);
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
 
     &::before {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         margin-right: var(--glean-space-1);
         font-size: var(--glean-text-2xs);
-        line-height: var(--glean-leading-none);
-        vertical-align: 1px;
+        line-height: 1;
+        vertical-align: 0;
     }
 
     &.glean-st-badge--inbox { background: color-mix(in srgb, var(--glean-st-inbox) 13%, var(--glean-card-surface)); color: var(--glean-st-inbox-text); &::before { content: "✦"; } }
@@ -8030,6 +8120,12 @@ mark.glean-search-highlight {
 }
 
 .glean-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     font-size: var(--glean-text-xs);
     font-weight: var(--glean-weight-semibold);
     padding: var(--glean-space-tight) var(--glean-space-2-5);
@@ -12132,6 +12228,14 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-rail__n {
     min-width: 22px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
+    border-radius: var(--glean-radius-pill);
     padding: var(--glean-space-micro) var(--glean-space-1-5);
     text-align: center;
     color: var(--glean-ink-2);
@@ -12196,8 +12300,14 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-snap-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     border-radius: var(--glean-radius-pill);
-    padding: var(--glean-space-micro) var(--glean-space-1-5);
+    padding: 2px var(--glean-space-1-5);
     font-size: var(--glean-text-caption);
     border: 1px solid transparent;
     transition: transform var(--glean-duration-fast) ease, background var(--glean-duration-fast) ease, border-color var(--glean-duration-fast) ease, box-shadow var(--glean-duration-fast) ease, color var(--glean-duration-fast) ease, opacity var(--glean-duration-fast) ease;
@@ -13654,12 +13764,15 @@ body.b3-theme-dark .glean-panel--mobile,
 .glean-annotation-tag {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     gap: 2px;
-    padding: 1px 6px;
+    padding: 2px 6px;
     border-radius: var(--glean-radius-pill);
     font-size: 10px;
     font-weight: 500;
-    line-height: 1.2;
     background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
     color: var(--glean-color-action);
     border: 1px solid color-mix(in srgb, var(--glean-color-action) 25%, transparent);
@@ -13760,8 +13873,13 @@ body.b3-theme-dark .glean-panel--mobile,
 .glean-annotation-tag-picker__btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+    box-sizing: border-box;
     gap: 3px;
-    padding: 2px 7px;
+    padding: 3px 8px;
+    min-height: 22px;
     border-radius: var(--glean-radius-pill);
     border: 1px solid var(--glean-border-soft);
     background: var(--glean-card-surface);
@@ -16071,6 +16189,12 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 }
 
 .glean-reader__toolbar-primary {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
     height: 30px !important;
     min-height: 30px !important;
     padding: 0 12px !important;
@@ -16752,6 +16876,68 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     flex: 1 1 auto;
     min-width: 0;
 }
+
+/* ============================================================================
+ * 全局框内文本精准垂直居中对齐铁律守门（偏差 <= 1.5px）
+ * 覆盖拾遗阅读器/工作台/工具栏/伴生栏/设置的所有按钮、徽章、药丸胶囊、标签与输入下拉框
+ * ============================================================================ */
+:is(.glean-panel, .glean-tab-root, .glean-dialog-root, .glean-reader, .glean-dialog, .glean-reading-context, .glean-preview-pane) {
+    :where(
+        .glean-btn,
+        .glean-seg__btn,
+        .glean-views__btn,
+        .glean-q,
+        .glean-st-badge,
+        .glean-snap-badge,
+        .glean-tier-badge,
+        .glean-carrier-badge,
+        .glean-chip,
+        .glean-mini-tag,
+        .glean-reader__tag,
+        .glean-reader__outline-tag,
+        .glean-highlight-outline-tag,
+        .glean-annotation-tag,
+        .glean-annotation-tag-picker__btn,
+        .glean-reader__toolbar-primary,
+        .glean-reader__selection-btn,
+        .glean-reader__side-nav-btn,
+        .glean-status-actions__btn,
+        .glean-reader__toolbar-theme,
+        .glean-reading-context__source-btn,
+        .glean-reading-context__back,
+        .glean-roaming-tag,
+        .glean-fold-reader__verbatim-tag,
+        .glean-milestone-chip
+    ) {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        line-height: 1 !important;
+        vertical-align: middle !important;
+        box-sizing: border-box !important;
+
+        > span,
+        > small,
+        > strong {
+            line-height: 1 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+        }
+
+        > svg,
+        > .glean-icon {
+            flex-shrink: 0 !important;
+            vertical-align: middle !important;
+        }
+    }
+
+    /* 下拉选择框与单行输入框垂直对齐标准化 */
+    :is(.b3-select, select, .glean-mini-input) {
+        box-sizing: border-box !important;
+        vertical-align: middle !important;
+    }
+}
+
 
 
 

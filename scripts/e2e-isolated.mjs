@@ -415,7 +415,149 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         await new Promise((r) => setTimeout(r, 500));
         await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
 
-        // 7. 390×844 访问原生移动前端 /stage/build/mobile/ 验证走 mobile 分支并打开可见工作台
+        // 7. 真实打开拾遗阅读器页签（ReaderTab），切换至【编辑】态并执行无滚动条、零布局抖动与文字垂直居中硬断言
+        await page.evaluate((id) => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.openReader(id);
+        }, fulltextDocId);
+
+        const readerLoc = page.locator(".glean-reader").first();
+        await readerLoc.waitFor({ state: "visible", timeout: 15000 });
+        await page.screenshot({ path: path.join(outDir, "11-reader-read-mode.png") });
+
+        // 点击切换至【编辑】态
+        const editModeBtn = page.locator('.glean-reader .glean-reader__mode button.glean-seg__btn').filter({ hasText: /^(编辑|Edit)$/i }).first();
+        await editModeBtn.waitFor({ state: "visible", timeout: 5000 });
+        await editModeBtn.click();
+
+        // 等待编辑态 protyle-wysiwyg 挂载就绪
+        const wysiwygLoc = page.locator('.glean-reader[data-reader-mode="edit"] .glean-reader__host .protyle-wysiwyg').first();
+        await wysiwygLoc.waitFor({ state: "visible", timeout: 15000 });
+        await page.waitForTimeout(1000);
+
+        // ① 检查编辑态所有内容块不存在多余纵向滚动条，且连续采样 1 秒零抖动
+        const blockMetrics = await page.evaluate(async () => {
+            const wysiwyg = document.querySelector('.glean-reader[data-reader-mode="edit"] .glean-reader__host .protyle-wysiwyg');
+            if (!wysiwyg) return { error: "wysiwyg not found" };
+            const blocks = Array.from(wysiwyg.querySelectorAll(':scope > [data-node-id], :scope [data-node-id]'));
+            if (blocks.length === 0) return { error: "no blocks found" };
+
+            // 静态计算样式：所有内容块不得为纵向滚动容器 (overflowY 必须严格为 visible)
+            const invalidStyles = [];
+            for (const b of blocks) {
+                const style = window.getComputedStyle(b);
+                if (style.overflowY !== "visible") {
+                    invalidStyles.push({ id: b.getAttribute("data-node-id"), type: b.getAttribute("data-type"), overflowY: style.overflowY });
+                }
+            }
+
+            // 连续采样 10 次（每次间隔 100ms，共 1 秒），检测 clientHeight / scrollHeight / getBoundingClientRect 是否存在振荡抖动
+            const samples = [];
+            for (let i = 0; i < 10; i++) {
+                const sample = blocks.map((b) => {
+                    const rect = b.getBoundingClientRect();
+                    return {
+                        id: b.getAttribute("data-node-id"),
+                        top: Math.round(rect.top * 100) / 100,
+                        height: Math.round(rect.height * 100) / 100,
+                        clientHeight: b.clientHeight,
+                        scrollHeight: b.scrollHeight,
+                    };
+                });
+                samples.push(sample);
+                await new Promise((r) => setTimeout(r, 100));
+            }
+
+            let maxJitter = 0;
+            const initialSample = samples[0];
+            for (let s = 1; s < samples.length; s++) {
+                for (let k = 0; k < initialSample.length; k++) {
+                    const diffHeight = Math.abs(samples[s][k].height - initialSample[k].height);
+                    const diffTop = Math.abs(samples[s][k].top - initialSample[k].top);
+                    if (diffHeight > maxJitter) maxJitter = diffHeight;
+                    if (diffTop > maxJitter) maxJitter = diffTop;
+                }
+            }
+
+            const imageBlocks = blocks.filter((b) => b.getAttribute("data-type") === "NodeImage" || b.querySelector("img"));
+
+            return {
+                blockCount: blocks.length,
+                imageBlockCount: imageBlocks.length,
+                invalidStyles,
+                maxJitter,
+            };
+        });
+
+        assert.ok(blockMetrics.blockCount >= 3, `编辑态内容块数量必须 >= 3，实测 ${blockMetrics.blockCount}`);
+        assert.ok(blockMetrics.imageBlockCount >= 1, `编辑态必须包含真实图片块，实测 ${blockMetrics.imageBlockCount}`);
+        assert.equal(blockMetrics.invalidStyles.length, 0, `所有内容块 overflow-y 必须严格为 visible，违规块: ${JSON.stringify(blockMetrics.invalidStyles)}`);
+        assert.ok(blockMetrics.maxJitter <= 0.5, `连续采样 1 秒内容块尺寸与位置振幅必须 <= 0.5px（零抖动），实测最大振幅: ${blockMetrics.maxJitter}px`);
+
+        // ② 工具栏/按钮/徽章/标签文字与边框垂直居中偏差 <= 1.5px 硬断言
+        const alignmentAudit = await page.evaluate(() => {
+            const targets = Array.from(document.querySelectorAll(`
+                .glean-reader__toolbar-primary,
+                .glean-reader__mode .glean-seg__btn,
+                .glean-reader__side-nav-btn,
+                .glean-reader__tag,
+                .glean-views__btn,
+                .glean-q,
+                .glean-st-badge,
+                .glean-snap-badge,
+                .glean-tier-badge,
+                .glean-carrier-badge,
+                .glean-mini-tag
+            `)).filter((el) => {
+                const rect = el.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0 && el.textContent.trim().length > 0;
+            });
+
+            const results = [];
+            for (const el of targets) {
+                const box = el.getBoundingClientRect();
+                const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                const textNodes = [];
+                let n;
+                while ((n = walker.nextNode())) {
+                    if (n.textContent.trim().length > 0) textNodes.push(n);
+                }
+                if (textNodes.length === 0) continue;
+
+                const range = document.createRange();
+                range.setStartBefore(textNodes[0]);
+                range.setEndAfter(textNodes[textNodes.length - 1]);
+                const textRect = range.getBoundingClientRect();
+
+                if (textRect.height > 0 && box.height > 0) {
+                    const boxCenterY = box.top + box.height / 2;
+                    const textCenterY = textRect.top + textRect.height / 2;
+                    const deviation = Math.abs(Math.round((boxCenterY - textCenterY) * 100) / 100);
+                    results.push({
+                        className: (el.className || "").toString().slice(0, 40),
+                        text: el.textContent.trim().slice(0, 15),
+                        boxHeight: Math.round(box.height),
+                        deviation,
+                    });
+                }
+            }
+            return results;
+        });
+
+        assert.ok(alignmentAudit.length >= 5, `参与居中审计的控件数量必须 >= 5，实测 ${alignmentAudit.length}`);
+        const offCenterItems = alignmentAudit.filter((item) => item.deviation > 1.5);
+        assert.equal(offCenterItems.length, 0, `工具栏/按钮/徽章/标签文字与边框垂直居中偏差必须 <= 1.5px，超标项: ${JSON.stringify(offCenterItems)}`);
+
+        await page.screenshot({ path: path.join(outDir, "12-reader-edit-mode.png") });
+
+        // 关闭阅读器页签以恢复工作台主视图焦点
+        await page.evaluate(() => {
+            const closeBtn = document.querySelector('ul.layout-tab-bar li[data-type*="glean-reader"] .item__close');
+            closeBtn?.click();
+        });
+        await new Promise((r) => setTimeout(r, 600));
+
+        // 8. 390×844 访问原生移动前端 /stage/build/mobile/ 验证走 mobile 分支并打开可见工作台
         const mobilePage = await ctx.newPage();
         await mobilePage.setViewportSize({ width: 390, height: 844 });
         await mobilePage.addInitScript(() => {
@@ -543,6 +685,8 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
                 "08-mobile-native-workbench.png",
                 "09-theme-dark.png",
                 "10-theme-light.png",
+                "11-reader-read-mode.png",
+                "12-reader-edit-mode.png",
             ],
         };
     } finally {
@@ -632,7 +776,7 @@ async function main() {
         const fulltextDocId = await client.apiChecked("/api/filetree/createDocWithMd", {
             notebook: notebookId,
             path: "/深度长文剪藏",
-            markdown: "- [https://example.com/articles/deep-work](https://example.com/articles/deep-work)\n\n# 深度工作与注意力管理\n\n## 第一节：为什么碎片化阅读会摧毁专注\n\n这是一篇用于验证真实主链的全文剪藏文章，包含多个自然段与明确来源链接，预计阅读时长约 10 分钟。\n\n> 引用容器内的核心段落：容器块递归采集必须保留此引述段，不能因容器外层 content 为空而遗漏。\n\n```js\nconst codeBlockNoise = 42;\n```\n\n## 第二节：核心论点\n\n只有当工具本身足够克制、主操作一眼可见时，稍后读才不会沦为数字仓鼠症。",
+            markdown: "- [https://example.com/articles/deep-work](https://example.com/articles/deep-work)\n\n# 深度工作与注意力管理\n\n## 第一节：为什么碎片化阅读会摧毁专注\n\n这是一篇用于验证真实主链的全文剪藏文章，包含多个自然段与明确来源链接，预计阅读时长约 10 分钟。\n\n![架构拓扑图](data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"200\"><rect width=\"400\" height=\"200\" fill=\"%230d9488\"/><text x=\"50%\" y=\"50%\" dominant-baseline=\"middle\" text-anchor=\"middle\" fill=\"white\" font-size=\"20\">Architecture Chart</text></svg>)\n\n> 引用容器内的核心段落：容器块递归采集必须保留此引述段，不能因容器外层 content 为空而遗漏。\n\n```js\nconst codeBlockNoise = 42;\n```\n\n## 第二节：核心论点\n\n只有当工具本身足够克制、主操作一眼可见时，稍后读才不会沦为数字仓鼠症。",
         });
         const linkDocId = await client.apiChecked("/api/filetree/createDocWithMd", {
             notebook: notebookId,
