@@ -36,7 +36,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, mergeSettingsDraft, norma
 import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds, type GleanIndex } from "./services/index-store";
 import { installBridge } from "./services/bridge";
 import pluginManifest from "../plugin.json";
-import type { GleanFacade } from "./types";
+import type { GleanFacade, IGleanContext } from "./types";
 import { addRecentReading, pickContinueReadingDocId, type RecentReadingEntry } from "./domain/recent-reading";
 import { docUnderHostKind } from "./services/lifecycle-service";
 import { registerRaikiriModuleSafely } from "./libs/ecosystem-bridge-kit";
@@ -58,7 +58,7 @@ function safePerfMeasure(name: string, startMark: string, endMark: string): void
     }
 }
 
-export default class LvGleanPlugin extends Plugin implements GleanFacade {
+export default class LvGleanPlugin extends Plugin implements GleanFacade, IGleanContext {
     /** 基类构造器已注入 i18n；declare 只收窄类型，不生成会覆盖基类赋值的运行时字段 */
     declare i18n: I18nBundle;
 

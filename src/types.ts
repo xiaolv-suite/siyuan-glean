@@ -4,6 +4,11 @@ import type { GleanSettings } from "./services/settings";
 import type { I18nBundle } from "./libs/i18n";
 import type { RecentReadingEntry } from "./domain/recent-reading";
 
+export type { IGleanContext, GleanContextOptions } from "./core/context";
+export { createGleanContext } from "./core/context";
+export type { IDisposerRegistry, DisposerFunction, DisposerLike } from "./core/disposer";
+export { DisposerRegistry } from "./core/disposer";
+
 export interface GleanFacade {
     /** 插件实例（saveData / openTab 需要）；组件不得反向 import 壳文件 */
     readonly pluginInstance: Plugin;
