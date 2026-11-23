@@ -14,7 +14,7 @@ import ArchiveDialog from "./ui/ArchiveDialog.svelte";
 import RestoreDialog from "./ui/RestoreDialog.svelte";
 import ImportDialog from "./ui/ImportDialog.svelte";
 import OnboardingDialog from "./ui/OnboardingDialog.svelte";
-import { loadUiPrefs, saveUiPrefs, type UiPrefs } from "./services/prefs";
+import { loadUiPrefs } from "./services/prefs";
 import { applyThemePaletteToDom } from "./libs/theme-palette-controller";
 import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog";
@@ -32,12 +32,13 @@ import { makeQuoteCardPreview } from "./ui/flashcard-dialog";
 import { migrateShorthand } from "./services/inbox-service";
 import { getShorthand } from "./api/inbox";
 import { isKernelRequestError, kernelErrorKind } from "./api/client";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, mergeSettingsDraft, normalizeSettings, type GleanSettings } from "./services/settings";
-import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds, type GleanIndex } from "./services/index-store";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GleanSettings } from "./services/settings";
+import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds } from "./services/index-store";
 import { installBridge } from "./services/bridge";
 import pluginManifest from "../plugin.json";
 import type { GleanFacade, IGleanContext } from "./types";
 import { DisposerRegistry } from "./core/disposer";
+import { BackupRotationCoordinator } from "./coordinators/backup-rotation";
 import { addRecentReading, pickContinueReadingDocId, type RecentReadingEntry } from "./domain/recent-reading";
 import { docUnderHostKind } from "./services/lifecycle-service";
 import { registerRaikiriModuleSafely } from "./libs/ecosystem-bridge-kit";
@@ -126,9 +127,33 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     private tickerUnsubscribe?: () => void;
     private unregisterRaikiri?: () => void;
     readonly knownClipDocIds = new Set<string>();
-    private deferredBackupTimer: number | null = null;
-    private deferredBackupIdleId: number | null = null;
-    private deferredBackupPromise: Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null = null;
+    private readonly backupRotation = new BackupRotationCoordinator({
+        plugin: this,
+        getSettings: () => this.settings,
+        setSettings: (s) => { this.settings = s; },
+        isLoaded: () => this.loaded,
+        notifyDataChanged: () => this.notifyDataChanged(),
+        disposer: this.disposer,
+    });
+
+    get deferredBackupTimer(): number | null {
+        return this.backupRotation.deferredBackupTimer;
+    }
+    set deferredBackupTimer(val: number | null) {
+        this.backupRotation.deferredBackupTimer = val;
+    }
+    get deferredBackupIdleId(): number | null {
+        return this.backupRotation.deferredBackupIdleId;
+    }
+    set deferredBackupIdleId(val: number | null) {
+        this.backupRotation.deferredBackupIdleId = val;
+    }
+    get deferredBackupPromise(): Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null {
+        return this.backupRotation.deferredBackupPromise;
+    }
+    set deferredBackupPromise(val: Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null) {
+        this.backupRotation.deferredBackupPromise = val;
+    }
     private readonly openWorkbenchPopupSingleton = createDialogSingleton(
         (initialPreviewId: string | undefined, onClose: () => void) => svelteDialog({
             title: t(this.i18n, "workbench.popupTitle"),
@@ -763,17 +788,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     /** 取消未到期的延迟备份定时器与 idle 回调 */
     cancelDeferredBackupSchedule(): void {
-        const windowObj = typeof window !== "undefined" ? window : (globalThis as unknown as Window);
-        if (this.deferredBackupTimer !== null) {
-            windowObj.clearTimeout(this.deferredBackupTimer);
-            this.deferredBackupTimer = null;
-        }
-        if (this.deferredBackupIdleId !== null) {
-            if (typeof windowObj.cancelIdleCallback === "function") {
-                windowObj.cancelIdleCallback(this.deferredBackupIdleId);
-            }
-            this.deferredBackupIdleId = null;
-        }
+        this.backupRotation.cancelDeferredBackupSchedule();
     }
 
     /**
@@ -782,22 +797,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
      * 2. 定时器到期后转入 requestIdleCallback 空闲帧调度执行。
      */
     scheduleDeferredBackup(delayMs = 60000): void {
-        this.cancelDeferredBackupSchedule();
-        if (!this.loaded) return;
-        const windowObj = typeof window !== "undefined" ? window : (globalThis as unknown as Window);
-        this.deferredBackupTimer = windowObj.setTimeout(() => {
-            this.deferredBackupTimer = null;
-            if (!this.loaded) return;
-            if (typeof windowObj.requestIdleCallback === "function") {
-                this.deferredBackupIdleId = windowObj.requestIdleCallback(() => {
-                    this.deferredBackupIdleId = null;
-                    if (!this.loaded) return;
-                    void this.triggerDailyAutoBackup({ internalSchedule: true });
-                });
-            } else {
-                void this.triggerDailyAutoBackup({ internalSchedule: true });
-            }
-        }, delayMs) as unknown as number;
+        this.backupRotation.scheduleDeferredBackup(delayMs);
     }
 
     /**
@@ -805,29 +805,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
      * 外部并发触发与内部调度一律复用同一 Promise，彻底杜绝交叉并发写盘。
      */
     triggerDailyAutoBackup(options?: { internalSchedule?: boolean }): Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> {
-        if (!this.loaded) return Promise.resolve();
-        // 所有入口（外部并发调用与内部定时/空闲调度）一律先复用 in-flight Promise 单飞守卫，彻底杜绝交叉并发
-        if (this.deferredBackupPromise) {
-            return this.deferredBackupPromise;
-        }
-        // 如果外部主动触发，先取消尚未到期的延迟调度定时器与 idle 任务
-        if (!options?.internalSchedule) {
-            this.cancelDeferredBackupSchedule();
-        }
-
-        const task = (async () => {
-            try {
-                const { runDailyAutoBackup } = await import("./services/backup-service");
-                return await runDailyAutoBackup(this, this.settings);
-            } catch (err) {
-                console.warn("[glean] 每日自动本地轮转备份执行异常:", err);
-            } finally {
-                this.deferredBackupPromise = null;
-            }
-        })();
-
-        this.deferredBackupPromise = task;
-        return task;
+        return this.backupRotation.triggerDailyAutoBackup(options);
     }
 
     /* ---------- GleanFacade ---------- */
@@ -842,26 +820,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
      * 导出剪藏规则、分类标签、界面偏好与剪藏索引数据的全量切面
      */
     async dumpData(): Promise<Record<string, unknown>> {
-        const settings = await loadSettings(this);
-        const uiPrefs = await loadUiPrefs(this);
-        const { loadIndex } = await import("./services/index-store");
-        const index = await loadIndex(this);
-
-        return {
-            schema: "siyuan-glean.backup/1",
-            plugin: "siyuan-glean",
-            exportedAt: new Date().toISOString(),
-            settings,
-            uiPrefs,
-            tagAliases: uiPrefs.tagAliases,
-            savedViews: uiPrefs.savedViews,
-            index: {
-                version: index.version,
-                updatedAt: index.updatedAt,
-                clips: index.clips,
-                candidates: index.candidates,
-            },
-        };
+        return this.backupRotation.dumpData();
     }
 
     /**
@@ -869,52 +828,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
      * 将全生态灾备包中的拾遗数据平滑恢复并通知界面即时刷新
      */
     async restoreData(data: Record<string, unknown>): Promise<boolean> {
-        if (!data || typeof data !== "object") return false;
-        try {
-            // 1. 恢复插件设置（剪藏规则、笔记本锚点、重浮策略等）
-            if (data.settings && typeof data.settings === "object") {
-                const currentSettings = await loadSettings(this);
-                const mergedSettings = mergeSettingsDraft(currentSettings, normalizeSettings(data.settings));
-                await saveSettings(this, mergedSettings);
-                this.settings = mergedSettings;
-            }
-
-            // 2. 恢复分类标签与界面偏好
-            if (data.uiPrefs && typeof data.uiPrefs === "object") {
-                await saveUiPrefs(this, data.uiPrefs as Partial<UiPrefs>);
-            } else if (Array.isArray(data.tagAliases) || Array.isArray(data.savedViews)) {
-                await saveUiPrefs(this, {
-                    tagAliases: Array.isArray(data.tagAliases) ? (data.tagAliases as any) : undefined,
-                    savedViews: Array.isArray(data.savedViews) ? (data.savedViews as any) : undefined,
-                });
-            }
-
-            // 3. 恢复剪藏与候选索引缓存
-            if (data.index && typeof data.index === "object") {
-                const rawIndex = data.index as Partial<GleanIndex>;
-                const { saveIndex, loadIndex } = await import("./services/index-store");
-                const currentIndex = await loadIndex(this);
-                const restoredIndex: GleanIndex = {
-                    version: typeof rawIndex.version === "number" ? rawIndex.version : currentIndex.version,
-                    updatedAt: typeof rawIndex.updatedAt === "string" ? rawIndex.updatedAt : new Date().toISOString(),
-                    clips: {
-                        ...currentIndex.clips,
-                        ...(rawIndex.clips && typeof rawIndex.clips === "object" ? rawIndex.clips : {}),
-                    },
-                    candidates: {
-                        ...currentIndex.candidates,
-                        ...(rawIndex.candidates && typeof rawIndex.candidates === "object" ? rawIndex.candidates : {}),
-                    },
-                };
-                await saveIndex(this, restoredIndex, { repair: true });
-            }
-
-            this.notifyDataChanged();
-            return true;
-        } catch (err) {
-            console.error("[glean] 全生态灾备恢复失败:", err);
-            return false;
-        }
+        return this.backupRotation.restoreData(data);
     }
 
     notifyDataChanged(): void {
