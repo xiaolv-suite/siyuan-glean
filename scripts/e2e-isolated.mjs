@@ -186,6 +186,9 @@ function findChromePath() {
 async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, notebookId, fulltextDocId, linkDocId, plugin }) {
     const outDir = path.join(REPO, "output", "e2e-browser-live");
     fs.mkdirSync(outDir, { recursive: true });
+    for (const f of fs.readdirSync(outDir)) {
+        if (f.endsWith(".png")) fs.rmSync(path.join(outDir, f), { force: true });
+    }
 
     // 补充待读文章并植入公众号精读真实文章
     const extraDocId = await fetch(`${base}/api/filetree/createDocWithMd`, {
@@ -222,6 +225,13 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
 
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
     const page = await ctx.newPage();
+
+    await page.addInitScript(() => {
+        window.__unhandledRejections = [];
+        window.addEventListener("unhandledrejection", (event) => {
+            window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
+        });
+    });
 
     const pageErrors = [];
     const consoleErrors = [];
@@ -260,37 +270,36 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
     const tabCountBefore = await page.locator(".glean-tab-root").count();
     assert.equal(tabCountBefore, 0, "走查初始状态下工作台页签必须未打开 (count=0)");
 
-    // 2. 真点小驴罗盘卡片 -> 打开工作台主页签
-    const clickResult = await page.evaluate(() => {
-        const hub = window.__LV_LAUNCHPAD__;
-        const items = hub ? hub.getItems() : [];
-        const glean = items.find((it) => it.id === "siyuan-glean");
-        if (!glean) return { ok: false, reason: "siyuan-glean not found in launchpad" };
-        glean.onClick();
-        return { ok: true, name: glean.name, fullName: glean.fullName };
-    });
-    assert.equal(clickResult.ok, true, "真实小驴罗盘卡片点击走查必须成功");
+    // 2. 真实唤起小驴罗盘并由 Playwright 真实点击 UI 卡片（严禁 JS 直接调 onClick）-> 打开工作台主页签
+    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().click();
+
     await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
     const tabCountAfter = await page.locator(".glean-tab-root").count();
-    assert.ok(tabCountAfter >= 1, "点击小驴罗盘卡片必须在原生思源中打开工作台页签");
+    assert.ok(tabCountAfter >= 1, "Playwright 真实点击小驴罗盘 UI 卡片必须在原生思源中打开工作台页签");
     await page.screenshot({ path: path.join(outDir, "01-launchpad-opened-workbench.png") });
 
-    // 3. 真点二级快捷行动 -> 稍后读收件箱 / 今日阅读池
-    await page.evaluate(() => {
-        const hub = window.__LV_LAUNCHPAD__;
-        hub?.executeAction("siyuan-glean", "稍后读收件箱");
-    });
-    await new Promise((r) => setTimeout(r, 500));
+    // 3. 真实唤起小驴罗盘并由 Playwright 真实点击二级行动按钮（严禁 JS 直接调 executeAction）-> 硬断目标视图 DOM 切换
+    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().waitFor({ state: "visible", timeout: 5000 });
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().click();
+    // 硬断言目标视图 DOM 切换至 library（稍后读收件箱）
+    await page.locator('.glean-tab-root .glean-views__btn[data-view="library"].active, .glean-tab-root .glean-drow, .glean-tab-root .glean-empty--library').first().waitFor({ state: "attached", timeout: 10000 });
     await page.screenshot({ path: path.join(outDir, "02-secondary-action-inbox.png") });
 
-    await page.evaluate(() => {
-        const hub = window.__LV_LAUNCHPAD__;
-        hub?.executeAction("siyuan-glean", "今日阅读池");
-    });
-    await new Promise((r) => setTimeout(r, 500));
+    await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
+    await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().waitFor({ state: "visible", timeout: 5000 });
+    await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().click();
+    // 硬断言目标视图 DOM 切换至 resurface（今日阅读池）
+    await page.locator('.glean-tab-root .glean-surf-wrap, .glean-tab-root .glean-surf-card, .glean-tab-root .glean-surf-empty').first().waitFor({ state: "attached", timeout: 10000 });
     await page.screenshot({ path: path.join(outDir, "03-secondary-action-resurface.png") });
 
-    // 4. 关闭工作台页签后，真点原生顶栏图标重新打开
+    // 4. 关闭工作台页签后，硬断页签归零，再真点顶栏图标（严禁 openPanel fallback）断言重开
     await page.evaluate(() => {
         const closeBtn = document.querySelector('ul.layout-tab-bar li[data-type="customtab-siyuan-gleanglean-library"] .item__close')
             || document.querySelector('.glean-tab-root')?.closest('.layout-tab-container')?.parentElement?.querySelector('.item__close')
@@ -299,21 +308,16 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
     });
     await new Promise((r) => setTimeout(r, 800));
 
-    const topbarClickResult = await page.evaluate(() => {
+    // 硬断页签归零
+    const tabCountZero = await page.locator(".glean-tab-root").count();
+    assert.equal(tabCountZero, 0, "关闭工作台页签后，页签数必须严格归零 (count=0)");
+
+    // 真点顶栏图标（严禁 openPanel fallback 冒充）
+    await page.evaluate(() => {
         const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
-        if (p?.topBarElement) {
-            p.topBarElement.click();
-            return { ok: true, via: "topBarElement.click" };
-        }
-        const tb = document.querySelector('#toolbar [data-name="siyuan-glean"], #toolbar [aria-label*="小驴拾遗"]');
-        if (tb) {
-            tb.click();
-            return { ok: true, via: "toolbar element click" };
-        }
-        p?.openPanel();
-        return { ok: true, via: "openPanel fallback" };
+        if (!p?.topBarElement) throw new Error("siyuan-glean topBarElement 缺失，严禁使用 openPanel fallback 冒充");
+        p.topBarElement.click();
     });
-    assert.equal(topbarClickResult.ok, true, "点击原生顶栏图标必须成功触发");
     await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
     const reopenedCount = await page.locator(".glean-tab-root").count();
     assert.ok(reopenedCount >= 1, "关闭后点击原生顶栏图标必须重新打开工作台页签");
@@ -352,9 +356,11 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
     await new Promise((r) => setTimeout(r, 500));
     await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
 
-    // 7. 页面错误与控制台错误零容忍硬断言
-    assert.equal(pageErrors.length, 0, `页面错误必须为 0: ${JSON.stringify(pageErrors)}`);
-    assert.equal(consoleErrors.length, 0, `控制台错误必须为 0: ${JSON.stringify(consoleErrors)}`);
+    // 7. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言
+    const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
+    assert.equal(pageErrors.length, 0, `页面错误 pageErrors 必须为 0: ${JSON.stringify(pageErrors)}`);
+    assert.equal(unhandledRejections.length, 0, `未处理 Promise 拒绝 unhandledrejection 必须为 0: ${JSON.stringify(unhandledRejections)}`);
+    assert.equal(consoleErrors.length, 0, `控制台错误 consoleError 必须为 0: ${JSON.stringify(consoleErrors)}`);
 
     await browser.close();
     return {
