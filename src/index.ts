@@ -574,17 +574,17 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
             }
         }).catch(() => undefined);
 
-        if (!this.isMobile && !this.topBarElement) {
-            this.topBarElement = this.addTopBar({
-                icon: "iconGleanWheat",
-                title: t(this.i18n, "pluginName"),
-                position: "right",
-                callback: () => this.openPanel(),
-                // 官方 contextMenu 通道（BL-27）：右键快捷菜单并入思源原生顶栏条目菜单，
-                // 不再自建 contextmenu 监听拦截原生菜单（3.8.x 的固定/隐藏条目管理得以保留）
-                contextMenu: (menu) => this.appendTopBarContextMenuItems(menu),
-            });
-        }
+        if (this.isMobile) return;
+        if (this.topBarElement) return;
+        this.topBarElement = this.addTopBar({
+            icon: "iconGleanWheat",
+            title: t(this.i18n, "pluginName"),
+            position: "right",
+            callback: () => this.openPanel(),
+            // 官方 contextMenu 通道（BL-27）：右键快捷菜单并入思源原生顶栏条目菜单，
+            // 不再自建 contextmenu 监听拦截原生菜单（3.8.x 的固定/隐藏条目管理得以保留）
+            contextMenu: (menu) => this.appendTopBarContextMenuItems(menu),
+        });
         this.registerLaunchpad();
 
         safePerfMark("lv:siyuan-glean:onLayoutReady:end");
@@ -611,8 +611,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade {
 
     async onunload() {
         this.loaded = false;
-        this.cancelDeferredBackupSchedule();
-        this.knownClipDocIds.clear();
+        this.cancelDeferredBackupSchedule?.();
+        this.knownClipDocIds?.clear?.();
         this.disposeSyncQueue?.();
         this.disposeSyncQueue = undefined;
         this.mobileEntryCleaner?.();
