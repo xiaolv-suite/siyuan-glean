@@ -415,7 +415,41 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         await new Promise((r) => setTimeout(r, 500));
         await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
 
-        // 7. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言
+        // 7. 390×844 移动端视口冒烟走查（检验工作台在典型移动视口下的自适应渲染）
+        await page.setViewportSize({ width: 390, height: 844 });
+        await new Promise((r) => setTimeout(r, 600));
+        const mobileRootCount = await page.locator(".glean-tab-root, .glean-panel").count();
+        assert.ok(mobileRootCount >= 1, "390×844 移动端视口下工作台必须正常挂载渲染");
+        await page.screenshot({ path: path.join(outDir, "08-mobile-390x844.png") });
+
+        // 8. 深浅双主题切换冒烟走查（深色 -> 浅色）
+        // 切换至深色主题（Dark mode）
+        await page.evaluate(() => {
+            document.documentElement.setAttribute("data-theme-mode", "dark");
+            document.documentElement.classList.add("dark");
+            document.body.classList.add("dark", "body--dark", "b3-theme-dark");
+            document.body.classList.remove("light", "body--light");
+            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "dark" } }));
+        });
+        await new Promise((r) => setTimeout(r, 500));
+        await page.screenshot({ path: path.join(outDir, "09-theme-dark.png") });
+
+        // 切换回浅色主题（Light mode）
+        await page.evaluate(() => {
+            document.documentElement.setAttribute("data-theme-mode", "light");
+            document.documentElement.classList.remove("dark");
+            document.body.classList.add("light", "body--light");
+            document.body.classList.remove("dark", "body--dark", "b3-theme-dark");
+            window.dispatchEvent(new CustomEvent("theme-change", { detail: { mode: "light" } }));
+        });
+        await new Promise((r) => setTimeout(r, 500));
+        await page.screenshot({ path: path.join(outDir, "10-theme-light.png") });
+
+        // 恢复桌面视口
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await new Promise((r) => setTimeout(r, 300));
+
+        // 9. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言（覆盖桌面/移动端/深浅主题全过程）
         const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
         assert.equal(pageErrors.length, 0, `页面错误 pageErrors 必须为 0: ${JSON.stringify(pageErrors)}`);
         assert.equal(unhandledRejections.length, 0, `未处理 Promise 拒绝 unhandledrejection 必须为 0: ${JSON.stringify(unhandledRejections)}`);
@@ -430,6 +464,9 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
                 "05-settings-reset-confirm.png",
                 "06-settings-after-first-esc.png",
                 "07-dock-sidebar.png",
+                "08-mobile-390x844.png",
+                "09-theme-dark.png",
+                "10-theme-light.png",
             ],
         };
     } finally {
@@ -849,7 +886,7 @@ async function main() {
             plugin,
         });
         recordStep(
-            "Step 11 · 真实浏览器原生前端交互实测（零shim/罗盘卡片/二级行动/顶栏重开/单次真Esc/0报错）",
+            "Step 11 · 真实浏览器原生前端交互实测（零shim/罗盘卡片/二级行动/顶栏重开/单次真Esc/390×844移动端/深浅双主题/0报错）",
             true,
             `${liveRes.screenshots.length} 张交互态截图已输出至 output/e2e-browser-live/`,
         );
