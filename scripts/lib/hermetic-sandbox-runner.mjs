@@ -129,6 +129,7 @@ export async function launchVerifiedSandboxBrowser({
     markBrowserLaunchStarted,
     markBrowserRegistrationComplete,
     markBrowserUnverified,
+    markBrowserCloseError,
     registerBrowserPid,
     findPids = (profileDir) => findChromePidsForProfile(profileDir, { chromePath: shared.CHROME_PATH }),
 }) {
@@ -158,29 +159,42 @@ export async function launchVerifiedSandboxBrowser({
         ],
     });
 
-    let found;
     try {
-        found = findPids(run.browserProfileDir);
-    } catch (err) {
-        markBrowserUnverified(err instanceof Error ? err.message : String(err));
-        throw err;
+        let found;
+        try {
+            found = findPids(run.browserProfileDir);
+        } catch (err) {
+            markBrowserUnverified(err instanceof Error ? err.message : String(err));
+            throw err;
+        }
+
+        const allPids = Array.isArray(found) ? found : (found?.allPids ?? []);
+        const mainPids = Array.isArray(found) ? found : (found?.mainPids ?? []);
+
+        if (allPids.length === 0 || mainPids.length !== 1) {
+            const reason = `browser_main_pid_unverified:all=${JSON.stringify(allPids)},main=${JSON.stringify(mainPids)}`;
+            markBrowserUnverified(reason);
+            throw new Error(`[SANDBOX-BROWSER-UNVERIFIED] ${reason}`);
+        }
+
+        for (const pid of allPids) {
+            registerBrowserPid(pid);
+        }
+        markBrowserRegistrationComplete?.();
+
+        return { ctx, mainPid: mainPids[0], allPids };
+    } catch (verifyErr) {
+        try {
+            await ctx.close();
+        } catch (closeErr) {
+            markBrowserCloseError?.(closeErr);
+            throw new AggregateError(
+                [verifyErr, closeErr],
+                `Browser PID verification failed and ctx.close() also failed: ${closeErr instanceof Error ? closeErr.message : String(closeErr)}`,
+            );
+        }
+        throw verifyErr;
     }
-
-    const allPids = Array.isArray(found) ? found : (found?.allPids ?? []);
-    const mainPids = Array.isArray(found) ? found : (found?.mainPids ?? []);
-
-    if (allPids.length === 0 || mainPids.length !== 1) {
-        const reason = `browser_main_pid_unverified:all=${JSON.stringify(allPids)},main=${JSON.stringify(mainPids)}`;
-        markBrowserUnverified(reason);
-        throw new Error(`[SANDBOX-BROWSER-UNVERIFIED] ${reason}`);
-    }
-
-    for (const pid of allPids) {
-        registerBrowserPid(pid);
-    }
-    markBrowserRegistrationComplete?.();
-
-    return { ctx, mainPid: mainPids[0], allPids };
 }
 
 function readSandboxMarkerSafe(run) {

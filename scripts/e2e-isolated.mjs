@@ -227,6 +227,7 @@ async function runNativeSiYuanBrowserSuite({
     const { chromium } = shared.loadPlaywright();
     let ctx = null;
     let bodyFailed = false;
+    let bodyErr = null;
     try {
         const launched = await launchVerifiedSandboxBrowser({
             run,
@@ -237,6 +238,7 @@ async function runNativeSiYuanBrowserSuite({
             markBrowserLaunchStarted,
             markBrowserRegistrationComplete,
             markBrowserUnverified,
+            markBrowserCloseError,
             registerBrowserPid,
         });
         ctx = launched.ctx;
@@ -843,6 +845,7 @@ async function runNativeSiYuanBrowserSuite({
         };
     } catch (err) {
         bodyFailed = true;
+        bodyErr = err;
         throw err;
     } finally {
         if (ctx) {
@@ -850,7 +853,13 @@ async function runNativeSiYuanBrowserSuite({
                 await ctx.close();
             } catch (closeErr) {
                 markBrowserCloseError?.(closeErr);
-                if (!bodyFailed) throw closeErr;
+                if (bodyFailed) {
+                    throw new AggregateError(
+                        [bodyErr, closeErr],
+                        `Browser walkthrough failed and ctx.close() also failed: ${closeErr instanceof Error ? closeErr.message : String(closeErr)}`,
+                    );
+                }
+                throw closeErr;
             }
         }
     }
