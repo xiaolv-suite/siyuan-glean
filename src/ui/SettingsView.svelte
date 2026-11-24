@@ -59,8 +59,14 @@ const activeSectionMeta = $derived(SETTINGS_SECTIONS.find((section) => section.i
 
 /** DL2 阶段0：挂载生态「外观与动效」偏好分组（svelte action：随工作区分组挂载/卸载） */
 function mountLvUiPrefsGroup(node: HTMLElement) {
-    node.appendChild(createLvUiPrefsSection());
-    return {};
+    const section = createLvUiPrefsSection() as HTMLElement & { destroy?: () => void; __lvDestroy?: () => void };
+    node.appendChild(section);
+    return {
+        destroy() {
+            (section.destroy ?? section.__lvDestroy)?.();
+            section.remove();
+        },
+    };
 }
 
 let notebooks = $state<NotebookMeta[]>([]);

@@ -16,7 +16,7 @@ registerHooks({
     },
 });
 
-const { exportLibraryBackup, previewBackupRestore, applyBackupRestore } = await import("../src/services/backup-service.ts");
+const { exportLibraryBackup, previewBackupRestore, applyBackupRestore, runDailyAutoBackup } = await import("../src/services/backup-service.ts");
 const { DEFAULT_SETTINGS, normalizeSettings, saveSettings } = await import("../src/services/settings.ts");
 const { normalizeUiPrefs, saveUiPrefs } = await import("../src/services/prefs.ts");
 const { emptyIndex } = await import("../src/services/index-store.ts");
@@ -778,4 +778,36 @@ test("设置更新回调收到预览原值和安全恢复值，仍需真实保�
     assert.equal(notApplied.settings, "unknown");
     assert.equal(fixture.files.get("settings.json").inboxQuota, 75);
     assert.equal(fixture.savedFiles("settings.json").length, 1);
+});
+
+test("runDailyAutoBackup 记录真实文档数量并在超过 7 份时调用 removeData 清理淘汰快照文件", async () => {
+    const fixture = harness();
+    const removed = [];
+    fixture.plugin.removeData = async (name) => {
+        removed.push(name);
+        fixture.files.delete(name);
+    };
+
+    const existingSnapshots = [];
+    for (let i = 1; i <= 7; i += 1) {
+        const filename = `daily-backup-2026-10-0${i}.json`;
+        fixture.files.set(filename, "{}");
+        existingSnapshots.push({
+            date: `2026-10-0${i}`,
+            filename,
+            count: 1,
+            createdAt: `2026-10-0${i}T00:00:00.000Z`,
+        });
+    }
+    fixture.files.set("daily-backup-index.json", { snapshots: existingSnapshots });
+
+    const res = await runDailyAutoBackup(fixture.plugin, normalizeSettings(DEFAULT_SETTINGS));
+    assert.equal(res.ok, true);
+    assert.ok(res.filename);
+
+    const updatedIndex = fixture.files.get("daily-backup-index.json");
+    assert.equal(updatedIndex.snapshots.length, 7);
+    assert.equal(updatedIndex.snapshots[0].count, 1, "count 应反映真实备份文档数而非 settings 键数量");
+    assert.deepEqual(removed, ["daily-backup-2026-10-07.json"]);
+    assert.equal(fixture.files.has("daily-backup-2026-10-07.json"), false);
 });

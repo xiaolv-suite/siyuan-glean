@@ -627,3 +627,25 @@ test("插件生命周期从 manifest 注册版本，设置加载后可用，卸�
             globalThis.window = prevWindow;
         }
     });
+
+    test("ingestClip 严格校验 bridgeWriteEnabled 门禁与 ID 格式，阻断 SQL 注入与未授权写入", async () => {
+        const disabledCtx = harness({ enabled: false });
+        const validDocId = disabledCtx.add(1);
+        const sqlCallsBefore = disabledCtx.calls.filter((c) => c.route === "/api/query/sql").length;
+        await assert.rejects(disabledCtx.bridge.ingestClip({ docId: validDocId }), /disabled/);
+        await assert.rejects(disabledCtx.bridge.ingestClip({ blockId: "20261004080000-0000001' OR '1'='1" }), /disabled/);
+        assert.equal(disabledCtx.calls.filter((c) => c.route === "/api/query/sql").length, sqlCallsBefore);
+        assert.equal(attributeWrites(disabledCtx).length, 0);
+
+        const enabledCtx = harness({ enabled: true });
+        const docId = enabledCtx.add(2);
+        const sqlBeforeInject = enabledCtx.calls.filter((c) => c.route === "/api/query/sql").length;
+        await assert.rejects(enabledCtx.bridge.ingestClip({ blockId: "20261004080000-0000001' OR '1'='1" }), /Invalid document ID/);
+        await assert.rejects(enabledCtx.bridge.ingestClip({ docId: "not-a-valid-id" }), /Invalid document ID/);
+        assert.equal(enabledCtx.calls.filter((c) => c.route === "/api/query/sql").length, sqlBeforeInject, "非法 ID 不得触发任何 SQL 查询");
+
+        const res = await enabledCtx.bridge.ingestClip({ docId, summary: "合法摘要", tags: ["桥接测试"] });
+        assert.equal(res.ok, true);
+        assert.equal(res.docId, docId);
+        assert.equal(enabledCtx.attrs.get(docId)["custom-clip-summary"], "合法摘要");
+    });

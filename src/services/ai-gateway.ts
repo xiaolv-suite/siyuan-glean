@@ -63,7 +63,18 @@ export async function dispatchUnifiedAiChat(
     prompt: string,
     options: { priority?: "high" | "low"; signal?: AbortSignal } = {}
 ): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; source?: "gateway" | "custom" | "siyuan" }> {
-    // 1. 优先尝试小驴全生态统一 AI 网关 (lvAi)，支持全局凭据共享、限流队列与 429 自动指数退避
+    // 1. 若用户显式配置了自定义 OpenAI 兼容通道，严格优先走插件自己的密钥库通道，严禁被共享网关截流
+    if (settings.ai.channel === "custom") {
+        const outcome = await chatCompletionDirect(plugin, settings, prompt, { signal: options.signal });
+        if (outcome.ok) return { ok: true, text: outcome.text, source: "custom" };
+        const failure = outcome.kind === "permission" ? "permission"
+            : outcome.kind === "timeout" ? "timeout"
+                : outcome.kind === "network" || outcome.kind === "browser" ? "network"
+                    : classifyAiFailure(new Error(String(outcome.status ?? "")));
+        return { ok: false, ...(failure ? { failure } : {}), source: "custom" };
+    }
+
+    // 2. 默认思源通道下尝试小驴全生态统一 AI 网关 (lvAi)，支持全局凭据共享、限流队列与 429 自动指数退避
     if (typeof lvAi?.chat === "function") {
         try {
             const aiConfig = lvAi.getConfig?.();
@@ -83,7 +94,7 @@ export async function dispatchUnifiedAiChat(
         }
     }
 
-    // 2. 备用尝试全局 window 网关别名 (window.xiaolvAiGateway / window.lvAiGateway 等)
+    // 3. 备用尝试全局 window 网关别名 (window.xiaolvAiGateway / window.lvAiGateway 等)
     const gateway = getUnifiedAiGateway();
     if (gateway) {
         try {
@@ -103,17 +114,6 @@ export async function dispatchUnifiedAiChat(
         } catch (error) {
             console.warn("[LvGlean] 生态统一 AI 网关响应异常，自动降级:", error);
         }
-    }
-
-    // 3. 自定义 OpenAI 兼容端点（仅通过思源密钥库安全读取，严禁插件私有明文存储）
-    if (settings.ai.channel === "custom") {
-        const outcome = await chatCompletionDirect(plugin, settings, prompt, { signal: options.signal });
-        if (outcome.ok) return { ok: true, text: outcome.text, source: "custom" };
-        const failure = outcome.kind === "permission" ? "permission"
-            : outcome.kind === "timeout" ? "timeout"
-                : outcome.kind === "network" || outcome.kind === "browser" ? "network"
-                    : classifyAiFailure(new Error(String(outcome.status ?? "")));
-        return { ok: false, ...(failure ? { failure } : {}), source: "custom" };
     }
 
     // 4. 思源官方统一内置通道（默认推荐：思源内置 AI，零 Key 依赖，共享思源本体配置）

@@ -287,30 +287,57 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             });
         },
         async ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }> {
-            assertActive();
-            let docId = options?.docId;
-            if (!docId && options?.blockId) {
+            assertWritable();
+            if (!options || typeof options !== "object" || Array.isArray(options)) {
+                throw new TypeError("Invalid ingest options");
+            }
+            if (options.docId !== undefined) {
+                validateDocumentId(options.docId);
+            }
+            if (options.blockId !== undefined) {
+                validateDocumentId(options.blockId);
+            }
+            let docId = options.docId;
+            if (!docId && options.blockId) {
                 try {
                     const rows = await querySql<DocRow>(`SELECT root_id FROM blocks WHERE id = '${options.blockId}' LIMIT 1`);
-                    docId = (rows[0] as any)?.root_id;
-                } catch {}
+                    assertWritable();
+                    const rootId = (rows[0] as { root_id?: unknown } | undefined)?.root_id;
+                    if (typeof rootId === "string" && rootId) {
+                        validateDocumentId(rootId);
+                        docId = rootId;
+                    }
+                } catch (err) {
+                    if (err instanceof TypeError || (err instanceof Error && (err.message.includes("disabled") || err.message.includes("unloaded")))) {
+                        throw err;
+                    }
+                }
             }
             if (!docId) return { ok: false };
+            validateDocumentId(docId);
             return run(async () => {
+                assertWritable();
                 try {
                     await captureDocument(facade.pluginInstance, docId, {
                         src: "plugin",
-                        url: options.url,
+                        url: typeof options.url === "string" ? options.url : undefined,
                     });
+                    assertWritable();
                     const patch: Partial<ClipAttrs> = {};
-                    if (options.summary) patch.summary = options.summary;
-                    if (options.tags && Array.isArray(options.tags)) patch.aiTags = options.tags;
+                    if (typeof options.summary === "string" && options.summary) patch.summary = options.summary;
+                    if (Array.isArray(options.tags)) {
+                        const cleanTags = options.tags.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0);
+                        if (cleanTags.length > 0) patch.aiTags = cleanTags;
+                    }
                     if (Object.keys(patch).length > 0) {
                         await writeClip(facade.pluginInstance, docId, patch, { force: true });
                     }
                     facade.notifyDataChanged();
                     return { ok: true, docId };
-                } catch {
+                } catch (err) {
+                    if (err instanceof Error && (err.message.includes("disabled") || err.message.includes("unloaded"))) {
+                        throw err;
+                    }
                     return { ok: false };
                 }
             });
@@ -319,8 +346,8 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
 
     const onAddClip = (evt: Event) => {
         const detail = (evt as CustomEvent).detail;
-        if (detail) {
-            void bridge.ingestClip(detail);
+        if (detail && typeof detail === "object") {
+            void bridge.ingestClip(detail).catch(() => undefined);
         }
     };
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {

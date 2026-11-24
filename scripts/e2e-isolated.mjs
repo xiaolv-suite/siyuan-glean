@@ -382,12 +382,77 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         assert.ok(reopenedCount >= 1, "以 Playwright locator.click() 点击可见原生顶栏图标必须重新打开工作台页签");
         await page.screenshot({ path: path.join(outDir, "04-topbar-reopened-workbench.png") });
 
-        // 5. 设置弹窗单次真 Esc（不补合成事件）
+        // 5. 设置弹窗：验证跨插件样式零污染（<html> 零内联/全局 --lv-brand）+ 切页销毁监听 + 单次真 Esc
         await page.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
             p?.openSettings();
         });
         await page.locator(".glean-settings").first().waitFor({ state: "visible", timeout: 10000 });
+
+        // 点击非默认主题色板并核验仅作用域生效，绝不污染 <html> 或兄弟插件
+        const paletteCards = page.locator(".glean-settings .glean-palette-card");
+        if ((await paletteCards.count()) >= 2) {
+            await paletteCards.nth(1).click();
+            await new Promise((r) => setTimeout(r, 150));
+            const isolationCheck = await page.evaluate(() => {
+                const probe = document.createElement("div");
+                probe.className = "lv-exam-tab";
+                document.body.appendChild(probe);
+                const probeBrand = window.getComputedStyle(probe).getPropertyValue("--lv-brand").trim();
+                probe.remove();
+                const settingsEl = document.querySelector(".glean-settings");
+                return {
+                    htmlInlineBrand: document.documentElement.style.getPropertyValue("--lv-brand"),
+                    htmlComputedBrand: window.getComputedStyle(document.documentElement).getPropertyValue("--lv-brand").trim(),
+                    probeBrand,
+                    settingsBrand: settingsEl ? window.getComputedStyle(settingsEl).getPropertyValue("--lv-brand").trim().toLowerCase() : "",
+                    scopedStyleExists: Boolean(document.getElementById("glean-theme-palette-vars")),
+                };
+            });
+            assert.equal(isolationCheck.htmlInlineBrand, "", "<html> 内联 --lv-brand 必须严格为空");
+            assert.equal(isolationCheck.htmlComputedBrand, "", "<html> 计算 --lv-brand 必须严格为空");
+            assert.equal(isolationCheck.probeBrand, "", "兄弟插件容器 (.lv-exam-tab) 不得继承拾遗 --lv-brand");
+            assert.equal(isolationCheck.scopedStyleExists, true, "非默认色板应注入拾遗作用域样式节点");
+            assert.ok(isolationCheck.settingsBrand && isolationCheck.settingsBrand !== "#0d9488", `拾遗设置容器应切换为新色板颜色，实测=${isolationCheck.settingsBrand}`);
+
+            // 切回默认 teal 色板
+            await paletteCards.nth(0).click();
+            await new Promise((r) => setTimeout(r, 150));
+            const tealResetCheck = await page.evaluate(() => {
+                const settingsEl = document.querySelector(".glean-settings");
+                return {
+                    scopedStyleExists: Boolean(document.getElementById("glean-theme-palette-vars")),
+                    settingsBrand: settingsEl ? window.getComputedStyle(settingsEl).getPropertyValue("--lv-brand").trim().toLowerCase() : "",
+                };
+            });
+            assert.equal(tealResetCheck.scopedStyleExists, false, "切回默认 teal 后应清理自定义色板样式节点");
+            assert.equal(tealResetCheck.settingsBrand, "#0d9488", "切回默认 teal 后拾遗容器应恢复 #0d9488");
+        }
+
+        // 验证桥接未授权写拦截与 SQL 注入拦截
+        const bridgeSecurityCheck = await page.evaluate(async () => {
+            const bridge = window.siyuanGlean;
+            if (!bridge) return { missing: true };
+            let blocked = false;
+            try {
+                await bridge.ingestClip({ blockId: "20261004080000-0000001' OR '1'='1" });
+            } catch (err) {
+                blocked = String(err).includes("disabled") || String(err).includes("Invalid");
+            }
+            return { missing: false, blocked };
+        });
+        assert.equal(bridgeSecurityCheck.missing, false, "window.siyuanGlean 必须已挂载");
+        assert.equal(bridgeSecurityCheck.blocked, true, "bridgeWriteEnabled=false 时 ingestClip 必须被门禁拦截");
+
+        // 切换设置分组验证 mountLvUiPrefsGroup destroy() 清理无报错
+        const settingsTabs = page.locator('.glean-settings__tab[role="tab"]');
+        if ((await settingsTabs.count()) >= 2) {
+            await settingsTabs.nth(1).click();
+            await new Promise((r) => setTimeout(r, 150));
+            await settingsTabs.nth(0).click();
+            await new Promise((r) => setTimeout(r, 150));
+        }
+
         await page.locator(".glean-settings__footer button").first().click();
         await page.locator(".glean-settings__close-confirm").first().waitFor({ state: "visible", timeout: 5000 });
         await page.screenshot({ path: path.join(outDir, "05-settings-reset-confirm.png") });

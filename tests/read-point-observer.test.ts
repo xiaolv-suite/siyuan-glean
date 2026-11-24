@@ -133,3 +133,40 @@ test("createReadPointObserver 遵循 1000ms 驻留防抖契约并在非浏览器
 
     observer.disconnect();
 });
+
+test("scrollAndPulseReadPoint 兼容默认阅读态 .protyle-preview .b3-typography [id] 锚点", () => {
+    const host = new MockElement();
+    const preview = new MockElement();
+    preview.classList.add("protyle-preview");
+    const typo = new MockElement();
+    typo.classList.add("b3-typography");
+    const block = new MockElement();
+    block.setAttribute("id", "20261027120000-prev123");
+    typo.appendChild(block);
+    preview.appendChild(typo);
+    host.appendChild(preview);
+
+    // 扩展 MockElement.querySelector 支持 preview typography id 选择器
+    const origQuerySelector = host.querySelector.bind(host);
+    host.querySelector = <T = MockElement>(sel: string): T | null => {
+        const previewIdMatch = sel.match(/\.protyle-preview\s+\.b3-typography\s+\[id="([^"]+)"\]/);
+        if (previewIdMatch) {
+            const targetId = previewIdMatch[1];
+            const visit = (node: MockElement): MockElement | null => {
+                if (node.getAttribute("id") === targetId) return node;
+                for (const c of node.children) {
+                    const hit = visit(c);
+                    if (hit) return hit;
+                }
+                return null;
+            };
+            return visit(typo) as unknown as T;
+        }
+        return origQuerySelector<T>(sel);
+    };
+
+    const ok = scrollAndPulseReadPoint(host as unknown as HTMLElement, "20261027120000-prev123");
+    assert.equal(ok, true);
+    assert.deepEqual(block.scrollIntoViewOpts, { block: "center", behavior: "smooth" });
+    assert.equal(block.classList.has("glean-pulse-highlight"), true);
+});

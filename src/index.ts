@@ -13,7 +13,7 @@ import MigrateDialog from "./ui/MigrateDialog.svelte";
 import ImportDialog from "./ui/ImportDialog.svelte";
 import OnboardingDialog from "./ui/OnboardingDialog.svelte";
 import { loadUiPrefs } from "./services/prefs.ts";
-import { applyThemePaletteToDom } from "./libs/theme-palette-controller.ts";
+import { applyThemePaletteToDom, clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton } from "./libs/dialog-singleton.ts";
@@ -93,7 +93,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
         const plugin = this;
         this.addDock({
-            config: { position: "RightBottom", size: { width: 320, height: 0 }, icon: "iconGleanWheat", title: t(this.i18n, "dock.title"), hotkey: "⌥⌘G" },
+            config: { position: "RightBottom", size: { width: 320, height: 0 }, icon: "iconGleanWheat", title: t(this.i18n, "dock.title") },
             type: DOCK_TYPE, data: {},
             init(this: { element: Element; __gleanInstance?: unknown }) {
                 const container = document.createElement("div"); container.className = "glean-dock-root fn__flex-1"; this.element.appendChild(container);
@@ -216,6 +216,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.eventBus.off("open-siyuan-url-plugin", this.onPluginUrl);
         this.eventBus.off("sync-end", this.onSyncEnd);
         this.disposeReadingContext?.(); this.disposeReadingContext = null;
+        clearThemePaletteFromDom();
         this.topBarElement = undefined;
     }
 

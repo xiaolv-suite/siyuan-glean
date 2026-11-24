@@ -292,6 +292,7 @@ function readerRoutingHarness() {
             return state;
         },
         unmount: (state: any) => state.dispose(),
+        clearThemePaletteFromDom: () => undefined,
     };
     runInNewContext(code, scope);
     const plugin = new scope.RoutingHarness();
@@ -363,6 +364,7 @@ function libraryRoutingHarness() {
             return state;
         },
         unmount: (state: any) => state.dispose(),
+        clearThemePaletteFromDom: () => undefined,
     };
     runInNewContext(code, scope);
     const plugin = new scope.RoutingHarness();

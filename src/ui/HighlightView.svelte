@@ -167,7 +167,7 @@ $effect(() => {
     return () => { generation += 1; };
 });
 
-async function loadHighlights(targetScope: "current" | "library", docId: string, settings: GleanSettings) {
+async function loadHighlights(targetScope: "current" | "library", docId: string, settings: GleanSettings, retryAttempt = 0) {
     const request = ++generation;
     relatedGeneration += 1;
     relatedLoading = false;
@@ -218,9 +218,9 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
         }
     } catch (error) {
         if (request === generation) {
-            const msg = String((error as { cause?: unknown })?.cause ?? error);
-            if (msg.includes("已过期")) {
-                void loadHighlights(targetScope, docId, settings);
+            const msg = `${error instanceof Error ? error.message : String(error)} ${String((error as { cause?: unknown })?.cause ?? "")}`;
+            if (msg.includes("已过期") && retryAttempt < 1) {
+                void loadHighlights(targetScope, docId, settings, retryAttempt + 1);
                 return;
             }
             console.warn("[glean] 摘录加载失败:", error);

@@ -142,6 +142,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let mode = $state<"read" | "edit">(DEFAULT_SETTINGS.reader.defaultMode);
     let protyleHost = $state<HTMLDivElement | null>(null);
     let protyleInstance = $state<unknown>(null);
+    let protyleStage = $state<"loading" | "ready" | "failed">("loading");
     let excerptRange = $state<Range | null>(null);
     let selectionBarLock = false;
     let selectionBarLockTimer: number | null = null;
@@ -409,6 +410,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let readingTimerDocId = "";
     let readingTimerExpectedRaw: string | null = null;
     let readingTimerExpectedLocation: { box: string; hpath: string } | null = null;
+    let readingTimerPersistedMinutes = 0;
     const displayedReadMinutes = $derived(Math.max(context?.readMinutes ?? 0, readingTimerMinutes(readingTimer)));
 
     function readingTimerHostReady(): boolean {
@@ -432,25 +434,39 @@ import { aiFailureKey } from "../libs/ai-feedback";
         readingTimer = setReadingTimerActive(readingTimer, readingTimerEligible(), Date.now());
     }
 
-    async function flushReadingMinutes(id: string, generation: number): Promise<boolean> {
+    async function flushReadingMinutes(id: string, generation: number, options?: { silent?: boolean }): Promise<boolean> {
         if (readingTimerDocId !== id || !readingTimerExpectedLocation) return true;
         readingTimer = setReadingTimerActive(readingTimer, false, Date.now());
         const minutes = readingTimerMinutes(readingTimer);
-        const persisted = context?.id === id ? context.readMinutes ?? 0 : 0;
+        const persisted = Math.max(readingTimerPersistedMinutes, context?.id === id ? context.readMinutes ?? 0 : 0);
         if (minutes <= persisted || minutes <= 0) return true;
+        const expectedRaw = readingTimerExpectedRaw;
+        const expectedLocation = readingTimerExpectedLocation;
+        readingTimerPersistedMinutes = minutes;
         try {
             const saved = await saveReadingMinutes(facade.pluginInstance, id, {
-                raw: readingTimerExpectedRaw,
-                location: readingTimerExpectedLocation,
+                raw: expectedRaw,
+                location: expectedLocation,
             }, minutes);
-            readingTimerExpectedRaw = saved.raw;
+            if (readingTimerDocId === id) {
+                readingTimerExpectedRaw = saved.raw;
+                readingTimerPersistedMinutes = saved.minutes;
+            }
             if (currentSession(id, generation) && context?.id === id) {
                 context = { ...context, readMinutes: saved.minutes, readMinutesRaw: saved.raw };
             }
+            if ((facade.pluginInstance as { loaded?: boolean })?.loaded !== false) {
+                facade.notifyDataChanged();
+            }
             return true;
         } catch (error) {
+            if (readingTimerDocId === id && readingTimerPersistedMinutes === minutes) {
+                readingTimerPersistedMinutes = persisted;
+            }
             console.debug("[glean] 真实阅读分钟写回失败:", error);
-            showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
+            if (!options?.silent && mounted) {
+                showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
+            }
             return false;
         }
     }
@@ -487,8 +503,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         checkShortHeight();
         window.addEventListener("resize", checkShortHeight);
         return () => {
-            readingTimer = setReadingTimerActive(readingTimer, false, Date.now());
+            const closingDocId = readingTimerDocId || docId;
+            const closingGen = sessionGeneration;
             mounted = false;
+            if (closingDocId) {
+                void flushReadingMinutes(closingDocId, closingGen, { silent: true });
+            } else {
+                readingTimer = setReadingTimerActive(readingTimer, false, Date.now());
+            }
             sessionGeneration += 1;
             contextRequests.invalidate();
             readPointHandle?.disconnect();
@@ -706,6 +728,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     readingTimerDocId = id;
                     readingTimerExpectedRaw = next.readMinutesRaw;
                     readingTimerExpectedLocation = next.location;
+                    readingTimerPersistedMinutes = next.readMinutes ?? 0;
                     readingTimer = createReadingTimer(next.readMinutes ?? 0);
                 }
                 if (next) {
@@ -733,7 +756,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (docId) void loadContext(docId);
     }
 
-    async function loadOutline(id: string): Promise<void> {
+    async function loadOutline(id: string, retryAttempt = 0): Promise<void> {
         const generation = ++outlineGeneration;
         outlineLoading = true;
         outlineError = false;
@@ -743,8 +766,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             outline = next;
         } catch (error) {
             if (generation !== outlineGeneration || docId !== id) return;
-            if (String(error).includes("已过期")) {
-                void loadOutline(id);
+            const msg = `${error instanceof Error ? error.message : String(error)} ${String((error as { cause?: unknown })?.cause ?? "")}`;
+            if (msg.includes("已过期") && retryAttempt < 1) {
+                void loadOutline(id, retryAttempt + 1);
                 return;
             }
             console.debug("[glean] 阅读大纲读取失败:", error);
@@ -1785,6 +1809,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         readingTimerDocId = "";
         readingTimerExpectedRaw = null;
         readingTimerExpectedLocation = null;
+        readingTimerPersistedMinutes = 0;
         readingTimer = createReadingTimer();
         moreToolsOpen = false;
         appearanceOpen = false;
@@ -1824,6 +1849,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
         void untrack(() => loadOutline(id));
         void untrack(() => loadDocHighlights(id));
         return () => {
+            if (readingTimerDocId === id) {
+                void flushReadingMinutes(id, sessionGeneration, { silent: !mounted });
+            }
             sessionGeneration += 1;
             contextRequests.invalidate();
             stopSpeech();
@@ -1933,7 +1961,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     // 视口相交高精度断点续读引擎联动（Issue #17 / D-0343）
     $effect(() => {
-        if (!docId || !protyleHost || !context) {
+        const ready = protyleStage === "ready";
+        void mode;
+        if (!docId || !protyleHost || !context || !ready) {
             if (readPointHandle) {
                 readPointHandle.disconnect();
                 readPointHandle = null;
@@ -1949,7 +1979,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 if (mounted && docId) {
                     scrollAndPulseReadPoint(protyleHost, targetBlockId);
                 }
-            }, 400);
+            }, 120);
         }
 
         if (readPointHandle) {
@@ -2356,6 +2386,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleGhostreader(action: GhostreaderAction, query?: string): Promise<void> {
         if (!docId || !excerpt?.text || ghostreaderBusy) return;
+        if (!aiOn) {
+            showMessage(t(i18n, "reader.aiOff"), 3000);
+            return;
+        }
         // 2026-11-21 走查修复（P2）：补会话守卫——流式期间切换文章时旧分析残留新面板、
         // 插入会把 A 文解读写进 B 文（同文件 runRelated/ai 分支均有 currentSession 守卫，唯此处缺失）。
         const generation = sessionGeneration;
@@ -2386,10 +2420,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     if (ghostreaderResult && currentSession(srcDocId, generation)) {
                         ghostreaderResult.answer = partial;
                     }
-                }
+                },
+                { plugin: facade.pluginInstance, settings: facade.settings, docId: srcDocId }
             );
             if (!currentSession(srcDocId, generation)) return; // 已切换文档：丢弃过期结果
             ghostreaderResult = res;
+            if (res.status === "failed" && res.skipped === "cap") {
+                showMessage(t(i18n, "ai.capReached", { n: String(facade.settings.ai.enrichDailyCap) }), 3500);
+            }
         } catch (err) {
             if (ghostreaderResult && currentSession(srcDocId, generation)) {
                 ghostreaderResult.status = "failed";
@@ -3164,7 +3202,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             <div class="glean-reader__progress-bar" style="width: {readingPercentage}%" role="progressbar" aria-valuenow={readingPercentage} aria-valuemin="0" aria-valuemax="100" aria-label={t(i18n, "reader.progress")}></div>
         {/if}
         {#if docId}
-            <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} />
+            <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} />
             <ReaderSearch bind:open={searchOpen} host={protyleHost} {i18n} onClose={() => { searchOpen = false; }} />
             {#if excerpt?.text && !searchOpen}
                 <div
@@ -3222,9 +3260,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         type="button"
                         class="glean-btn glean-btn--ghost glean-reader__selection-btn glean-reader__ghostreader-btn"
                         class:glean-btn--active={ghostreaderOpen}
-                        disabled={excerptBusy || ghostreaderBusy}
+                        disabled={excerptBusy || ghostreaderBusy || !aiOn}
                         onclick={() => { ghostreaderOpen = !ghostreaderOpen; }}
-                        title={t(i18n, "ghost.askBtnHint")}
+                        title={aiOn ? t(i18n, "ghost.askBtnHint") : t(i18n, "reader.aiOff")}
                     >
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
                         <span>Ghostreader</span>
@@ -3325,6 +3363,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
             {#if ghostreaderOpen && excerpt?.text}
                 <div class="glean-ghostreader-panel" role="region" aria-label={t(i18n, "ghost.panelAria")}>
+                    {#if !aiOn}
+                        <div class="glean-reader__hint">{t(i18n, "reader.aiOff")}</div>
+                    {:else}
                     <div class="glean-ghostreader-actions">
                         <button
                             type="button"
@@ -3380,6 +3421,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanClose" /></svg>
                         </button>
                     </div>
+                    {/if}
                 </div>
             {/if}
 
@@ -4143,7 +4185,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 {/if}
             {/snippet}
 
-            {#if (companionTab === "all" || companionTab === "outline") && (outline.length > 0 || outlineLoading)}
+            {#if (companionTab === "all" || companionTab === "outline") && (outline.length > 0 || outlineLoading || outlineError)}
                 {#if companionTab === "all"}
                     <details id={outlineTitleId} class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={outlineTitleId} bind:open={outlineOpen} ontoggle={onOutlineToggle}>
                         <summary id={outlineTitleId} class="glean-reader__section-title">

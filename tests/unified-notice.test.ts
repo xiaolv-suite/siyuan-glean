@@ -752,3 +752,55 @@ test("第七阶段全局万物穿透搜索：lvOmnisearch 提供者注册、跨�
         globalThis.window = originalWindow;
     }
 });
+
+test("dispatchUnifiedAiChat 在 channel=custom 时严格走自定义密钥通道，不被 lvAi.chat 截流", async () => {
+    const originalWindow = globalThis.window;
+    const originalFetch = globalThis.fetch;
+    let gatewayCalled = false;
+    let customFetchUrl = "";
+    let customAuth = "";
+
+    (globalThis as any).window = {
+        xiaolvAiGateway: {
+            chat: async () => {
+                gatewayCalled = true;
+                return { ok: true, text: "不应走共享网关" };
+            },
+        },
+    };
+    globalThis.fetch = async (url: any, init: any) => {
+        customFetchUrl = String(url);
+        customAuth = init?.headers?.Authorization ?? "";
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({ choices: [{ message: { content: "自定义通道响应" } }] }),
+        } as any;
+    };
+
+    try {
+        const customSettings = {
+            ...DEFAULT_SETTINGS,
+            ai: {
+                ...DEFAULT_SETTINGS.ai,
+                channel: "custom" as const,
+                customBaseUrl: "https://custom.example.test/v1",
+                customModel: "custom-model",
+                customSecretName: "MY_CUSTOM_SECRET",
+            },
+        };
+        const dummyPlugin: any = {
+            getSecret: (name: string) => (name === "MY_CUSTOM_SECRET" ? "sk-custom-secret-123" : ""),
+        };
+        const res = await dispatchUnifiedAiChat(dummyPlugin, customSettings, "测试自定义通道");
+        assert.equal(gatewayCalled, false, "custom 模式不得被共享网关拦截");
+        assert.equal(res.ok, true);
+        assert.equal(res.source, "custom");
+        assert.equal(res.text, "自定义通道响应");
+        assert.equal(customFetchUrl, "https://custom.example.test/v1/chat/completions");
+        assert.equal(customAuth, "Bearer sk-custom-secret-123");
+    } finally {
+        globalThis.window = originalWindow;
+        globalThis.fetch = originalFetch;
+    }
+});

@@ -16,6 +16,33 @@ export interface ReadPointObserverHandle {
     captureCurrentPoint: () => string | null;
 }
 
+function getBlockId(el: Element): string {
+    return el.getAttribute("data-node-id") || el.getAttribute("id") || "";
+}
+
+function isValidReadingBlock(el: Element, docId: string): boolean {
+    if (el.getAttribute("data-type") === "NodeDocument") return false;
+    const id = getBlockId(el);
+    return BLOCK_ID_PATTERN.test(id) && id !== docId;
+}
+
+function collectCandidateBlocks(root: HTMLElement, docId: string): HTMLElement[] {
+    const found = new Set<HTMLElement>();
+    for (const node of Array.from(root.querySelectorAll<HTMLElement>("[data-node-id]"))) {
+        if (isValidReadingBlock(node, docId)) found.add(node);
+    }
+    if (typeof root.matches === "function" && root.matches(".b3-typography")) {
+        for (const node of Array.from(root.querySelectorAll<HTMLElement>("[id]"))) {
+            if (isValidReadingBlock(node, docId)) found.add(node);
+        }
+    } else {
+        for (const node of Array.from(root.querySelectorAll<HTMLElement>(".protyle-preview .b3-typography [id]"))) {
+            if (isValidReadingBlock(node, docId)) found.add(node);
+        }
+    }
+    return Array.from(found);
+}
+
 /**
  * 视口相交高精度断点续读引擎（Read-Point Engine）
  * 遵循 Issue #17 统领指令与小驴生态跨插件联邦标准。
@@ -38,17 +65,19 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         }
     };
 
-    const viewport = readingViewport(host) ?? host.querySelector<HTMLElement>(".protyle-content") ?? host;
+    const resolveViewport = (): HTMLElement => {
+        return readingViewport(host)
+            ?? host.querySelector<HTMLElement>(".protyle-content, .protyle-preview, .protyle-preview .b3-typography")
+            ?? host;
+    };
+
+    let viewport: HTMLElement = resolveViewport();
 
     function findCenterBlock(): HTMLElement | null {
         if (!viewport || !viewport.isConnected) return null;
         const rect = viewport.getBoundingClientRect();
         const centerY = rect.top + rect.height / 2;
-        const blocks = Array.from(viewport.querySelectorAll<HTMLElement>("[data-node-id]"))
-            .filter((el) => {
-                const id = el.getAttribute("data-node-id") || "";
-                return BLOCK_ID_PATTERN.test(id) && id !== docId;
-            });
+        const blocks = collectCandidateBlocks(viewport, docId);
 
         for (const block of blocks) {
             const bRect = block.getBoundingClientRect();
@@ -76,44 +105,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
     }
 
     let observer: IntersectionObserver | null = null;
-
-    if (typeof IntersectionObserver !== "undefined") {
-        try {
-            observer = new IntersectionObserver(
-                (entries) => {
-                    if (disposed) return;
-                    // 找到最靠近视口中心的相交块
-                    const intersecting = entries.filter((e) => e.isIntersecting && e.target instanceof HTMLElement);
-                    if (intersecting.length > 0) {
-                        const targetEl = intersecting[0].target as HTMLElement;
-                        const id = targetEl.getAttribute("data-node-id");
-                        if (id && BLOCK_ID_PATTERN.test(id) && id !== docId) {
-                            onTargetBlockCandidate(id);
-                        }
-                    }
-                },
-                {
-                    root: viewport === host ? null : viewport,
-                    rootMargin: "-45% 0px -45% 0px", // 仅聚焦正中心 10% 视口范围
-                    threshold: 0,
-                }
-            );
-
-            // 观察视口内部的块
-            const nodes = viewport.querySelectorAll<HTMLElement>("[data-node-id]");
-            for (const node of Array.from(nodes)) {
-                const id = node.getAttribute("data-node-id") || "";
-                if (BLOCK_ID_PATTERN.test(id) && id !== docId) {
-                    observer.observe(node);
-                }
-            }
-        } catch (e) {
-            // 环境不支持 rootMargin 时平滑降级
-            console.debug("[glean] IntersectionObserver 初始化回退:", e);
-        }
-    }
-
-    // 监听滚动进行补位防抖采样（rAF 节流，杜绝高速滚动时的强制布局雪崩）
+    const observedNodes = new WeakSet<Element>();
     let scrollRaf: number | null = null;
     const scrollHandler = () => {
         if (disposed || scrollRaf !== null) return;
@@ -122,7 +114,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
             if (disposed) return;
             const center = findCenterBlock();
             if (center) {
-                const id = center.getAttribute("data-node-id");
+                const id = getBlockId(center);
                 if (id && BLOCK_ID_PATTERN.test(id) && id !== docId) {
                     onTargetBlockCandidate(id);
                 }
@@ -130,7 +122,73 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         });
     };
 
+    const bindViewportAndObserve = () => {
+        if (disposed) return;
+        const nextViewport = resolveViewport();
+        if (nextViewport !== viewport) {
+            viewport.removeEventListener("scroll", scrollHandler);
+            viewport = nextViewport;
+            viewport.addEventListener("scroll", scrollHandler, { passive: true });
+            if (observer) {
+                observer.disconnect();
+                observer = null;
+            }
+        }
+
+        if (typeof IntersectionObserver !== "undefined") {
+            try {
+                if (!observer) {
+                    observer = new IntersectionObserver(
+                        (entries) => {
+                            if (disposed) return;
+                            const intersecting = entries.filter((e) => e.isIntersecting && e.target instanceof HTMLElement);
+                            if (intersecting.length > 0) {
+                                const targetEl = intersecting[0].target as HTMLElement;
+                                const id = getBlockId(targetEl);
+                                if (id && BLOCK_ID_PATTERN.test(id) && id !== docId) {
+                                    onTargetBlockCandidate(id);
+                                }
+                            }
+                        },
+                        {
+                            root: viewport === host ? null : viewport,
+                            rootMargin: "-45% 0px -45% 0px",
+                            threshold: 0,
+                        }
+                    );
+                }
+                for (const node of collectCandidateBlocks(viewport, docId)) {
+                    if (!observedNodes.has(node)) {
+                        observedNodes.add(node);
+                        observer.observe(node);
+                    }
+                }
+            } catch (e) {
+                console.debug("[glean] IntersectionObserver 初始化回退:", e);
+            }
+        }
+    };
+
     viewport.addEventListener("scroll", scrollHandler, { passive: true });
+    bindViewportAndObserve();
+
+    let mutationObserver: MutationObserver | null = null;
+    let rebindScheduled = false;
+    if (typeof MutationObserver !== "undefined" && typeof Node !== "undefined" && host instanceof Node) {
+        try {
+            mutationObserver = new MutationObserver(() => {
+                if (disposed || rebindScheduled) return;
+                rebindScheduled = true;
+                queueMicrotask(() => {
+                    rebindScheduled = false;
+                    bindViewportAndObserve();
+                });
+            });
+            mutationObserver.observe(host, { childList: true, subtree: true });
+        } catch {
+            mutationObserver = null;
+        }
+    }
 
     return {
         disconnect() {
@@ -140,6 +198,10 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
                 cancelAnimationFrame(scrollRaf);
                 scrollRaf = null;
             }
+            if (mutationObserver) {
+                mutationObserver.disconnect();
+                mutationObserver = null;
+            }
             if (observer) {
                 observer.disconnect();
                 observer = null;
@@ -148,7 +210,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         },
         captureCurrentPoint() {
             const center = findCenterBlock();
-            return center ? center.getAttribute("data-node-id") : null;
+            return center ? getBlockId(center) || null : null;
         },
     };
 }
@@ -159,7 +221,8 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
 export function scrollAndPulseReadPoint(host: HTMLElement | null, blockId: string | null | undefined): boolean {
     if (!host || !blockId || !BLOCK_ID_PATTERN.test(blockId)) return false;
     const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(blockId) : blockId;
-    const target = host.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`);
+    const target = host.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`)
+        ?? host.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
     if (!target) return false;
 
     target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });

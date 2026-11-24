@@ -257,8 +257,10 @@ export class ReaderActionsCoordinator {
         if (!docId || this.openDialogDocIds.has(docId)) return;
         this.openDialogDocIds.add(docId);
         void (async () => {
+            let dialogOpened = false;
             try {
                 const kind = await docUnderHostKind(docId);
+                if ((this.plugin.pluginInstance as { loaded?: boolean })?.loaded === false) return;
                 if (!kind) {
                     const result = await batchSetStatusDetailed(this.plugin.pluginInstance, [docId], "later");
                     if (result.ok === 1) {
@@ -276,8 +278,11 @@ export class ReaderActionsCoordinator {
                     height: "auto",
                     callback: () => { this.openDialogDocIds.delete(docId); },
                 });
+                dialogOpened = true;
             } finally {
-                this.openDialogDocIds.delete(docId);
+                if (!dialogOpened) {
+                    this.openDialogDocIds.delete(docId);
+                }
             }
         })();
     }

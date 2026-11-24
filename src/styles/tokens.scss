@@ -4,24 +4,15 @@
  */
 
 :root {
-    /* 核心品牌色与两色分工体系（操作语义 vs 数据语义） */
-    --lv-brand: #0D9488;
-    --lv-brand-hover: #0F766E;
-    --lv-brand-active: #115E59;
-    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
-
-    /* 操作语义色：统领按钮、选中高亮、侧栏导航与核心交互 */
-    --glean-color-action: var(--lv-brand);
-    --glean-color-action-hover: var(--lv-brand-hover);
-    --glean-color-action-soft: var(--lv-brand-soft);
+    /* 操作语义色：统领按钮、选中高亮、侧栏导航与核心交互（默认北欧文库青绿，避免向全局 :root 泄露 --lv-brand） */
+    --glean-color-action: #0D9488;
+    --glean-color-action-hover: #0F766E;
+    --glean-color-action-soft: color-mix(in srgb, #0D9488 12%, transparent);
 
     /* 数据语义色：从主题色色相顺时针偏移 20°~25° 派生的翡翠青翠，专门负责成绩、连续、热力与成长数据 */
     --glean-color-data: #10B981;
     --glean-color-data-hover: #059669;
     --glean-color-data-soft: color-mix(in srgb, var(--glean-color-data) 12%, transparent);
-
-    /* 点睛品牌色（金杏麦珠） */
-    --lv-accent-wheat: #FB923C;
 
     /* 五态阅读状态主色 */
     --glean-color-status-inbox: #D97706;    /* 沉静琥珀 */
@@ -33,18 +24,18 @@
 
     /* 品牌底色关系：同族极浅底托底（饱和度 3.5%、明度 97%）与内容白卡浮起双层结构。
        固定浅色板，独立于思源宿主主题，避免换主题时界面被污染。 */
-    --glean-app-background: color-mix(in srgb, var(--lv-brand) 3.5%, #ffffff);
+    --glean-app-background: color-mix(in srgb, #0D9488 3.5%, #ffffff);
     --glean-card-surface: #ffffff;
-    --glean-card-surface-elevated: color-mix(in srgb, #ffffff 97%, var(--lv-brand-soft));
+    --glean-card-surface-elevated: color-mix(in srgb, #ffffff 97%, var(--glean-color-action-soft));
 
     /* 重点对比块（视觉重音）：主题色相深色近黑卡片（明度 11%~13%，拒绝死黑），配数据语义色点缀 */
-    --glean-surface-dark-contrast: color-mix(in srgb, var(--lv-brand) 12%, #0B1317);
+    --glean-surface-dark-contrast: color-mix(in srgb, #0D9488 12%, #0B1317);
     --glean-text-dark-contrast: #F8FAFC;
     --glean-text-dark-contrast-muted: color-mix(in srgb, var(--glean-text-dark-contrast) 68%, transparent);
 
     /* 品牌操作主色映射（无刺眼杂乱渐变） */
-    --glean-accent-a: var(--lv-brand);
-    --glean-accent-b: var(--lv-brand-hover);
+    --glean-accent-a: #0D9488;
+    --glean-accent-b: #0F766E;
     --glean-grad: var(--glean-color-action);
     --glean-grad-soft: color-mix(in srgb, var(--glean-color-action) 12%, #ffffff);
 
@@ -101,6 +92,38 @@ body.b3-theme-dark {
     --glean-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32), 0 12px 28px -6px rgba(0, 0, 0, 0.45);
     --glean-shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.36), 0 16px 34px -6px rgba(0, 0, 0, 0.58);
     --glean-shadow-float: 0 4px 12px rgba(0, 0, 0, 0.4), 0 20px 48px -8px rgba(0, 0, 0, 0.6);
+}
+
+:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
+:where(.b3-dialog:has(.glean-dialog-root)) {
+    --lv-brand: #0D9488;
+    --lv-brand-hover: #0F766E;
+    --lv-brand-active: #115E59;
+    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
+    --lv-accent-wheat: #FB923C;
+    --glean-color-action: var(--lv-brand);
+    --glean-color-action-hover: var(--lv-brand-hover);
+    --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-app-background: color-mix(in srgb, var(--lv-brand) 3.5%, #ffffff);
+    --glean-card-surface-elevated: color-mix(in srgb, #ffffff 97%, var(--lv-brand-soft));
+    --glean-surface-dark-contrast: color-mix(in srgb, var(--lv-brand) 12%, #0B1317);
+    --glean-accent-a: var(--lv-brand);
+    --glean-accent-b: var(--lv-brand-hover);
+}
+
+:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
+:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.b3-dialog:has(.glean-dialog-root)) {
+    --lv-brand: #14B8A6;
+    --lv-brand-hover: #2DD4BF;
+    --lv-brand-active: #0D9488;
+    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
+    --glean-color-action: var(--lv-brand);
+    --glean-color-action-hover: var(--lv-brand-hover);
+    --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-app-background: #0f1418;
+    --glean-card-surface-elevated: #202730;
+    --glean-accent-a: var(--lv-brand);
+    --glean-accent-b: var(--lv-brand-hover);
 }
 
 /**

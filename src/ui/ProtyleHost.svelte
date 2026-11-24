@@ -18,13 +18,13 @@
         host?: HTMLDivElement | null;
         controller?: ProtyleController | null;
         protyleInstance?: unknown;
+        stage?: "loading" | "ready" | "failed";
         className?: string;
         onOpenDocument: () => void;
     }
 
-    let { app, docId, mode, i18n, host = $bindable(null), controller = $bindable(null), protyleInstance = $bindable(null), className = "", onOpenDocument }: Props = $props();
+    let { app, docId, mode, i18n, host = $bindable(null), controller = $bindable(null), protyleInstance = $bindable(null), stage = $bindable<"loading" | "ready" | "failed">("loading"), className = "", onOpenDocument }: Props = $props();
     let attempt = $state(0);
-    let stage = $state<"loading" | "ready" | "failed">("loading");
     let retryButton = $state<HTMLButtonElement | null>(null);
     let hostHadFocus = false;
     let hostFocusOrigin: Element | null = null;

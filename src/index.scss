@@ -69,14 +69,10 @@
 
 :root {
     /* Primitive palette. Keep the host b3 variables as the theme surface;
-       these are the only brand/status literals allowed in component CSS. */
+       these are the only brand/status literals allowed in component CSS.
+       --lv-brand* strictly scoped to glean roots below so we never pollute sibling plugins. */
     --glean-color-amber-300: #eab308;
     --glean-color-orange-500: #d97706;
-    --lv-brand: #0D9488; /* 北欧文库青绿 */
-    --lv-brand-hover: #0F766E;
-    --lv-brand-active: #115E59;
-    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
-    --lv-accent-wheat: #FB923C; /* 金杏麦珠点睛色（Issue #17 标准） */
     --glean-color-status-inbox: #D97706; /* 沉静琥珀 */
     --glean-color-status-later: #2563EB; /* 专注湖蓝 */
     --glean-color-status-reading: #7C3AED; /* 研读紫罗兰 */
@@ -85,9 +81,9 @@
     --glean-color-wechat: #07c160; /* 微信生态绿 */
 
     /* 两色分工架构：操作语义 vs 数据语义 */
-    --glean-color-action: var(--lv-brand);
-    --glean-color-action-hover: var(--lv-brand-hover);
-    --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-color-action: #0D9488;
+    --glean-color-action-hover: #0F766E;
+    --glean-color-action-soft: color-mix(in srgb, #0D9488 12%, transparent);
     --glean-color-data: #10B981;
     --glean-color-data-hover: #059669;
     --glean-color-data-soft: color-mix(in srgb, var(--glean-color-data) 12%, transparent);
@@ -109,17 +105,17 @@
     --glean-on-danger: #ffffff;
 
     /* 品牌底色与卡片双层浮起（固定浅色板，独立于宿主主题） */
-    --glean-app-background: color-mix(in srgb, var(--lv-brand) 3.5%, #ffffff);
+    --glean-app-background: color-mix(in srgb, #0D9488 3.5%, #ffffff);
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 97%, var(--lv-brand-soft));
+    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 97%, var(--glean-color-action-soft));
 
     /* 重点对比块（视觉重音）：主题色相深色卡片与极高可读近白文字 */
-    --glean-surface-dark-contrast: color-mix(in srgb, var(--lv-brand) 12%, #0B1317);
+    --glean-surface-dark-contrast: color-mix(in srgb, #0D9488 12%, #0B1317);
     --glean-text-dark-contrast: #F8FAFC;
     --glean-text-dark-contrast-muted: color-mix(in srgb, var(--glean-text-dark-contrast) 68%, transparent);
 
-    --glean-accent-a: var(--lv-brand);
-    --glean-accent-b: var(--lv-brand-hover);
+    --glean-accent-a: #0D9488;
+    --glean-accent-b: #0F766E;
     --glean-grad: var(--glean-color-action);
     --glean-grad-soft: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
     --glean-st-inbox: var(--glean-color-status-inbox);
@@ -474,15 +470,12 @@ body.b3-theme-dark,
     --glean-surface-muted: color-mix(in srgb, var(--glean-ink) 8%, var(--glean-card-surface));
     --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 8%, transparent);
 
-    --lv-brand: #14B8A6;
-    --lv-brand-hover: #2DD4BF;
-    --lv-brand-active: #0D9488;
     --glean-color-action: #14B8A6;
     --glean-color-action-hover: #2DD4BF;
     --glean-color-data: #34D399;
-    --glean-app-background: color-mix(in srgb, var(--lv-brand) 4%, #0f1418);
+    --glean-app-background: color-mix(in srgb, #14B8A6 4%, #0f1418);
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 94%, var(--lv-brand-soft));
+    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 94%, color-mix(in srgb, #14B8A6 12%, transparent));
     --glean-surface-dark-contrast: #0b1114;
     --glean-accent-a: #14B8A6;
     --glean-accent-b: #0D9488;
@@ -508,6 +501,39 @@ body.b3-theme-dark,
     --glean-st-later-text: color-mix(in srgb, var(--glean-st-later) 48%, var(--glean-ink));
     --glean-st-reading-text: color-mix(in srgb, var(--glean-st-reading) 48%, var(--glean-ink));
     --glean-st-done-text: color-mix(in srgb, var(--glean-st-done) 48%, var(--glean-ink));
+}
+
+/* 拾遗品牌变量作用域收敛：绝不污染全局 :root / 兄弟插件 */
+:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
+:where(.b3-dialog:has(.glean-dialog-root)) {
+    --lv-brand: #0D9488;
+    --lv-brand-hover: #0F766E;
+    --lv-brand-active: #115E59;
+    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
+    --lv-accent-wheat: #FB923C;
+    --glean-color-action: var(--lv-brand);
+    --glean-color-action-hover: var(--lv-brand-hover);
+    --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-app-background: color-mix(in srgb, var(--lv-brand) 3.5%, #ffffff);
+    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 97%, var(--lv-brand-soft));
+    --glean-surface-dark-contrast: color-mix(in srgb, var(--lv-brand) 12%, #0B1317);
+    --glean-accent-a: var(--lv-brand);
+    --glean-accent-b: var(--lv-brand-hover);
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.b3-dialog:has(.glean-dialog-root)) {
+    --lv-brand: #14B8A6;
+    --lv-brand-hover: #2DD4BF;
+    --lv-brand-active: #0D9488;
+    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 12%, transparent);
+    --glean-color-action: var(--lv-brand);
+    --glean-color-action-hover: var(--lv-brand-hover);
+    --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-app-background: color-mix(in srgb, var(--lv-brand) 4%, #0f1418);
+    --glean-card-surface-elevated: color-mix(in srgb, var(--glean-surface-base) 94%, var(--lv-brand-soft));
+    --glean-accent-a: var(--lv-brand);
+    --glean-accent-b: var(--lv-brand-hover);
 }
 
 /* 小驴生态规范：Dialog 标题栏统一组件 (.lv-dialog-title-wrap) */
