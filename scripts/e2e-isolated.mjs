@@ -6,33 +6,29 @@
 //    node scripts/e2e-isolated.mjs --keep   # 跑完 10 步验证后保留隔离工作区与内核进程（输出 base/token/workspace）
 
 import assert from "node:assert/strict";
-import { spawn, execFile } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
+import { createApiClient } from "./spike/kernel-harness.mjs";
+import { cleanupScratch, guardScratch, sweepOrphans } from "./lib/smoke-kernel.mjs";
 import {
-    resolveKernel,
-    prepareWorkspace,
-    assertTestPortAvailable,
-    startKernel,
-    createApiClient,
-    waitForBoot,
-    shutdownKernel,
-} from "./spike/kernel-harness.mjs";
-import { cleanupScratch, guardScratch } from "./lib/smoke-kernel.mjs";
+    assertSelfStartedSandboxOnly,
+    launchVerifiedSandboxBrowser,
+    loadSharedSandbox,
+    runInVerifiedHermeticSandbox,
+} from "./lib/hermetic-sandbox-runner.mjs";
 
 const execFileAsync = promisify(execFile);
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(REPO, "dist");
 const PLUGIN_ID = "siyuan-glean";
 const HOST = "127.0.0.1";
-const KEEP = process.argv.includes("--keep");
 
 const compiledSvelteCache = new Map();
 function compileSvelteServer(source, filename) {
@@ -175,15 +171,28 @@ function createPluginAdapter(base, token) {
     };
 }
 
-function findChromePath() {
-    const candidates = [
-        "C:/Program Files/Google/Chrome/Application/chrome.exe",
-        "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-    ];
-    return candidates.find((p) => fs.existsSync(p)) || null;
+async function prepareGleanWorkspace(run) {
+    copyDistToWorkspace(run.wsDir);
 }
 
-async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, notebookId, fulltextDocId, linkDocId, plugin, client, appearance }) {
+async function runNativeSiYuanBrowserSuite({
+    run,
+    shared,
+    base,
+    token,
+    settings,
+    notebookId,
+    fulltextDocId,
+    linkDocId,
+    plugin,
+    client,
+    appearance,
+    markBrowserLaunchStarted,
+    markBrowserRegistrationComplete,
+    markBrowserUnverified,
+    markBrowserCloseError,
+    registerBrowserPid,
+}) {
     const outDir = path.join(REPO, "output", "e2e-browser-live");
     fs.mkdirSync(outDir, { recursive: true });
     for (const f of fs.readdirSync(outDir)) {
@@ -200,7 +209,7 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
             markdown: "- [https://example.com/articles/long-term](https://example.com/articles/long-term)\n\n# 长期主义阅读指南\n\n为什么少即是多：减少面板噪音，把注意力还给正文。",
         }),
     }).then((r) => r.json()).then((j) => j.data);
-    const { listAnchorDocs, captureClip, writeClip, reconcileIndex } = await import(pathToFileURL(path.join(REPO, "src/services/clip-store.ts")).href);
+    const { listAnchorDocs, captureClip, writeClip, reconcileIndex, saveReadPoint, readClip } = await import(pathToFileURL(path.join(REPO, "src/services/clip-store.ts")).href);
     for (let attempt = 0; attempt < 40; attempt += 1) {
         const rows = await listAnchorDocs([notebookId]);
         if (rows.some((r) => r.id === extraDocId)) break;
@@ -214,18 +223,24 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
     await plugin.saveData("ui-prefs.json", { onboardingDone: true, themePalette: "teal" });
     await reconcileIndex(plugin, settings);
 
-    // 动态加载 Playwright 并启动真实 Chrome 浏览器
-    const pwModuleUrl = pathToFileURL("D:/思源插件/小驴管家/node_modules/playwright/index.mjs").href;
-    const { chromium } = await import(pwModuleUrl);
-
-    const browser = await chromium.launch({
-        channel: "chrome",
-        headless: true,
-    }).catch(() => chromium.launch({ headless: true }));
-
+    // 严格复用共享 CHROME_PATH + 沙箱 browserProfileDir（含 serviceWorkers: "block"），枚举并核验登记全部 Chrome PID 后才允许导航
+    const { chromium } = shared.loadPlaywright();
+    let ctx = null;
+    let bodyFailed = false;
     try {
-        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
-        const page = await ctx.newPage();
+        const launched = await launchVerifiedSandboxBrowser({
+            run,
+            shared,
+            chromium,
+            viewport: { width: 1440, height: 900 },
+            locale: "zh-CN",
+            markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
+            markBrowserUnverified,
+            registerBrowserPid,
+        });
+        ctx = launched.ctx;
+        const page = ctx.pages()[0] ?? await ctx.newPage();
 
         await page.addInitScript(() => {
             window.__unhandledRejections = [];
@@ -257,15 +272,29 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
 
         const pageErrors = [];
         const consoleErrors = [];
-        page.on("pageerror", (e) => pageErrors.push(String(e)));
-        page.on("console", (msg) => {
-            if (msg.type() === "error") {
-                const text = msg.text();
-                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
-                    consoleErrors.push(text);
+        const httpErrors = [];
+        const attachErrorMonitors = (targetPage, prefix = "") => {
+            targetPage.on("pageerror", (e) => pageErrors.push(`${prefix}${String(e)}`));
+            targetPage.on("console", (msg) => {
+                if (msg.type() === "error") {
+                    const text = msg.text();
+                    const isSiYuanMobileBundleTopLevelWarn = prefix.startsWith("[mobile]") && text === "Need remove unused code";
+                    if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !isSiYuanMobileBundleTopLevelWarn) {
+                        consoleErrors.push(`${prefix}${text}`);
+                    }
                 }
-            }
-        });
+            });
+            targetPage.on("response", (res) => {
+                const status = res.status();
+                if (status >= 400) {
+                    const url = res.url();
+                    if (!url.includes("bazaar") && !url.includes("favicon.ico") && !url.includes("checkUpdate")) {
+                        httpErrors.push(`${prefix}${status} ${url}`);
+                    }
+                }
+            });
+        };
+        attachErrorMonitors(page);
 
         const appUrl = `${base}/stage/build/desktop/`;
         await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -444,14 +473,16 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         assert.equal(bridgeSecurityCheck.missing, false, "window.siyuanGlean 必须已挂载");
         assert.equal(bridgeSecurityCheck.blocked, true, "bridgeWriteEnabled=false 时 ingestClip 必须被门禁拦截");
 
-        // 切换设置分组验证 mountLvUiPrefsGroup destroy() 清理无报错
+        // 切换设置分组遍历全部 8 个分组并验证 mountLvUiPrefsGroup destroy() 清理无报错
         const settingsTabs = page.locator('.glean-settings__tab[role="tab"]');
-        if ((await settingsTabs.count()) >= 2) {
-            await settingsTabs.nth(1).click();
-            await new Promise((r) => setTimeout(r, 150));
-            await settingsTabs.nth(0).click();
-            await new Promise((r) => setTimeout(r, 150));
+        const tabCountSettings = await settingsTabs.count();
+        assert.ok(tabCountSettings >= 8, `设置页应包含 8 个分类页签，实测 ${tabCountSettings}`);
+        for (let idx = 1; idx < tabCountSettings; idx += 1) {
+            await settingsTabs.nth(idx).click();
+            await new Promise((r) => setTimeout(r, 80));
         }
+        await settingsTabs.nth(0).click();
+        await new Promise((r) => setTimeout(r, 150));
 
         await page.locator(".glean-settings__footer button").first().click();
         await page.locator(".glean-settings__close-confirm").first().waitFor({ state: "visible", timeout: 5000 });
@@ -472,6 +503,47 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         const dialogCountAfter2ndEsc = await page.locator(".glean-settings").count();
         assert.equal(dialogCountAfter2ndEsc, 0, "第 2 次按 Escape 必须关闭空闲态设置主弹窗");
 
+        // 5b. 全页签视图遍历（读库 列表/看板/筛选浮层 → 统计 → 摘录墙 → 今日拾遗 + 漫游盲盒弹窗）
+        const clickWorkbenchNav = async (index, fallbackBtn) => {
+            const railItem = page.locator('.glean-tab-root .glean-workbench-rail__nav .glean-workbench-rail__item').nth(index);
+            if (await railItem.isVisible().catch(() => false)) {
+                await railItem.click();
+            } else {
+                await fallbackBtn.click();
+            }
+        };
+
+        await clickWorkbenchNav(2, page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(2));
+        await page.locator('.glean-tab-root .glean-stats').first().waitFor({ state: "visible", timeout: 10000 });
+        await page.screenshot({ path: path.join(outDir, "13-stats-view.png") });
+
+        await clickWorkbenchNav(3, page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(3));
+        await page.locator('.glean-tab-root .glean-highlights').first().waitFor({ state: "visible", timeout: 10000 });
+        await page.locator('.glean-tab-root .glean-highlights__loading').first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: path.join(outDir, "14-highlights-view.png") });
+
+        await clickWorkbenchNav(1, libraryBtn);
+        await page.locator('.glean-tab-root .glean-filters--compact').first().waitFor({ state: "visible", timeout: 10000 });
+        const kanbanToggle = page.locator('.glean-tab-root .glean-layout-seg button, .glean-tab-root .glean-seg__btn').filter({ hasText: /^(看板|Kanban)$/i }).first();
+        if (await kanbanToggle.isVisible().catch(() => false)) {
+            await kanbanToggle.click();
+            await page.locator('.glean-tab-root .glean-kanban').first().waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+            const listToggle = page.locator('.glean-tab-root .glean-layout-seg button, .glean-tab-root .glean-seg__btn').filter({ hasText: /^(列表|List)$/i }).first();
+            if (await listToggle.isVisible().catch(() => false)) await listToggle.click();
+        }
+        await clickWorkbenchNav(0, resurfaceBtn);
+        await resurfaceViewLoc.first().waitFor({ state: "visible", timeout: 10000 });
+        const roamingBtn = page.locator('.glean-tab-root .glean-resurface__roaming-action, .glean-tab-root button').filter({ hasText: /漫游|盲盒|Roaming/i }).first();
+        if (await roamingBtn.isVisible().catch(() => false)) {
+            await roamingBtn.click();
+            const roamingDlg = page.locator('.glean-roaming-dialog').first();
+            if (await roamingDlg.waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false)) {
+                await page.keyboard.press("Escape");
+                await roamingDlg.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+            }
+        }
+
         // 6. Dock 窄侧栏（360px 模式）走查
         await page.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
@@ -480,7 +552,14 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         await new Promise((r) => setTimeout(r, 500));
         await page.screenshot({ path: path.join(outDir, "07-dock-sidebar.png") });
 
-        // 7. 真实打开拾遗阅读器页签（ReaderTab），切换至【编辑】态并执行无滚动条、零布局抖动与文字垂直居中硬断言
+        // 7. 断点续读 (custom-lv-read-point) + 真实打开拾遗阅读器页签（ReaderTab），切换至【编辑】态并执行无滚动条、零布局抖动与文字垂直居中硬断言
+        const docBlocks = await client.apiChecked("/api/block/getChildBlocks", { id: fulltextDocId });
+        const resumeTargetBlock = (docBlocks || []).find((b) => b.type === "p" && (b.content || "").trim().length > 0)?.id || docBlocks?.[1]?.id;
+        if (resumeTargetBlock) {
+            await saveReadPoint(plugin, fulltextDocId, resumeTargetBlock);
+            const savedAttr = await readClip(fulltextDocId);
+            assert.equal(savedAttr.readPoint, resumeTargetBlock, "custom-lv-read-point 断点块 ID 必须真实写入文档属性");
+        }
         await page.evaluate((id) => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
             p?.openReader(id);
@@ -488,6 +567,7 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
 
         const readerLoc = page.locator(".glean-reader").first();
         await readerLoc.waitFor({ state: "visible", timeout: 15000 });
+        await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(outDir, "11-reader-read-mode.png") });
 
         // 点击切换至【编辑】态
@@ -631,15 +711,7 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
                 window.__unhandledRejections.push(String(event.reason?.stack || event.reason?.message || event.reason));
             });
         });
-        mobilePage.on("pageerror", (e) => pageErrors.push(`[mobile] ${String(e)}`));
-        mobilePage.on("console", (msg) => {
-            if (msg.type() === "error") {
-                const text = msg.text();
-                if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
-                    consoleErrors.push(`[mobile] ${text}`);
-                }
-            }
-        });
+        attachErrorMonitors(mobilePage, "[mobile] ");
 
         const mobileUrl = `${base}/stage/build/mobile/`;
         await mobilePage.goto(mobileUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -670,23 +742,35 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         assert.ok(mobilePluginState.found && mobilePluginState.loaded, "原生移动前端必须成功装载 siyuan-glean 插件");
         assert.ok(mobilePluginState.isMobile, "原生移动前端下插件必须走 isMobile===true 移动分支");
 
-        // 打开移动端工作台全屏面板并硬断言真实可见且 boundingBox > 0
+        // 打开移动端工作台全屏面板并硬断言真实可见、boundingBox > 0 且无横向溢出 (scrollWidth <= 390)
         await mobilePage.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
             p?.openWorkbench?.();
         });
         const mobilePanel = mobilePage.locator(".glean-panel--mobile, .glean-mobile-fullscreen-dialog, .glean-panel").first();
         await mobilePanel.waitFor({ state: "visible", timeout: 15000 });
+        await mobilePage.waitForTimeout(300);
         const mobileBox = await mobilePanel.boundingBox();
         assert.ok(mobileBox && mobileBox.width > 0 && mobileBox.height > 0, `390×844 原生移动前端下工作台必须真实可见且 boundingBox > 0 (width=${mobileBox?.width}, height=${mobileBox?.height})`);
+        const mobileScrollWidthHome = await mobilePage.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(mobileScrollWidthHome <= 390, `390×844 移动端首页 scrollWidth 必须 <= 390，实测 ${mobileScrollWidthHome}`);
         await mobilePage.screenshot({ path: path.join(outDir, "08-mobile-native-workbench.png") });
+
+        // 移动端底栏切读库/摘录验证无横向溢出
+        const mobileNavButtons = mobilePage.locator(".glean-mobile-nav button");
+        const navCount = await mobileNavButtons.count();
+        for (let i = 0; i < Math.min(3, navCount); i += 1) {
+            await mobileNavButtons.nth(i).click();
+            await new Promise((r) => setTimeout(r, 200));
+            const sw = await mobilePage.evaluate(() => document.documentElement.scrollWidth);
+            assert.ok(sw <= 390, `390×844 移动端第 ${i} 个标签页 scrollWidth 必须 <= 390，实测 ${sw}`);
+        }
 
         const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
         assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);
         await mobilePage.close();
 
         // 8. 经真实思源内核 /api/setting/setAppearance 切深浅主题 (mode 1: Dark ↔ mode 0: Light)
-        // 确保桌面工作台处于可见状态
         const desktopPanel = page.locator(".glean-panel").first();
         await desktopPanel.waitFor({ state: "attached", timeout: 10000 });
 
@@ -732,17 +816,18 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
         assert.notEqual(darkPanelBg, lightPanelBg, `经 /api/setting/setAppearance 切换深浅主题后拾遗面板背景色计算样式必须发生变化 (dark=${darkPanelBg}, light=${lightPanelBg})`);
         await page.screenshot({ path: path.join(outDir, "10-theme-light.png") });
 
-        // 9. 页面错误、未捕获 Promise 拒绝与控制台错误零容忍硬断言（覆盖桌面/移动端/深浅主题全过程）
+        // 9. 页面错误、未捕获 Promise 拒绝、控制台错误与 HTTP>=400 零容忍硬断言
         const unhandledRejections = await page.evaluate(() => window.__unhandledRejections || []);
         assert.equal(pageErrors.length, 0, `页面错误 pageErrors 必须为 0: ${JSON.stringify(pageErrors)}`);
         assert.equal(unhandledRejections.length, 0, `未处理 Promise 拒绝 unhandledrejection 必须为 0: ${JSON.stringify(unhandledRejections)}`);
         assert.equal(consoleErrors.length, 0, `控制台错误 consoleError 必须为 0: ${JSON.stringify(consoleErrors)}`);
+        assert.equal(httpErrors.length, 0, `HTTP >= 400 错误必须为 0: ${JSON.stringify(httpErrors)}`);
 
         return {
             screenshots: [
                 "01-launchpad-opened-workbench.png",
-                "02-secondary-action-inbox.png",
-                "03-secondary-action-resurface.png",
+                "02-secondary-action-resurface.png",
+                "03-secondary-action-inbox.png",
                 "04-topbar-reopened-workbench.png",
                 "05-settings-reset-confirm.png",
                 "06-settings-after-first-esc.png",
@@ -752,10 +837,22 @@ async function runNativeSiYuanBrowserSuite({ appDir, base, token, settings, note
                 "10-theme-light.png",
                 "11-reader-read-mode.png",
                 "12-reader-edit-mode.png",
+                "13-stats-view.png",
+                "14-highlights-view.png",
             ],
         };
+    } catch (err) {
+        bodyFailed = true;
+        throw err;
     } finally {
-        await browser.close().catch(() => {});
+        if (ctx) {
+            try {
+                await ctx.close();
+            } catch (closeErr) {
+                markBrowserCloseError?.(closeErr);
+                if (!bodyFailed) throw closeErr;
+            }
+        }
     }
 }
 
@@ -767,45 +864,66 @@ function recordStep(step, ok, detail = "") {
 }
 
 async function main() {
-    const { kernel, appDir } = resolveKernel();
-    const port = await choosePort();
-    const base = `http://${HOST}:${port}`;
-    const workspace = path.join(os.tmpdir(), `siyuan-glean-isolated-${Date.now()}-${process.pid}`);
-    prepareWorkspace(workspace, "siyuan-glean-e2e-isolated.json", "siyuan-glean-e2e-isolated");
-    copyDistToWorkspace(workspace);
+    assertSelfStartedSandboxOnly();
+    const shared = await loadSharedSandbox();
+    const hostSnapshotBefore = shared.captureHostConfigHashes();
+    console.log("🔒 [Isolation] 宿主配置基线 SHA-256:", {
+        workspaceSha: hostSnapshotBefore.workspaceJson,
+        portSha: hostSnapshotBefore.portJson,
+    });
 
-    console.log(`[e2e-isolated] 启动隔离工作区: ${workspace}`);
-    console.log(`[e2e-isolated] 隔离内核端口: ${base}`);
+    const { hostAfter } = await runInVerifiedHermeticSandbox(
+        {
+            runId: `glean-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            timeoutMs: 90000,
+            prepareWorkspace: prepareGleanWorkspace,
+            shared,
+        },
+        async ({
+            run,
+            kernel,
+            markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
+            markBrowserUnverified,
+            markBrowserCloseError,
+            registerBrowserPid,
+        }) => {
+            const base = run.baseURL;
+            const workspace = run.wsDir;
+            const client = createApiClient(base);
+            const assertRunning = () => {
+                if (kernel.child && (kernel.child.exitCode !== null || kernel.child.signalCode !== null)) {
+                    throw new Error(`内核提前退出: code=${kernel.child.exitCode}`);
+                }
+            };
+            client.onGuard(assertRunning);
 
-    const { child, lines } = startKernel(kernel, appDir, workspace, port);
-    const client = createApiClient(base);
-    const assertRunning = () => {
-        if (child.exitCode !== null || child.signalCode !== null) {
-            throw new Error(`内核提前退出: code=${child.exitCode}`);
-        }
-    };
-    client.onGuard(assertRunning);
+            const deadline = Date.now() + 60000;
+            while (Date.now() < deadline) {
+                const progress = await client.api("/api/system/bootProgress").catch(() => undefined);
+                if (progress?.code === 0 && Number(progress?.data?.progress) >= 100) break;
+                await new Promise((r) => setTimeout(r, 200));
+            }
+            const version = await client.apiChecked("/api/system/version");
+            const conf = JSON.parse(fs.readFileSync(path.join(workspace, "conf", "conf.json"), "utf8"));
+            const token = conf.api?.token || conf.accessAuthCode || "";
+            client.setToken(token);
+            globalThis.__gleanIsolatedFetchSyncPost = (route, body) => client.api(route, body);
 
-    try {
-        const version = await waitForBoot(base, lines, assertRunning, client);
-        const conf = JSON.parse(fs.readFileSync(path.join(workspace, "conf", "conf.json"), "utf8"));
-        const token = conf.api?.token || conf.accessAuthCode || "";
-        client.setToken(token);
-        globalThis.__gleanIsolatedFetchSyncPost = (route, body) => client.api(route, body);
-
-        await guardScratch((route, body) => client.api(route, body), { base });
-        await client.apiChecked("/api/setting/setBazaar", { trust: true });
-        await client.apiChecked("/api/petal/setPetalEnabled", {
-            packageName: PLUGIN_ID,
-            enabled: true,
-            frontend: "desktop",
-        });
-        await client.apiChecked("/api/petal/setPetalEnabled", {
-            packageName: PLUGIN_ID,
-            enabled: true,
-            frontend: "mobile",
-        });
-        recordStep("Step 0 · 隔离内核启动与插件装载", true, `SiYuan v${version}, port=${port}, pid=${child.pid}`);
+            await guardScratch((route, body) => client.api(route, body), { base });
+            await sweepOrphans((route, body) => client.api(route, body));
+            await client.apiChecked("/api/setting/setBazaar", { trust: true });
+            await client.apiChecked("/api/petal/setPetalEnabled", {
+                packageName: PLUGIN_ID,
+                enabled: true,
+                frontend: "desktop",
+            });
+            await client.apiChecked("/api/petal/setPetalEnabled", {
+                packageName: PLUGIN_ID,
+                enabled: true,
+                frontend: "mobile",
+            });
+            recordStep("Step 0 · 隔离内核启动与插件装载", true, `SiYuan v${version}, port=${run.port}, pid=${kernel.pid}`);
 
         // 动态加载真实服务与领域模块
         const { DEFAULT_SETTINGS } = await import(pathToFileURL(path.join(REPO, "src/services/settings.ts")).href);
@@ -853,11 +971,14 @@ async function main() {
             attrs: { "custom-clip-url": "https://example.com/weekly/issue-42" },
         });
 
-        // 等待思源内核异步完成 SQLite blocks 表索引
+        // 等待思源内核异步完成 SQLite blocks 表索引与正文落盘
         const expectedIds = [ordinaryDocId, fulltextDocId, linkDocId];
         for (let attempt = 0; attempt < 40; attempt += 1) {
             const rows = await listAnchorDocs([notebookId]);
-            if (expectedIds.every((id) => rows.some((r) => r.id === id))) break;
+            if (expectedIds.every((id) => rows.some((r) => r.id === id))) {
+                const exported = await client.api("/api/export/exportMdContent", { id: fulltextDocId }).catch(() => null);
+                if (exported?.code === 0 && String(exported?.data?.content || "").includes("deep-work")) break;
+            }
             await new Promise((r) => setTimeout(r, 200));
         }
 
@@ -940,17 +1061,19 @@ async function main() {
         assert.match(ssrResurface.body, /<details class="glean-kbdhint-fold">/);
         assert.match(ssrResurface.body, /<details class="glean-surf-more">/);
 
-        // 若本机存在 Chrome，则在 1280×800 视口下实拍首屏截图
-        const chromePath = findChromePath();
+        // 若本机存在共享受管 Chrome，则在隔离 profile 与 1280×800 视口下实拍首屏截图
+        const chromePath = fs.existsSync(shared.CHROME_PATH) ? shared.CHROME_PATH : null;
         let screenshotNote = "SSR DOM 验证通过";
         if (chromePath) {
             const outDir = path.join(REPO, "output", "round-v141-audit");
             fs.mkdirSync(outDir, { recursive: true });
+            const step4Profile = path.join(run.tmpDir, "step4-chrome-profile");
+            fs.mkdirSync(step4Profile, { recursive: true });
             const css = fs.readFileSync(path.join(DIST, "index.css"), "utf8");
             const scopedCss = [...compiledSvelteCache.entries()].filter(([k]) => k.startsWith("css:")).map(([, v]) => v).join("\n");
             let measuredRect = null;
             const probeScript = `<script>window.addEventListener("load",()=>{const btn=document.querySelector(".glean-surf-act--pri");const r=btn?btn.getBoundingClientRect():null;if(r)fetch("/metrics?top="+Math.round(r.top)+"&bottom="+Math.round(r.bottom));});</script>`;
-            const htmlDoc = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>${css}\n${scopedCss}\nbody{margin:0;background:#f5f7f7;font-family:sans-serif;}</style></head><body><div class="glean-tab-root" style="width:1280px;height:800px;overflow:hidden;">${ssrResurface.body}</div>${probeScript}</body></html>`;
+            const htmlDoc = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>${css}\n${scopedCss}\nbody{margin:0;background:#f6f7f9;font-family:sans-serif;}</style></head><body><div class="glean-tab-root" style="width:1280px;height:800px;overflow:hidden;">${ssrResurface.body}</div>${probeScript}</body></html>`;
             const srv = http.createServer((req, res) => {
                 const u = new URL(req.url || "/", `http://${HOST}`);
                 if (u.pathname === "/metrics") {
@@ -970,6 +1093,8 @@ async function main() {
                     "--headless",
                     "--disable-gpu",
                     "--no-first-run",
+                    "--no-default-browser-check",
+                    `--user-data-dir=${step4Profile}`,
                     "--window-size=1280,800",
                     `--screenshot=${pngPath}`,
                     `http://${HOST}:${uiPort}/`,
@@ -1163,10 +1288,10 @@ async function main() {
 
         recordStep("Step 10 · 阅读统计复盘、关键词找回、衍生脑图隔离、正文导读卡、Daily Note日记联动与AV扩列（P0/P1/BL-08/BL-09）", true, `done=${stats.done}, 导读卡=idempotent:true, 日记联动=idempotent:true, AV扩列=9列`);
 
-        // Step 11: 真实 Chrome 浏览器 CDP 全界面挂载与交互实测（加载 dist/index.js + 隔离内核实时 API）
-        // Step 11: 真实 Chrome 浏览器全表面交互实测（原生思源前端零 shim）
+        // Step 11: 真实 Chrome 浏览器全表面交互实测（原生思源前端零 shim + hermetic-sandbox 受管 Chrome PID 登记）
         const liveRes = await runNativeSiYuanBrowserSuite({
-            appDir,
+            run,
+            shared,
             base,
             token,
             settings,
@@ -1176,43 +1301,32 @@ async function main() {
             plugin,
             client,
             appearance: conf.appearance,
+            markBrowserLaunchStarted,
+            markBrowserRegistrationComplete,
+            markBrowserUnverified,
+            markBrowserCloseError,
+            registerBrowserPid,
         });
         recordStep(
-            "Step 11 · 真实浏览器原生前端交互实测（零shim/罗盘卡片/二级行动/顶栏重开/单次真Esc/原生移动前端390×844/真实宿主切深浅主题/0报错）",
+            "Step 11 · 真实浏览器原生前端交互实测（全页签/设置/弹窗/编辑态0抖动/断点续读/390×844零溢出/深浅主题/0报错）",
             true,
             `${liveRes.screenshots.length} 张交互态截图已输出至 output/e2e-browser-live/`,
         );
 
-        // 清扫临时测试笔记本
-        if (!KEEP) {
-            await client.apiChecked("/api/notebook/removeNotebook", { notebook: notebookId });
-            await cleanupScratch((route, body) => client.api(route, body), { log: console });
-        }
+        await client.apiChecked("/api/notebook/removeNotebook", { notebook: notebookId });
+        await cleanupScratch((route, body) => client.api(route, body), { log: console });
 
         const passedCount = results.filter((r) => r.ok).length;
-        console.log(`\n[e2e-isolated] 10 步主链走查汇总：${passedCount}/${results.length} 全部通过`);
-        if (KEEP) {
-            console.log(`[e2e-isolated] --keep 已启用，隔离环境保持运行：`);
-            console.log(`  workspace: ${workspace}`);
-            console.log(`  base:      ${base}`);
-            console.log(`  token:     ${token}`);
-            console.log(`  pid:       ${child.pid}`);
-        }
-    } finally {
-        if (!KEEP) {
-            await shutdownKernel(client, child).catch(() => {});
-            try {
-                if (child.exitCode === null && child.signalCode === null) {
-                    child.kill("SIGKILL");
-                }
-            } catch {}
-            try {
-                fs.rmSync(workspace, { recursive: true, force: true });
-            } catch {
-                // Windows 句柄延迟释放时忽略
-            }
-        }
-    }
+        console.log(`\n[e2e-isolated] 全主链走查汇总：${passedCount}/${results.length} 全部通过`);
+    },
+    );
+
+    assert.equal(hostAfter.workspaceJson, hostSnapshotBefore.workspaceJson, "宿主 workspace.json SHA-256 必须严格零变");
+    assert.equal(hostAfter.portJson, hostSnapshotBefore.portJson, "宿主 port.json SHA-256 必须严格零变");
+    console.log("🔒 [Isolation] 宿主配置事后 SHA-256 校验零变:", {
+        workspaceSha: hostAfter.workspaceJson,
+        portSha: hostAfter.portJson,
+    });
 }
 
 main().catch((err) => {

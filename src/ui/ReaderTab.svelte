@@ -156,6 +156,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
     let readPointHandle: ReadPointObserverHandle | null = null;
     let readPointRestoredDocId = "";
+    let wechatAutoScannedDocId = "";
+    let modeSwitchAnchorId: string | null = null;
     let paletteMenuOpen = $state(false);
     let currentThemePalette = $state<ThemePaletteId>("teal");
     let purifying = $state(false);
@@ -1811,6 +1813,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
         readingTimerExpectedLocation = null;
         readingTimerPersistedMinutes = 0;
         readingTimer = createReadingTimer();
+        readPointRestoredDocId = "";
+        wechatAutoScannedDocId = "";
+        modeSwitchAnchorId = null;
         moreToolsOpen = false;
         appearanceOpen = false;
         toolsAppearanceOpen = false;
@@ -1944,8 +1949,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
         void protyleHost;
         void mode;
         void bodyState;
+        const ready = protyleStage === "ready";
         untrack(syncReadingTimer);
-        untrack(scanWechatPublisher);
+        if (ready && docId && context?.id === docId && wechatAutoScannedDocId !== docId) {
+            wechatAutoScannedDocId = docId;
+            untrack(() => void scanWechatPublisher(false));
+        }
     });
 
     $effect(() => {
@@ -1960,10 +1969,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
     });
 
     // 视口相交高精度断点续读引擎联动（Issue #17 / D-0343）
+    // 仅依赖 docId / protyleHost / contextReady / ready，避免元数据/收藏刷新时重建 observer 造成抖动
     $effect(() => {
         const ready = protyleStage === "ready";
+        const currentDocId = docId;
+        const host = protyleHost;
+        const contextReady = Boolean(context && context.id === currentDocId);
         void mode;
-        if (!docId || !protyleHost || !context || !ready) {
+        if (!currentDocId || !host || !contextReady || !ready) {
             if (readPointHandle) {
                 readPointHandle.disconnect();
                 readPointHandle = null;
@@ -1972,12 +1985,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
 
         let restoreTimer: number | null = null;
-        if (readPointRestoredDocId !== docId && context.readPoint) {
-            readPointRestoredDocId = docId;
-            const targetBlockId = context.readPoint;
+        let restoreRetryTimer: number | null = null;
+        const initialReadPoint = untrack(() => context?.readPoint);
+        if (readPointRestoredDocId !== currentDocId && initialReadPoint) {
+            readPointRestoredDocId = currentDocId;
+            const targetBlockId = initialReadPoint;
             restoreTimer = window.setTimeout(() => {
-                if (mounted && docId) {
-                    scrollAndPulseReadPoint(protyleHost, targetBlockId);
+                if (!mounted || docId !== currentDocId || !protyleHost) return;
+                const ok = scrollAndPulseReadPoint(protyleHost, targetBlockId);
+                if (!ok) {
+                    restoreRetryTimer = window.setTimeout(() => {
+                        if (mounted && docId === currentDocId && protyleHost) {
+                            scrollAndPulseReadPoint(protyleHost, targetBlockId);
+                        }
+                    }, 300);
                 }
             }, 120);
         }
@@ -1986,12 +2007,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
             readPointHandle.disconnect();
         }
         readPointHandle = createReadPointObserver({
-            host: protyleHost,
-            docId,
+            host,
+            docId: currentDocId,
             dwellMs: 1000,
             onReadPointChange(blockId) {
-                if (mounted && docId) {
-                    void saveReadPoint(facade.pluginInstance, docId, blockId);
+                if (mounted && docId === currentDocId) {
+                    currentBookmarkBlockId = blockId;
+                    void saveReadPoint(facade.pluginInstance, currentDocId, blockId);
                 }
             },
         });
@@ -1999,6 +2021,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
         return () => {
             if (restoreTimer !== null) {
                 window.clearTimeout(restoreTimer);
+            }
+            if (restoreRetryTimer !== null) {
+                window.clearTimeout(restoreRetryTimer);
             }
             if (readPointHandle) {
                 readPointHandle.disconnect();
@@ -2659,9 +2684,34 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     function setMode(next: "read" | "edit"): void {
         if (mode === next) return;
+        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? null;
+        modeSwitchAnchorId = capturedAnchor;
+        const switchDocId = docId;
         mode = next;
         if (protyle) {
             protyle.setMode(modeValue(next));
+        }
+        if (capturedAnchor && protyleHost && switchDocId) {
+            void (async () => {
+                await tick();
+                if (!mounted || docId !== switchDocId || mode !== next || modeSwitchAnchorId !== capturedAnchor) return;
+                if (next === "edit") {
+                    await waitForWysiwygReady(protyleHost, 900);
+                    if (!mounted || docId !== switchDocId || mode !== next || modeSwitchAnchorId !== capturedAnchor) return;
+                }
+                const hostEl = protyleHost;
+                if (!hostEl) return;
+                const activeScroller = hostEl.querySelector<HTMLElement>(
+                    next === "edit" ? ".protyle-content:not(.fn__none)" : ".protyle-preview:not(.fn__none)"
+                );
+                if (activeScroller && activeScroller.scrollTop >= 4) return;
+                const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(capturedAnchor) : capturedAnchor;
+                const targetEl = hostEl.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`)
+                    ?? hostEl.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
+                if (targetEl && targetEl.getClientRects().length > 0) {
+                    targetEl.scrollIntoView({ block: "center", behavior: "auto" });
+                }
+            })();
         }
         showMessage(t(i18n, next === "edit" ? "reader.editHint" : "reader.readHint"), 2500);
     }
@@ -4050,7 +4100,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {/if}
                         </div>
                     {/if}
-                    {#if outlineLoading}
+                    {#if outlineLoading && outline.length === 0}
                         <div class="glean-reader__hint" role="status" aria-live="polite">{t(i18n, "reader.outlineLoading")}</div>
                     {:else if outlineError}
                         <div class="glean-reader__issue" role="alert">{t(i18n, "reader.outlineFailed")}</div>
@@ -4266,7 +4316,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         </button>
                     {/if}
                 </div>
-                {#if highlightsLoading}
+                {#if highlightsLoading && docHighlights.length === 0}
                     <div class="glean-reader__hint" role="status" aria-live="polite">{t(i18n, "panel.loading")}</div>
                 {:else if docHighlights.length === 0}
                         <div class="glean-reader__hint">{t(i18n, "reader.highlightsEmpty")}</div>

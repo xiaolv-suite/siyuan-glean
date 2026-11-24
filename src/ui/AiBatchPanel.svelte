@@ -366,7 +366,7 @@
         scrollbar-gutter: stable;
     }
     .glean-ai-batch details summary { cursor: pointer; color: var(--glean-color-action); }
-    .glean-ai-batch__preview { display: grid; gap: var(--glean-space-3, 12px); padding: var(--glean-space-3, 12px); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 16px); background: var(--glean-grad-soft); box-shadow: var(--glean-shadow-card, none); }
+    .glean-ai-batch__preview { display: grid; gap: var(--glean-space-3, 12px); padding: var(--glean-space-3, 12px); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 12px); background: var(--glean-card-surface); box-shadow: var(--glean-shadow-card, none); }
     .glean-ai-batch__preview-meta { display: grid; gap: 4px; padding-bottom: var(--glean-space-2, 8px); border-bottom: 1px solid color-mix(in srgb, var(--glean-border-soft) 72%, transparent); }
     .glean-ai-batch__preview-meta p { font-variant-numeric: tabular-nums; }
     .glean-ai-batch__preview-meta p:first-child { color: var(--glean-ink); font-weight: 650; }

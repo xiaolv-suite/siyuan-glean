@@ -1682,7 +1682,7 @@ async function doMountBoard() {
         border: 1px solid var(--glean-border-soft);
         border-radius: var(--glean-radius-lg);
         background: var(--glean-card-surface);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        box-shadow: var(--glean-shadow-card);
     }
 
     .glean-settings__section .glean-set-row {
@@ -1714,12 +1714,14 @@ async function doMountBoard() {
 
     .glean-settings .glean-mini-input,
     .glean-settings .b3-select {
-        min-height: 38px;
+        min-height: 36px;
         border-radius: var(--glean-radius-pill);
-        background: var(--glean-app-background);
-        border: 1px solid var(--glean-border-soft);
+        background: var(--glean-inset-surface);
+        border: 1px solid var(--glean-line-strong, var(--glean-border-soft));
         padding-inline: var(--glean-space-3);
         font-size: 13px;
+        max-width: 100%;
+        box-sizing: border-box;
         transition: border-color var(--glean-duration-fast) var(--glean-ease-enter), box-shadow var(--glean-duration-fast) var(--glean-ease-enter);
     }
 
@@ -1775,6 +1777,8 @@ async function doMountBoard() {
     .glean-settings {
         container: glean-settings / inline-size;
         overflow: hidden;
+        max-width: 100%;
+        box-sizing: border-box;
         font-size: 14px;
         line-height: 1.65;
     }

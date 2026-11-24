@@ -1597,17 +1597,17 @@ function focusHighlightRow(id: string): void {
         max-width: 100%;
         gap: 4px;
         padding: 4px;
-        border: 0;
-        border-radius: 12px;
+        border: 1px solid var(--glean-border-soft);
+        border-radius: 10px;
         background: var(--glean-inset-surface);
         box-shadow: none;
     }
 
     .glean-highlights__tools--scope button {
-        min-height: 34px;
-        padding: 6px 12px;
+        min-height: 32px;
+        padding: 5px 12px;
         border: 0;
-        border-radius: 9px;
+        border-radius: 7px;
         background: transparent;
         font-size: 12px;
     }
@@ -1615,15 +1615,16 @@ function focusHighlightRow(id: string): void {
     .glean-highlights__tools--scope button[aria-pressed="true"] {
         background: var(--glean-card-surface);
         color: var(--glean-accent-b);
-        box-shadow: none;
+        box-shadow: var(--glean-shadow-control);
     }
 
     .glean-highlights__filters {
         gap: 12px;
         padding: 16px;
-        border-radius: 16px;
+        border: 1px solid var(--glean-border-soft);
+        border-radius: 12px;
         background: var(--glean-card-surface);
-        box-shadow: none;
+        box-shadow: var(--glean-shadow-card);
         align-items: end;
     }
 

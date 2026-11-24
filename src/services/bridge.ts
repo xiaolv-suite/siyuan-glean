@@ -1,6 +1,7 @@
 import type { DocRow } from "../api/client";
 import { querySql } from "../api/client";
 import { matchesLibraryFilter } from "../domain/library-view";
+import { normalizeUrl } from "../domain/url";
 import { CLIP_STATUSES, parseClipAttrs, parseUserTags, siyuanTimestamp, type ClipAttrs, type ClipStatus } from "../domain/schema";
 import { readingEventRef, readingEventNote } from "../domain/checkin";
 import { logCheckinEventSafely } from "../libs/ecosystem-bridge-kit";
@@ -297,6 +298,23 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             if (options.blockId !== undefined) {
                 validateDocumentId(options.blockId);
             }
+            let safeUrl: string | undefined;
+            if (options.url !== undefined) {
+                if (typeof options.url !== "string") {
+                    throw new TypeError("Invalid clip URL");
+                }
+                const trimmedUrl = options.url.trim();
+                if (trimmedUrl.length > 0) {
+                    const normalized = normalizeUrl(trimmedUrl);
+                    if (!normalized) {
+                        throw new TypeError("Invalid clip URL");
+                    }
+                    safeUrl = trimmedUrl;
+                }
+            }
+            if (options.summary !== undefined && typeof options.summary !== "string") {
+                throw new TypeError("Invalid clip summary");
+            }
             let docId = options.docId;
             if (!docId && options.blockId) {
                 try {
@@ -320,13 +338,20 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
                 try {
                     await captureDocument(facade.pluginInstance, docId, {
                         src: "plugin",
-                        url: typeof options.url === "string" ? options.url : undefined,
+                        url: safeUrl,
                     });
                     assertWritable();
                     const patch: Partial<ClipAttrs> = {};
-                    if (typeof options.summary === "string" && options.summary) patch.summary = options.summary;
+                    if (typeof options.summary === "string" && options.summary.trim()) {
+                        patch.summary = options.summary.trim().slice(0, 2000);
+                    }
                     if (Array.isArray(options.tags)) {
-                        const cleanTags = options.tags.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0);
+                        const cleanTags = [...new Set(
+                            options.tags
+                                .filter((tag): tag is string => typeof tag === "string")
+                                .map((tag) => tag.trim())
+                                .filter((tag) => tag.length > 0),
+                        )].slice(0, 50);
                         if (cleanTags.length > 0) patch.aiTags = cleanTags;
                     }
                     if (Object.keys(patch).length > 0) {

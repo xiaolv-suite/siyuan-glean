@@ -642,10 +642,15 @@ test("插件生命周期从 manifest 注册版本，设置加载后可用，卸�
         const sqlBeforeInject = enabledCtx.calls.filter((c) => c.route === "/api/query/sql").length;
         await assert.rejects(enabledCtx.bridge.ingestClip({ blockId: "20261004080000-0000001' OR '1'='1" }), /Invalid document ID/);
         await assert.rejects(enabledCtx.bridge.ingestClip({ docId: "not-a-valid-id" }), /Invalid document ID/);
+        await assert.rejects(enabledCtx.bridge.ingestClip({ docId, url: "javascript:alert(1)" }), /Invalid clip URL/);
+        await assert.rejects(enabledCtx.bridge.ingestClip({ docId, url: "data:text/html,<script>1</script>" }), /Invalid clip URL/);
         assert.equal(enabledCtx.calls.filter((c) => c.route === "/api/query/sql").length, sqlBeforeInject, "非法 ID 不得触发任何 SQL 查询");
 
-        const res = await enabledCtx.bridge.ingestClip({ docId, summary: "合法摘要", tags: ["桥接测试"] });
-        assert.equal(res.ok, true);
-        assert.equal(res.docId, docId);
-        assert.equal(enabledCtx.attrs.get(docId)["custom-clip-summary"], "合法摘要");
+        const freshDocId = enabledCtx.add(3, { "custom-clip-status": undefined });
+        const freshRes = await enabledCtx.bridge.ingestClip({ docId: freshDocId, url: "https://example.com/clip-1", summary: "合法摘要", tags: ["桥接测试", " 桥接测试 "] });
+        assert.equal(freshRes.ok, true);
+        assert.equal(freshRes.docId, freshDocId);
+        assert.equal(enabledCtx.attrs.get(freshDocId)["custom-clip-summary"], "合法摘要");
+        assert.equal(enabledCtx.attrs.get(freshDocId)["custom-clip-url"], "https://example.com/clip-1");
+        assert.equal(enabledCtx.attrs.get(freshDocId)["custom-clip-ai-tags"], "桥接测试");
     });

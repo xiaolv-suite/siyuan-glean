@@ -37,12 +37,12 @@ function buildPaletteDeclarations(paletteId: ThemePaletteId): Array<[string, str
         ["--glean-color-action-soft", soft],
         ["--glean-accent-a", config.brand],
         ["--glean-accent-b", config.brandHover],
-        ["--glean-grad", `linear-gradient(135deg, ${config.brand} 0%, ${config.brandHover} 100%)`],
+        ["--glean-grad", config.brand],
         [
             "--glean-grad-soft",
-            `linear-gradient(135deg, color-mix(in srgb, ${config.brand} 12%, transparent), color-mix(in srgb, ${config.brand} 6%, transparent))`,
+            `color-mix(in srgb, ${config.brand} 8%, var(--glean-card-surface))`,
         ],
-        ["--glean-shadow-accent", `0 4px 14px -4px color-mix(in srgb, ${config.brand} 36%, transparent)`],
+        ["--glean-shadow-accent", `0 1px 4px color-mix(in srgb, ${config.brand} 22%, transparent)`],
     ];
 }
 
