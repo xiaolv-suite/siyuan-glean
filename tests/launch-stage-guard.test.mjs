@@ -5,12 +5,15 @@ import path from "node:path";
 import test, { afterEach } from "node:test";
 import {
     assertManagedSandboxWorkspace,
+    assertSafeManagedTargetPath,
+    OWNER_MARKER_FILE,
     parseKernelCommandLineArgs,
     safeRemoveManagedWorkspace,
     verifyOwnedKernelProcess,
     writeOwnerMarker,
 } from "../scripts/lib/isolated-sandbox-guard.mjs";
 import {
+    copyPluginDist,
     stopRunningInstance,
     tryReuseStageInstance,
     verifyStageProcessOwnership,
@@ -277,4 +280,399 @@ test("正例：完整校验通过时允许复用热更与安全终止", async ()
     assert.equal(stopped.stopped, true);
     assert.equal(stopped.refused, false);
     assert.equal(killCalls, 1);
+});
+
+test("负例：marker 与 session 的 PID、kernelPath、port、processCreationDate 冲突均 fail-closed", async () => {
+    const root = makeSandboxTempRoot();
+    const port = 46919;
+    const pid = 77881;
+    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const otherKernelPath = "D:\\Other\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const createdAtMs = 1764000000000;
+
+    const makeMockDeps = (ws) => {
+        const state = { killCalls: 0, copyCalls: 0 };
+        return {
+            state,
+            deps: {
+                managedRoots: [root],
+                allowExactManagedRoot: false,
+                platform: "win32",
+                isPidAliveFn: () => true,
+                portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+                processInspectorFn: () => ({
+                    pid,
+                    name: "SiYuan-Kernel.exe",
+                    executablePath: kernelPath,
+                    creationTimeMs: createdAtMs,
+                    processCreationDate: new Date(createdAtMs).toISOString(),
+                    commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+                }),
+                killFn: () => { state.killCalls += 1; },
+                copyDistFn: () => { state.copyCalls += 1; },
+            },
+        };
+    };
+
+    // 1. marker.kernelPid 与 session.pid 冲突
+    {
+        const ws = path.join(root, "ws-pid-conflict");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const markerPath = path.join(ws, OWNER_MARKER_FILE);
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        marker.kernelPid = pid + 10;
+        fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2));
+        const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+        const { state, deps } = makeMockDeps(ws);
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /marker_session_pid_mismatch/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(state.killCalls, 0);
+        await assert.rejects(tryReuseStageInstance({ workspace: ws, port }, deps), /拒绝复用/);
+        assert.equal(state.copyCalls, 0);
+    }
+
+    // 2. marker.kernelPath 与 session.kernelPath 冲突
+    {
+        const ws = path.join(root, "ws-kernel-conflict");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const markerPath = path.join(ws, OWNER_MARKER_FILE);
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        marker.kernelPath = otherKernelPath;
+        fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2));
+        const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+        const { state, deps } = makeMockDeps(ws);
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /marker_session_kernel_path_mismatch/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(state.killCalls, 0);
+        await assert.rejects(tryReuseStageInstance({ workspace: ws, port }, deps), /拒绝复用/);
+        assert.equal(state.copyCalls, 0);
+    }
+
+    // 3. marker.port 与 session.port 冲突
+    {
+        const ws = path.join(root, "ws-port-conflict");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const markerPath = path.join(ws, OWNER_MARKER_FILE);
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        marker.port = port + 1;
+        fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2));
+        const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+        const { state, deps } = makeMockDeps(ws);
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /marker_session_port_mismatch/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(state.killCalls, 0);
+    }
+
+    // 4. marker.processCreationDate 与 session.processCreationDate 冲突
+    {
+        const ws = path.join(root, "ws-date-conflict");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const markerPath = path.join(ws, OWNER_MARKER_FILE);
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        marker.kernelCreatedAtMs = createdAtMs + 500;
+        marker.processCreationDate = new Date(createdAtMs + 500).toISOString();
+        fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2));
+        const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+        const { state, deps } = makeMockDeps(ws);
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /marker_session_creation_time_mismatch/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(state.killCalls, 0);
+    }
+});
+
+test("负例：session 或 marker 缺失 kernelPath、或仅给文件名时一律 fail-closed 拒绝", async () => {
+    const root = makeSandboxTempRoot();
+    const port = 46919;
+    const pid = 77882;
+    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const createdAtMs = 1764000000000;
+
+    // 1. session 缺失 kernelPath
+    {
+        const ws = path.join(root, "ws-session-no-kernel");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const sessionPath = path.join(ws, "stage-session.json");
+        const session = JSON.parse(fs.readFileSync(sessionPath, "utf8"));
+        session.kernelPath = "";
+        fs.writeFileSync(sessionPath, JSON.stringify(session, null, 2));
+
+        let killCalls = 0;
+        let copyCalls = 0;
+        const deps = {
+            managedRoots: [root],
+            allowExactManagedRoot: false,
+            platform: "win32",
+            isPidAliveFn: () => true,
+            portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+            processInspectorFn: () => ({
+                pid,
+                name: "SiYuan-Kernel.exe",
+                executablePath: kernelPath,
+                creationTimeMs: createdAtMs,
+                commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+            }),
+            killFn: () => { killCalls += 1; },
+            copyDistFn: () => { copyCalls += 1; },
+        };
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /missing_or_invalid_session_kernel_path/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(killCalls, 0);
+        await assert.rejects(tryReuseStageInstance({ workspace: ws, port }, deps), /拒绝复用/);
+        assert.equal(copyCalls, 0);
+    }
+
+    // 2. marker 缺失 kernelPath
+    {
+        const ws = path.join(root, "ws-marker-no-kernel");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const markerPath = path.join(ws, OWNER_MARKER_FILE);
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        delete marker.kernelPath;
+        fs.writeFileSync(markerPath, JSON.stringify(marker, null, 2));
+        const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+        let killCalls = 0;
+        const deps = {
+            managedRoots: [root],
+            allowExactManagedRoot: false,
+            platform: "win32",
+            isPidAliveFn: () => true,
+            portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+            processInspectorFn: () => ({
+                pid,
+                name: "SiYuan-Kernel.exe",
+                executablePath: kernelPath,
+                creationTimeMs: createdAtMs,
+                commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+            }),
+            killFn: () => { killCalls += 1; },
+        };
+        const ownership = verifyStageProcessOwnership(pid, ws, session, deps);
+        assert.equal(ownership.owned, false);
+        assert.match(ownership.reason, /missing_or_invalid_marker_kernel_path/);
+        assert.equal(stopRunningInstance(ws, deps).refused, true);
+        assert.equal(killCalls, 0);
+    }
+
+    // 3. verifyOwnedKernelProcess 缺失 expectedKernelPath 或只传文件名禁止退化为仅验 basename
+    {
+        const ws = path.join(root, "ws-direct-no-kernel");
+        fs.mkdirSync(ws, { recursive: true });
+        for (const badExpected of ["", "SiYuan-Kernel.exe"]) {
+            const res = verifyOwnedKernelProcess({
+                pid,
+                expectedPort: port,
+                expectedWorkspace: ws,
+                expectedKernelPath: badExpected,
+                expectedCreatedAtMs: createdAtMs,
+                managedRoots: [root],
+                platform: "win32",
+                portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+                processInspectorFn: () => ({
+                    pid,
+                    name: "SiYuan-Kernel.exe",
+                    executablePath: kernelPath,
+                    creationTimeMs: createdAtMs,
+                    commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+                }),
+            });
+            assert.equal(res.owned, false);
+            assert.match(res.reason, /missing_or_invalid_expected_kernel_path/);
+        }
+    }
+});
+
+test("负例：移除 2000ms 容差，OS 启动时间晚 1500ms（及 1ms）即判 PID 复用拒绝", async () => {
+    const root = makeSandboxTempRoot();
+    const ws = path.join(root, "ws-1500ms-drift");
+    const port = 46919;
+    const pid = 77883;
+    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const createdAtMs = 1764000000000;
+    seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+    const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
+
+    let killCalls = 0;
+    let copyCalls = 0;
+    const deps1500 = {
+        managedRoots: [root],
+        allowExactManagedRoot: false,
+        platform: "win32",
+        isPidAliveFn: () => true,
+        portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+        processInspectorFn: () => ({
+            pid,
+            name: "SiYuan-Kernel.exe",
+            executablePath: kernelPath,
+            creationTimeMs: createdAtMs + 1500,
+            processCreationDate: new Date(createdAtMs + 1500).toISOString(),
+            commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+        }),
+        killFn: () => { killCalls += 1; },
+        copyDistFn: () => { copyCalls += 1; },
+    };
+
+    const ownership = verifyStageProcessOwnership(pid, ws, session, deps1500);
+    assert.equal(ownership.owned, false);
+    assert.match(ownership.reason, /creation_time_mismatch_pid_reused/);
+    assert.equal(stopRunningInstance(ws, deps1500).refused, true);
+    assert.equal(killCalls, 0);
+    await assert.rejects(tryReuseStageInstance({ workspace: ws, port }, deps1500), /creation_time_mismatch_pid_reused/);
+    assert.equal(copyCalls, 0);
+
+    const check1ms = verifyOwnedKernelProcess({
+        pid,
+        expectedPort: port,
+        expectedWorkspace: ws,
+        expectedKernelPath: kernelPath,
+        expectedCreatedAtMs: createdAtMs,
+        managedRoots: [root],
+        platform: "win32",
+        portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+        processInspectorFn: () => ({
+            pid,
+            name: "SiYuan-Kernel.exe",
+            executablePath: kernelPath,
+            creationTimeMs: createdAtMs + 1,
+            commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+        }),
+    });
+    assert.equal(check1ms.owned, false);
+    assert.match(check1ms.reason, /creation_time_mismatch_pid_reused/);
+});
+
+test("负例：工作区与 marker 合法但内部 data/plugins、data/storage/petal 或预存子树为越界 junction → copyPluginDist 拒绝且 0 写 0 删", async () => {
+    const root = makeSandboxTempRoot();
+    const fakeDist = path.join(root, "fake-dist");
+    fs.mkdirSync(fakeDist, { recursive: true });
+    fs.writeFileSync(path.join(fakeDist, "index.js"), "console.log('dist');\n");
+    fs.writeFileSync(path.join(fakeDist, "plugin.json"), JSON.stringify({
+        name: "siyuan-glean",
+        version: "1.4.11",
+        displayName: { "zh-CN": "小驴拾遗" },
+    }));
+
+    const port = 46919;
+    const pid = 77884;
+    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const createdAtMs = 1764000000000;
+
+    // Case 1: data/plugins 是指向沙箱外目录的 junction
+    {
+        const outsideDir = path.join(root, "outside-plugins");
+        const sentinelDir = path.join(outsideDir, "siyuan-glean");
+        fs.mkdirSync(sentinelDir, { recursive: true });
+        fs.writeFileSync(path.join(sentinelDir, "sentinel.txt"), "keep-me");
+
+        const ws = path.join(root, "ws-plugins-junction");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        fs.mkdirSync(path.join(ws, "data", "storage", "petal"), { recursive: true });
+        fs.symlinkSync(outsideDir, path.join(ws, "data", "plugins"), "junction");
+
+        assert.throws(
+            () => copyPluginDist(ws, { managedRoots: [root], distDir: fakeDist }),
+            /SANDBOX-SECURITY/,
+        );
+        await assert.rejects(
+            tryReuseStageInstance({ workspace: ws, port }, {
+                managedRoots: [root],
+                allowExactManagedRoot: false,
+                platform: "win32",
+                isPidAliveFn: () => true,
+                portProbeFn: () => `  TCP    127.0.0.1:${port}    0.0.0.0:0    LISTENING    ${pid}\n`,
+                processInspectorFn: () => ({
+                    pid,
+                    name: "SiYuan-Kernel.exe",
+                    executablePath: kernelPath,
+                    creationTimeMs: createdAtMs,
+                    commandLine: `"${kernelPath}" serve --workspace "${ws}" --port ${port}`,
+                }),
+                distDir: fakeDist,
+            }),
+            /SANDBOX-SECURITY/,
+        );
+        assert.equal(fs.readFileSync(path.join(sentinelDir, "sentinel.txt"), "utf8"), "keep-me");
+        assert.equal(fs.existsSync(path.join(sentinelDir, "index.js")), false, "外部 junction 目标严禁写入任何文件");
+        assert.equal(fs.existsSync(path.join(ws, "data", "storage", "petal", "petals.json")), false, "拒绝时 petals.json 也应 0 写入");
+    }
+
+    // Case 2: data/storage/petal 是指向沙箱外目录的 junction（data/plugins 合法也应 0 写 0 删）
+    {
+        const outsidePetal = path.join(root, "outside-petal");
+        fs.mkdirSync(outsidePetal, { recursive: true });
+        fs.writeFileSync(path.join(outsidePetal, "petals.json"), "{\"keep\":true}");
+
+        const ws = path.join(root, "ws-petal-junction");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        fs.mkdirSync(path.join(ws, "data", "plugins", "siyuan-glean"), { recursive: true });
+        fs.writeFileSync(path.join(ws, "data", "plugins", "siyuan-glean", "old.txt"), "unchanged");
+        fs.mkdirSync(path.join(ws, "data", "storage"), { recursive: true });
+        fs.symlinkSync(outsidePetal, path.join(ws, "data", "storage", "petal"), "junction");
+
+        assert.throws(
+            () => copyPluginDist(ws, { managedRoots: [root], distDir: fakeDist }),
+            /SANDBOX-SECURITY/,
+        );
+        assert.equal(fs.readFileSync(path.join(outsidePetal, "petals.json"), "utf8"), "{\"keep\":true}");
+        assert.equal(fs.existsSync(path.join(ws, "data", "plugins", "siyuan-glean", "index.js")), false, "前置校验失败时 plugins 目标不得被写入");
+        assert.equal(fs.readFileSync(path.join(ws, "data", "plugins", "siyuan-glean", "old.txt"), "utf8"), "unchanged");
+    }
+
+    // Case 3: 已存在目标目录内部嵌套子树包含越界 junction
+    {
+        const outsideNested = path.join(root, "outside-nested");
+        fs.mkdirSync(outsideNested, { recursive: true });
+        fs.writeFileSync(path.join(outsideNested, "keep.txt"), "intact");
+
+        const ws = path.join(root, "ws-subtree-junction");
+        seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
+        const targetDir = path.join(ws, "data", "plugins", "siyuan-glean");
+        fs.mkdirSync(targetDir, { recursive: true });
+        fs.symlinkSync(outsideNested, path.join(targetDir, "i18n"), "junction");
+
+        assert.throws(
+            () => assertSafeManagedTargetPath(targetDir, ws),
+            /SANDBOX-SECURITY/,
+        );
+        assert.throws(
+            () => copyPluginDist(ws, { managedRoots: [root], distDir: fakeDist }),
+            /SANDBOX-SECURITY/,
+        );
+        assert.equal(fs.readFileSync(path.join(outsideNested, "keep.txt"), "utf8"), "intact");
+    }
+});
+
+test("正例：合法受管目标路径允许 copyPluginDist 落盘", () => {
+    const root = makeSandboxTempRoot();
+    const fakeDist = path.join(root, "ok-dist");
+    fs.mkdirSync(fakeDist, { recursive: true });
+    fs.writeFileSync(path.join(fakeDist, "index.js"), "console.log('ok');\n");
+    fs.writeFileSync(path.join(fakeDist, "plugin.json"), JSON.stringify({
+        name: "siyuan-glean",
+        version: "1.4.11",
+        displayName: { "zh-CN": "小驴拾遗" },
+    }));
+
+    const ws = path.join(root, "ws-copy-ok");
+    seedStageWorkspace(ws, { managedRoots: [root] });
+    copyPluginDist(ws, { managedRoots: [root], distDir: fakeDist });
+
+    assert.equal(fs.readFileSync(path.join(ws, "data", "plugins", "siyuan-glean", "index.js"), "utf8"), "console.log('ok');\n");
+    const petals = JSON.parse(fs.readFileSync(path.join(ws, "data", "storage", "petal", "petals.json"), "utf8"));
+    assert.equal(petals[0].name, "siyuan-glean");
+    assert.equal(petals[0].enabled, true);
 });

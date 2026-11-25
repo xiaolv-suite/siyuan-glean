@@ -22,11 +22,17 @@ import { fileURLToPath } from "node:url";
 import { buildMetaCalloutMarkdown } from "../src/domain/meta-callout.ts";
 import {
     DEFAULT_FORBIDDEN_PORTS,
+    DEFAULT_FORBIDDEN_ROOTS,
     assertManagedSandboxWorkspace,
+    assertNoReparsePointAncestors,
+    assertSafeManagedTargetPath,
     getListeningPids,
     inspectProcessIdentity,
+    isPathInsideOrEqual,
     isSiYuanKernelExecutablePath,
+    normalizePath,
     resolveCanonicalPath,
+    resolveStrictCreationMs,
     verifyOwnedKernelProcess,
     verifyOwnerMarker,
     writeOwnerMarker,
@@ -116,11 +122,12 @@ function isPidAlive(pid) {
     }
 }
 
-function readSession(workspace) {
+function readSession(workspace, fsOps = fs) {
     const sessionPath = path.join(workspace, SESSION_FILE);
-    if (!fs.existsSync(sessionPath)) return null;
     try {
-        return JSON.parse(fs.readFileSync(sessionPath, "utf8"));
+        const st = fsOps.lstatSync(sessionPath);
+        if (st.isSymbolicLink()) return null;
+        return JSON.parse(fsOps.readFileSync(sessionPath, "utf8"));
     } catch {
         return null;
     }
@@ -130,28 +137,121 @@ export function verifyStageProcessOwnership(pid, workspace, session, deps = {}) 
     const managedRoots = deps.managedRoots || DEFAULT_MANAGED_ROOTS;
     const allowExactManagedRoot = deps.allowExactManagedRoot ?? true;
     const fsOps = deps.fsOps || fs;
+
+    let canonicalWs;
+    let marker;
     try {
-        verifyOwnerMarker(workspace, {
+        ({ canonical: canonicalWs, marker } = verifyOwnerMarker(workspace, {
             expectedOwner: STAGE_OWNER,
             legacyMarkerFile: MARKER_FILE,
             expectedLegacyCreatedBy: STAGE_OWNER,
             managedRoots,
             allowExactManagedRoot,
             fsOps,
-        });
+        }));
     } catch (err) {
         return { owned: false, reason: err.message };
     }
     if (!session || typeof session !== "object") {
         return { owned: false, reason: "missing_stage_session" };
     }
+
+    if (session.owner !== STAGE_OWNER) {
+        return { owned: false, reason: `session_owner_mismatch:${session.owner || "missing"}` };
+    }
+    if (!session.workspace || typeof session.workspace !== "string") {
+        return { owned: false, reason: "missing_session_workspace" };
+    }
+    try {
+        assertNoReparsePointAncestors(session.workspace, fsOps);
+    } catch (err) {
+        return { owned: false, reason: `session_workspace_reparse:${err.message}` };
+    }
+    if (normalizePath(resolveCanonicalPath(session.workspace, fsOps)) !== normalizePath(canonicalWs)) {
+        return {
+            owned: false,
+            reason: `session_workspace_mismatch:expected=${canonicalWs},actual=${session.workspace}`,
+        };
+    }
+
+    const argPid = Number(pid);
+    const sessionPid = Number(session.pid);
+    const markerKernelPid = Number(marker.kernelPid);
+    if (!Number.isSafeInteger(argPid) || argPid <= 4) {
+        return { owned: false, reason: `invalid_arg_pid:${pid}` };
+    }
+    if (!Number.isSafeInteger(sessionPid) || sessionPid <= 4) {
+        return { owned: false, reason: `invalid_session_pid:${session.pid}` };
+    }
+    if (!Number.isSafeInteger(markerKernelPid) || markerKernelPid <= 4) {
+        return { owned: false, reason: `missing_or_invalid_marker_kernel_pid:${marker.kernelPid}` };
+    }
+    if (argPid !== sessionPid || markerKernelPid !== sessionPid) {
+        return {
+            owned: false,
+            reason: `marker_session_pid_mismatch:arg=${argPid},session=${sessionPid},marker=${markerKernelPid}`,
+        };
+    }
+
+    const sessionPort = Number(session.port);
+    const markerPort = Number(marker.port);
+    if (!Number.isInteger(sessionPort) || sessionPort < 1 || sessionPort > 65535) {
+        return { owned: false, reason: `invalid_session_port:${session.port}` };
+    }
+    if (!Number.isInteger(markerPort) || markerPort < 1 || markerPort > 65535) {
+        return { owned: false, reason: `invalid_marker_port:${marker.port}` };
+    }
+    if (markerPort !== sessionPort) {
+        return {
+            owned: false,
+            reason: `marker_session_port_mismatch:marker=${markerPort},session=${sessionPort}`,
+        };
+    }
+
+    const markerKernelPath = typeof marker.kernelPath === "string" ? marker.kernelPath.trim() : "";
+    const sessionKernelPath = typeof session.kernelPath === "string" ? session.kernelPath.trim() : "";
+    if (!markerKernelPath || !path.isAbsolute(markerKernelPath)) {
+        return { owned: false, reason: `missing_or_invalid_marker_kernel_path:${marker.kernelPath || "missing"}` };
+    }
+    if (!sessionKernelPath || !path.isAbsolute(sessionKernelPath)) {
+        return { owned: false, reason: `missing_or_invalid_session_kernel_path:${session.kernelPath || "missing"}` };
+    }
+    if (
+        !isSiYuanKernelExecutablePath(markerKernelPath, sessionKernelPath, fsOps) ||
+        !isSiYuanKernelExecutablePath(sessionKernelPath, markerKernelPath, fsOps)
+    ) {
+        return {
+            owned: false,
+            reason: `marker_session_kernel_path_mismatch:marker=${markerKernelPath},session=${sessionKernelPath}`,
+        };
+    }
+
+    const markerDateRaw = marker.processCreationDate ?? marker.creationDate;
+    const sessionDateRaw = session.processCreationDate ?? session.creationDate;
+    const markerDateStr = typeof markerDateRaw === "string" ? markerDateRaw.trim() : "";
+    const sessionDateStr = typeof sessionDateRaw === "string" ? sessionDateRaw.trim() : "";
+    if (!markerDateStr || !sessionDateStr) {
+        return { owned: false, reason: "missing_marker_or_session_process_creation_date" };
+    }
+    const markerCreationMs = resolveStrictCreationMs(marker.kernelCreatedAtMs, markerDateStr);
+    const sessionCreationMs = resolveStrictCreationMs(session.kernelCreatedAtMs, sessionDateStr);
+    if (!Number.isFinite(markerCreationMs) || !Number.isFinite(sessionCreationMs)) {
+        return { owned: false, reason: "invalid_or_inconsistent_marker_or_session_creation_time" };
+    }
+    if (markerCreationMs !== sessionCreationMs || markerDateStr !== sessionDateStr) {
+        return {
+            owned: false,
+            reason: `marker_session_creation_time_mismatch:marker=${markerDateStr}(${markerCreationMs}),session=${sessionDateStr}(${sessionCreationMs})`,
+        };
+    }
+
     return verifyOwnedKernelProcess({
-        pid,
-        expectedPort: session.port,
-        expectedWorkspace: workspace,
-        expectedKernelPath: session.kernelPath || "",
-        expectedCreatedAtMs: session.kernelCreatedAtMs,
-        expectedProcessCreationDate: session.processCreationDate || "",
+        pid: argPid,
+        expectedPort: sessionPort,
+        expectedWorkspace: canonicalWs,
+        expectedKernelPath: sessionKernelPath,
+        expectedCreatedAtMs: sessionCreationMs,
+        expectedProcessCreationDate: sessionDateStr,
         managedRoots,
         allowExactManagedRoot,
         platform: deps.platform ?? process.platform,
@@ -194,7 +294,7 @@ export function stopRunningInstance(workspace, deps = {}) {
         return { stopped: false, refused: true, reason: err.message };
     }
 
-    const session = readSession(canonicalWs);
+    const session = readSession(canonicalWs, fsOps);
     const pid = Number(session?.pid);
     if (!Number.isSafeInteger(pid) || pid <= 4 || pid === process.pid) {
         console.log(`[stage] 工作区 ${canonicalWs} 未发现活跃的合法 session PID 记录`);
@@ -235,7 +335,9 @@ export function stopRunningInstance(workspace, deps = {}) {
     }
 
     try {
-        fsOps.unlinkSync(path.join(canonicalWs, SESSION_FILE));
+        const sessionPath = path.join(canonicalWs, SESSION_FILE);
+        assertSafeManagedTargetPath(sessionPath, canonicalWs, { fsOps });
+        fsOps.unlinkSync(sessionPath);
     } catch {}
     return { stopped: true, refused: false, pid };
 }
@@ -257,11 +359,20 @@ function prepareWorkspace(workspace, { managedRoots = DEFAULT_MANAGED_ROOTS, all
             });
         }
     }
-    fs.mkdirSync(path.join(canonical, "data", "storage", "petal"), { recursive: true });
-    fs.mkdirSync(path.join(canonical, "data", "plugins", PLUGIN_ID), { recursive: true });
+    const petalDir = path.join(canonical, "data", "storage", "petal");
+    const pluginTargetDir = path.join(canonical, "data", "plugins", PLUGIN_ID);
+    const legacyMarkerPath = path.join(canonical, MARKER_FILE);
+    const confPath = path.join(canonical, "conf", "conf.json");
+    assertSafeManagedTargetPath(petalDir, canonical);
+    assertSafeManagedTargetPath(pluginTargetDir, canonical);
+    assertSafeManagedTargetPath(legacyMarkerPath, canonical);
+    assertSafeManagedTargetPath(confPath, canonical);
+
+    fs.mkdirSync(petalDir, { recursive: true });
+    fs.mkdirSync(pluginTargetDir, { recursive: true });
     const nowIso = new Date().toISOString();
     fs.writeFileSync(
-        path.join(canonical, MARKER_FILE),
+        legacyMarkerPath,
         JSON.stringify({ createdBy: STAGE_OWNER, createdAt: nowIso, workspace: canonical }, null, 2) + "\n",
     );
     writeOwnerMarker(canonical, {
@@ -278,15 +389,57 @@ function prepareWorkspace(workspace, { managedRoots = DEFAULT_MANAGED_ROOTS, all
     return canonical;
 }
 
-function copyPluginDist(workspace) {
-    if (!fs.existsSync(path.join(DIST, "index.js"))) {
+export function copyPluginDist(workspace, deps = {}) {
+    const fsOps = deps.fsOps || fs;
+    const distDir = deps.distDir || DIST;
+    if (!workspace || typeof workspace !== "string" || workspace.includes("\0") || !workspace.trim()) {
+        throw new Error("[SANDBOX-SECURITY] Empty or invalid workspace for copyPluginDist");
+    }
+    const resolvedWs = path.resolve(workspace);
+    const normWs = normalizePath(resolvedWs);
+    if (
+        normWs === normalizePath(path.parse(resolvedWs).root) ||
+        normWs === normalizePath(os.homedir()) ||
+        normWs === normalizePath(os.tmpdir())
+    ) {
+        throw new Error(`[SANDBOX-SECURITY] Refusing unsafe root workspace: ${resolvedWs}`);
+    }
+    for (const forb of DEFAULT_FORBIDDEN_ROOTS) {
+        if (forb && isPathInsideOrEqual(forb, resolvedWs, true)) {
+            throw new Error(`[SANDBOX-SECURITY] Workspace inside forbidden root (${forb}): ${resolvedWs}`);
+        }
+    }
+
+    assertNoReparsePointAncestors(resolvedWs, fsOps);
+    const canonicalWs = deps.managedRoots
+        ? assertManagedSandboxWorkspace(resolvedWs, {
+            managedRoots: deps.managedRoots,
+            allowExactManagedRoot: deps.allowExactManagedRoot ?? true,
+            fsOps,
+        }).canonical
+        : resolveCanonicalPath(resolvedWs, fsOps);
+
+    for (const forb of DEFAULT_FORBIDDEN_ROOTS) {
+        if (!forb) continue;
+        const canonForb = fsOps.existsSync(forb) ? resolveCanonicalPath(forb, fsOps) : path.resolve(forb);
+        if (isPathInsideOrEqual(canonForb, canonicalWs, true)) {
+            throw new Error(`[SANDBOX-SECURITY] Canonical workspace inside forbidden root (${forb}): ${canonicalWs}`);
+        }
+    }
+
+    const target = path.join(canonicalWs, "data", "plugins", PLUGIN_ID);
+    const petalsPath = path.join(canonicalWs, "data", "storage", "petal", "petals.json");
+    const confPath = path.join(canonicalWs, "conf", "conf.json");
+
+    // 写入前全路径重解析点与越界围栏（全部通过后才允许读 dist / 建目录 / 复制写盘）
+    assertSafeManagedTargetPath(target, canonicalWs, { fsOps });
+    assertSafeManagedTargetPath(petalsPath, canonicalWs, { fsOps });
+    assertSafeManagedTargetPath(confPath, canonicalWs, { fsOps });
+
+    if (!fsOps.existsSync(path.join(distDir, "index.js"))) {
         throw new Error("dist/index.js 不存在，请先运行 pnpm build");
     }
-    const target = path.join(workspace, "data", "plugins", PLUGIN_ID);
-    fs.cpSync(DIST, target, { recursive: true });
-
-    const manifest = JSON.parse(fs.readFileSync(path.join(DIST, "plugin.json"), "utf8"));
-    const petalsPath = path.join(workspace, "data", "storage", "petal", "petals.json");
+    const manifest = JSON.parse(fsOps.readFileSync(path.join(distDir, "plugin.json"), "utf8"));
     const petals = [
         {
             name: PLUGIN_ID,
@@ -303,7 +456,14 @@ function copyPluginDist(workspace) {
             kernel: { js: "", existed: true, incompatible: false },
         },
     ];
-    fs.writeFileSync(petalsPath, JSON.stringify(petals, null, "\t"));
+
+    fsOps.mkdirSync(path.dirname(target), { recursive: true });
+    fsOps.mkdirSync(path.dirname(petalsPath), { recursive: true });
+    assertSafeManagedTargetPath(target, canonicalWs, { fsOps });
+    assertSafeManagedTargetPath(petalsPath, canonicalWs, { fsOps });
+
+    fsOps.cpSync(distDir, target, { recursive: true });
+    fsOps.writeFileSync(petalsPath, JSON.stringify(petals, null, "\t"));
 }
 
 async function requestKernel(base, token, route, body = {}) {
@@ -332,7 +492,10 @@ async function waitForKernel(base, token) {
 
 function readToken(workspace) {
     try {
-        const conf = JSON.parse(fs.readFileSync(path.join(workspace, "conf", "conf.json"), "utf8"));
+        const canonicalWs = resolveCanonicalPath(workspace);
+        const confPath = path.join(canonicalWs, "conf", "conf.json");
+        assertSafeManagedTargetPath(confPath, canonicalWs);
+        const conf = JSON.parse(fs.readFileSync(confPath, "utf8"));
         return conf?.api?.token || "";
     } catch {
         return "";
@@ -344,14 +507,15 @@ export async function tryReuseStageInstance(opts, deps = {}) {
     const allowExactManagedRoot = deps.allowExactManagedRoot ?? true;
     const fsOps = deps.fsOps || fs;
     const pidAliveFn = deps.isPidAliveFn || isPidAlive;
-    const copyDistFn = deps.copyDistFn || copyPluginDist;
+    const copyDistFn = deps.copyDistFn
+        || ((ws) => copyPluginDist(ws, { managedRoots, allowExactManagedRoot, fsOps, distDir: deps.distDir }));
 
     const { canonical: canonicalWs } = assertManagedSandboxWorkspace(opts.workspace, {
         managedRoots,
         allowExactManagedRoot,
         fsOps,
     });
-    const existing = readSession(canonicalWs);
+    const existing = readSession(canonicalWs, fsOps);
     if (!existing) {
         return { reused: false, reason: "no_existing_session" };
     }
@@ -591,6 +755,13 @@ export async function main(argv = process.argv.slice(2)) {
 
                 // 固化设置与索引到靶场存储中
                 const petalStorage = path.join(canonicalWs, "data", "storage", "petal", PLUGIN_ID);
+                const settingsPath = path.join(petalStorage, "settings.json");
+                const uiPrefsPath = path.join(petalStorage, "ui-prefs.json");
+                const indexPath = path.join(petalStorage, "glean-index.json");
+                assertSafeManagedTargetPath(petalStorage, canonicalWs);
+                assertSafeManagedTargetPath(settingsPath, canonicalWs);
+                assertSafeManagedTargetPath(uiPrefsPath, canonicalWs);
+                assertSafeManagedTargetPath(indexPath, canonicalWs);
                 fs.mkdirSync(petalStorage, { recursive: true });
                 const defaultSettings = {
                     version: 1,
@@ -617,8 +788,8 @@ export async function main(argv = process.argv.slice(2)) {
                     integration: { checkinEnabled: false, checkinItemId: "", bridgeWriteEnabled: false, dailyNoteEnabled: true },
                     reader: { openInTab: false, defaultMode: "read" },
                 };
-                fs.writeFileSync(path.join(petalStorage, "settings.json"), JSON.stringify(defaultSettings, null, 2));
-                fs.writeFileSync(path.join(petalStorage, "ui-prefs.json"), JSON.stringify({
+                fs.writeFileSync(settingsPath, JSON.stringify(defaultSettings, null, 2));
+                fs.writeFileSync(uiPrefsPath, JSON.stringify({
                     onboardingDone: true,
                     onboardingStep: 1,
                     onboardingInterrupted: false,
@@ -676,7 +847,7 @@ export async function main(argv = process.argv.slice(2)) {
                     },
                     candidates: {},
                 };
-                fs.writeFileSync(path.join(petalStorage, "glean-index.json"), JSON.stringify(initialIndex, null, 2));
+                fs.writeFileSync(indexPath, JSON.stringify(initialIndex, null, 2));
             }
         }
     } catch (e) {
@@ -712,7 +883,9 @@ export async function main(argv = process.argv.slice(2)) {
         token,
         createdAt: startedAt,
     };
-    fs.writeFileSync(path.join(canonicalWs, SESSION_FILE), JSON.stringify(sessionData, null, 2) + "\n");
+    const sessionFilePath = path.join(canonicalWs, SESSION_FILE);
+    assertSafeManagedTargetPath(sessionFilePath, canonicalWs);
+    fs.writeFileSync(sessionFilePath, JSON.stringify(sessionData, null, 2) + "\n");
 
     console.log(`\n======================================================`);
     console.log(`🎉 小驴拾遗 · 独立靶场实机环境已就绪！`);

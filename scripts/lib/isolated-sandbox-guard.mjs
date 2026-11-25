@@ -49,11 +49,22 @@ export function isPathInsideOrEqual(parentDir, childDir, allowEqual = false) {
     return isStrictlyInside(parentDir, childDir);
 }
 
+function lstatSafe(targetPath, fsOps = fs) {
+    try {
+        return fsOps.lstatSync(targetPath);
+    } catch (err) {
+        if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) {
+            return null;
+        }
+        throw err;
+    }
+}
+
 export function assertNoReparsePointAncestors(targetPath, fsOps = fs) {
     let cur = path.resolve(String(targetPath || ""));
     while (true) {
-        if (fsOps.existsSync(cur)) {
-            const st = fsOps.lstatSync(cur);
+        const st = lstatSafe(cur, fsOps);
+        if (st) {
             if (st.isSymbolicLink()) {
                 throw new Error(`[SANDBOX-SECURITY] Ancestor is symlink/reparse point: ${cur}`);
             }
@@ -66,6 +77,98 @@ export function assertNoReparsePointAncestors(targetPath, fsOps = fs) {
         if (!parent || parent === cur) break;
         cur = parent;
     }
+}
+
+function assertSafeExistingSubtree(dirPath, canonicalWs, fsOps = fs) {
+    const entries = fsOps.readdirSync(dirPath);
+    for (const entry of entries) {
+        const name = typeof entry === "string" ? entry : entry.name;
+        const childPath = path.join(dirPath, name);
+        const childSt = lstatSafe(childPath, fsOps);
+        if (!childSt) continue;
+        if (childSt.isSymbolicLink()) {
+            throw new Error(`[SANDBOX-SECURITY] Existing target subtree contains symlink/reparse point: ${childPath}`);
+        }
+        const realChild = fsOps.realpathSync(childPath);
+        if (normalizePath(realChild) !== normalizePath(childPath)) {
+            throw new Error(`[SANDBOX-SECURITY] Existing target subtree resolves through reparse/junction: ${childPath} -> ${realChild}`);
+        }
+        if (!isStrictlyInside(canonicalWs, realChild)) {
+            throw new Error(`[SANDBOX-SECURITY] Existing target subtree escapes workspace: ${childPath} -> ${realChild}`);
+        }
+        if (childSt.isDirectory()) {
+            assertSafeExistingSubtree(childPath, canonicalWs, fsOps);
+        }
+    }
+}
+
+export function assertSafeManagedTargetPath(
+    targetPath,
+    canonicalWorkspace,
+    {
+        allowEqual = false,
+        fsOps = fs,
+    } = {},
+) {
+    if (!targetPath || typeof targetPath !== "string" || targetPath.includes("\0") || !targetPath.trim()) {
+        throw new Error("[SANDBOX-SECURITY] Empty or invalid managed target path");
+    }
+    if (!canonicalWorkspace || typeof canonicalWorkspace !== "string" || canonicalWorkspace.includes("\0") || !canonicalWorkspace.trim()) {
+        throw new Error("[SANDBOX-SECURITY] Empty or invalid canonical workspace path");
+    }
+
+    assertNoReparsePointAncestors(canonicalWorkspace, fsOps);
+    const canonicalWs = resolveCanonicalPath(canonicalWorkspace, fsOps);
+    const resolvedTarget = path.resolve(targetPath);
+
+    if (!isPathInsideOrEqual(canonicalWs, resolvedTarget, allowEqual)) {
+        throw new Error(`[SANDBOX-SECURITY] Target path outside canonical workspace (${canonicalWs}): ${resolvedTarget}`);
+    }
+
+    const wsSt = lstatSafe(canonicalWs, fsOps);
+    if (wsSt) {
+        if (wsSt.isSymbolicLink()) {
+            throw new Error(`[SANDBOX-SECURITY] Canonical workspace is symlink/reparse point: ${canonicalWs}`);
+        }
+        const realWs = fsOps.realpathSync(canonicalWs);
+        if (normalizePath(realWs) !== normalizePath(canonicalWs)) {
+            throw new Error(`[SANDBOX-SECURITY] Canonical workspace resolves through reparse/junction: ${canonicalWs} -> ${realWs}`);
+        }
+    }
+
+    const rel = path.relative(canonicalWs, resolvedTarget);
+    const segments = rel ? rel.split(/[\\/]+/).filter(Boolean) : [];
+    let cur = canonicalWs;
+    let leafSt = wsSt;
+
+    for (let i = 0; i < segments.length; i += 1) {
+        cur = path.join(cur, segments[i]);
+        const st = lstatSafe(cur, fsOps);
+        if (!st) {
+            leafSt = null;
+            break;
+        }
+        if (st.isSymbolicLink()) {
+            throw new Error(`[SANDBOX-SECURITY] Target path segment is symlink/reparse point: ${cur}`);
+        }
+        const realCur = fsOps.realpathSync(cur);
+        if (normalizePath(realCur) !== normalizePath(cur)) {
+            throw new Error(`[SANDBOX-SECURITY] Target path segment resolves through reparse/junction: ${cur} -> ${realCur}`);
+        }
+        if (!isPathInsideOrEqual(canonicalWs, realCur, allowEqual)) {
+            throw new Error(`[SANDBOX-SECURITY] Target path segment escapes canonical workspace: ${cur} -> ${realCur}`);
+        }
+        if (i < segments.length - 1 && !st.isDirectory()) {
+            throw new Error(`[SANDBOX-SECURITY] Non-directory ancestor in target path: ${cur}`);
+        }
+        leafSt = st;
+    }
+
+    if (leafSt && leafSt.isDirectory() && segments.length > 0) {
+        assertSafeExistingSubtree(resolvedTarget, canonicalWs, fsOps);
+    }
+
+    return { resolved: resolvedTarget, canonicalWorkspace: canonicalWs };
 }
 
 export function resolveCanonicalPath(targetPath, fsOps = fs) {
@@ -330,9 +433,7 @@ export function writeOwnerMarker(
         fsOps,
     });
     const markerPath = path.join(canonical, OWNER_MARKER_FILE);
-    if (fsOps.existsSync(markerPath) && fsOps.lstatSync(markerPath).isSymbolicLink()) {
-        throw new Error(`[SANDBOX-SECURITY] Owner marker is a symlink: ${markerPath}`);
-    }
+    assertSafeManagedTargetPath(markerPath, canonical, { fsOps });
     const record = {
         ...payload,
         workspace: canonical,
@@ -416,13 +517,31 @@ export function safeRemoveManagedWorkspace(
     return true;
 }
 
-function parseCreationMs(value, isoFallback) {
-    if (Number.isFinite(Number(value)) && Number(value) > 0) return Number(value);
-    if (typeof isoFallback === "string" && isoFallback.trim()) {
-        const parsed = Date.parse(isoFallback);
-        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+export function resolveStrictCreationMs(msValue, dateStr) {
+    const hasMs = msValue !== null && msValue !== undefined && msValue !== "";
+    const parsedMs = hasMs ? Number(msValue) : NaN;
+    if (hasMs && (!Number.isFinite(parsedMs) || parsedMs <= 0)) {
+        return NaN;
     }
+
+    const hasDate = typeof dateStr === "string" && dateStr.trim().length > 0;
+    const parsedDate = hasDate ? Date.parse(dateStr.trim()) : NaN;
+    if (hasDate && (!Number.isFinite(parsedDate) || parsedDate <= 0)) {
+        return NaN;
+    }
+
+    if (hasMs && hasDate) {
+        return parsedMs === parsedDate ? parsedMs : NaN;
+    }
+    if (hasMs) return parsedMs;
+    if (hasDate) return parsedDate;
     return NaN;
+}
+
+function extractSubMsFraction(dateStr) {
+    if (typeof dateStr !== "string") return "";
+    const m = dateStr.trim().match(/\.(\d+)/);
+    return m && m[1] ? m[1].padEnd(7, "0").slice(0, 7) : "";
 }
 
 export function verifyOwnedKernelProcess({
@@ -450,6 +569,11 @@ export function verifyOwnedKernelProcess({
     const portNum = Number(expectedPort);
     if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
         return { owned: false, reason: `invalid_port:${expectedPort}` };
+    }
+
+    const trimmedExpectedKernel = typeof expectedKernelPath === "string" ? expectedKernelPath.trim() : "";
+    if (!trimmedExpectedKernel || !path.isAbsolute(trimmedExpectedKernel) || !isSiYuanKernelExecutablePath(trimmedExpectedKernel, "", fsOps)) {
+        return { owned: false, reason: `missing_or_invalid_expected_kernel_path:${expectedKernelPath || "missing"}` };
     }
 
     let canonicalWorkspace;
@@ -491,20 +615,44 @@ export function verifyOwnedKernelProcess({
     }
 
     const procName = String(proc.name || "").toLowerCase();
-    if (procName !== "siyuan-kernel.exe" || !isSiYuanKernelExecutablePath(proc.executablePath, expectedKernelPath, fsOps)) {
-        return { owned: false, reason: `executable_mismatch:${proc.executablePath || proc.name || "missing"}` };
+    const actualExePath = typeof proc.executablePath === "string" ? proc.executablePath.trim() : "";
+    if (!actualExePath || !path.isAbsolute(actualExePath)) {
+        return { owned: false, reason: `executable_mismatch:${actualExePath || proc.name || "missing"}` };
+    }
+    if (procName !== "siyuan-kernel.exe" || !isSiYuanKernelExecutablePath(actualExePath, trimmedExpectedKernel, fsOps)) {
+        return { owned: false, reason: `executable_mismatch:${actualExePath || proc.name || "missing"}` };
     }
 
-    const expectedCreationMs = parseCreationMs(expectedCreatedAtMs, expectedProcessCreationDate);
-    const actualCreationMs = parseCreationMs(proc.creationTimeMs, proc.processCreationDate);
+    const expectedDateStr = typeof expectedProcessCreationDate === "string" ? expectedProcessCreationDate.trim() : "";
+    const actualDateRaw = proc.processCreationDate ?? proc.creationDate;
+    const actualDateStr = typeof actualDateRaw === "string" ? actualDateRaw.trim() : "";
+
+    const expectedCreationMs = resolveStrictCreationMs(expectedCreatedAtMs, expectedDateStr);
+    const actualCreationMs = resolveStrictCreationMs(proc.creationTimeMs, actualDateStr);
     if (!Number.isFinite(expectedCreationMs) || !Number.isFinite(actualCreationMs)) {
         return { owned: false, reason: "missing_creation_timestamp" };
     }
-    if (Math.abs(actualCreationMs - expectedCreationMs) > 2000) {
+    if (actualCreationMs !== expectedCreationMs) {
         return {
             owned: false,
             reason: `creation_time_mismatch_pid_reused:expected=${expectedCreationMs},actual=${actualCreationMs}`,
         };
+    }
+    if (expectedDateStr && actualDateStr) {
+        const expectedSub = extractSubMsFraction(expectedDateStr);
+        const actualSub = extractSubMsFraction(actualDateStr);
+        if (expectedSub && actualSub && expectedDateStr.includes("+") && actualDateStr.includes("+") && expectedDateStr !== actualDateStr) {
+            return {
+                owned: false,
+                reason: `creation_time_mismatch_pid_reused:expected=${expectedDateStr},actual=${actualDateStr}`,
+            };
+        }
+        if (expectedSub && actualSub && expectedSub.slice(3) !== "0000" && actualSub.slice(3) !== "0000" && expectedSub !== actualSub) {
+            return {
+                owned: false,
+                reason: `creation_time_mismatch_pid_reused:expected=${expectedDateStr},actual=${actualDateStr}`,
+            };
+        }
     }
 
     const parsed = parseKernelCommandLineArgs(proc.commandLine);
@@ -513,6 +661,11 @@ export function verifyOwnedKernelProcess({
     }
     if (parsed.workspaces.length !== 1) {
         return { owned: false, reason: `cmdline_workspace_missing_or_duplicated:${JSON.stringify(parsed.workspaces)}` };
+    }
+    try {
+        assertNoReparsePointAncestors(parsed.workspaces[0], fsOps);
+    } catch (err) {
+        return { owned: false, reason: `cmdline_workspace_reparse:${err.message}` };
     }
     const actualWsNorm = normalizePath(resolveCanonicalPath(parsed.workspaces[0], fsOps));
     if (actualWsNorm !== normalizePath(canonicalWorkspace)) {
