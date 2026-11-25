@@ -16,9 +16,21 @@
 import { execFileSync, execSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMetaCalloutMarkdown } from "../src/domain/meta-callout.ts";
+import {
+    DEFAULT_FORBIDDEN_PORTS,
+    assertManagedSandboxWorkspace,
+    getListeningPids,
+    inspectProcessIdentity,
+    isSiYuanKernelExecutablePath,
+    resolveCanonicalPath,
+    verifyOwnedKernelProcess,
+    verifyOwnerMarker,
+    writeOwnerMarker,
+} from "./lib/isolated-sandbox-guard.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(REPO, "dist");
@@ -26,24 +38,29 @@ const PLUGIN_ID = "siyuan-glean";
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 46919;
 const DEFAULT_WORKSPACE = "D:\\SiYuan-Glean-Stage";
+const TEMP_STAGE_SANDBOX_ROOT = path.join(os.tmpdir(), "siyuan-glean-stage-sandboxes");
+const DEFAULT_MANAGED_ROOTS = [DEFAULT_WORKSPACE, TEMP_STAGE_SANDBOX_ROOT];
+const STAGE_OWNER = "siyuan-glean-stage";
 const MARKER_FILE = "siyuan-glean-stage.json";
 const SESSION_FILE = "stage-session.json";
 
-function parseArgs() {
-    const args = process.argv.slice(2);
+export function parseArgs(argv = process.argv.slice(2)) {
     const options = {
-        stop: args.includes("--stop"),
+        stop: argv.includes("--stop"),
         port: DEFAULT_PORT,
         workspace: DEFAULT_WORKSPACE,
     };
-    for (let i = 0; i < args.length; i += 1) {
-        if (args[i] === "--port" && args[i + 1]) {
-            options.port = Number(args[i + 1]);
+    for (let i = 0; i < argv.length; i += 1) {
+        if (argv[i] === "--port" && argv[i + 1]) {
+            options.port = Number(argv[i + 1]);
             i += 1;
-        } else if (args[i] === "--workspace" && args[i + 1]) {
-            options.workspace = path.resolve(args[i + 1]);
+        } else if (argv[i] === "--workspace" && argv[i + 1]) {
+            options.workspace = path.resolve(argv[i + 1]);
             i += 1;
         }
+    }
+    if (!Number.isInteger(options.port) || options.port < 1024 || options.port > 65535 || DEFAULT_FORBIDDEN_PORTS.has(options.port)) {
+        throw new Error(`[stage] 非法或禁止使用的端口: ${options.port}`);
     }
     return options;
 }
@@ -64,20 +81,21 @@ function resolveTaskkill() {
     return fs.existsSync(p) ? p : "taskkill";
 }
 
-function resolveKernel() {
+export function resolveKernel() {
     const candidates = [
         process.env.SIYUAN_KERNEL,
         "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe",
         "D:\\biji\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe",
         path.join(process.env.ProgramFiles || "C:\\Program Files", "SiYuan", "resources", "kernel", "SiYuan-Kernel.exe"),
     ].filter(Boolean);
-    const kernel = candidates.find((c) => fs.existsSync(c));
-    if (!kernel) throw new Error("未找到 SiYuan-Kernel.exe，请检查思源安装路径");
-    const appDir = path.resolve(path.dirname(kernel), "..");
+    const kernel = candidates.find((c) => fs.existsSync(c) && isSiYuanKernelExecutablePath(c));
+    if (!kernel) throw new Error("未找到真实的 SiYuan-Kernel.exe，请检查思源安装路径或 SIYUAN_KERNEL");
+    const canonicalKernel = resolveCanonicalPath(kernel);
+    const appDir = path.resolve(path.dirname(canonicalKernel), "..");
     for (const req of ["stage", "appearance"]) {
         if (!fs.existsSync(path.join(appDir, req))) throw new Error(`思源 resources 缺少 ${req}: ${appDir}`);
     }
-    return { kernel, appDir };
+    return { kernel: canonicalKernel, appDir };
 }
 
 function checkPortFree(port) {
@@ -89,6 +107,7 @@ function checkPortFree(port) {
 }
 
 function isPidAlive(pid) {
+    if (!Number.isSafeInteger(pid) || pid <= 4) return false;
     try {
         process.kill(pid, 0);
         return true;
@@ -107,81 +126,156 @@ function readSession(workspace) {
     }
 }
 
-function isOwnedStageProcess(pid, workspace, session) {
-    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false;
-    if (process.platform !== "win32") return true;
+export function verifyStageProcessOwnership(pid, workspace, session, deps = {}) {
+    const managedRoots = deps.managedRoots || DEFAULT_MANAGED_ROOTS;
+    const allowExactManagedRoot = deps.allowExactManagedRoot ?? true;
+    const fsOps = deps.fsOps || fs;
     try {
-        const ps = resolvePowerShell();
-        const cmdLine = execFileSync(
-            ps,
-            [
-                "-NoProfile",
-                "-Command",
-                `(Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
-            ],
-            { encoding: "utf8", windowsHide: true },
-        ).trim();
-        if (!cmdLine) return false;
-        const normalizedCmd = cmdLine.toLowerCase();
-        const expectedWorkspace = path.resolve(workspace).toLowerCase();
-        const hasKernel = normalizedCmd.includes("siyuan-kernel");
-        const hasWorkspace = normalizedCmd.includes(expectedWorkspace);
-        const hasPort = Number.isSafeInteger(Number(session?.port))
-            && normalizedCmd.includes(`--port`)
-            && normalizedCmd.includes(String(session.port));
-        return hasKernel && (hasWorkspace || hasPort);
-    } catch {
-        return false;
+        verifyOwnerMarker(workspace, {
+            expectedOwner: STAGE_OWNER,
+            legacyMarkerFile: MARKER_FILE,
+            expectedLegacyCreatedBy: STAGE_OWNER,
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        });
+    } catch (err) {
+        return { owned: false, reason: err.message };
     }
+    if (!session || typeof session !== "object") {
+        return { owned: false, reason: "missing_stage_session" };
+    }
+    return verifyOwnedKernelProcess({
+        pid,
+        expectedPort: session.port,
+        expectedWorkspace: workspace,
+        expectedKernelPath: session.kernelPath || "",
+        expectedCreatedAtMs: session.kernelCreatedAtMs,
+        expectedProcessCreationDate: session.processCreationDate || "",
+        managedRoots,
+        allowExactManagedRoot,
+        platform: deps.platform ?? process.platform,
+        portProbeFn: deps.portProbeFn || null,
+        processInspectorFn: deps.processInspectorFn || null,
+        fsOps,
+    });
 }
 
-function stopRunningInstance(workspace) {
-    const markerPath = path.join(workspace, MARKER_FILE);
-    let markerOk = false;
+export function isOwnedStageProcess(pid, workspace, session, deps = {}) {
+    return verifyStageProcessOwnership(pid, workspace, session, deps).owned;
+}
+
+export function stopRunningInstance(workspace, deps = {}) {
+    const managedRoots = deps.managedRoots || DEFAULT_MANAGED_ROOTS;
+    const allowExactManagedRoot = deps.allowExactManagedRoot ?? true;
+    const fsOps = deps.fsOps || fs;
+    const pidAliveFn = deps.isPidAliveFn || isPidAlive;
+    const killFn = deps.killFn || ((targetPid) => {
+        execFileSync(resolveTaskkill(), ["/F", "/T", "/PID", String(targetPid)], { stdio: "ignore", windowsHide: true });
+    });
+
+    let canonicalWs;
     try {
-        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
-        markerOk = marker?.createdBy === "siyuan-glean-stage";
-    } catch {}
-    if (!markerOk) {
-        console.warn(`[stage] 工作区 ${workspace} 缺少合法的靶场标记文件，拒绝清理进程`);
-        return;
+        ({ canonical: canonicalWs } = assertManagedSandboxWorkspace(workspace, {
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        }));
+        verifyOwnerMarker(canonicalWs, {
+            expectedOwner: STAGE_OWNER,
+            legacyMarkerFile: MARKER_FILE,
+            expectedLegacyCreatedBy: STAGE_OWNER,
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        });
+    } catch (err) {
+        console.warn(`[stage] 工作区 ${workspace} 未通过沙箱归属/标记校验，拒绝清理进程: ${err.message}`);
+        return { stopped: false, refused: true, reason: err.message };
     }
-    const session = readSession(workspace);
+
+    const session = readSession(canonicalWs);
     const pid = Number(session?.pid);
-    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) {
-        console.log(`[stage] 工作区 ${workspace} 未发现活跃的合法 session PID 记录`);
-        return;
+    if (!Number.isSafeInteger(pid) || pid <= 4 || pid === process.pid) {
+        console.log(`[stage] 工作区 ${canonicalWs} 未发现活跃的合法 session PID 记录`);
+        return { stopped: false, refused: true, reason: "missing_or_invalid_session_pid" };
     }
-    if (isPidAlive(pid)) {
-        if (!isOwnedStageProcess(pid, workspace, session)) {
-            console.warn(`[stage] PID=${pid} 不属于本靶场 SiYuan-Kernel 实例，已拒绝终止`);
-            return;
+
+    if (pidAliveFn(pid)) {
+        const firstCheck = verifyStageProcessOwnership(pid, canonicalWs, session, {
+            ...deps,
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        });
+        if (!firstCheck.owned) {
+            console.warn(`[stage] PID=${pid} 不属于本靶场 SiYuan-Kernel 实例 (${firstCheck.reason})，已拒绝终止`);
+            return { stopped: false, refused: true, reason: firstCheck.reason };
+        }
+        // 强杀前二次完整重验身份（防 TOCTOU PID 复用）
+        const recheck = verifyStageProcessOwnership(pid, canonicalWs, session, {
+            ...deps,
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        });
+        if (!recheck.owned) {
+            console.warn(`[stage] PID=${pid} 强杀前二次核验失败 (${recheck.reason})，已拒绝终止`);
+            return { stopped: false, refused: true, reason: `recheck:${recheck.reason}` };
         }
         try {
-            if (process.platform === "win32") {
-                execFileSync(resolveTaskkill(), ["/F", "/T", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
-            } else {
-                process.kill(pid, "SIGKILL");
-            }
+            killFn(pid);
             console.log(`[stage] 已成功停止内核进程 PID=${pid} (端口 ${session.port})`);
         } catch (e) {
             console.warn(`[stage] 停止内核进程失败: ${e.message}`);
+            return { stopped: false, refused: false, reason: `kill_failed:${e.message}` };
         }
     } else {
         console.log(`[stage] 记录中的 PID=${pid} 已经退出`);
     }
+
     try {
-        fs.unlinkSync(path.join(workspace, SESSION_FILE));
+        fsOps.unlinkSync(path.join(canonicalWs, SESSION_FILE));
     } catch {}
+    return { stopped: true, refused: false, pid };
 }
 
-function prepareWorkspace(workspace) {
-    fs.mkdirSync(path.join(workspace, "data", "storage", "petal"), { recursive: true });
-    fs.mkdirSync(path.join(workspace, "data", "plugins", PLUGIN_ID), { recursive: true });
+function prepareWorkspace(workspace, { managedRoots = DEFAULT_MANAGED_ROOTS, allowExactManagedRoot = true, port = DEFAULT_PORT, kernelPath = "" } = {}) {
+    const { canonical } = assertManagedSandboxWorkspace(workspace, {
+        managedRoots,
+        allowExactManagedRoot,
+    });
+    if (fs.existsSync(canonical)) {
+        const entries = fs.readdirSync(canonical);
+        if (entries.length > 0) {
+            verifyOwnerMarker(canonical, {
+                expectedOwner: STAGE_OWNER,
+                legacyMarkerFile: MARKER_FILE,
+                expectedLegacyCreatedBy: STAGE_OWNER,
+                managedRoots,
+                allowExactManagedRoot,
+            });
+        }
+    }
+    fs.mkdirSync(path.join(canonical, "data", "storage", "petal"), { recursive: true });
+    fs.mkdirSync(path.join(canonical, "data", "plugins", PLUGIN_ID), { recursive: true });
+    const nowIso = new Date().toISOString();
     fs.writeFileSync(
-        path.join(workspace, MARKER_FILE),
-        JSON.stringify({ createdBy: "siyuan-glean-stage", createdAt: new Date().toISOString() }, null, 2) + "\n"
+        path.join(canonical, MARKER_FILE),
+        JSON.stringify({ createdBy: STAGE_OWNER, createdAt: nowIso, workspace: canonical }, null, 2) + "\n",
     );
+    writeOwnerMarker(canonical, {
+        owner: STAGE_OWNER,
+        workspace: canonical,
+        port,
+        pid: process.pid,
+        kernelPid: null,
+        kernelCreatedAtMs: null,
+        processCreationDate: "",
+        startedAt: nowIso,
+        kernelPath,
+    }, { managedRoots, allowExactManagedRoot });
+    return canonical;
 }
 
 function copyPluginDist(workspace) {
@@ -245,58 +339,105 @@ function readToken(workspace) {
     }
 }
 
-async function main() {
-    const opts = parseArgs();
+export async function tryReuseStageInstance(opts, deps = {}) {
+    const managedRoots = deps.managedRoots || DEFAULT_MANAGED_ROOTS;
+    const allowExactManagedRoot = deps.allowExactManagedRoot ?? true;
+    const fsOps = deps.fsOps || fs;
+    const pidAliveFn = deps.isPidAliveFn || isPidAlive;
+    const copyDistFn = deps.copyDistFn || copyPluginDist;
+
+    const { canonical: canonicalWs } = assertManagedSandboxWorkspace(opts.workspace, {
+        managedRoots,
+        allowExactManagedRoot,
+        fsOps,
+    });
+    const existing = readSession(canonicalWs);
+    if (!existing) {
+        return { reused: false, reason: "no_existing_session" };
+    }
+    const existingPid = Number(existing.pid);
+    const checkPort = Number(existing.port) || opts.port;
+    const listeningPids = getListeningPids(checkPort, {
+        platform: deps.platform ?? process.platform,
+        portProbeFn: deps.portProbeFn || null,
+    });
+
+    if (pidAliveFn(existingPid) || listeningPids.size > 0) {
+        const ownership = verifyStageProcessOwnership(existingPid, canonicalWs, existing, {
+            ...deps,
+            managedRoots,
+            allowExactManagedRoot,
+            fsOps,
+        });
+        if (!ownership.owned) {
+            throw new Error(`[stage] 拒绝复用未通过归属校验的实例 (PID=${existingPid}, port=${checkPort}): ${ownership.reason}`);
+        }
+        await Promise.resolve(copyDistFn(canonicalWs));
+        return { reused: true, canonicalWs, session: existing, ownership };
+    }
+    return { reused: false, stale: true, canonicalWs };
+}
+
+export async function main(argv = process.argv.slice(2)) {
+    const opts = parseArgs(argv);
 
     if (opts.stop) {
-        stopRunningInstance(opts.workspace);
+        const res = stopRunningInstance(opts.workspace);
+        if (res.refused) process.exitCode = 1;
         return;
     }
 
-    // 检查是否有仍在运行的本靶场实例
-    const existing = readSession(opts.workspace);
-    if (existing && isPidAlive(existing.pid)) {
-        console.log(`[stage] 检测到已有靶场实例在运行中:`);
+    const { canonical: canonicalWs } = assertManagedSandboxWorkspace(opts.workspace, {
+        managedRoots: DEFAULT_MANAGED_ROOTS,
+        allowExactManagedRoot: true,
+    });
+
+    // 检查是否有仍在运行的本靶场实例（严格归属核验，fail-closed）
+    const reuse = await tryReuseStageInstance({ ...opts, workspace: canonicalWs });
+    if (reuse.reused) {
+        const existing = reuse.session;
+        console.log(`[stage] 检测到已有靶场实例在运行中（已通过归属核验）:`);
         console.log(`  - 地址: ${existing.appUrl}`);
         console.log(`  - 端口: ${existing.port}`);
         console.log(`  - 进程: PID=${existing.pid}`);
         console.log(`  - 目录: ${existing.workspace}`);
-        console.log(`[stage] 正在热更新最新插件代码到隔离目录...`);
-        copyPluginDist(opts.workspace);
         console.log(`[stage] 插件代码已同步！请直接刷新网页体验：${existing.appUrl}`);
         return;
     }
 
     const { kernel, appDir } = resolveKernel();
 
-    // 检查端口是否被占用
+    // 检查端口是否被占用（OS 端口探针 fail-closed + 绑定测试）
+    const preListeners = getListeningPids(opts.port);
+    if (preListeners.size > 0) {
+        throw new Error(`端口 ${opts.port} 已被 PID [${[...preListeners].join(", ")}] 占用，拒绝启动`);
+    }
     try {
         await checkPortFree(opts.port);
     } catch {
         throw new Error(`端口 ${opts.port} 已被占用，请指定其他端口（如 node scripts/launch-stage.mjs --port 47919）`);
     }
 
-    console.log(`[stage] 正在初始化 D 盘独立靶场: ${opts.workspace}`);
-    prepareWorkspace(opts.workspace);
-    copyPluginDist(opts.workspace);
+    console.log(`[stage] 正在初始化 D 盘独立靶场: ${canonicalWs}`);
+    prepareWorkspace(canonicalWs, { port: opts.port, kernelPath: kernel });
+    copyPluginDist(canonicalWs);
 
     console.log(`[stage] 启动 SiYuan 内核 (端口 ${opts.port})...`);
     let pid = 0;
     if (process.platform === "win32") {
         const ps = resolvePowerShell();
         const pidOutput = execSync(
-            `"${ps}" -NoProfile -Command "(Start-Process -FilePath '${kernel}' -ArgumentList 'serve','--workspace','${opts.workspace.replace(/'/g, "''")}','--wd','${appDir.replace(/'/g, "''")}','--port','${opts.port}','--lang','zh-CN' -WindowStyle Hidden -PassThru).Id"`,
+            `"${ps}" -NoProfile -Command "(Start-Process -FilePath '${kernel}' -ArgumentList 'serve','--workspace','${canonicalWs.replace(/'/g, "''")}','--wd','${appDir.replace(/'/g, "''")}','--port','${opts.port}','--lang','zh-CN' -WindowStyle Hidden -PassThru).Id"`,
             { encoding: "utf8" }
         ).trim();
         pid = Number(pidOutput) || 0;
     } else {
-        const child = spawn(
-            kernel,
-            ["serve", "--workspace", opts.workspace, "--wd", appDir, "--port", String(opts.port), "--lang", "zh-CN"],
-            { detached: true, stdio: "ignore" }
-        );
-        child.unref();
-        pid = child.pid || 0;
+        throw new Error(`[stage] 不支持在非 Windows 平台启动未受控靶场: ${process.platform}`);
+    }
+
+    const spawnedProc = inspectProcessIdentity(pid);
+    if (!spawnedProc || !isSiYuanKernelExecutablePath(spawnedProc.executablePath, kernel)) {
+        throw new Error(`[stage] 启动后的 PID=${pid} 未通过 SiYuan-Kernel.exe 身份核验`);
     }
 
     const base = `http://${HOST}:${opts.port}`;
@@ -309,7 +450,12 @@ async function main() {
         throw new Error(`内核在 ${base} 启动超时`);
     }
 
-    token = readToken(opts.workspace);
+    const bootListeners = getListeningPids(opts.port);
+    if (bootListeners.size !== 1 || !bootListeners.has(pid)) {
+        throw new Error(`[stage] 端口 ${opts.port} 监听归属校验失败: [${[...bootListeners].join(", ")}] !== {${pid}}`);
+    }
+
+    token = readToken(canonicalWs);
     // 信任集市插件
     await requestKernel(base, token, "/api/setting/setBazaar", { trust: true, petal: true });
 
@@ -444,7 +590,7 @@ async function main() {
                 }
 
                 // 固化设置与索引到靶场存储中
-                const petalStorage = path.join(opts.workspace, "data", "storage", "petal", PLUGIN_ID);
+                const petalStorage = path.join(canonicalWs, "data", "storage", "petal", PLUGIN_ID);
                 fs.mkdirSync(petalStorage, { recursive: true });
                 const defaultSettings = {
                     version: 1,
@@ -537,29 +683,50 @@ async function main() {
         console.debug("[stage] 初始化示范文档略过:", e.message);
     }
 
-    // 记录 Session
+    // 记录 Session 与完整 owner marker 身份
+    const startedAt = new Date().toISOString();
+    writeOwnerMarker(canonicalWs, {
+        owner: STAGE_OWNER,
+        workspace: canonicalWs,
+        port: opts.port,
+        pid: process.pid,
+        kernelPid: pid,
+        kernelCreatedAtMs: spawnedProc.creationTimeMs,
+        processCreationDate: spawnedProc.processCreationDate || "",
+        startedAt,
+        kernelPath: spawnedProc.executablePath || kernel,
+    }, {
+        managedRoots: DEFAULT_MANAGED_ROOTS,
+        allowExactManagedRoot: true,
+    });
     const sessionData = {
+        owner: STAGE_OWNER,
         pid,
         port: opts.port,
         base,
         appUrl,
-        workspace: opts.workspace,
+        workspace: canonicalWs,
+        kernelPath: spawnedProc.executablePath || kernel,
+        kernelCreatedAtMs: spawnedProc.creationTimeMs,
+        processCreationDate: spawnedProc.processCreationDate || "",
         token,
-        createdAt: new Date().toISOString(),
+        createdAt: startedAt,
     };
-    fs.writeFileSync(path.join(opts.workspace, SESSION_FILE), JSON.stringify(sessionData, null, 2) + "\n");
+    fs.writeFileSync(path.join(canonicalWs, SESSION_FILE), JSON.stringify(sessionData, null, 2) + "\n");
 
     console.log(`\n======================================================`);
     console.log(`🎉 小驴拾遗 · 独立靶场实机环境已就绪！`);
     console.log(`======================================================`);
-    console.log(`📂 工作区目录：${opts.workspace} (D盘专用，绝不干扰主笔记)`);
+    console.log(`📂 工作区目录：${canonicalWs} (D盘专用，绝不干扰主笔记)`);
     console.log(`🔌 内核端口：  ${opts.port} (PID: ${pid})`);
     console.log(`🌐 网页直达入口（请在浏览器打开测试）：`);
     console.log(`   👉 ${appUrl}`);
     console.log(`======================================================\n`);
 }
 
-main().catch((err) => {
-    console.error("[stage] 启动失败:", err);
-    process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main().catch((err) => {
+        console.error("[stage] 启动失败:", err);
+        process.exit(1);
+    });
+}
