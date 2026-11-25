@@ -12,11 +12,20 @@ registerHooks({
     resolve(specifier, context, nextResolve) {
         if (specifier === compiledUrl) return { url: compiledUrl, shortCircuit: true };
         if (specifier === "siyuan") return { url: "glean-ai-batch-ui:siyuan", shortCircuit: true };
+        if (specifier.endsWith(".svelte")) {
+            const target = new URL(specifier, context.parentURL ?? componentUrl).href;
+            return { url: `${target}?svelte-server`, shortCircuit: true };
+        }
         if (specifier.startsWith(".") && !/\.[cm]?[jt]s$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
         return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {
         if (url === compiledUrl) return { format: "module", source, shortCircuit: true };
+        if (url.endsWith(".svelte?svelte-server")) {
+            const filePath = new URL(url.slice(0, -"?svelte-server".length));
+            const compiled = compile(readFileSync(filePath, "utf8"), { filename: filePath.pathname, generate: "server" }).js.code;
+            return { format: "module", source: compiled, shortCircuit: true };
+        }
         if (url === "glean-ai-batch-ui:siyuan") return { format: "module", source: "export const fetchSyncPost = () => { throw new Error('Rendering must not call the kernel'); }; export const getFrontend = () => 'desktop';", shortCircuit: true };
         return nextLoad(url, context);
     },

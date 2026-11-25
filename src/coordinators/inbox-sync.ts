@@ -6,7 +6,7 @@ import type { Plugin } from "siyuan";
 import type { GleanSettings } from "../services/settings.ts";
 import type { I18nBundle } from "../libs/i18n.ts";
 import { t } from "../libs/i18n.ts";
-import { showMessage, showNotice, lvActivity, lvNotify, notifyClipSuccess, notifyClipProgress } from "../libs/notice.ts";
+import { showMessage, showNotice, lvActivity, lvNotify, notifyClipSuccess, notifyClipProgress, withLvAiWait } from "../libs/notice.ts";
 import { captureDocument, readClipContext } from "../services/clip-store.ts";
 import { autoEnrich, enrichClip } from "../services/enrich-service.ts";
 import { getShorthand } from "../api/inbox.ts";
@@ -301,9 +301,18 @@ export class InboxSyncCoordinator {
             showMessage(t(this.plugin.i18n, "msg.noSelection"), 3000);
             return;
         }
-        showMessage(t(this.plugin.i18n, "ai.enriching"), 3000);
         try {
-            const outcome = await enrichClip(this.plugin.pluginInstance, docId, this.plugin.settings);
+            const outcome = await withLvAiWait(
+                {
+                    scenario: "general",
+                    title: t(this.plugin.i18n, "ai.actionEnrich"),
+                    subtitle: t(this.plugin.i18n, "ai.enriching"),
+                },
+                (signal) => enrichClip(this.plugin.pluginInstance, docId, this.plugin.settings, { signal }),
+            );
+            if (outcome.aborted) {
+                return;
+            }
             if (outcome.ok) {
                 showMessage(
                     outcome.duplicates.length > 0

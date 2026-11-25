@@ -288,25 +288,66 @@ async function kernelPostOnce<T>(route: string, body: Record<string, unknown> | 
             }
         });
     }
-    // 关键优化：在真机浏览器中严禁对 AI 类长请求调用 fetchSyncPost，杜绝全屏 Requesting... 阻塞遮罩
-    const isAi = (route.startsWith("/api/ai/") || route.includes("/ai/chat")) && typeof window !== "undefined";
-    if (isAi && typeof fetch === "function") {
-        const timeout = new Promise<never>((_, reject) => {
-            setTimeout(() => reject(decorateError(`${route} 请求超时（${Math.round(timeoutMs / 1000)}s 无响应）`, route, "timeout")), timeoutMs);
-        });
-        const aiFetch = fetch(route, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body ?? {}),
-            signal: options.signal,
-        }).then(async (res) => {
-            const text = await res.text();
-            let payload: any;
-            try { payload = JSON.parse(text); } catch { payload = { code: res.ok ? 0 : -1, msg: text, data: text }; }
-            if (payload && payload.code !== 0) throw responseError(route, payload);
-            return (payload.data !== undefined ? payload.data : payload) as T;
-        });
-        return await Promise.race([aiFetch, timeout]);
+    // 关键优化：在真机浏览器中严禁对 AI 类与语义检索类长耗时请求调用 fetchSyncPost，杜绝全屏 Requesting... 阻塞遮罩
+    const isNonBlockingFetch = (
+        route.startsWith("/api/ai/")
+        || route.includes("/ai/chat")
+        || route === "/api/search/semanticSearchBlock"
+    ) && typeof window !== "undefined";
+    if (isNonBlockingFetch && typeof fetch === "function") {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let timedOut = false;
+        const onAbort = () => controller?.abort();
+        if (options.signal) {
+            if (options.signal.aborted) throw abortError(route);
+            options.signal.addEventListener("abort", onAbort, { once: true });
+        }
+        if (controller) {
+            timer = setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+            }, timeoutMs);
+        }
+        try {
+            const timeoutPromise = new Promise<never>((_, reject) => {
+                if (!controller) {
+                    timer = setTimeout(() => reject(decorateError(`${route} 请求超时（${Math.round(timeoutMs / 1000)}s 无响应）`, route, "timeout")), timeoutMs);
+                }
+            });
+            const fetchPromise = fetch(route, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body ?? {}),
+                ...(controller ? { signal: controller.signal } : options.signal ? { signal: options.signal } : {}),
+            }).catch((error) => {
+                if (options.signal?.aborted) throw abortError(route);
+                if (timedOut) throw decorateError(`${route} 请求超时（${Math.round(timeoutMs / 1000)}s 无响应）`, route, "timeout");
+                throw decorateError(error, route, "network");
+            }).then(async (res) => {
+                const text = await res.text();
+                if (options.signal?.aborted) throw abortError(route);
+                let payload: unknown;
+                try { payload = JSON.parse(text); } catch {
+                    if (!res.ok) throw decorateError(`${route} HTTP ${res.status}`, route, res.status === 401 || res.status === 403 ? "permission" : "network", { code: res.status });
+                    payload = { code: 0, msg: text, data: text };
+                }
+                if (!payload || typeof payload !== "object") {
+                    throw decorateError(`${route} 返回异常响应`, route, "protocol", { retryable: false });
+                }
+                const record = payload as KernelResponse<T>;
+                if (typeof record.code === "number" && Number.isFinite(record.code)) {
+                    if (record.code !== 0) throw responseError(route, record);
+                    return record.data as T;
+                }
+                if (!res.ok) throw decorateError(`${route} HTTP ${res.status}`, route, res.status === 401 || res.status === 403 ? "permission" : "network", { code: res.status });
+                return payload as T;
+            });
+            return await (controller ? fetchPromise : Promise.race([fetchPromise, timeoutPromise]));
+        } finally {
+            if (timer) clearTimeout(timer);
+            if (options.signal) options.signal.removeEventListener("abort", onAbort);
+        }
     }
 
     if (typeof fetchSyncPost !== "function") throw decorateError("思源内核请求接口不可用", route, "protocol", { retryable: false });
@@ -985,6 +1026,7 @@ export interface SemanticSearchOptions {
     types?: Record<string, boolean>;
     page?: number;
     pageSize?: number;
+    signal?: AbortSignal;
 }
 
 export interface SemanticSearchHit {
@@ -1011,6 +1053,7 @@ export async function semanticSearchBlock(options: SemanticSearchOptions): Promi
     }, {
         requestKey,
         latestKey: requestKey,
+        signal: options.signal,
         retryable: true,
         retry: { attempts: 2, delayMs: 200, maxDelayMs: 400 },
     });
@@ -1028,10 +1071,11 @@ export interface EmbeddingStat {
     enabled: boolean;
 }
 
-export async function embeddingStat(): Promise<EmbeddingStat> {
+export async function embeddingStat(options: { signal?: AbortSignal } = {}): Promise<EmbeddingStat> {
     return kernelPost<EmbeddingStat>("/api/ai/embeddingStat", {}, {
         requestKey: "current",
         latestKey: "current",
+        ...(options.signal ? { signal: options.signal } : {}),
         retryable: true,
         retry: { attempts: 2, delayMs: 150, maxDelayMs: 300 },
     });

@@ -17,6 +17,7 @@ import {
     lvActivity,
     lvNotify,
     notifyClipSuccess,
+    withLvAiWait,
 } from "../libs/notice.ts";
 import { normalizeUrl } from "../domain/url.ts";
 
@@ -322,14 +323,53 @@ export class LaunchpadBadgeCoordinator {
                     return;
                 }
 
-                showNotice(`正在为 ${candidates.length} 篇未读文章生成 AI 结构化摘要...`, 3000, "info");
-                const { enrichClip } = await import("../services/enrich-service.ts");
-                for (const clip of candidates) {
-                    void enrichClip(this.plugin, clip.id, this.getSettings()).then(() => {
-                        this.notifyDataChangedFn();
-                    }).catch((err) => {
-                        console.warn("[glean] 自动摘要单篇失败:", err);
-                    });
+                let okCount = 0;
+                let doneCount = 0;
+                let wasAborted = false;
+                const total = candidates.length;
+
+                await withLvAiWait(
+                    {
+                        scenario: "general",
+                        title: "一键批量生成 AI 结构化摘要",
+                        subtitle: `准备为 ${total} 篇未读文章提炼摘要与标签…`,
+                        cancelLabel: "⏹ 停止批量生成",
+                    },
+                    async (signal, controls) => {
+                        const { enrichClip } = await import("../services/enrich-service.ts");
+                        for (const clip of candidates) {
+                            if (signal.aborted) {
+                                wasAborted = true;
+                                break;
+                            }
+                            controls.update({
+                                subtitle: `正在处理（${doneCount + 1}/${total}）：${clip.title || "未命名文章"}`,
+                            });
+                            try {
+                                const outcome = await enrichClip(this.plugin, clip.id, this.getSettings(), { signal });
+                                if (outcome.aborted || signal.aborted) {
+                                    wasAborted = true;
+                                    break;
+                                }
+                                if (outcome.ok) {
+                                    okCount += 1;
+                                    this.notifyDataChangedFn();
+                                }
+                            } catch (err) {
+                                console.warn("[glean] 自动摘要单篇失败:", err);
+                            }
+                            doneCount += 1;
+                        }
+                        if (signal.aborted) wasAborted = true;
+                    },
+                );
+
+                if (wasAborted) {
+                    showNotice(`已停止批量生成，已完成 ${okCount}/${total} 篇`, 3000, "info");
+                } else if (okCount > 0) {
+                    showNotice(`已完成 ${okCount}/${total} 篇文章的 AI 结构化摘要`, 3500, "success");
+                } else {
+                    showNotice("未能生成 AI 结构化摘要，请检查模型配置或今日额度", 3500, "warn");
                 }
             } catch (err) {
                 console.warn("[glean] 批量生成摘要失败:", err);

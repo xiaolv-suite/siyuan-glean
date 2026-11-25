@@ -9,6 +9,7 @@
     import { formattingAiEnabled, loadFormattingSession, planAiFormatting, saveFormattingDraft, type FormattingSession } from "../services/formatting-service";
     import type { GleanFacade } from "../types";
     import { DEFAULT_SETTINGS, type GleanSettings } from "../services/settings";
+    import AiThinkingCard from "./AiThinkingCard.svelte";
 
     interface Props {
         facade: GleanFacade;
@@ -24,6 +25,8 @@
     let plan = $state<FormattingPlan>({ headings: [], cleanup: [] });
     let selected = $state<string[]>([]);
     let busy = $state(false);
+    let aiFormatting = $state(false);
+    let aiAbort = $state.raw<AbortController | null>(null);
     let loading = $state(true);
     let message = $state("");
     let draftId = $state("");
@@ -43,6 +46,8 @@
         void reload();
         return () => {
             disposed = true;
+            aiAbort?.abort();
+            aiAbort = null;
             document.removeEventListener("glean:data-changed", refreshSettings);
         };
     });
@@ -77,13 +82,25 @@
         message = "";
     }
 
+    function cancelFormatAi(): void {
+        if (!aiFormatting) return;
+        aiAbort?.abort();
+        aiAbort = null;
+        aiFormatting = false;
+        busy = false;
+        message = t(i18n, "formatting.ai.cancelled");
+    }
+
     async function formatAi(): Promise<void> {
         if (!session || busy || locked) return;
+        const controller = new AbortController();
+        aiAbort = controller;
         busy = true;
+        aiFormatting = true;
         message = "";
         try {
-            const outcome = await planAiFormatting(facade.pluginInstance, session, facade.settings);
-            if (disposed) return;
+            const outcome = await planAiFormatting(facade.pluginInstance, session, facade.settings, { signal: controller.signal });
+            if (disposed || controller.signal.aborted) return;
             if (outcome.ok) {
                 plan = session.plan;
                 const nextCandidates = formattingCandidates(session.analysis, session.plan);
@@ -93,7 +110,13 @@
                 message = t(i18n, aiFailureKey(outcome.reason) ?? `formatting.ai.${outcome.reason ?? "error"}`);
             }
         } finally {
-            if (!disposed) busy = false;
+            if (aiAbort === controller) {
+                aiAbort = null;
+                if (!disposed) {
+                    aiFormatting = false;
+                    busy = false;
+                }
+            }
         }
     }
 
@@ -127,7 +150,11 @@
 
     function handleKeydown(event: KeyboardEvent): void {
         if (event.repeat) return;
-        if (event.key === "Escape" && !busy) {
+        if (event.key === "Escape" && aiFormatting) {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelFormatAi();
+        } else if (event.key === "Escape" && !busy) {
             event.preventDefault();
             event.stopPropagation();
             onClose?.();
@@ -178,7 +205,17 @@
     <p class="glean-formatting__hint">
         {aiOn ? t(i18n, "formatting.aiPrivacy", { channel: settings.ai.channel === "custom" ? settings.ai.customModel || t(i18n, "settings.channelCustom") : t(i18n, "settings.channelSiyuan") }) : t(i18n, "formatting.aiOff")}
     </p>
-    <div class="glean-formatting__status {loading || busy ? "glean-formatting__status--busy" : message ? "glean-formatting__status--message" : ""}" role="status" aria-live="polite" aria-atomic="true">{loading || busy ? t(i18n, "panel.loading") : message}</div>
+    {#if aiFormatting}
+        <AiThinkingCard
+            scenario="transform"
+            title={t(i18n, "formatting.ai")}
+            compact
+            signal={aiAbort?.signal}
+            onCancel={cancelFormatAi}
+        />
+    {:else}
+        <div class="glean-formatting__status {loading || busy ? "glean-formatting__status--busy" : message ? "glean-formatting__status--message" : ""}" role="status" aria-live="polite" aria-atomic="true">{loading || busy ? t(i18n, "panel.loading") : message}</div>
+    {/if}
     {#if session}
         {#if session.analysis.encodingWarnings}
             <p class="glean-formatting__warning">{t(i18n, "formatting.encoding", { n: session.analysis.encodingWarnings })}</p>

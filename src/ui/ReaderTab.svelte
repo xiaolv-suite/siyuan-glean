@@ -2,6 +2,7 @@
     import AuthorEditor from "./AuthorEditor.svelte";
     import AnnotationEditorDialog from "./AnnotationEditorDialog.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
+    import AiThinkingCard from "./AiThinkingCard.svelte";
     import { isFindShortcut } from "../domain/reader-search";
     /**
      * 内嵌阅读页签（D-0029/T-1730）：左 = 真实思源编辑器（Protyle 实例），右 = 伴生栏。
@@ -9,7 +10,7 @@
      * 按真实成功数反馈。编辑/标注经 Protyle 走内核事务，插件不另存正文副本。
      */
     import { openTab } from "siyuan";
-    import { showMessage } from "../libs/notice";
+    import { showMessage, withLvAiWait } from "../libs/notice";
     import { isNativeDockVisible, showDocTreeNativeMenu, toggleNativeDock } from "../libs/lv-notice-kit";
     import { exportMdContent, querySql } from "../api/client";
     import type { ProtyleController } from "../libs/protyle-controller";
@@ -287,12 +288,25 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let foldGlobalLevel = $state<FoldLevel>(2);
     let foldAiBusy = $state(false);
     let foldAiEnriched = $state(false);
+    let foldAiAbort = $state.raw<AbortController | null>(null);
+
+    function cancelFoldAiEnrich(): void {
+        if (!foldAiBusy) return;
+        foldAiAbort?.abort();
+        foldAiAbort = null;
+        foldAiBusy = false;
+    }
 
     async function runFoldAiEnrich(): Promise<void> {
         if (!docId || foldNodes.length === 0 || foldAiBusy) return;
+        const targetDocId = docId;
+        const generation = sessionGeneration;
+        const controller = new AbortController();
+        foldAiAbort = controller;
         foldAiBusy = true;
         try {
-            const res = await enrichFoldNodesWithAi(facade.pluginInstance, activeSettings, foldNodes);
+            const res = await enrichFoldNodesWithAi(facade.pluginInstance, activeSettings, foldNodes, 12, { signal: controller.signal });
+            if (controller.signal.aborted || res.aborted || !currentSession(targetDocId, generation)) return;
             if (res.ok && res.count > 0) {
                 foldNodes = res.nodes;
                 foldAiEnriched = true;
@@ -301,10 +315,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(res.error || t(i18n, "msg.foldAiEmpty"), 3500);
             }
         } catch (err) {
-            console.warn("[glean] runFoldAiEnrich failed:", err);
-            showMessage(t(i18n, "msg.foldAiFailed") + (err instanceof Error ? err.message : String(err)), 3500);
+            if (!controller.signal.aborted) {
+                console.warn("[glean] runFoldAiEnrich failed:", err);
+                showMessage(t(i18n, "msg.foldAiFailed") + (err instanceof Error ? err.message : String(err)), 3500);
+            }
         } finally {
-            foldAiBusy = false;
+            if (foldAiAbort === controller) {
+                foldAiAbort = null;
+                foldAiBusy = false;
+            }
         }
     }
 
@@ -522,6 +541,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 readingTimer = setReadingTimerActive(readingTimer, false, Date.now());
             }
             sessionGeneration += 1;
+            aiAbort?.abort();
+            aiAbort = null;
+            ghostreaderAbort?.abort();
+            ghostreaderAbort = null;
+            foldAiAbort?.abort();
+            foldAiAbort = null;
             contextRequests.invalidate();
             readPointHandle?.disconnect();
             readPointHandle = null;
@@ -565,6 +590,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             : t(i18n, "reader.aiChannelSiyuan")
     );
     let aiBusy = $state("");
+    let aiAbort = $state.raw<AbortController | null>(null);
     let aiResult = $state<{ kind: "summarize" | "translate"; action: string; text: string; scope: "full" | "selection" } | null>(null);
     let summarySaving = $state(false);
     let summarySaved = $state(false);
@@ -580,6 +606,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let ghostreaderOpen = $state(false);
     let ghostreaderCustomQuery = $state("");
     let ghostreaderBusy = $state(false);
+    let ghostreaderHasChunk = $state(false);
+    let ghostreaderAbort = $state.raw<AbortController | null>(null);
     let ghostreaderResult = $state<GhostreaderResult | null>(null);
     let ghostreaderInserting = $state(false);
 
@@ -1979,6 +2007,17 @@ import { aiFailureKey } from "../libs/ai-feedback";
         appearanceOpen = false;
         toolsAppearanceOpen = false;
         outline = [];
+        aiAbort?.abort();
+        aiAbort = null;
+        aiBusy = "";
+        ghostreaderAbort?.abort();
+        ghostreaderAbort = null;
+        ghostreaderBusy = false;
+        ghostreaderHasChunk = false;
+        ghostreaderResult = null;
+        foldAiAbort?.abort();
+        foldAiAbort = null;
+        foldAiBusy = false;
         aiResult = null;
         summarySaving = false;
         summarySaved = false;
@@ -2018,6 +2057,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void flushReadingMinutes(id, sessionGeneration, { silent: !mounted });
             }
             sessionGeneration += 1;
+            aiAbort?.abort();
+            aiAbort = null;
+            ghostreaderAbort?.abort();
+            ghostreaderAbort = null;
+            foldAiAbort?.abort();
+            foldAiAbort = null;
             contextRequests.invalidate();
             stopSpeech();
             outlineGeneration += 1;
@@ -2610,16 +2655,25 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
     }
 
+    function cancelAiTask(): void {
+        if (!aiBusy) return;
+        aiAbort?.abort();
+        aiAbort = null;
+        aiBusy = "";
+    }
+
     async function runSummarize(): Promise<void> {
         if (!docId || aiBusy || !aiReady) return;
         const targetDocId = docId;
         const generation = sessionGeneration;
+        const controller = new AbortController();
+        aiAbort = controller;
         aiBusy = "summarize";
         aiResult = null;
         summarySaved = false;
         try {
-            const outcome = await readerSummarize(facade.pluginInstance, targetDocId, activeSettings);
-            if (!currentSession(targetDocId, generation)) return;
+            const outcome = await readerSummarize(facade.pluginInstance, targetDocId, activeSettings, { signal: controller.signal });
+            if (controller.signal.aborted || outcome.aborted || !currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.text) {
                 aiResult = { kind: "summarize", action: t(i18n, "reader.aiSummarize"), text: outcome.text, scope: "full" };
             } else if (outcome.skipped === "cap") {
@@ -2628,35 +2682,69 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
         } catch (error) {
-            console.warn("[glean] AI 摘要异常:", error);
-            showMessage(t(i18n, "reader.actionFailed"), 3000);
+            if (!controller.signal.aborted) {
+                console.warn("[glean] AI 摘要异常:", error);
+                showMessage(t(i18n, "reader.actionFailed"), 3000);
+            }
         } finally {
-            aiBusy = "";
+            if (aiAbort === controller) {
+                aiAbort = null;
+                aiBusy = "";
+            }
         }
     }
 
     async function runTranslate(): Promise<void> {
         if (!docId || aiBusy || !aiReady || !excerpt?.text) return;
         const targetDocId = docId;
+        const selectedText = excerpt.text;
         const generation = sessionGeneration;
+        const controller = new AbortController();
+        aiAbort = controller;
         aiBusy = "translate";
         aiResult = null;
         summarySaved = false;
+        const needOverlay = immersive || zenMode;
+        if (!needOverlay) {
+            sidebarCollapsed = false;
+            if (companionTab !== "all") companionTab = "ai";
+        }
         try {
-            const outcome = await readerTranslate(facade.pluginInstance, targetDocId, excerpt.text, activeSettings);
-            if (!currentSession(targetDocId, generation)) return;
+            const outcome = needOverlay
+                ? await withLvAiWait(
+                    {
+                        scenario: "transform",
+                        title: t(i18n, "reader.aiTranslate"),
+                        signal: controller.signal,
+                        onCancel: cancelAiTask,
+                    },
+                    (signal) => readerTranslate(facade.pluginInstance, targetDocId, selectedText, activeSettings, { signal }),
+                )
+                : await readerTranslate(facade.pluginInstance, targetDocId, selectedText, activeSettings, { signal: controller.signal });
+            if (controller.signal.aborted || outcome.aborted || !currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.text) {
                 aiResult = { kind: "translate", action: t(i18n, "reader.aiTranslate"), text: outcome.text, scope: "selection" };
+                if (needOverlay) {
+                    immersive = false;
+                    zenMode = false;
+                    sidebarCollapsed = false;
+                    if (companionTab !== "all") companionTab = "ai";
+                }
             } else if (outcome.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
         } catch (error) {
-            console.warn("[glean] AI 翻译异常:", error);
-            showMessage(t(i18n, "reader.actionFailed"), 3000);
+            if (!controller.signal.aborted) {
+                console.warn("[glean] AI 翻译异常:", error);
+                showMessage(t(i18n, "reader.actionFailed"), 3000);
+            }
         } finally {
-            aiBusy = "";
+            if (aiAbort === controller) {
+                aiAbort = null;
+                aiBusy = "";
+            }
         }
     }
 
@@ -2675,11 +2763,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
             showMessage(t(i18n, "reader.articleQuestion.invalid"), 3000);
             return;
         }
+        const controller = new AbortController();
+        aiAbort = controller;
         aiBusy = "question";
         questionResult = null;
         try {
-            const outcome = await readerArticleQuestion(facade.pluginInstance, targetDocId, question, activeSettings, source, questionMode === "selection" ? excerpt?.blockId ?? "" : "");
-            if (!currentSession(targetDocId, generation)) return;
+            const outcome = await readerArticleQuestion(facade.pluginInstance, targetDocId, question, activeSettings, source, questionMode === "selection" ? excerpt?.blockId ?? "" : "", { signal: controller.signal });
+            if (controller.signal.aborted || outcome.aborted || !currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.result) {
                 questionResult = { answer: outcome.result.answer, evidence: outcome.result.evidence, truncated: Boolean(outcome.truncated), scope: questionMode };
             } else if (outcome.skipped === "cap") {
@@ -2692,11 +2782,24 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
         } catch (error) {
-            console.warn("[glean] 文章提问异常:", error);
-            showMessage(t(i18n, "reader.actionFailed"), 3000);
+            if (!controller.signal.aborted) {
+                console.warn("[glean] 文章提问异常:", error);
+                showMessage(t(i18n, "reader.actionFailed"), 3000);
+            }
         } finally {
-            aiBusy = "";
+            if (aiAbort === controller) {
+                aiAbort = null;
+                aiBusy = "";
+            }
         }
+    }
+
+    function cancelGhostreader(): void {
+        ghostreaderAbort?.abort();
+        ghostreaderAbort = null;
+        ghostreaderBusy = false;
+        ghostreaderHasChunk = false;
+        ghostreaderResult = null;
     }
 
     async function handleGhostreader(action: GhostreaderAction, query?: string): Promise<void> {
@@ -2709,7 +2812,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
         // 插入会把 A 文解读写进 B 文（同文件 runRelated/ai 分支均有 currentSession 守卫，唯此处缺失）。
         const generation = sessionGeneration;
         const srcDocId = docId;
+        ghostreaderAbort?.abort();
+        const controller = new AbortController();
+        ghostreaderAbort = controller;
         ghostreaderBusy = true;
+        ghostreaderHasChunk = false;
         const sourceText = excerpt.text;
         const sourceBlockId = excerpt.blockId;
         const title = context?.title || docTitle;
@@ -2719,7 +2826,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             actionLabel: GHOSTREADER_ACTIONS.find((a) => a.id === action)?.label || "伴读分析",
             sourceText,
             sourceBlockId,
-            answer: "正在深度思考与剖析...",
+            answer: "",
             timestamp: new Date().toISOString(),
             status: "streaming",
         };
@@ -2732,24 +2839,28 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 title,
                 query,
                 (partial) => {
-                    if (ghostreaderResult && currentSession(srcDocId, generation)) {
+                    if (!controller.signal.aborted && ghostreaderResult && currentSession(srcDocId, generation)) {
+                        ghostreaderHasChunk = true;
                         ghostreaderResult.answer = partial;
                     }
                 },
-                { plugin: facade.pluginInstance, settings: activeSettings, docId: srcDocId }
+                { plugin: facade.pluginInstance, settings: activeSettings, docId: srcDocId, signal: controller.signal }
             );
-            if (!currentSession(srcDocId, generation)) return; // 已切换文档：丢弃过期结果
+            if (controller.signal.aborted || res.aborted || !currentSession(srcDocId, generation)) return; // 已取消或已切换文档：丢弃结果
             ghostreaderResult = res;
             if (res.status === "failed" && res.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: String(activeSettings.ai.enrichDailyCap) }), 3500);
             }
         } catch (err) {
-            if (ghostreaderResult && currentSession(srcDocId, generation)) {
+            if (!controller.signal.aborted && ghostreaderResult && currentSession(srcDocId, generation)) {
                 ghostreaderResult.status = "failed";
                 ghostreaderResult.error = err instanceof Error ? err.message : "请求失败";
             }
         } finally {
-            ghostreaderBusy = false;
+            if (ghostreaderAbort === controller) {
+                ghostreaderAbort = null;
+                ghostreaderBusy = false;
+            }
         }
     }
 
@@ -2814,23 +2925,28 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const targetDocId = docId;
         const targetTitle = context?.title || docTitle || "";
         const generation = sessionGeneration;
+        const controller = new AbortController();
+        aiAbort = controller;
         aiBusy = "related";
         relatedReason = null;
         try {
-            const outcome = await findRelatedOutcome(targetDocId, targetTitle, [], { plugin: facade.pluginInstance, settings: activeSettings });
-            if (!currentSession(targetDocId, generation)) return;
+            const outcome = await findRelatedOutcome(targetDocId, targetTitle, [], { plugin: facade.pluginInstance, settings: activeSettings, signal: controller.signal });
+            if (controller.signal.aborted || outcome.aborted || !currentSession(targetDocId, generation)) return;
             relatedItems = outcome.items;
             relatedReason = outcome.reason;
             relatedShown = true;
         } catch {
-            if (currentSession(targetDocId, generation)) {
+            if (!controller.signal.aborted && currentSession(targetDocId, generation)) {
                 relatedItems = [];
                 relatedReason = "error";
                 relatedShown = true;
                 showMessage(t(i18n, "reader.relatedFailed"), 3500);
             }
         } finally {
-            aiBusy = "";
+            if (aiAbort === controller) {
+                aiAbort = null;
+                aiBusy = "";
+            }
         }
     }
 
@@ -3767,14 +3883,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <div class="glean-ghostreader-card__title">
                             <span class="glean-ghostreader-card__badge">🤖 Ghostreader</span>
                             <strong>{ghostreaderResult.actionLabel}</strong>
-                            {#if ghostreaderBusy}
-                                <span class="glean-ghostreader-card__spinner glean-spin">◷</span>
-                            {/if}
                         </div>
                         <button
                             type="button"
                             class="glean-icon-btn"
-                            onclick={() => { ghostreaderResult = null; }}
+                            onclick={cancelGhostreader}
                             title={t(i18n, "action.close")}
                         >
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanClose" /></svg>
@@ -3786,6 +3899,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     <div class="glean-ghostreader-card__body">
                         {#if ghostreaderResult.status === "failed"}
                             <div class="glean-ghostreader-card__error">{ghostreaderResult.error || "生成失败"}</div>
+                        {:else if ghostreaderBusy && !ghostreaderHasChunk}
+                            <AiThinkingCard
+                                scenario="socratic"
+                                title={`Ghostreader · ${ghostreaderResult.actionLabel}`}
+                                compact
+                                signal={ghostreaderAbort?.signal}
+                                onCancel={cancelGhostreader}
+                            />
                         {:else}
                             <div class="glean-ghostreader-card__text">{ghostreaderResult.answer}</div>
                         {/if}
@@ -4299,7 +4420,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         loading={foldLoading}
                         aiBusy={foldAiBusy}
                         aiEnriched={foldAiEnriched}
+                        aiSignal={foldAiAbort?.signal}
                         onRunAiEnrich={runFoldAiEnrich}
+                        onCancelAiEnrich={cancelFoldAiEnrich}
                         onLevelChange={(lvl) => {
                             foldGlobalLevel = lvl;
                             foldNodes = applyGlobalFoldLevel(foldNodes, lvl);
@@ -5075,10 +5198,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {/if}
                         </div>
                     {#if aiBusy}
-                        <div class="glean-reader__ai-status" role="status" aria-live="polite">
-                            <span class="glean-reader__ai-status-dot" aria-hidden="true"></span>
-                            {aiBusyMessage()}
-                        </div>
+                        <AiThinkingCard
+                            scenario={aiBusy === "translate" ? "transform" : aiBusy === "question" ? "socratic" : aiBusy === "related" ? "doc-judge" : "general"}
+                            title={aiBusyMessage()}
+                            compact
+                            signal={aiAbort?.signal}
+                            onCancel={cancelAiTask}
+                        />
                     {/if}
                     {#if aiResult}
                         <div class="glean-reader__ai-card" role="status" aria-live="polite">

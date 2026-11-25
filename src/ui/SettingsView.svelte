@@ -22,6 +22,7 @@ import BackupPanel from "./BackupPanel.svelte";
 import FlashcardRecoveryPanel from "./FlashcardRecoveryPanel.svelte";
 import AiTagMergePanel from "./AiTagMergePanel.svelte";
 import SnapshotGovernance from "./SnapshotGovernance.svelte";
+import AiThinkingCard from "./AiThinkingCard.svelte";
 import { lvEcosystem } from "../libs/notice";
 
 interface Props {
@@ -84,6 +85,7 @@ let customModel = $state(DEFAULT_SETTINGS.ai.customModel);
 const customEndpointSecurity = $derived(inspectCustomEndpointSecurity(customBaseUrl));
 let customSecretName = $state(DEFAULT_SETTINGS.ai.customSecretName);
 let testBusy = $state(false);
+let testAbort = $state.raw<AbortController | null>(null);
 let checkinEnabled = $state(DEFAULT_SETTINGS.integration.checkinEnabled);
 let checkinItemId = $state(DEFAULT_SETTINGS.integration.checkinItemId);
 let bridgeWriteEnabled = $state(DEFAULT_SETTINGS.integration.bridgeWriteEnabled);
@@ -317,6 +319,8 @@ onMount(() => {
     return () => {
         active = false;
         mounted = false;
+        testAbort?.abort();
+        testAbort = null;
         unregisterCloseGuard?.();
         document.removeEventListener("glean:data-changed", refreshUsage);
     };
@@ -569,20 +573,35 @@ function setChannel(channel: "siyuan" | "custom") {
     aiChannel = channel;
 }
 
+function cancelTestChannel() {
+    if (!testBusy) return;
+    testAbort?.abort();
+    testAbort = null;
+    testBusy = false;
+    showMessage(t(i18n, "ai.testCancelled"), 2500);
+}
+
 async function testChannel() {
     if (testBusy) return;
+    const controller = new AbortController();
+    testAbort = controller;
     testBusy = true;
     try {
-        const result = await testDirectChannel(facade.pluginInstance, buildDraftSettings());
+        const result = await testDirectChannel(facade.pluginInstance, buildDraftSettings(), { signal: controller.signal });
+        if (controller.signal.aborted || result.aborted) return;
         showMessage(
             result.ok ? t(i18n, "ai.testOk", { message: result.message }) : t(i18n, "ai.testFail", { message: result.message }),
             4500
         );
     } catch {
+        if (controller.signal.aborted) return;
         console.warn("[glean] AI 通道测试异常");
         showMessage(t(i18n, "ai.testError"), 4500);
     } finally {
-        testBusy = false;
+        if (testAbort === controller) {
+            testAbort = null;
+            testBusy = false;
+        }
     }
 }
 
@@ -1023,6 +1042,15 @@ async function doMountBoard() {
                         {testBusy ? t(i18n, "panel.loading") : t(i18n, "settings.testConnection")}
                     </button>
                 </div>
+                {#if testBusy}
+                    <AiThinkingCard
+                        scenario="general"
+                        title={t(i18n, "settings.testConnection")}
+                        compact
+                        signal={testAbort?.signal}
+                        onCancel={cancelTestChannel}
+                    />
+                {/if}
             {/if}
         </div>
     </div>

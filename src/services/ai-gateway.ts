@@ -62,11 +62,18 @@ export async function dispatchUnifiedAiChat(
     settings: GleanSettings,
     prompt: string,
     options: { priority?: "high" | "low"; signal?: AbortSignal } = {}
-): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; source?: "gateway" | "custom" | "siyuan" }> {
+): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; aborted?: boolean; source?: "gateway" | "custom" | "siyuan" }> {
+    if (options.signal?.aborted) {
+        return { ok: false, aborted: true };
+    }
+
     // 1. 若用户显式配置了自定义 OpenAI 兼容通道，严格优先走插件自己的密钥库通道，严禁被共享网关截流
     if (settings.ai.channel === "custom") {
         const outcome = await chatCompletionDirect(plugin, settings, prompt, { signal: options.signal });
         if (outcome.ok) return { ok: true, text: outcome.text, source: "custom" };
+        if (options.signal?.aborted || outcome.reason === "aborted") {
+            return { ok: false, aborted: true, source: "custom" };
+        }
         const failure = outcome.kind === "permission" ? "permission"
             : outcome.kind === "timeout" ? "timeout"
                 : outcome.kind === "network" || outcome.kind === "browser" ? "network"
@@ -90,7 +97,13 @@ export async function dispatchUnifiedAiChat(
                 }
             }
         } catch (error) {
+            if (options.signal?.aborted) {
+                return { ok: false, aborted: true, source: "gateway" };
+            }
             console.warn("[LvGlean] lvAi.chat 网关调度失败，自动降级:", error);
+        }
+        if (options.signal?.aborted) {
+            return { ok: false, aborted: true, source: "gateway" };
         }
     }
 
@@ -104,6 +117,9 @@ export async function dispatchUnifiedAiChat(
                     new Promise((resolve) => setTimeout(resolve, 1500)),
                 ]);
             }
+            if (options.signal?.aborted) {
+                return { ok: false, aborted: true, source: "gateway" };
+            }
             if (typeof gateway.chat === "function") {
                 const res = await gateway.chat({ prompt });
                 if (res.ok && res.text) return { ok: true, text: res.text, source: "gateway" };
@@ -112,15 +128,24 @@ export async function dispatchUnifiedAiChat(
                 if (res.ok && res.text) return { ok: true, text: res.text, source: "gateway" };
             }
         } catch (error) {
+            if (options.signal?.aborted) {
+                return { ok: false, aborted: true, source: "gateway" };
+            }
             console.warn("[LvGlean] 生态统一 AI 网关响应异常，自动降级:", error);
+        }
+        if (options.signal?.aborted) {
+            return { ok: false, aborted: true, source: "gateway" };
         }
     }
 
     // 4. 思源官方统一内置通道（默认推荐：思源内置 AI，零 Key 依赖，共享思源本体配置）
     try {
-        const text = await chatGPT(prompt);
+        const text = await chatGPT(prompt, { signal: options.signal });
         return { ok: true, text, source: "siyuan" };
     } catch (error) {
+        if (options.signal?.aborted) {
+            return { ok: false, aborted: true, source: "siyuan" };
+        }
         const failure = classifyAiFailure(error);
         return { ok: false, ...(failure ? { failure } : {}), source: "siyuan" };
     }

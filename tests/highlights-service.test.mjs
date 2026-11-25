@@ -384,7 +384,7 @@ test("Svelte 编译通过，UI 保留制卡、受设置约束的相关旧文、�
     const result = compile(source, { filename: "HighlightView.svelte", generate: "client" });
     assert.deepEqual(result.warnings, []);
     assert.ok(!/querySql|SELECT content|fetchTitle/.test(source));
-    assert.match(source, /findRelatedOutcome\(docId, query, \[\], \{ plugin: facade\.pluginInstance, settings \}\)/);
+    assert.match(source, /findRelatedOutcome\(docId, query, \[\], \{ plugin: facade\.pluginInstance, settings, signal: controller\.signal \}\)/);
     assert.match(source, /reader\.relatedFailed/);
     assert.match(source, /reader\.relatedRetry/);
     assert.match(source, /reader\.relatedNoHits/);

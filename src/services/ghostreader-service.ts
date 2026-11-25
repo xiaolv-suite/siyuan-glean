@@ -28,10 +28,12 @@ export interface ExecuteGhostreaderContext {
     plugin?: Plugin;
     settings?: GleanSettings;
     docId?: string;
+    signal?: AbortSignal;
 }
 
 export type GhostreaderExecutionOutcome = GhostreaderResult & {
     skipped?: "off" | "cap" | "error" | AiCallFailure;
+    aborted?: boolean;
 };
 
 /**
@@ -99,9 +101,39 @@ export async function executeGhostreader(
     }
 
     try {
+        if (context?.signal?.aborted) {
+            return {
+                action,
+                actionLabel: meta.label,
+                sourceText,
+                sourceBlockId,
+                answer: "",
+                timestamp,
+                status: "failed",
+                aborted: true,
+                error: "已取消生成",
+            };
+        }
+
         if (plugin && currentSettings && currentSettings.ai.channel === "custom") {
             const combinedPrompt = `${systemPrompt}\n\n${prompt}`;
-            const res = await dispatchUnifiedAiChat(plugin, currentSettings, combinedPrompt, { priority: "high" });
+            const res = await dispatchUnifiedAiChat(plugin, currentSettings, combinedPrompt, {
+                priority: "high",
+                signal: context?.signal,
+            });
+            if (res.aborted || context?.signal?.aborted) {
+                return {
+                    action,
+                    actionLabel: meta.label,
+                    sourceText,
+                    sourceBlockId,
+                    answer: "",
+                    timestamp,
+                    status: "failed",
+                    aborted: true,
+                    error: "已取消生成",
+                };
+            }
             if (!res.ok) {
                 if (context?.docId) {
                     await logAiEvent(plugin, context.docId, "ghostreader", res.failure ?? "custom_error");
@@ -142,11 +174,27 @@ export async function executeGhostreader(
                 { role: "user", content: prompt },
             ],
             stream: Boolean(onChunk),
+            signal: context?.signal,
             onChunk: (chunk: string) => {
+                if (context?.signal?.aborted) return;
                 accumulated += chunk;
                 onChunk?.(accumulated);
             },
         });
+
+        if (context?.signal?.aborted || aiResponse.error === "aborted") {
+            return {
+                action,
+                actionLabel: meta.label,
+                sourceText,
+                sourceBlockId,
+                answer: "",
+                timestamp,
+                status: "failed",
+                aborted: true,
+                error: "已取消生成",
+            };
+        }
 
         const answer = (accumulated || aiResponse.content || "").trim() || "暂无解读内容";
         if (aiResponse.ok && plugin && aiResponse.provider !== "rule_fallback") {

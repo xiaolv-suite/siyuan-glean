@@ -34,6 +34,7 @@ import ActionPopover from "./ActionPopover.svelte";
 import { formatBibTeX, formatGBT7714, formatCitation, citationSuccessKey, type CitationFormat, type CitationItem } from "../domain/citation";
 import { buildHighlightFlashcardPayload } from "../domain/highlight-pipeline";
 import { dispatchHighlightToFlashcard } from "../services/highlight-pipeline-service";
+import AiThinkingCard from "./AiThinkingCard.svelte";
 
 interface Props { facade: GleanFacade }
 let { facade }: Props = $props();
@@ -92,6 +93,8 @@ let expandedAiTags = $state<Record<string, boolean>>({});
 let rootEl = $state<HTMLElement | null>(null);
 let generation = 0;
 let relatedGeneration = 0;
+let relatedAbort = $state.raw<AbortController | null>(null);
+let relatedCancelled = $state(false);
 let loadedContext = "";
 let tagAliasGeneration = 0;
 let allGroupsOpen = $state(true);
@@ -158,6 +161,8 @@ $effect(() => {
     return () => {
         active = false;
         tagAliasGeneration += 1;
+        relatedAbort?.abort();
+        relatedAbort = null;
         document.removeEventListener("glean:tag-aliases-changed", syncTagAliases);
         document.removeEventListener("glean:data-changed", onDataChanged);
         window.removeEventListener("siyuan-comment-updated", onWhaleUpdated);
@@ -171,12 +176,19 @@ $effect(() => {
     const docId = targetScope === "current" ? currentDocId : "";
     const settings = facade.settings;
     untrack(() => void loadHighlights(targetScope, docId, settings));
-    return () => { generation += 1; };
+    return () => {
+        generation += 1;
+        relatedAbort?.abort();
+        relatedAbort = null;
+    };
 });
 
 async function loadHighlights(targetScope: "current" | "library", docId: string, settings: GleanSettings, retryAttempt = 0) {
     const request = ++generation;
     relatedGeneration += 1;
+    relatedAbort?.abort();
+    relatedAbort = null;
+    relatedCancelled = false;
     relatedLoading = false;
     related = [];
     relatedReason = "disabled";
@@ -242,22 +254,36 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
     }
 }
 
+function cancelRelated(): void {
+    if (!relatedLoading) return;
+    relatedGeneration += 1;
+    relatedAbort?.abort();
+    relatedAbort = null;
+    relatedLoading = false;
+    relatedCancelled = true;
+}
+
 async function loadRelated(docId: string, query: string, settings: GleanSettings, listRequest: number): Promise<void> {
     const request = ++relatedGeneration;
+    relatedAbort?.abort();
+    const controller = new AbortController();
+    relatedAbort = controller;
+    relatedCancelled = false;
     related = [];
     relatedReason = null;
     relatedLoading = true;
     try {
-        const outcome = await findRelatedOutcome(docId, query, [], { plugin: facade.pluginInstance, settings });
-        if (request !== relatedGeneration || listRequest !== generation) return;
+        const outcome = await findRelatedOutcome(docId, query, [], { plugin: facade.pluginInstance, settings, signal: controller.signal });
+        if (controller.signal.aborted || outcome.aborted || request !== relatedGeneration || listRequest !== generation) return;
         related = outcome.items;
         relatedReason = outcome.reason;
     } catch {
-        if (request === relatedGeneration && listRequest === generation) {
+        if (!controller.signal.aborted && request === relatedGeneration && listRequest === generation) {
             related = [];
             relatedReason = "error";
         }
     } finally {
+        if (relatedAbort === controller) relatedAbort = null;
         if (request === relatedGeneration && listRequest === generation) relatedLoading = false;
     }
 }
@@ -1535,7 +1561,19 @@ function focusHighlightRow(id: string): void {
         <section class="glean-highlights__related" aria-labelledby={relatedTitleId} aria-busy={relatedLoading}>
             <div class="glean-sect" id={relatedTitleId}>✨ {t(i18n, "ai.relatedTitle")}</div>
             {#if relatedLoading}
-                <p class="glean-highlights__related-state" role="status" aria-live="polite">{t(i18n, "reader.relatedLoading")}</p>
+                <AiThinkingCard
+                    scenario="doc-judge"
+                    title={t(i18n, "ai.relatedTitle")}
+                    subtitle={t(i18n, "reader.relatedLoading")}
+                    compact
+                    signal={relatedAbort?.signal}
+                    onCancel={cancelRelated}
+                />
+            {:else if relatedCancelled}
+                <div class="glean-highlights__related-error" role="status">
+                    <p>{t(i18n, "reader.relatedCancelled")}</p>
+                    <button class="glean-btn glean-btn--ghost" disabled={relatedLoading} onclick={retryRelated}>{t(i18n, "reader.relatedRetry")}</button>
+                </div>
             {:else if relatedReason === "ok" && related.length}
                 {#each related as item (item.id)}<button class="glean-rel" onclick={() => openDoc(item.id)}><span class="glean-rel__t">{item.title}</span><svg class="glean-rel__go glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowRight" /></svg></button>{/each}
                 <div class="glean-highlights__meta">AI · {t(i18n, "ai.actionsPreview")}</div>
