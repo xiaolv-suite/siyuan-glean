@@ -3,8 +3,28 @@
  * 规范：深松绿+金杏麦珠 Bento 美学 · Epoch 6 / Issue #17 标准
  */
 
-:root {
-    /* 操作语义色：统领按钮、选中高亮、侧栏导航与核心交互（默认北欧文库青绿，避免向全局 :root 泄露 --lv-brand） */
+:where(
+    .glean-dock-root,
+    .glean-tab-root,
+    .glean-dialog-root,
+    .b3-dialog.glean-dialog-host,
+    .glean-mobile-modal,
+    .glean-mobile-fullscreen-dialog,
+    .glean-reading-context-host,
+    .glean-reading-context,
+    .glean-panel,
+    .glean-reader,
+    .glean-settings,
+    .glean-workbench,
+    .glean-ann-editor-backdrop,
+    .glean-ann-editor,
+    .glean-dialog,
+    .glean-popover,
+    .glean-action-popover__body,
+    .glean-reader-help,
+    .glean-preview-pane
+) {
+    /* 操作语义色：统领按钮、选中高亮、侧栏导航与核心交互（收敛至拾遗自有容器，0 全局 :root 泄露） */
     --glean-color-action: #0D9488;
     --glean-color-action-hover: #0F766E;
     --glean-color-action-soft: color-mix(in srgb, #0D9488 12%, transparent);
@@ -79,9 +99,8 @@
     --glean-focus-ring: 0 0 0 3px color-mix(in srgb, var(--glean-color-action) 18%, transparent);
 }
 
-[data-theme-mode="dark"],
-body.body--dark,
-body.b3-theme-dark {
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane),
+:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane):where([data-theme-mode="dark"], [data-theme="dark"], .b3-theme-dark) {
     --glean-app-background: #14161a;
     --glean-card-surface: #1c1f25;
     --glean-card-surface-elevated: #23272f;
@@ -94,8 +113,7 @@ body.b3-theme-dark {
     --glean-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
-:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where(.b3-dialog.glean-dialog-host) {
+:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane) {
     --lv-brand: #0D9488;
     --lv-brand-hover: #0F766E;
     --lv-brand-active: #115E59;
@@ -111,8 +129,8 @@ body.b3-theme-dark {
     --glean-accent-b: var(--lv-brand-hover);
 }
 
-:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.b3-dialog.glean-dialog-host) {
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane),
+:where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane):where([data-theme-mode="dark"], [data-theme="dark"], .b3-theme-dark) {
     --lv-brand: #14B8A6;
     --lv-brand-hover: #2DD4BF;
     --lv-brand-active: #0D9488;
@@ -134,10 +152,27 @@ body.b3-theme-dark {
  * 例外（有意保留宿主变量）：渲染进思源编辑器文档内的划线/批注（--b3-protyle-inline-mark-*）、
  * 字体族（--b3-font-family*）与弹窗外框阴影（--b3-dialog-shadow），它们需要与宿主文档/窗口 chrome 融合。
  */
-.glean-tab-root,
-.glean-dialog-root,
-.glean-panel,
-.glean-mobile-modal {
+:where(
+    .glean-dock-root,
+    .glean-tab-root,
+    .glean-dialog-root,
+    .b3-dialog.glean-dialog-host,
+    .glean-mobile-modal,
+    .glean-mobile-fullscreen-dialog,
+    .glean-reading-context-host,
+    .glean-reading-context,
+    .glean-panel,
+    .glean-reader,
+    .glean-settings,
+    .glean-workbench,
+    .glean-ann-editor-backdrop,
+    .glean-ann-editor,
+    .glean-dialog,
+    .glean-popover,
+    .glean-action-popover__body,
+    .glean-reader-help,
+    .glean-preview-pane
+) {
     --b3-theme-primary: var(--glean-color-action);
     --b3-theme-on-primary: var(--glean-on-action);
     --b3-theme-primary-light: color-mix(in srgb, var(--glean-color-action) 12%, transparent);

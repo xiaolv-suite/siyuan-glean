@@ -1,4 +1,4 @@
-import { appendBlock, createDailyNote, getBlockAttrs, insertBlockMarkdownAfter, listChildBlocks, querySql, updateBlock } from "../api/client.ts";
+import { createDailyNote, getBlockAttrs, insertBlockMarkdownAfter, listChildBlocks, postKernelEnvelope, querySql, updateBlock } from "../api/client.ts";
 import { withDocLock } from "../libs/notice.ts";
 import {
     DAILY_NOTE_SLOT_KEY,
@@ -44,23 +44,8 @@ export async function findDailyNoteReadingEntryId(dailyDocId: string, articleDoc
 }
 
 /**
- * 查询今日 Daily Note 中是否存在阅读专区标题（如 ## 📖 今日阅读）
- */
-export async function findDailyNoteReadingHeadingId(dailyDocId: string): Promise<string | null> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(dailyDocId)) return null;
-    try {
-        const rows = await querySql<{ id: string }>(
-            `SELECT id FROM blocks WHERE root_id = '${dailyDocId}' AND type = 'h' AND (content LIKE '%今日阅读%' OR content LIKE '%阅读%') ORDER BY sort ASC LIMIT 1`
-        );
-        return rows[0]?.id ?? null;
-    } catch {
-        return null;
-    }
-}
-
-/**
  * 将文章阅读记录幂等追加或原地更新到今日 Daily Note（日记）中
- * 保持严格幂等：已有则 updateBlock 原地刷新评分和状态，未有则在阅读专区下追加
+ * 保持严格幂等：已有则 updateBlock 原地刷新评分和状态，未有则统一落入 #### 🐴 小驴记录 折叠区
  */
 export async function recordDailyNoteReading(
     notebookId: string,
@@ -135,17 +120,8 @@ export async function recordDailyNoteReading(
                 return { ok: true, dailyDocId: dailyDocId!, blockId: existingEntryId, updated: true };
             }
 
-            const headingId = await findDailyNoteReadingHeadingId(dailyDocId);
-            let createdBlockId = "";
-            if (headingId) {
-                createdBlockId = await insertBlockMarkdownAfter(headingId, markdown);
-            } else if (labels?.sectionHeader?.trim()) {
-                const newHeadingId = await appendBlock(dailyDocId, labels.sectionHeader.trim(), "markdown");
-                createdBlockId = await insertBlockMarkdownAfter(newHeadingId, markdown);
-            } else {
-                const zone = await ensureXiaolvDiaryZone(dailyDocId);
-                createdBlockId = await insertBlockMarkdownAfter(zone.anchorBlockId, markdown);
-            }
+            const zone = await ensureXiaolvDiaryZone(dailyDocId, { postFn: postKernelEnvelope });
+            const createdBlockId = await insertBlockMarkdownAfter(zone.anchorBlockId, markdown);
 
             if (createdBlockId) {
                 const unifiedAttrs = buildXiaolvLifeLogAttrs({

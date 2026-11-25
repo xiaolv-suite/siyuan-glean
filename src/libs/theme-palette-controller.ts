@@ -3,7 +3,7 @@ import { resolveThemePalette, type ThemePaletteId } from "../domain/theme-palett
 export const GLEAN_THEME_PALETTE_STYLE_ID = "glean-theme-palette-vars";
 
 const GLEAN_CONTAINER_SELECTOR =
-    ".glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings";
+    ".glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane";
 
 const GLEAN_DIALOG_HOST_SELECTOR = ".b3-dialog.glean-dialog-host";
 

@@ -100,7 +100,7 @@ registerHooks({
 });
 
 const { findBlockIdByTextInDoc } = await import("../src/api/client.ts");
-const { recordDailyNoteReading } = await import("../src/services/daily-note-service.ts");
+const { recordDailyNoteReading, recordBatchDailyNotePlan } = await import("../src/services/daily-note-service.ts");
 const { deleteAnnotation, listLibraryHighlights } = await import("../src/services/highlights.ts");
 const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
 const { renderStructuredOutlineMarkdown } = await import("../src/domain/highlight-outline.ts");
@@ -171,13 +171,16 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
             if (stmt.includes(`id = '${docId}'`)) {
                 return { code: 0, data: [{ id: docId, content: "测试文章", hpath: "/测试文章", box: "nb-1", updated: "20261125131000" }] };
             }
-            if (stmt.includes(`root_id = '${dailyId}'`) && stmt.includes("type = 'h'")) {
-                return { code: 0, data: [{ id: headingId }] };
+            if (stmt.includes(dailyId) && stmt.includes("🐴 小驴记录")) {
+                return { code: 0, data: [{ id: headingId, type: "h", subtype: "h4", content: "🐴 小驴记录" }] };
             }
             if (stmt.includes("custom-dailynote-") || stmt.includes("daily note")) {
                 return { code: 0, data: [{ id: dailyId }] };
             }
             return { code: 0, data: [] };
+        }
+        if (route === "/api/block/getBlockDOM") {
+            return { code: 0, data: { id: body?.id } };
         }
         if (route === "/api/attr/getBlockAttrs") {
             return { code: 0, data: { "custom-clip-status": "done" } };
@@ -201,6 +204,109 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
         assert.equal(insertedPayloads.length, 1);
         assert.equal(insertedPayloads[0].dataType, "markdown", "首次插入日记必须使用 dataType: 'markdown'");
         assert.equal(insertedPayloads[0].previousID, headingId);
+    } finally {
+        delete globalThis.__gleanR9Post;
+    }
+});
+
+test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 #### 🐴 小驴记录，绝不乱匹配用户「阅读」标题或裸建顶层标题", async () => {
+    const docId1 = "20261126020000-art0001";
+    const docId2 = "20261126020000-art0002";
+    const dailyId = "20261126020001-daily01";
+    const userHeadingId = "20261126020002-userh01";
+    const zoneHeadingId = "20261126020003-zoneh01";
+    const entryBlockIds = ["20261126020004-ent0001", "20261126020005-ent0002"];
+
+    const sqlQueries = [];
+    const appendedPayloads = [];
+    const insertedPayloads = [];
+    const attrCalls = [];
+    let zoneCreated = false;
+    const zoneChildren = [{ id: userHeadingId, type: "h", subtype: "h2", content: "英语阅读笔记", markdown: "## 英语阅读笔记" }];
+
+    globalThis.__gleanR9Post = async (route, body) => {
+        if (route === "/api/filetree/createDailyNote") {
+            return { code: 0, data: { id: dailyId } };
+        }
+        if (route === "/api/query/sql") {
+            const stmt = String(body?.stmt ?? "");
+            sqlQueries.push(stmt);
+            if (stmt.includes(`id = '${docId1}'`)) {
+                return { code: 0, data: [{ id: docId1, content: "文章一", hpath: "/文章一", box: "nb-1", updated: "20261126020000" }] };
+            }
+            if (stmt.includes(`id = '${docId2}'`)) {
+                return { code: 0, data: [{ id: docId2, content: "文章二", hpath: "/文章二", box: "nb-1", updated: "20261126020000" }] };
+            }
+            if (stmt.includes("custom-dailynote-") || stmt.includes("daily note")) {
+                return { code: 0, data: [{ id: dailyId }] };
+            }
+            return { code: 0, data: [] };
+        }
+        if (route === "/api/attr/getBlockAttrs") {
+            if (body?.id === zoneHeadingId) return { code: 0, data: { "custom-lv-diary-zone": "1", fold: "1" } };
+            return { code: 0, data: { "custom-clip-status": "reading" } };
+        }
+        if (route === "/api/block/getChildBlocks") {
+            return { code: 0, data: [...zoneChildren] };
+        }
+        if (route === "/api/block/appendBlock") {
+            appendedPayloads.push(body);
+            zoneCreated = true;
+            zoneChildren.push({
+                id: zoneHeadingId,
+                type: "h",
+                subtype: "h4",
+                content: "🐴 小驴记录",
+                markdown: String(body?.data ?? ""),
+                ial: '{: custom-lv-diary-zone="1" }',
+            });
+            return { code: 0, data: [{ doOperations: [{ id: zoneHeadingId }] }] };
+        }
+        if (route === "/api/block/insertBlock") {
+            insertedPayloads.push(body);
+            const newId = entryBlockIds[insertedPayloads.length - 1] || `20261126020099-ent000${insertedPayloads.length}`;
+            zoneChildren.push({ id: newId, type: "l", content: String(body?.data ?? "") });
+            return { code: 0, data: [{ doOperations: [{ id: newId }] }] };
+        }
+        if (route === "/api/attr/setBlockAttrs") {
+            attrCalls.push(body);
+            return { code: 0, data: null };
+        }
+        return { code: 0, data: null };
+    };
+
+    try {
+        const res = await recordBatchDailyNotePlan("nb-1", [docId1, docId2], { sectionHeader: "### 🎯 忽略此旁路标题" });
+        assert.equal(res.ok, true);
+        assert.equal(res.count, 2);
+
+        // 1. 严禁出现宽泛 LIKE '%阅读%' 匹配用户标题的 SQL
+        assert.equal(sqlQueries.some((q) => q.includes("LIKE '%阅读%'") || q.includes("LIKE '%今日阅读%'")), false);
+
+        // 2. appendBlock 仅用于 ensureXiaolvDiaryZone 创建 #### 🐴 小驴记录，绝不裸建顶层自定义标题
+        assert.equal(appendedPayloads.length, 1);
+        assert.match(String(appendedPayloads[0].data), /^#### 🐴 小驴记录/);
+        assert.equal(zoneCreated, true);
+
+        // 3. 两条记录全部经 insertBlock 依次落入小驴记录折叠区（首条紧跟 zoneHeadingId，次条紧跟首条记录）
+        assert.equal(insertedPayloads.length, 2);
+        assert.equal(insertedPayloads[0].previousID, zoneHeadingId);
+        assert.equal(insertedPayloads[1].previousID, entryBlockIds[0]);
+        assert.notEqual(insertedPayloads[0].previousID, userHeadingId);
+
+        // 4. 两条记录均写入统一 buildXiaolvLifeLogAttrs(...) + custom-glean-reading-doc 属性
+        const entry1Attrs = attrCalls.find((c) => c.id === entryBlockIds[0])?.attrs;
+        const entry2Attrs = attrCalls.find((c) => c.id === entryBlockIds[1])?.attrs;
+        assert.equal(entry1Attrs?.["custom-lv-lifelog"], "1");
+        assert.equal(entry1Attrs?.["custom-lv-source"], "siyuan-glean");
+        assert.equal(entry1Attrs?.["custom-lv-module"], "reading");
+        assert.equal(entry1Attrs?.["custom-glean-reading-doc"], docId1);
+        assert.equal(entry2Attrs?.["custom-lv-lifelog"], "1");
+        assert.equal(entry2Attrs?.["custom-glean-reading-doc"], docId2);
+
+        // 5. ResurfaceView.svelte 也不再向 recordBatchDailyNotePlan 传入 sectionHeader
+        const resurfaceSrc = readFileSync(new URL("../src/ui/ResurfaceView.svelte", import.meta.url), "utf8");
+        assert.equal(/recordBatchDailyNotePlan\([^)]*sectionHeader/.test(resurfaceSrc), false);
     } finally {
         delete globalThis.__gleanR9Post;
     }

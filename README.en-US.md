@@ -217,14 +217,14 @@ Full version history: [CHANGELOG.md](CHANGELOG.md)
 
 | Plugin | One-line description | GitHub repository |
 | --- | --- | --- |
-| Lv Quickcut / 小驴雷切 | A unified workspace and context-switching platform. | [siyuan-speed-switch](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+| Lv Speed Switch / 小驴雷切 | A unified workspace and context-switching platform. | [siyuan-speed-switch](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 | Lv Checkin / 小驴打卡 | A local-first workspace for habits, check-ins, and reviews. | [siyuan-checkin](https://github.com/xiaolv-suite/siyuan-checkin) |
 | Lv Contacts / 小驴人脉 | Manage contacts, relationships, and related information in SiYuan. | [siyuan-contacts](https://github.com/xiaolv-suite/siyuan-contacts) |
 | Lv Glean / 小驴拾遗 | Organize clippings with reading management and later review. | [siyuan-glean](https://github.com/xiaolv-suite/siyuan-glean) |
-| Lv Exam / 小驴考试 (Beta) | A local question bank, practice, mock exams, review of mistakes, and AI assistance. | [siyuan-exam](https://github.com/xiaolv-suite/siyuan-exam) |
-| Lv Home / 小驴管家 (Beta) | Household and life records, due-date reminders, and task follow-up. | [siyuan-home](https://github.com/xiaolv-suite/siyuan-home) |
-| Lv Cards / 小驴闪卡 (Beta) | A local-first lifecycle flashcard learning platform in SiYuan. | [siyuan-lv-cards](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| Lv Common / 小驴常用 (Beta) | Quickly insert common phrases, templates, and code from SiYuan blocks. | [xiaolv-common](https://github.com/xiaolv-suite/xiaolv-common) |
+| Lv Exam / 小驴考试 | A local question bank, practice, mock exams, review of mistakes, and AI assistance. | [siyuan-exam](https://github.com/xiaolv-suite/siyuan-exam) |
+| Lv Home / 小驴管家 | Household and life records, due-date reminders, and task follow-up. | [siyuan-home](https://github.com/xiaolv-suite/siyuan-home) |
+| Lv Cards / 小驴闪卡 | A local-first lifecycle flashcard learning platform in SiYuan. | [siyuan-lv-cards](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| Lv Common / 小驴常用 | Quickly insert common phrases, templates, and code from SiYuan blocks. | [xiaolv-common](https://github.com/xiaolv-suite/xiaolv-common) |
 
 QQ group: **871707735** for bug reports, feature requests, and discussion.
 

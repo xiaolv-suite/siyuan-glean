@@ -1190,3 +1190,18 @@ export async function createDailyNote(notebookId?: string): Promise<string> {
 export async function deleteBlock(id: string): Promise<void> {
     await kernelPost('/api/block/deleteBlock', { id });
 }
+
+/** 通用内核请求信封适配（供生态共用库 ensureXiaolvDiaryZone 等经 api/ 层转发）。 */
+export async function postKernelEnvelope(
+    route: string,
+    body: Record<string, unknown> = {},
+): Promise<{ code: number; msg: string; data?: any }> {
+    try {
+        const data = await kernelPost<unknown>(route, body);
+        return { code: 0, msg: "", data };
+    } catch (error) {
+        const code = isKernelRequestError(error) && typeof error.code === "number" ? error.code : -1;
+        const msg = error instanceof Error ? error.message : String(error ?? "kernel request failed");
+        return { code, msg, data: null };
+    }
+}

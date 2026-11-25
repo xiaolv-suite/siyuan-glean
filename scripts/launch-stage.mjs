@@ -13,7 +13,7 @@
  *   node scripts/launch-stage.mjs --stop   # 停止当前靶场内核实例
  */
 
-import { execSync, spawn } from "node:child_process";
+import { execFileSync, execSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -107,25 +107,68 @@ function readSession(workspace) {
     }
 }
 
+function isOwnedStageProcess(pid, workspace, session) {
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false;
+    if (process.platform !== "win32") return true;
+    try {
+        const ps = resolvePowerShell();
+        const cmdLine = execFileSync(
+            ps,
+            [
+                "-NoProfile",
+                "-Command",
+                `(Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
+            ],
+            { encoding: "utf8", windowsHide: true },
+        ).trim();
+        if (!cmdLine) return false;
+        const normalizedCmd = cmdLine.toLowerCase();
+        const expectedWorkspace = path.resolve(workspace).toLowerCase();
+        const hasKernel = normalizedCmd.includes("siyuan-kernel");
+        const hasWorkspace = normalizedCmd.includes(expectedWorkspace);
+        const hasPort = Number.isSafeInteger(Number(session?.port))
+            && normalizedCmd.includes(`--port`)
+            && normalizedCmd.includes(String(session.port));
+        return hasKernel && (hasWorkspace || hasPort);
+    } catch {
+        return false;
+    }
+}
+
 function stopRunningInstance(workspace) {
-    const session = readSession(workspace);
-    if (!session?.pid) {
-        console.log(`[stage] 工作区 ${workspace} 未发现活跃的 session 记录`);
+    const markerPath = path.join(workspace, MARKER_FILE);
+    let markerOk = false;
+    try {
+        const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+        markerOk = marker?.createdBy === "siyuan-glean-stage";
+    } catch {}
+    if (!markerOk) {
+        console.warn(`[stage] 工作区 ${workspace} 缺少合法的靶场标记文件，拒绝清理进程`);
         return;
     }
-    if (isPidAlive(session.pid)) {
+    const session = readSession(workspace);
+    const pid = Number(session?.pid);
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) {
+        console.log(`[stage] 工作区 ${workspace} 未发现活跃的合法 session PID 记录`);
+        return;
+    }
+    if (isPidAlive(pid)) {
+        if (!isOwnedStageProcess(pid, workspace, session)) {
+            console.warn(`[stage] PID=${pid} 不属于本靶场 SiYuan-Kernel 实例，已拒绝终止`);
+            return;
+        }
         try {
             if (process.platform === "win32") {
-                execSync(`"${resolveTaskkill()}" /F /PID ${session.pid}`, { stdio: "ignore" });
+                execFileSync(resolveTaskkill(), ["/F", "/T", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
             } else {
-                process.kill(session.pid, "SIGKILL");
+                process.kill(pid, "SIGKILL");
             }
-            console.log(`[stage] 已成功停止内核进程 PID=${session.pid} (端口 ${session.port})`);
+            console.log(`[stage] 已成功停止内核进程 PID=${pid} (端口 ${session.port})`);
         } catch (e) {
             console.warn(`[stage] 停止内核进程失败: ${e.message}`);
         }
     } else {
-        console.log(`[stage] 记录中的 PID=${session.pid} 已经退出`);
+        console.log(`[stage] 记录中的 PID=${pid} 已经退出`);
     }
     try {
         fs.unlinkSync(path.join(workspace, SESSION_FILE));

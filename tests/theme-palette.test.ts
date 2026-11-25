@@ -116,7 +116,7 @@ test("applyThemePaletteToDom 绝不向 <html> 或 <body> 写入 --lv-brand，仅
         const styleEl = mockDoc.getElementById(GLEAN_THEME_PALETTE_STYLE_ID);
         assert.ok(styleEl, "非默认色板应生成拾遗作用域 style 节点");
         assert.match(styleEl.textContent, /\.glean-tab-root/);
-        assert.doesNotMatch(styleEl.textContent, /:root|html|body/);
+        assert.doesNotMatch(styleEl.textContent, /(?:^|[\s,{])(:root|html|body)(?=$|[\s.,:[#{])/i);
         assert.match(styleEl.textContent, /--lv-brand:\s*#7C3AED/);
 
         // 显式误传 documentElement 时也必须拒绝污染
@@ -131,13 +131,11 @@ test("applyThemePaletteToDom 绝不向 <html> 或 <body> 写入 --lv-brand，仅
     }
 });
 
-test("静态样式表 index.scss 与 tokens.scss 的 :root 块绝不定义 --lv-brand 全局变量", () => {
+test("静态样式表 index.scss 与 tokens.scss 绝不出现全局 :root 选择器（0 污染宿主与兄弟插件）", () => {
     const rootDir = resolve(import.meta.dirname, "..");
     for (const rel of ["src/index.scss", "src/styles/tokens.scss"]) {
         const content = readFileSync(resolve(rootDir, rel), "utf8");
-        const rootMatch = content.match(/:root\s*\{([\s\S]*?)\}/);
-        assert.ok(rootMatch, `${rel} 应包含 :root 块`);
-        const stripped = rootMatch[1].replace(/\/\*[\s\S]*?\*\//g, "");
-        assert.equal(/--lv-brand[^\n:]*:/.test(stripped), false, `${rel} 的 :root 禁止定义 --lv-brand`);
+        const stripped = content.replace(/\/\*[\s\S]*?\*\//g, "");
+        assert.equal(/:root\b/.test(stripped), false, `${rel} 禁止出现全局 :root 规则`);
     }
 });

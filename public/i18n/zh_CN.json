@@ -345,7 +345,7 @@
   "settings.rebuildIndex": "重建索引",
   "settings.rebuildIndexDesc": "索引只是缓存，随时可以重建，不动文档上的数据",
   "settings.exportLibraryCsv": "导出读库 CSV",
-  "settings.exportLibraryCsvDesc": "完整对账后导出有效文章属性；不含正文、密钥或任意 IAL",
+  "settings.exportLibraryCsvDesc": "完整对账后导出有效文章属性；不含正文、密钥或原始块属性",
   "settings.exportDiagnostic": "导出匿名诊断",
   "settings.exportDiagnosticDesc": "只含版本、数量、开关、前端框架和匿名阶段错误",
   "settings.exporting": "正在对账…",

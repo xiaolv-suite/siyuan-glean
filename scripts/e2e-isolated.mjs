@@ -981,7 +981,6 @@ async function main() {
         const { loadIndex } = await import(pathToFileURL(path.join(REPO, "src/services/index-store.ts")).href);
         const { computeDailyFromIndex, actOnSurface } = await import(pathToFileURL(path.join(REPO, "src/services/resurface-service.ts")).href);
         const { selectReadingContext } = await import(pathToFileURL(path.join(REPO, "src/domain/context-selection.ts")).href);
-        const { saveReadingPos } = await import(pathToFileURL(path.join(REPO, "src/services/reading-position.ts")).href);
         const { addRecentReading, projectActiveRecentReadings } = await import(pathToFileURL(path.join(REPO, "src/domain/recent-reading.ts")).href);
         const { aggregateStats, filterCompletedItems } = await import(pathToFileURL(path.join(REPO, "src/domain/stats.ts")).href);
         const { createOutlineMindmapDocument } = await import(pathToFileURL(path.join(REPO, "src/services/doc-slicing-service.ts")).href);
@@ -1201,7 +1200,9 @@ async function main() {
             if (Array.isArray(rows) && rows.length > 0) break;
             await new Promise((r) => setTimeout(r, 200));
         }
-        await saveReadingPos(fulltextDocId, targetBlockId, plugin);
+        await writeClip(plugin, fulltextDocId, {
+            readingPosition: { version: 1, blockId: targetBlockId, offset: 0, at: new Date().toISOString() },
+        });
         const savedPos = (await readClip(fulltextDocId)).readingPosition;
         assert.equal(savedPos?.blockId, targetBlockId);
         recordStep("Step 6 · 中途中断与块级书签落盘", true, `blockId=${targetBlockId}, at=${savedPos?.at}`);

@@ -694,16 +694,11 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     assert.match(restoreSvelte, /if \(e\.repeat\) return;/);
     assert.match(dialogsScss, /\.glean-archive-dlg__icon\s*\{[\s\S]*\.glean-icon\s*\{[\s\S]*width:\s*16px;[\s\S]*height:\s*16px;/);
 
-    // 48. 切片向导/引述墙/作者编辑器（DocSlicingDialog, QuotesView, AuthorEditor）SVG 矢量图标、等宽排版与触控热区守门
+    // 48. 切片向导/作者编辑器（DocSlicingDialog, AuthorEditor）SVG 矢量图标、等宽排版与触控热区守门
     const docSlicingSvelte = read("src/ui/DocSlicingDialog.svelte");
-    const quotesViewSvelte = read("src/ui/QuotesView.svelte");
     const authorEditorSvelte = read("src/ui/AuthorEditor.svelte");
     assert.match(docSlicingSvelte, /use href="#iconGleanSpark"/);
     assert.match(docSlicingSvelte, /use href="#iconGleanSearch"/);
-    assert.match(quotesViewSvelte, /use href="#iconGleanNews"/);
-    assert.match(quotesViewSvelte, /use href="#iconGleanArrowLeft"/);
-    assert.match(quotesViewSvelte, /use href="#iconGleanCopy"/);
-    assert.match(quotesViewSvelte, /\.glean-quotes__count\s*\{[\s\S]*font-variant-numeric:\s*tabular-nums;/);
     assert.match(authorEditorSvelte, /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*\.glean-author-editor__form input\s*\{[\s\S]*min-height:\s*44px;/);
     assert.match(authorEditorSvelte, /@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*\.glean-author-editor__form\s*\{[\s\S]*border:\s*1px solid CanvasText;/);
 
