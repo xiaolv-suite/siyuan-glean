@@ -3597,7 +3597,7 @@ $effect(() => {
         {/if}
 
         {#if !facade.isMobile}
-            <div class="glean-views">
+            <div class="glean-views glean-views--with-roam">
                 {#each views as item (item.key)}
                     <button
                         class="glean-views__btn"

@@ -1,8 +1,6 @@
 <script lang="ts">
 /** 设置视图：分类导航与连续配置分组，保留草稿、保存回执及维护任务入口。 */
 import { onMount, tick } from "svelte";
-// DL2 阶段0：生态统一「外观与动效」偏好分组（庆祝/吉祥物/光效可关）
-import { createLvUiPrefsSection } from "../libs/lv-ui-prefs";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
 import { listNotebooks, type NotebookMeta } from "../api/client";
@@ -55,19 +53,6 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; labelKey: string; titleK
 ];
 let activeSection = $state<SettingsSectionId>("workspace");
 const activeSectionMeta = $derived(SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0]);
-
-
-/** DL2 阶段0：挂载生态「外观与动效」偏好分组（svelte action：随工作区分组挂载/卸载） */
-function mountLvUiPrefsGroup(node: HTMLElement) {
-    const section = createLvUiPrefsSection() as HTMLElement & { destroy?: () => void; __lvDestroy?: () => void };
-    node.appendChild(section);
-    return {
-        destroy() {
-            (section.destroy ?? section.__lvDestroy)?.();
-            section.remove();
-        },
-    };
-}
 
 let notebooks = $state<NotebookMeta[]>([]);
 let notebookLoading = $state(false);
@@ -891,8 +876,6 @@ async function doMountBoard() {
                 <button class="glean-sw" class:glean-sw--on={cloudInboxEnabled} aria-label={t(i18n, "settings.cloudInboxEnabled")} aria-pressed={cloudInboxEnabled} onclick={() => { cloudInboxEnabled = !cloudInboxEnabled; }}></button>
             </div>
         </div>
-        <!-- DL2 阶段0：生态统一外观与动效偏好分组 -->
-        <div class="glean-set-group" use:mountLvUiPrefsGroup></div>
     </div>
 
     {/if}
@@ -998,7 +981,7 @@ async function doMountBoard() {
                 </div>
             </div>
             <div class="glean-set-row glean-seg-row">
-                <div class="glean-seg" role="group" aria-label={t(i18n, "settings.aiChannel")}>
+                <div class="glean-seg glean-seg--two" role="group" aria-label={t(i18n, "settings.aiChannel")}>
                     <button
                         class="glean-seg__btn"
                         class:glean-seg__btn--on={aiChannel === "siyuan"}
@@ -1237,7 +1220,7 @@ async function doMountBoard() {
                     {t(i18n, "settings.readerMode")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.readerModeHint")}</div>
                 </div>
-                <div class="glean-seg" role="group" aria-label={t(i18n, "settings.readerMode")}>
+                <div class="glean-seg glean-seg--two" role="group" aria-label={t(i18n, "settings.readerMode")}>
                     <button
                         class="glean-seg__btn"
                         class:glean-seg__btn--on={readerMode === "read"}

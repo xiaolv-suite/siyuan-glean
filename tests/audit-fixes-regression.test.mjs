@@ -278,8 +278,8 @@ test("审核回归静态与 Svelte 编译守门：重试封顶、Onboarding 保�
     assert.match(onboardingSrc, /doneBeforeOpen\s*=\s*Boolean\(prefs\.onboardingDone\)/);
     assert.match(onboardingSrc, /if\s*\(!doneBeforeOpen\)\s*\{[\s\S]*?onboardingDone:\s*false/);
 
-    // 4. SettingsView action 必须返回 destroy() 调用 section.destroy
-    assert.match(settingsSrc, /function mountLvUiPrefsGroup[\s\S]*?destroy\(\)\s*\{[\s\S]*?section\.destroy/);
+    // 4. Ruling 1 (msg#4009): SettingsView 不再重复挂载 createLvUiPrefsSection / mountLvUiPrefsGroup
+    assert.doesNotMatch(settingsSrc, /createLvUiPrefsSection|mountLvUiPrefsGroup/);
 
     // 5. ReaderTab 关闭页签与切文时刷新阅读分钟数，且绑定 Protyle stage
     assert.match(readerSrc, /onMount\(\(\) => \{[\s\S]*?return \(\) => \{[\s\S]*?flushReadingMinutes\(/);

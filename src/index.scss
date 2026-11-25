@@ -507,7 +507,7 @@ body.b3-theme-dark,
 
 /* 拾遗品牌变量作用域收敛：绝不污染全局 :root / 兄弟插件 */
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where(.b3-dialog:has(.glean-dialog-root)) {
+:where(.b3-dialog.glean-dialog-host) {
     --lv-brand: #0D9488;
     --lv-brand-hover: #0F766E;
     --lv-brand-active: #115E59;
@@ -524,7 +524,7 @@ body.b3-theme-dark,
 }
 
 :where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.b3-dialog:has(.glean-dialog-root)) {
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.b3-dialog.glean-dialog-host) {
     --lv-brand: #14B8A6;
     --lv-brand-hover: #2DD4BF;
     --lv-brand-active: #0D9488;
@@ -1202,8 +1202,8 @@ body.b3-theme-dark,
         padding: var(--glean-space-1-5) calc(var(--glean-space-2) + var(--glean-safe-right, var(--glean-space-0))) calc(var(--glean-space-1-5) + var(--glean-safe-bottom, var(--glean-space-0))) calc(var(--glean-space-2) + var(--glean-safe-left, var(--glean-space-0)));
         border-top: 1px solid var(--glean-border-soft);
         background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-        -webkit-backdrop-filter: blur(18px) saturate(1.15);
-        backdrop-filter: blur(18px) saturate(1.15);
+        -webkit-backdrop-filter: blur(12px) saturate(1.15);
+        backdrop-filter: blur(12px) saturate(1.15);
         box-shadow: var(--glean-shadow-float);
     }
 }
@@ -1300,8 +1300,8 @@ body.b3-theme-dark,
     border-radius: var(--glean-radius-pill);
     background: var(--glean-glass);
     border: 1px solid var(--glean-border-soft);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
     transition: box-shadow var(--glean-duration-normal), border-color var(--glean-duration-normal);
 
     &:focus-within {
@@ -3791,7 +3791,7 @@ mark.glean-search-highlight {
         border-radius: var(--glean-radius-sm);
     }
 
-    .glean-panel--shell:not(.glean-panel--mobile) .glean-views:has(.glean-views__btn--roam) {
+    .glean-panel--shell:not(.glean-panel--mobile) .glean-views.glean-views--with-roam {
         grid-template-columns: 1.4fr 0.9fr 1fr 1fr 1fr;
     }
 
@@ -5115,8 +5115,8 @@ mark.glean-search-highlight {
 }
 
 /* 卡片/行表原本只在 hover 显示图标；状态动作和评分在触屏上也必须可见。 */
-.glean-card__ops:has(.glean-status-actions),
-.glean-drow__ops:has(.glean-status-actions) {
+.glean-card__ops--with-actions,
+.glean-drow__ops--with-actions {
     opacity: 1;
     transform: none;
 }
@@ -5421,6 +5421,10 @@ mark.glean-search-highlight {
 }
 
 .glean-bb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--glean-space-1);
     flex: 1 1 96px;
     min-width: 0;
     max-width: 100%;
@@ -5499,13 +5503,6 @@ mark.glean-search-highlight {
             background: color-mix(in srgb, var(--glean-ok) 18%, transparent);
         }
     }
-}
-
-.glean-bb:has(.glean-icon) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--glean-space-1);
 }
 
 /* Mobile batch actions stay in normal flow on every device width, including
@@ -6648,12 +6645,7 @@ mark.glean-search-highlight {
         box-shadow: var(--glean-shadow-focus);
     }
 
-    &:has(.glean-icon) {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--glean-space-1);
-        justify-content: center;
-    }
+    gap: var(--glean-space-1);
 
     &.glean-seg__btn--on,
     &[aria-pressed="true"] {
@@ -9004,8 +8996,7 @@ mark.glean-search-highlight {
         outline-offset: 2px;
     }
 
-    .b3-dialog:has(.b3-dialog__content),
-    .b3-dialog:has(.b3-dialog__action),
+    .b3-dialog.glean-dialog-host,
     .b3-dialog {
         .b3-dialog__container {
             border: 2px solid var(--glean-ink);
@@ -9780,8 +9771,7 @@ mark.glean-search-highlight {
     }
 
     /* Body-level dialog isolation */
-    .b3-dialog:has(.b3-dialog__content),
-    .b3-dialog:has(.b3-dialog__action),
+    .b3-dialog.glean-dialog-host,
     .b3-dialog {
         .b3-dialog__container {
             border: 2px solid CanvasText !important;
@@ -10671,9 +10661,9 @@ mark.glean-search-highlight {
 .glean-op-btn:focus-visible { outline: 2px solid var(--glean-color-action); outline-offset: 2px; }
 .glean-op-btn:disabled { opacity: 0.48; cursor: default; transform: none; }
 
-.glean-btn:has(.glean-icon),
-.glean-surf-act:has(.glean-icon),
-.glean-reading-context__source-btn:has(.glean-icon) {
+.glean-btn,
+.glean-surf-act,
+.glean-reading-context__source-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -12942,7 +12932,7 @@ body.b3-theme-dark .glean-panel--mobile,
         overflow-wrap: anywhere;
     }
 
-    .glean-settings .glean-seg-row > .glean-seg:has(.glean-seg__btn:nth-child(2):last-child) {
+    .glean-settings .glean-seg-row > .glean-seg.glean-seg--two {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -13234,7 +13224,7 @@ body.b3-theme-dark .glean-panel--mobile,
     outline-offset: 2px;
 }
 
-.glean-formatting__candidate:has(input:checked) {
+.glean-formatting__candidate--checked {
     background: var(--glean-primary-soft);
     box-shadow: var(--glean-shadow-inset-primary-thin);
 }
@@ -14875,13 +14865,13 @@ body.b3-theme-dark .glean-panel--mobile,
 /* ============ 手机端原生查看器字号与行距生效 ============ */
 
 .protyle.glean-protyle--reader-context .protyle-wysiwyg,
-.protyle:has(.glean-reading-context-host) .protyle-wysiwyg,
-.protyle:has(.glean-mobile-reading-bar) .protyle-wysiwyg {
+.protyle.glean-protyle--has-context .protyle-wysiwyg,
+.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg {
     font-size: var(--glean-reader-font-size, inherit) !important;
     line-height: var(--glean-reader-line-height, inherit) !important;
 }
 
-.protyle:has(.glean-mobile-reading-bar) .protyle-wysiwyg {
+.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 12px)) !important;
 }
 
@@ -14892,7 +14882,7 @@ body.b3-theme-dark .glean-panel--mobile,
     bottom: 0;
     left: 0;
     right: 0;
-    z-index: 999;
+    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -14900,8 +14890,8 @@ body.b3-theme-dark .glean-panel--mobile,
     padding: var(--glean-space-1-5) var(--glean-space-3);
     padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
     background: color-mix(in srgb, var(--glean-card-surface) 86%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--glean-line);
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
     transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
@@ -14916,16 +14906,6 @@ body.b3-theme-dark .glean-panel--mobile,
         transform: translateY(120%);
         opacity: 0;
         pointer-events: none;
-    }
-}
-
-/* 当任何插件全屏弹窗或罗盘弹射坞打开时，自动隐藏底部伴生阅读栏与悬浮胶囊，严防遮挡弹窗底栏点击 */
-body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mobile-sheet-overlay, .lv-peek-drawer) {
-    .glean-mobile-reading-bar,
-    .glean-reading-context,
-    .glean-reading-context-host {
-        display: none !important;
-        pointer-events: none !important;
     }
 }
 
@@ -15015,15 +14995,15 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     bottom: calc(58px + env(safe-area-inset-bottom, 12px));
     left: 50%;
     transform: translateX(-50%);
-    z-index: 1001;
+    z-index: 11;
     display: inline-flex;
     align-items: center;
     gap: var(--glean-space-1);
     padding: 6px 14px;
     border-radius: var(--glean-radius-pill);
     background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glean-border-soft);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
     font-size: 12px;
@@ -15042,7 +15022,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     position: fixed;
     bottom: calc(66px + env(safe-area-inset-bottom, 12px));
     transform: translateX(-50%);
-    z-index: 1002;
+    z-index: 12;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -15051,8 +15031,8 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     padding: 8px 14px;
     border-radius: 12px;
     background: color-mix(in srgb, var(--glean-card-surface) 95%, transparent);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glean-line);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     pointer-events: none;
@@ -15097,9 +15077,8 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 .glean-mobile-sheet-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    z-index: 20;
     background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(2px);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -15108,8 +15087,8 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 
 .glean-mobile-typography-sheet {
     background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-radius: 18px 18px 0 0;
     border-top: 1px solid var(--glean-line);
     padding: var(--glean-space-3) var(--glean-space-4);
@@ -15292,9 +15271,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 }
 
 /* ══════════ 小驴拾遗主权弹窗外壳防护 (Sovereign Modal Shell Defense) ══════════ */
-.b3-dialog:has([class*="glean-"], [id*="glean-"]) {
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
+.b3-dialog.glean-dialog-host {
     transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 
     .b3-dialog__container:not(.glean-dialog--fullscreen) {
@@ -15386,7 +15363,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 
 /* ══════════ 窄屏次级弹窗与桌面窄 Dock (240px~300px) 专项适配 ══════════ */
 @media (max-width: 640px) {
-    .b3-dialog:has([class*="glean-"], [id*="glean-"]) {
+    .b3-dialog.glean-dialog-host {
         .b3-dialog__container:not(.glean-dialog--fullscreen) {
             width: 100vw !important;
             max-width: 100vw !important;
@@ -15599,7 +15576,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .b3-dialog:has([class*="glean-"], [id*="glean-"]) .b3-dialog__container {
+    .b3-dialog.glean-dialog-host .b3-dialog__container {
         animation: none !important;
         transform: none !important;
     }
@@ -15651,7 +15628,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     }
 }
 
-:is(body.body--mobile, [data-is-mobile="true"]) .b3-dialog__container:has([class*="glean-"]),
+:is(body.body--mobile, [data-is-mobile="true"]) .b3-dialog__container.glean-dialog-container,
 .glean-mobile-dialog {
     box-sizing: border-box !important;
     width: 100vw !important;
@@ -15674,7 +15651,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 }
 
 @media (max-width: 640px) {
-    .b3-dialog__container:has([class*="glean-"]) {
+    .b3-dialog__container.glean-dialog-container {
         box-sizing: border-box !important;
         width: 100vw !important;
         max-width: 100vw !important;
@@ -15772,7 +15749,7 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
 }
 
 /* ══════════ 移动端键盘弹起：粘底操作栏避让（glean-settings 保存栏在文档流，无需处理）══════════ */
-:is(body.body--mobile, [data-is-mobile="true"]) .b3-dialog__container:has(.glean-settings .glean-settings__footer) {
+:is(body.body--mobile, [data-is-mobile="true"]) .b3-dialog__container.glean-dialog-container .glean-settings {
     /* 键盘弹起时保存栏不再抢占底部安全区，输入焦点保持可见 */
     .glean-settings__footer {
         padding-bottom: var(--glean-space-2, 8px) !important;

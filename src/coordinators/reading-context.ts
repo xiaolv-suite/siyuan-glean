@@ -96,7 +96,7 @@ export class ReadingContextCoordinator {
             this.activeElement = null;
             this.activeDocId = "";
         }
-        element.classList?.remove?.("glean-protyle--reader-context");
+        element.classList?.remove?.("glean-protyle--reader-context", "glean-protyle--has-context");
         const previous = this.mounted.get(element);
         if (!previous) return;
         this.mounted.delete(element);
@@ -128,7 +128,7 @@ export class ReadingContextCoordinator {
             return;
         }
 
-        element.classList?.add?.("glean-protyle--reader-context");
+        element.classList?.add?.("glean-protyle--reader-context", "glean-protyle--has-context");
         const target = document.createElement("div");
         target.className = "glean-reading-context-host";
         element.prepend(target);

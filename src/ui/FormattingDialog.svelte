@@ -187,7 +187,7 @@
             <legend>{t(i18n, "formatting.candidates", { n: candidates.length })}</legend>
             <p class="glean-formatting__hint">{t(i18n, "formatting.candidateHint")}</p>
             {#each candidates as candidate (candidate.id)}
-                <label class="glean-formatting__candidate">
+                <label class="glean-formatting__candidate" class:glean-formatting__candidate--checked={selected.includes(candidate.id)}>
                     <input type="checkbox" checked={selected.includes(candidate.id)} onchange={() => toggle(candidate.id)} />
                     <span>
                         <span class="glean-formatting__reason">{candidate.reasons.map((reason) => t(i18n, `formatting.reason.${reason}`)).join(" · ")}</span>

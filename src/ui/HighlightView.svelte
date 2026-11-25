@@ -1115,7 +1115,7 @@ function focusHighlightRow(id: string): void {
             <div class="glean-highlights__items">
                 {#each visible.items as item (item.id)}
                     {@const tagInfo = resolveAnnotationTagDisplay(item.annotationTag, whaleCustomTags)}
-                    <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
+                    <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
                         <div class="glean-highlights__item-head">
                             <span class="glean-reader__highlight-dot glean-reader__highlight-dot--{item.color || 'yellow'}" style={item.customColor ? `background:${item.customColor}` : undefined} aria-hidden="true"></span>
                             <span class="glean-highlights__item-label">{t(i18n, "highlight.quoteTag")}</span>
@@ -1346,7 +1346,7 @@ function focusHighlightRow(id: string): void {
                         <div class="glean-highlights__items glean-highlights__items--grouped">
                             {#each group.items as item, itemIndex (item.id)}
                                 {@const tagInfo = resolveAnnotationTagDisplay(item.annotationTag, whaleCustomTags)}
-                                <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
+                                <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
                                     <div class="glean-highlights__item-head">
                                         <span class="glean-reader__highlight-dot glean-reader__highlight-dot--{item.color || 'yellow'}" style={item.customColor ? `background:${item.customColor}` : undefined} aria-hidden="true"></span>
                                         <span class="glean-highlights__item-label">{t(i18n, "highlight.quoteTag")}</span>
@@ -1748,7 +1748,7 @@ function focusHighlightRow(id: string): void {
         display: none;
     }
 
-    .glean-highlights__item:has(input:checked) {
+    .glean-highlights__item--checked {
         background: var(--glean-selection-surface);
     }
 

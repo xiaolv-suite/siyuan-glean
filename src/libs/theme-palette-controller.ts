@@ -5,7 +5,7 @@ export const GLEAN_THEME_PALETTE_STYLE_ID = "glean-theme-palette-vars";
 const GLEAN_CONTAINER_SELECTOR =
     ".glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings";
 
-const GLEAN_DIALOG_HOST_SELECTOR = ".b3-dialog:has(.glean-dialog-root)";
+const GLEAN_DIALOG_HOST_SELECTOR = ".b3-dialog.glean-dialog-host";
 
 const PALETTE_STYLE_PROPS = [
     "--lv-brand",
@@ -62,7 +62,7 @@ function clearInlinePaletteOnGleanRoots(): void {
                 }
             }
         } catch {
-            // 部分测试 DOM 不支持 :has() 选择器，安全忽略
+            // 测试 DOM 查询异常时安全忽略
         }
     }
 }

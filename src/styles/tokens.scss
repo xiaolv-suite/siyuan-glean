@@ -95,7 +95,7 @@ body.b3-theme-dark {
 }
 
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where(.b3-dialog:has(.glean-dialog-root)) {
+:where(.b3-dialog.glean-dialog-host) {
     --lv-brand: #0D9488;
     --lv-brand-hover: #0F766E;
     --lv-brand-active: #115E59;
@@ -112,7 +112,7 @@ body.b3-theme-dark {
 }
 
 :where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .glean-mobile-modal, .glean-reading-context-host, .glean-panel, .glean-reader, .glean-settings),
-:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.b3-dialog:has(.glean-dialog-root)) {
+:where([data-theme-mode="dark"], body.body--dark, body.b3-theme-dark) :where(.b3-dialog.glean-dialog-host) {
     --lv-brand: #14B8A6;
     --lv-brand-hover: #2DD4BF;
     --lv-brand-active: #0D9488;

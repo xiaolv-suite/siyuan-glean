@@ -1922,21 +1922,36 @@ import { aiFailureKey } from "../libs/ai-feedback";
         void mode;
         void docId;
         if (!host) return;
-        const resolveScroller = (event?: Event): HTMLElement => {
-            const target = event?.target;
-            if (target instanceof HTMLElement && host.contains(target) && target.scrollHeight > target.clientHeight + 1) {
-                return target;
+        let scrollRafId: number | null = null;
+        let lastScrollTarget: EventTarget | null = null;
+        const resolveScroller = (targetEl?: EventTarget | null): HTMLElement => {
+            if (targetEl instanceof HTMLElement && host.contains(targetEl) && targetEl.scrollHeight > targetEl.clientHeight + 1) {
+                return targetEl;
             }
             return host.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)") ?? host;
         };
-        const handleScroll = (event?: Event) => {
-            const scroller = resolveScroller(event);
+        const flushScrollPercentage = () => {
+            scrollRafId = null;
+            const scroller = resolveScroller(lastScrollTarget);
             readingPercentage = estimateReadingPercentage(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
         };
+        const handleScroll = (event?: Event) => {
+            if (event) lastScrollTarget = event.target;
+            if (scrollRafId !== null) return;
+            if (typeof requestAnimationFrame === "function") {
+                scrollRafId = requestAnimationFrame(flushScrollPercentage);
+            } else {
+                flushScrollPercentage();
+            }
+        };
         host.addEventListener("scroll", handleScroll, { passive: true, capture: true });
-        handleScroll();
+        flushScrollPercentage();
         return () => {
             host.removeEventListener("scroll", handleScroll, true);
+            if (scrollRafId !== null && typeof cancelAnimationFrame === "function") {
+                cancelAnimationFrame(scrollRafId);
+                scrollRafId = null;
+            }
         };
     });
 
@@ -2039,10 +2054,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const onVisibility = () => syncReadingTimer();
         const onWindowFocus = () => syncReadingTimer();
         const onWindowBlur = () => syncReadingTimer();
-        const onSelect = () => {
+        let selectTimer: number | null = null;
+        const applySelection = () => {
+            selectTimer = null;
+            const host = protyleHost;
             const selection = window.getSelection();
-            if (selectionBelongsToHost(protyleHost, selection)) {
-                const next = excerptFromSelection(protyleHost, selection, docId);
+            if (host && selectionBelongsToHost(host, selection)) {
+                const next = excerptFromSelection(host, selection, docId);
                 if (next) {
                     excerpt = next;
                     excerptRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
@@ -2050,8 +2068,26 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 }
             }
             if (memoInputOpen || selectionBarLock) return;
-            excerpt = null;
-            excerptRange = null;
+            if (excerpt !== null || excerptRange !== null) {
+                excerpt = null;
+                excerptRange = null;
+            }
+        };
+        const onSelect = () => {
+            const host = protyleHost;
+            if (!host) return;
+            const selection = window.getSelection();
+            const anchorNode = selection?.anchorNode ?? null;
+            const inHost = Boolean(anchorNode && host.contains(anchorNode));
+            if (!inHost && excerpt === null && excerptRange === null) {
+                if (selectTimer !== null) {
+                    window.clearTimeout(selectTimer);
+                    selectTimer = null;
+                }
+                return;
+            }
+            if (selectTimer !== null) window.clearTimeout(selectTimer);
+            selectTimer = window.setTimeout(applySelection, 120);
         };
         const onWhaleUpdated = () => {
             whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
@@ -2073,6 +2109,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
         window.addEventListener("siyuan-comment-pin-updated", onWhaleUpdated);
         window.addEventListener("siyuan-comment-settings-updated", onWhaleSettingsUpdated);
         return () => {
+            if (selectTimer !== null) {
+                window.clearTimeout(selectTimer);
+                selectTimer = null;
+            }
             if (prevLeftDock || prevRightDock || prevBottomDock) {
                 exitZenMode();
             }

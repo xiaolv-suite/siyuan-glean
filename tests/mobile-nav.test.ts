@@ -25,7 +25,7 @@ test("desktop Dock keeps a compact four-view navigator and wide workbench uses t
     const source = read("src/ui/DockPanel.svelte");
     const styles = read("src/index.scss");
     assert.match(source, /class="glean-panel-host"/);
-    assert.match(source, /<div class="glean-views">/);
+    assert.match(source, /<div class="glean-views(?:\s+glean-views--with-roam)?">/);
     assert.match(styles, /\.glean-panel-host\s*\{[\s\S]*container-name:\s*glean-shell/);
     assert.match(styles, /\.glean-panel-host > \.glean-panel\s*\{[\s\S]*width:\s*100%[\s\S]*min-width:\s*0/);
     assert.match(styles, /@container glean-shell \(min-width: 760px\)[\s\S]*\.glean-panel--shell:not\(\.glean-panel--mobile\)\s*\{[\s\S]*display:\s*grid/);
@@ -340,7 +340,7 @@ test("Mobile Spec v1: 手机阅读注入五态快捷悬浮条 (≥44px、毛玻�
     assert.match(mobileBar, /flowStates/);
     assert.match(mobileBar, /handleArchiveClick/);
     assert.match(styles, /\.glean-mobile-reading-bar\s*\{[\s\S]*position:\s*fixed[\s\S]*bottom:\s*0/);
-    assert.match(styles, /backdrop-filter:\s*blur\(16px\)/);
+    assert.match(styles, /backdrop-filter:\s*blur\(12px\)/);
     assert.match(styles, /min-width:\s*44px/);
     assert.match(styles, /min-height:\s*44px/);
     assert.match(styles, /touch-action:\s*manipulation/);
