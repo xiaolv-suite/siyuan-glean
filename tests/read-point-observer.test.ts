@@ -217,3 +217,50 @@ test("createReadPointObserver 在 isWriteFrozen 返回 true 时冻结写入，�
         (globalThis as any).window = origWindow;
     }
 });
+
+test("P1-R9-GLEAN-2: scrollAndPulseReadPoint 跳过 .fn__none 隐藏节点，captureCurrentPoint 消除短文底部盲区", () => {
+    const origWindow = (globalThis as any).window;
+    (globalThis as any).window = { addEventListener: () => {}, removeEventListener: () => {} };
+    try {
+        const host = new MockElement();
+        const hiddenPreview = new MockElement();
+        hiddenPreview.classList.add("protyle-preview");
+        hiddenPreview.classList.add("fn__none");
+        (hiddenPreview as any).closest = (sel: string) => (sel.includes(".fn__none") ? hiddenPreview : null);
+
+        const hiddenTypo = new MockElement();
+        hiddenTypo.classList.add("b3-typography");
+        const hiddenBlock = new MockElement();
+        hiddenBlock.setAttribute("id", "20261027120000-hid0001");
+        (hiddenBlock as any).closest = (sel: string) => (sel.includes(".fn__none") ? hiddenPreview : null);
+        (hiddenBlock as any).getClientRects = () => [];
+        hiddenTypo.appendChild(hiddenBlock);
+        hiddenPreview.appendChild(hiddenTypo);
+        host.appendChild(hiddenPreview);
+
+        const visibleWysiwyg = new MockElement();
+        visibleWysiwyg.classList.add("protyle-wysiwyg");
+        const shortBlock = new MockElement();
+        shortBlock.setAttribute("data-node-id", "20261027120000-short01");
+        shortBlock.getBoundingClientRect = () => ({ top: 10, bottom: 50, height: 40, width: 300, left: 0, right: 300 });
+        visibleWysiwyg.appendChild(shortBlock);
+        host.appendChild(visibleWysiwyg);
+
+        // 隐藏节点绝不能误判为已恢复
+        assert.equal(scrollAndPulseReadPoint(host as unknown as HTMLElement, "20261027120000-hid0001"), false);
+
+        // 短文高度未覆盖 viewport 中线 (centerY=150) 时，仍应捕获到可见末块而非返回 null
+        host.scrollHeight = 200;
+        host.clientHeight = 300;
+        host.getBoundingClientRect = () => ({ top: 0, bottom: 300, height: 300, width: 300, left: 0, right: 300 });
+        const observer = createReadPointObserver({
+            host: host as unknown as HTMLElement,
+            docId: "20261027120000-root002",
+            onReadPointChange() {},
+        });
+        assert.equal(observer.captureCurrentPoint(), "20261027120000-short01");
+        observer.disconnect();
+    } finally {
+        (globalThis as any).window = origWindow;
+    }
+});

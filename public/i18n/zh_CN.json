@@ -1840,5 +1840,8 @@
   "inbox.duplicateSameSource": "已存在相同来源文章：《${title}》",
   "inbox.duplicateSameUrl": "读库中已收录过同 URL 的文章",
   "inbox.viewExistingDoc": "查看已有文档",
-  "capture.activityClipTitle": "剪藏《${title}》"
+  "capture.activityClipTitle": "剪藏《${title}》",
+  "highlight.sourceDeleted": "原文档已删",
+  "highlight.cleanDeadCard": "清理死高亮",
+  "reader.readonlyBlocked": "当前文档为只读状态，已拦截写入操作"
 }

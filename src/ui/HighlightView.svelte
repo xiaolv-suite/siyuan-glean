@@ -17,7 +17,7 @@ import {
     highlightDocumentTitle, listDocHighlights, listLibraryHighlights, prepareHighlightExport, saveHighlightDraft,
     setAnnotationTag, updateHighlightMemo, type HighlightExportSession, type HighlightItem, type HighlightSaveReason,
 } from "../services/highlights";
-import { getWhaleBridgeStatus, loadWhaleCustomTags, openWhaleCommentEditor } from "../services/siyuan-comment-bridge";
+import { getWhaleBridgeStatus, loadWhaleCustomTags, openWhaleCommentEditor, refreshWhaleDecorationsInProtyle } from "../services/siyuan-comment-bridge";
 import { findRelatedOutcome, type RelatedReason } from "../services/enrich-service";
 import { makeQuoteCardPreview } from "./flashcard-dialog";
 import { openQuoteCardDialog } from "./quote-card-dialog";
@@ -145,7 +145,13 @@ $effect(() => {
         whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
         void loadWhaleCustomTags(facade.pluginInstance.app, true).then((tags) => { if (active) whaleCustomTags = tags; });
     };
+    const onDataChanged = () => {
+        if (scope === "library" || Boolean(currentDocId)) {
+            void loadHighlights(scope, scope === "current" ? currentDocId : "", facade.settings);
+        }
+    };
     document.addEventListener("glean:tag-aliases-changed", syncTagAliases);
+    document.addEventListener("glean:data-changed", onDataChanged);
     window.addEventListener("siyuan-comment-updated", onWhaleUpdated);
     window.addEventListener("siyuan-comment-pin-updated", onWhaleUpdated);
     window.addEventListener("siyuan-comment-settings-updated", onWhaleSettings);
@@ -153,6 +159,7 @@ $effect(() => {
         active = false;
         tagAliasGeneration += 1;
         document.removeEventListener("glean:tag-aliases-changed", syncTagAliases);
+        document.removeEventListener("glean:data-changed", onDataChanged);
         window.removeEventListener("siyuan-comment-updated", onWhaleUpdated);
         window.removeEventListener("siyuan-comment-pin-updated", onWhaleUpdated);
         window.removeEventListener("siyuan-comment-settings-updated", onWhaleSettings);
@@ -211,6 +218,10 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
         }
         if (request !== generation) return;
         items = next;
+        if (editingAnnotation) {
+            const refreshed = next.find((entry) => entry.id === editingAnnotation!.id);
+            if (refreshed) editingAnnotation = refreshed;
+        }
         selected = retainHighlightSelection(next, selected);
         docTitle = title;
         if (targetScope === "current") {
@@ -300,6 +311,8 @@ async function submitEditMemo(item: HighlightItem): Promise<void> {
         items = items.map((entry) => entry.id === item.id ? { ...entry, memo: saved || undefined } : entry);
         editingMemoId = "";
         editingMemoDraft = "";
+        if (item.annotationKind === "siyuan-comment") refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, item.rootId);
+        facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.memoSaved"), 2000);
     } catch (error) {
         console.warn("[glean] 摘录墙保存想法失败:", error);
@@ -315,6 +328,8 @@ async function applyTag(item: HighlightItem, nextTag: string): Promise<void> {
         await setAnnotationTag(item, resolved, facade.pluginInstance.app);
         items = items.map((entry) => entry.id === item.id ? { ...entry, annotationTag: resolved || undefined } : entry);
         tagPickerId = "";
+        if (item.annotationKind === "siyuan-comment") refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, item.rootId);
+        facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.tagUpdated"), 1800);
     } catch (error) {
         console.warn("[glean] 摘录墙更新标记失败:", error);
@@ -330,6 +345,8 @@ async function submitReply(item: HighlightItem): Promise<void> {
         items = items.map((entry) => entry.id === item.id ? { ...entry, replies: nextReplies } : entry);
         replyDraft = "";
         replyingId = "";
+        if (item.annotationKind === "siyuan-comment") refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, item.rootId);
+        facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.replyAdded"), 2000);
     } catch (error) {
         console.warn("[glean] 摘录墙追加追记失败:", error);
@@ -339,8 +356,8 @@ async function submitReply(item: HighlightItem): Promise<void> {
     }
 }
 
-async function handleDelete(item: HighlightItem): Promise<void> {
-    if (confirmDeleteId !== item.id) {
+async function handleDelete(item: HighlightItem, immediate = false): Promise<void> {
+    if (!immediate && !item.sourceMissing && confirmDeleteId !== item.id) {
         confirmDeleteId = item.id;
         window.setTimeout(() => { if (confirmDeleteId === item.id) confirmDeleteId = ""; }, 3200);
         return;
@@ -443,10 +460,12 @@ async function exportColorCardsZettelkasten(): Promise<void> {
         lines.push(`## ${colorTitle} (${groupItems.length})\n`);
         for (const item of groupItems) {
             const docTitle = item.title || t(i18n, "panel.untitled");
-            lines.push(`### 💡 ${item.text.slice(0, 30)}...`);
-            lines.push(`> ${item.text}`);
-            if (item.memo) {
-                lines.push(`\n**${t(i18n, "highlight.memoThought")}:** ${item.memo}`);
+            lines.push(`### 💡 ${item.text.replace(/\r?\n/g, " ").slice(0, 30)}...`);
+            lines.push(item.text.split(/\r?\n/).map((l) => `> ${l}`).join("\n"));
+            if (item.memo?.trim()) {
+                const memoLines = item.memo.trim().split(/\r?\n/);
+                lines.push("");
+                lines.push(memoLines.map((l, idx) => idx === 0 ? `> **${t(i18n, "highlight.memoThought")}:** ${l}` : `> ${l}`).join("\n"));
             }
             if (item.rootId) {
                 lines.push(`\n- 来源：((${item.rootId} '《${docTitle}》'))`);
@@ -1110,6 +1129,9 @@ function focusHighlightRow(id: string): void {
                             {:else if item.annotationKind === "native-memo"}
                                 <span class="glean-annotation-kind" title={t(i18n, "highlight.kindMemoHint")}>{t(i18n, "highlight.kindMemo")}</span>
                             {/if}
+                            {#if item.sourceMissing}
+                                <span class="glean-annotation-kind glean-annotation-kind--deleted">{t(i18n, "highlight.sourceDeleted")}</span>
+                            {/if}
                             <span class="glean-highlights__item-index">{(visible.page - 1) * highlightPageSize + visible.items.indexOf(item) + 1}</span>
                         </div>
                         <label class="glean-highlights__quote"><input type="checkbox" checked={selected.includes(item.id)} disabled={exportBusy} onchange={() => toggle(item.id)} aria-label={`${t(i18n, "highlight.quoteTag")} ${(visible.page - 1) * highlightPageSize + visible.items.indexOf(item) + 1}: ${item.text.slice(0, 120)}`} /><span>{item.text}</span></label>
@@ -1121,6 +1143,7 @@ function focusHighlightRow(id: string): void {
                                     bind:value={editingMemoDraft}
                                     placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                     onkeydown={(e) => {
+                                        if (e.isComposing || e.keyCode === 229) return;
                                         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
                                         if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
                                     }}
@@ -1170,6 +1193,7 @@ function focusHighlightRow(id: string): void {
                                     bind:value={replyDraft}
                                     placeholder={t(i18n, "highlight.replyPlaceholder")}
                                     onkeydown={(e) => {
+                                        if (e.isComposing || e.keyCode === 229) return;
                                         if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
                                         if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
                                     }}
@@ -1180,17 +1204,24 @@ function focusHighlightRow(id: string): void {
                                 </div>
                             </div>
                         {/if}
-                        <p class="glean-highlights__meta" title={item.title || t(i18n, "panel.untitled")}>
-                            {item.title || t(i18n, "panel.untitled")} {item.site ? ` · ${item.site}` : ""}
+                        <p class="glean-highlights__meta" title={item.sourceMissing ? t(i18n, "highlight.sourceDeleted") : (item.title || t(i18n, "panel.untitled"))}>
+                            {item.sourceMissing ? (item.title ? `${item.title}（${t(i18n, "highlight.sourceDeleted")}）` : t(i18n, "highlight.sourceDeleted")) : (item.title || t(i18n, "panel.untitled"))} {item.site ? ` · ${item.site}` : ""}
                             {#if formatHighlightTime(item.id)}<span class="glean-highlights__time"> · {formatHighlightTime(item.id)}</span>{/if}
                         </p>
                         {#if item.tags?.length}<p class="glean-highlights__meta glean-highlights__tags"><span>{t(i18n, "library.filterTag")}</span>{#each (expandedTags[item.id] ? item.tags : item.tags.slice(0, 3)) as value}<span class="glean-highlights__tag">{value}</span>{/each}{#if (item.tags?.length ?? 0) > 3 && !expandedTags[item.id]}<button type="button" class="glean-highlights__tag glean-highlights__tag--more" onclick={() => expandedTags[item.id] = true}>+{(item.tags?.length ?? 0) - 3}</button>{/if}</p>{/if}
                         {#if item.aiTags?.length}<p class="glean-highlights__meta glean-highlights__tags glean-highlights__tags--ai"><span>{t(i18n, "library.filterAiTag")}</span>{#each (expandedAiTags[item.id] ? item.aiTags : item.aiTags.slice(0, 3)) as value}<span class="glean-highlights__tag">{value}</span>{/each}{#if (item.aiTags?.length ?? 0) > 3 && !expandedAiTags[item.id]}<button type="button" class="glean-highlights__tag glean-highlights__tag--more" onclick={() => expandedAiTags[item.id] = true}>+{(item.aiTags?.length ?? 0) - 3}</button>{/if}</p>{/if}
                         <div class="glean-highlights__tools glean-highlights__tools--card">
-                            <button type="button" onclick={() => openDoc(item.rootId, item.sourceBlockId || item.id)}>
-                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
-                                <span>{t(i18n, "highlight.original")}</span>
-                            </button>
+                            {#if item.sourceMissing}
+                                <button type="button" class="glean-btn--danger-soft" onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
+                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
+                                    <span>{t(i18n, "highlight.cleanDeadCard")}</span>
+                                </button>
+                            {:else}
+                                <button type="button" onclick={() => openDoc(item.rootId, item.sourceBlockId || item.id)}>
+                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
+                                    <span>{t(i18n, "highlight.original")}</span>
+                                </button>
+                            {/if}
                             <button type="button" class="glean-highlights__edit-btn" onclick={() => { editingAnnotation = item; }} title={t(i18n, "annotationEditor.openEditor")}>
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                                 <span>{t(i18n, "highlight.editMemo")}</span>
@@ -1278,6 +1309,7 @@ function focusHighlightRow(id: string): void {
         {:else}
             <div class="glean-highlights__article-groups">
                 {#each articleGroups as group (group.rootId)}
+                    {@const groupSourceMissing = group.items.some((entry) => entry.sourceMissing)}
                     <div class="glean-highlights__article-group">
                         <div class="glean-highlights__article-header">
                             <button
@@ -1286,14 +1318,16 @@ function focusHighlightRow(id: string): void {
                                 aria-expanded={isGroupOpen(group.rootId)}
                                 onclick={() => toggleGroupOpen(group.rootId)}
                             >
-                                <span class="glean-highlights__article-title" title={group.title || t(i18n, "panel.untitled")}>
-                                    {group.title || t(i18n, "panel.untitled")}
+                                <span class="glean-highlights__article-title" title={groupSourceMissing ? t(i18n, "highlight.sourceDeleted") : (group.title || t(i18n, "panel.untitled"))}>
+                                    {groupSourceMissing ? (group.title ? `${group.title}（${t(i18n, "highlight.sourceDeleted")}）` : t(i18n, "highlight.sourceDeleted")) : (group.title || t(i18n, "panel.untitled"))}
                                 </span>
                                 {#if group.site}<span class="glean-highlights__article-site"> · {group.site}</span>{/if}
                                 <span class="glean-chip">{t(i18n, "highlight.groupCount", { n: group.items.length })}</span>
                             </button>
                             <div class="glean-highlights__article-actions" role="group" aria-label={t(i18n, "library.moreActions")}>
-                                <button type="button" class="glean-btn glean-btn--ghost" onclick={(e) => { e.stopPropagation(); openDoc(group.rootId); }}>{t(i18n, "action.openDoc")}</button>
+                                {#if !groupSourceMissing}
+                                    <button type="button" class="glean-btn glean-btn--ghost" onclick={(e) => { e.stopPropagation(); openDoc(group.rootId); }}>{t(i18n, "action.openDoc")}</button>
+                                {/if}
                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={exportBusy} onclick={(e) => { e.stopPropagation(); void copyArticleQuotes(group); }} title={t(i18n, "highlight.copyArticleQuotes")}>
                                     <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
                                     {t(i18n, "highlight.copyArticleQuotes")}
@@ -1326,6 +1360,9 @@ function focusHighlightRow(id: string): void {
                                         {:else if item.annotationKind === "native-memo"}
                                             <span class="glean-annotation-kind" title={t(i18n, "highlight.kindMemoHint")}>{t(i18n, "highlight.kindMemo")}</span>
                                         {/if}
+                                        {#if item.sourceMissing}
+                                            <span class="glean-annotation-kind glean-annotation-kind--deleted">{t(i18n, "highlight.sourceDeleted")}</span>
+                                        {/if}
                                         <span class="glean-highlights__item-index">{itemIndex + 1}</span>
                                     </div>
                                     <label class="glean-highlights__quote"><input type="checkbox" checked={selected.includes(item.id)} disabled={exportBusy} onchange={() => toggle(item.id)} aria-label={`${t(i18n, "highlight.quoteTag")} ${itemIndex + 1}: ${item.text.slice(0, 120)}`} /><span>{item.text}</span></label>
@@ -1337,6 +1374,7 @@ function focusHighlightRow(id: string): void {
                                                 bind:value={editingMemoDraft}
                                                 placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                                 onkeydown={(e) => {
+                                                    if (e.isComposing || e.keyCode === 229) return;
                                                     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
                                                     if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
                                                 }}
@@ -1386,6 +1424,7 @@ function focusHighlightRow(id: string): void {
                                                 bind:value={replyDraft}
                                                 placeholder={t(i18n, "highlight.replyPlaceholder")}
                                                 onkeydown={(e) => {
+                                                    if (e.isComposing || e.keyCode === 229) return;
                                                     if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
                                                     if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
                                                 }}
@@ -1398,10 +1437,17 @@ function focusHighlightRow(id: string): void {
                                     {/if}
                                     {#if formatHighlightTime(item.id)}<p class="glean-highlights__meta"><span class="glean-highlights__time">{formatHighlightTime(item.id)}</span></p>{/if}
                                     <div class="glean-highlights__tools glean-highlights__tools--card">
-                                        <button type="button" onclick={() => openDoc(group.rootId, item.sourceBlockId || item.id)}>
-                                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
-                                            <span>{t(i18n, "highlight.original")}</span>
-                                        </button>
+                                        {#if item.sourceMissing}
+                                            <button type="button" class="glean-btn--danger-soft" onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
+                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
+                                                <span>{t(i18n, "highlight.cleanDeadCard")}</span>
+                                            </button>
+                                        {:else}
+                                            <button type="button" onclick={() => openDoc(group.rootId, item.sourceBlockId || item.id)}>
+                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
+                                                <span>{t(i18n, "highlight.original")}</span>
+                                            </button>
+                                        {/if}
                                         <button type="button" class="glean-highlights__edit-btn" onclick={() => { editingAnnotation = item; }} title={t(i18n, "annotationEditor.openEditor")}>
                                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                                             <span>{t(i18n, "highlight.editMemo")}</span>
@@ -1543,6 +1589,8 @@ function focusHighlightRow(id: string): void {
         onClose={() => { editingAnnotation = null; }}
         onUpdated={(next) => {
             items = items.map((entry) => entry.id === next.id ? next : entry);
+            if (next.annotationKind === "siyuan-comment") refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, next.rootId);
+            facade.notifyDataChanged();
         }}
         onDeleted={(id) => {
             items = items.filter((entry) => entry.id !== id);

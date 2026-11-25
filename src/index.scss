@@ -17267,6 +17267,27 @@ body:has(.b3-dialog--open, #lv-launchpad-sheet-mask, .lvct-dialog-mask, .sw__mob
     }
 }
 
+/* 6. 打印与 PDF 导出时自动隐藏阅读覆盖层、悬浮条与伴生控制栏 */
+@media print {
+    .glean-reading-context-host,
+    .glean-reading-context,
+    .glean-mobile-reading-bar,
+    .glean-reader__toolbar,
+    .glean-reader__side,
+    .glean-reader__side-nav,
+    .glean-reader__selection-bar,
+    .glean-reader-search,
+    .glean-reader__margin-notes,
+    .glean-reader__progress-bar,
+    .glean-reader__immersive-note,
+    .glean-reader__zen-exit,
+    .glean-reader__appearance-panel,
+    .glean-reader__more-panel,
+    .glean-reader__shortcuts {
+        display: none !important;
+    }
+}
+
 
 
 

@@ -1,4 +1,4 @@
-import { appendBlock, createDailyNote, getBlockAttrs, insertBlockAfter, listChildBlocks, querySql, updateBlock } from "../api/client.ts";
+import { appendBlock, createDailyNote, getBlockAttrs, insertBlockMarkdownAfter, listChildBlocks, querySql, updateBlock } from "../api/client.ts";
 import { withDocLock } from "../libs/notice.ts";
 import {
     DAILY_NOTE_SLOT_KEY,
@@ -138,11 +138,11 @@ export async function recordDailyNoteReading(
             const headingId = await findDailyNoteReadingHeadingId(dailyDocId);
             let createdBlockId = "";
             if (headingId) {
-                createdBlockId = await insertBlockAfter(headingId, markdown);
+                createdBlockId = await insertBlockMarkdownAfter(headingId, markdown);
             } else {
                 const sectionHeader = labels?.sectionHeader || DEFAULT_DAILY_NOTE_LABELS.sectionHeader;
                 const newHeadingId = await appendBlock(dailyDocId, sectionHeader, "markdown");
-                createdBlockId = await insertBlockAfter(newHeadingId, markdown);
+                createdBlockId = await insertBlockMarkdownAfter(newHeadingId, markdown);
             }
 
             if (createdBlockId) {

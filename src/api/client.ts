@@ -701,6 +701,7 @@ export async function listQuoteBlocks(rootDocId: string, limit = 200): Promise<B
 export interface CrossDocCommentHit {
     row: BlockRow;
     sourceRootId: string;
+    sourceMissing?: boolean;
 }
 
 /**
@@ -708,9 +709,12 @@ export interface CrossDocCommentHit {
  * 1. 先从源文章块上的 custom-comment-refs 反向收集关联批注块 ID；
  * 2. 再补扫未出现在源文档内的 custom-siyuan-comment 块并解析其 custom-comment-source 归属文档。
  */
-export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]): Promise<CrossDocCommentHit[]> {
+export async function listCrossDocSiyuanComments(
+    rootDocIds: readonly string[],
+    options: { includeOrphans?: boolean } = {},
+): Promise<CrossDocCommentHit[]> {
     const validRoots = [...new Set(rootDocIds)].filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id));
-    if (validRoots.length === 0) return [];
+    if (validRoots.length === 0 && !options.includeOrphans) return [];
     const rootSet = new Set(validRoots);
 
     // 1. 扫描带有 custom-comment-refs 的源块（按指定文档分批精准检索，避免全库扫描超限遗漏）
@@ -787,6 +791,7 @@ export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]):
     }
 
     // 解析 custom-comment-source 所属文档 root_id
+    const orphanCommentIds = new Set<string>();
     if (unresolvedSources.size > 0) {
         const srcList = [...unresolvedSources];
         const sourceToRoot = new Map<string, string>();
@@ -801,6 +806,9 @@ export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]):
             const resolvedRoot = sourceToRoot.get(srcId);
             if (resolvedRoot && rootSet.has(resolvedRoot)) {
                 commentIdToSourceRoot.set(commentId, resolvedRoot);
+            } else if (options.includeOrphans && !resolvedRoot) {
+                commentIdToSourceRoot.set(commentId, srcId);
+                orphanCommentIds.add(commentId);
             }
         }
     }
@@ -812,16 +820,66 @@ export async function listCrossDocSiyuanComments(rootDocIds: readonly string[]):
         if (rootSet.has(row.root_id)) continue; // 同文档交给 collectHighlights 避免重复
         const ialStr = typeof row.ial === "string" ? row.ial : (row.ial && typeof row.ial === "object" ? JSON.stringify(row.ial) : String(row.ial || ""));
         if (ialStr.includes("custom-siyuan-comment-zone")) continue;
-        hits.push({ row, sourceRootId });
+        hits.push({ row, sourceRootId, ...(orphanCommentIds.has(commentId) ? { sourceMissing: true } : {}) });
     }
     return hits;
 }
 
-/** 在指定文档内按文本片段定位最近的块 ID（供预览态划线/批注反查落点）。 */
-export async function findBlockIdByTextInDoc(docId: string, text: string): Promise<string> {
+export interface FindBlockByTextOptions {
+    contextBefore?: string;
+    contextAfter?: string;
+    occurrenceIndex?: number;
+}
+
+function scoreBlockTextContext(
+    content: string,
+    needle: string,
+    contextBefore: string,
+    contextAfter: string,
+): number {
+    if (!contextBefore && !contextAfter) return 0;
+    let best = 0;
+    let from = 0;
+    while (true) {
+        const idx = content.indexOf(needle, from);
+        if (idx === -1) break;
+        let score = 0;
+        if (contextBefore) {
+            const left = content.slice(Math.max(0, idx - contextBefore.length - 4), idx).trimEnd();
+            for (let len = Math.min(left.length, contextBefore.length); len >= 2; len -= 1) {
+                if (left.endsWith(contextBefore.slice(-len))) {
+                    score += len;
+                    break;
+                }
+            }
+        }
+        if (contextAfter) {
+            const afterStart = idx + needle.length;
+            const right = content.slice(afterStart, afterStart + contextAfter.length + 4).trimStart();
+            for (let len = Math.min(right.length, contextAfter.length); len >= 2; len -= 1) {
+                if (right.startsWith(contextAfter.slice(0, len))) {
+                    score += len;
+                    break;
+                }
+            }
+        }
+        if (score > best) best = score;
+        from = idx + Math.max(1, needle.length);
+    }
+    return best;
+}
+
+/** 在指定文档内按文本片段定位最近的叶子正文块 ID（供预览态划线/批注反查落点）。 */
+export async function findBlockIdByTextInDoc(
+    docId: string,
+    text: string,
+    options: FindBlockByTextOptions = {},
+): Promise<string> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return "";
     const normalized = text.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
     if (!normalized) return "";
+    const contextBefore = (options.contextBefore ?? "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim().slice(-30);
+    const contextAfter = (options.contextAfter ?? "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
     const candidates = [
         normalized.slice(0, 36),
         normalized.slice(0, 18),
@@ -830,11 +888,59 @@ export async function findBlockIdByTextInDoc(docId: string, text: string): Promi
     for (const raw of candidates) {
         const snippet = raw.replace(/'/g, "''");
         try {
-            const rows = await querySql<{ id?: unknown }>(
-                `SELECT id FROM blocks WHERE root_id = '${docId}' AND type IN ('p','h','l','i','b','t') AND instr(content, '${snippet}') > 0 ORDER BY sort ASC LIMIT 1`,
+            let rows = await querySql<{ id?: unknown; content?: unknown; type?: unknown }>(
+                `SELECT id, content, type FROM blocks WHERE root_id = '${docId}' AND type IN ('p','h','c','t','m') AND instr(content, '${snippet}') > 0 ORDER BY sort ASC LIMIT 50`,
             );
-            const id = rows?.[0]?.id;
-            if (typeof id === "string" && /^\d{14}-[0-9a-z]{7}$/.test(id)) return id;
+            if (!rows?.length) {
+                rows = await querySql<{ id?: unknown; content?: unknown; type?: unknown }>(
+                    `SELECT id, content, type FROM blocks WHERE root_id = '${docId}' AND type IN ('i','b','l') AND instr(content, '${snippet}') > 0 ORDER BY CASE type WHEN 'i' THEN 0 WHEN 'b' THEN 1 ELSE 2 END ASC, sort ASC LIMIT 20`,
+                );
+            }
+            const validRows = (rows ?? []).filter(
+                (r): r is { id: string; content?: unknown; type?: unknown } =>
+                    typeof r?.id === "string" && /^\d{14}-[0-9a-z]{7}$/.test(r.id),
+            );
+            if (validRows.length === 0) continue;
+            if (validRows.length === 1) return validRows[0].id;
+
+            if (contextBefore || contextAfter) {
+                let bestId = "";
+                let bestScore = 0;
+                let tie = false;
+                for (const row of validRows) {
+                    const rowContent = String(row.content ?? "").replace(/\u200b/g, "").replace(/\s+/g, " ");
+                    const score = scoreBlockTextContext(rowContent, raw, contextBefore, contextAfter);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestId = row.id;
+                        tie = false;
+                    } else if (score > 0 && score === bestScore) {
+                        tie = true;
+                    }
+                }
+                if (bestScore > 0 && !tie && bestId) return bestId;
+            }
+
+            if (typeof options.occurrenceIndex === "number" && options.occurrenceIndex >= 0) {
+                let remaining = options.occurrenceIndex;
+                for (const row of validRows) {
+                    const rowContent = String(row.content ?? "").replace(/\u200b/g, "").replace(/\s+/g, " ");
+                    let count = 0;
+                    let pos = 0;
+                    while (true) {
+                        const hit = rowContent.indexOf(raw, pos);
+                        if (hit === -1) break;
+                        count += 1;
+                        pos = hit + Math.max(1, raw.length);
+                    }
+                    count = Math.max(1, count);
+                    if (remaining < count) return row.id;
+                    remaining -= count;
+                }
+                return validRows[validRows.length - 1].id;
+            }
+
+            return validRows[0].id;
         } catch {
             /* try shorter candidate */
         }

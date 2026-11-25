@@ -132,24 +132,51 @@ export function discardPendingClip(id: string): void {
 }
 
 let isFlushing = false;
+let hasPendingReflush = false;
+let pendingReflushForce = false;
+let activeFlushPromise: Promise<number> | null = null;
+
+async function cleanupUnmarkedConflictDoc(docId: string): Promise<void> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return;
+    try {
+        const { getBlockAttrs, querySql, removeDoc, deleteBlock } = await import("../api/client");
+        const attrs = await getBlockAttrs(docId).catch(() => ({} as Record<string, string>));
+        if (attrs?.["custom-clip-status"]) return;
+        const rows = await querySql<{ box?: string; path?: string }>(
+            `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
+        ).catch(() => []);
+        const row = rows?.[0];
+        if (row?.box && row?.path) {
+            await removeDoc(row.box, row.path);
+        } else {
+            await deleteBlock(docId);
+        }
+    } catch {
+        // 清理冲突临时文档失败不阻断队列推进
+    }
+}
 
 /** 静默刷新并重试离线队列 */
 export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean } = {}): Promise<number> {
-    if (isFlushing) return 0;
-    const items = getPendingClips();
-    if (items.length === 0) return 0;
+    if (isFlushing) {
+        hasPendingReflush = true;
+        if (options.force) pendingReflushForce = true;
+        if (activeFlushPromise) return activeFlushPromise;
+        return 0;
+    }
 
-    isFlushing = true;
-    let syncedCount = 0;
+    const runPass = async (passOptions: { force?: boolean }): Promise<number> => {
+        const items = getPendingClips();
+        if (items.length === 0) return 0;
 
-    try {
+        let syncedCount = 0;
         const { createDocWithMd, listNotebooks } = await import("../api/client");
         const { captureDocument } = await import("./clip-store");
         const { resolveDefaultAnchorNotebook, resolveGleanRootPrefix } = await import("./settings");
         const notebooks = await listNotebooks().catch(() => []);
 
         for (const item of items) {
-            if (!options.force && item.nextRetryAt) {
+            if (!passOptions.force && item.nextRetryAt) {
                 const retryAtMs = Date.parse(item.nextRetryAt);
                 if (Number.isFinite(retryAtMs) && Date.now() < retryAtMs) {
                     continue;
@@ -181,9 +208,11 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                         url: item.url,
                     });
                     removePendingClip(item.id);
-                    syncedCount++;
 
                     if (captured.conflict) {
+                        if (!captured.attrs?.status && docId !== captured.conflict.id) {
+                            await cleanupUnmarkedConflictDoc(docId);
+                        }
                         lvNotify.card({
                             source: "小驴拾遗",
                             category: "clip-conflict",
@@ -201,6 +230,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                         continue;
                     }
 
+                    syncedCount++;
                     lvLaunchpad.haptic(10);
                     notifyClipSuccess({
                         docId,
@@ -263,14 +293,34 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 continue;
             }
         }
-    } finally {
-        isFlushing = false;
-        if (syncedCount > 0) {
-            facade.notifyDataChanged();
-        }
-    }
+        return syncedCount;
+    };
 
-    return syncedCount;
+    isFlushing = true;
+    let task!: Promise<number>;
+    task = (async () => {
+        let totalSynced = 0;
+        try {
+            totalSynced += await runPass(options);
+            while (hasPendingReflush) {
+                const nextForce = pendingReflushForce;
+                hasPendingReflush = false;
+                pendingReflushForce = false;
+                totalSynced += await runPass({ force: nextForce });
+            }
+        } finally {
+            isFlushing = false;
+            hasPendingReflush = false;
+            pendingReflushForce = false;
+            if (activeFlushPromise === task) activeFlushPromise = null;
+            if (totalSynced > 0) {
+                facade.notifyDataChanged();
+            }
+        }
+        return totalSynced;
+    })();
+    activeFlushPromise = task;
+    return task;
 }
 
 /** 安装网络恢复与切回前台的自动同步监听器 */

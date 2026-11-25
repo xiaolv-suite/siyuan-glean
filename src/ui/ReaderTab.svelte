@@ -32,17 +32,17 @@ import { aiFailureKey } from "../libs/ai-feedback";
         batchSetStatusDetailed,
         captureDocument,
         fetchDocMeta,
+        isDocumentReadonly,
         measureClipBody,
         readClipContext,
         saveReadingMinutes,
         writeClip,
-        writeHighlightColor,
         markGleanHighlight,
         type ReadingClipContext,
     } from "../services/clip-store";
     import { snapshotClip } from "../services/snapshot-service";
     import { recordReadingDone } from "../services/checkin-bridge";
-    import { excerptFromSelection, insertQuoteExcerpt, selectionBelongsToHost } from "../services/excerpt-service";
+    import { excerptFromSelection, extractSelectionSearchContext, insertQuoteExcerpt, selectionBelongsToHost } from "../services/excerpt-service";
     import { makeQuoteCardPreview } from "./flashcard-dialog";
     import { openQuoteCardDialog } from "./quote-card-dialog";
     import { openDocSlicingDialog } from "./doc-slicing-dialog";
@@ -65,7 +65,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { listDocHighlights, type HighlightItem } from "../services/highlights";
     import {
         addAnnotationReply, createArticleHighlightsDoc, deleteAnnotation,
-        resolveExcerptBlockId, setAnnotationTag, updateHighlightMemo,
+        resolveExcerptBlockId, setAnnotationColor, setAnnotationTag, updateHighlightMemo,
     } from "../services/highlights";
     import {
         BUILTIN_ANNOTATION_TAGS, formatHighlightShare, formatHighlightTime, resolveAnnotationTagDisplay,
@@ -279,6 +279,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let outlineGeneration = 0;
     let currentBookmarkBlockId = $state<string | null>(null);
     let pendingScrollBlockId = $state<string | null>(null);
+    let docAttrReadonly = $state(false);
     const showBackToTop = $derived((readingPercentage ?? 0) > 12);
     let companionTab = $state<"outline" | "notes" | "ai" | "tools" | "fold" | "all">("outline");
     let foldNodes = $state<FoldNode[]>([]);
@@ -717,6 +718,48 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }, 0);
     }
 
+    function isCurrentDocReadonly(): boolean {
+        if (docAttrReadonly || context?.readonly) return true;
+        const inst = protyleInstance as { protyle?: { disabled?: boolean }; disabled?: boolean } | null;
+        if (inst?.protyle?.disabled === true || inst?.disabled === true) return true;
+        if (protyleHost?.querySelector(".protyle-wysiwyg[contenteditable='false'], [custom-siyuan-readonly='true']")) {
+            return true;
+        }
+        return false;
+    }
+
+    async function ensureWritableDoc(targetDocId?: string): Promise<boolean> {
+        if (isCurrentDocReadonly()) {
+            showMessage(t(i18n, "reader.readonlyBlocked"), 3000);
+            return false;
+        }
+        const checkId = targetDocId || docId;
+        if (checkId && await isDocumentReadonly(checkId)) {
+            if (checkId === docId) docAttrReadonly = true;
+            showMessage(t(i18n, "reader.readonlyBlocked"), 3000);
+            return false;
+        }
+        return true;
+    }
+
+    $effect(() => {
+        const id = docId;
+        const ctx = context;
+        if (!id) {
+            docAttrReadonly = false;
+            return;
+        }
+        if (ctx && ctx.id === id) {
+            docAttrReadonly = Boolean(ctx.readonly);
+            return;
+        }
+        let active = true;
+        void isDocumentReadonly(id).then((ro) => {
+            if (active && mounted && docId === id) docAttrReadonly = ro;
+        }).catch(() => undefined);
+        return () => { active = false; };
+    });
+
     function modeValue(value: "read" | "edit"): "preview" | "wysiwyg" {
         return value === "edit" ? "wysiwyg" : "preview";
     }
@@ -829,9 +872,38 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
     }
 
+    function findReaderBlockElement(candidate: string): HTMLElement | null {
+        if (!protyleHost || !candidate) return null;
+        const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(candidate) : candidate;
+        const selectors = mode === "read"
+            ? [
+                `.protyle-preview:not(.fn__none) .b3-typography [id="${escaped}"]`,
+                `.protyle-preview:not(.fn__none) [id="${escaped}"]`,
+                `.protyle-preview:not(.fn__none) [data-node-id="${escaped}"]`,
+                `.protyle-wysiwyg:not(.fn__none) [data-node-id="${escaped}"]`,
+                `[data-node-id="${escaped}"]`,
+                `.protyle-preview .b3-typography [id="${escaped}"]`,
+                `.protyle-preview [id="${escaped}"]`,
+            ]
+            : [
+                `.protyle-wysiwyg:not(.fn__none) [data-node-id="${escaped}"]`,
+                `.protyle-preview:not(.fn__none) .b3-typography [id="${escaped}"]`,
+                `.protyle-preview:not(.fn__none) [id="${escaped}"]`,
+                `[data-node-id="${escaped}"]`,
+                `.protyle-preview .b3-typography [id="${escaped}"]`,
+            ];
+        const candidates: HTMLElement[] = [];
+        for (const selector of selectors) {
+            const el = protyleHost.querySelector<HTMLElement>(selector);
+            if (el && !el.closest(".fn__none")) candidates.push(el);
+        }
+        return candidates.find((el) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0)
+            ?? candidates[0]
+            ?? null;
+    }
+
     function scrollToOutline(item: OutlineItem): void {
-        const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(item.id) : item.id;
-        const target = protyleHost?.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`);
+        const target = findReaderBlockElement(item.id);
         if (target) {
             target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
             target.focus({ preventScroll: true });
@@ -991,8 +1063,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const matched = docHighlights.find((h) => h.id === id);
         const candidates = [matched?.sourceBlockId, id].filter((v): v is string => Boolean(v));
         for (const candidate of candidates) {
-            const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(candidate) : candidate;
-            const target = protyleHost?.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`);
+            const target = findReaderBlockElement(candidate);
             if (target) {
                 target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
                 target.focus({ preventScroll: true });
@@ -1024,12 +1095,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function submitEditMemo(hl: HighlightItem): Promise<void> {
         if (editingMemoBusy) return;
+        if ((!hl.commentDocId || hl.commentDocId === docId) && !(await ensureWritableDoc())) return;
         editingMemoBusy = true;
         try {
             const saved = await updateHighlightMemo(hl, editingMemoDraft, facade.pluginInstance.app);
             docHighlights = docHighlights.map((item) => item.id === hl.id ? { ...item, memo: saved || undefined } : item);
             editingMemoId = "";
             editingMemoDraft = "";
+            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+            facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.memoSaved"), 2000);
         } catch (error) {
             console.warn("[glean] 更新批注想法失败:", error);
@@ -1040,11 +1114,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function applyHighlightTag(hl: HighlightItem, nextTag: string): Promise<void> {
+        if ((!hl.commentDocId || hl.commentDocId === docId) && !(await ensureWritableDoc())) return;
         const resolved = hl.annotationTag === nextTag ? "" : nextTag;
         try {
             await setAnnotationTag(hl, resolved, facade.pluginInstance.app);
             docHighlights = docHighlights.map((item) => item.id === hl.id ? { ...item, annotationTag: resolved || undefined } : item);
             tagPickerId = "";
+            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+            facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.tagUpdated"), 1800);
         } catch (error) {
             console.warn("[glean] 更新批注标记失败:", error);
@@ -1054,12 +1131,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function submitHighlightReply(hl: HighlightItem): Promise<void> {
         if (replyBusy || !replyDraft.trim()) return;
+        if ((!hl.commentDocId || hl.commentDocId === docId) && !(await ensureWritableDoc())) return;
         replyBusy = true;
         try {
             const nextReplies = await addAnnotationReply(hl, replyDraft, facade.pluginInstance.app);
             docHighlights = docHighlights.map((item) => item.id === hl.id ? { ...item, replies: nextReplies } : item);
             replyDraft = "";
             replyingId = "";
+            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+            facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.replyAdded"), 2000);
         } catch (error) {
             console.warn("[glean] 追加批注追记失败:", error);
@@ -1070,6 +1150,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function handleDeleteHighlight(hl: HighlightItem): Promise<void> {
+        if ((!hl.commentDocId || hl.commentDocId === docId) && !(await ensureWritableDoc())) return;
         if (confirmDeleteId !== hl.id) {
             confirmDeleteId = hl.id;
             window.setTimeout(() => { if (confirmDeleteId === hl.id) confirmDeleteId = ""; }, 3200);
@@ -1100,6 +1181,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function invokeWhaleCommentFromSelection(): Promise<void> {
         if (!docId || !excerpt?.text) return;
+        if (!(await ensureWritableDoc())) return;
         const savedText = excerpt.text;
         const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
         let rangeToUse = excerptRange;
@@ -1289,12 +1371,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function cycleHighlightColor(item: HighlightItem): Promise<void> {
-        const order = ["yellow", "red", "blue", "green"];
-        const currentIdx = order.indexOf(item.color || "yellow");
+        if ((!item.commentDocId || item.commentDocId === docId) && !(await ensureWritableDoc())) return;
+        const order = ["yellow", "red", "blue", "green"] as const;
+        const currentIdx = order.indexOf((item.color || "yellow") as (typeof order)[number]);
         const next = order[(currentIdx + 1) % order.length];
         try {
-            await writeHighlightColor(item.id, next);
-            docHighlights = docHighlights.map((hl) => (hl.id === item.id ? { ...hl, color: next } : hl));
+            await setAnnotationColor(item, next);
+            docHighlights = docHighlights.map((hl) => (hl.id === item.id ? { ...hl, color: next, customColor: undefined } : hl));
+            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+            facade.notifyDataChanged();
         } catch (error) {
             console.debug("[glean] 切换批注颜色失败:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
@@ -1325,7 +1410,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     async function copyAllDocHighlights(): Promise<void> {
         if (!docHighlights.length) return;
         try {
-            const lines = docHighlights.map((hl) => `> ${hl.text}\n\n— [${context?.title || t(i18n, "panel.untitled")}](siyuan://blocks/${hl.id})`).join("\n\n---\n\n");
+            const lines = docHighlights.map((hl) => {
+                const quoteLines = hl.text.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
+                const memoBlock = hl.memo?.trim()
+                    ? "\n>\n" + hl.memo.trim().split(/\r?\n/).map((line, idx) => (idx === 0 ? `> 💡 ${line}` : `> ${line}`)).join("\n")
+                    : "";
+                return `${quoteLines}${memoBlock}\n\n— [${context?.title || t(i18n, "panel.untitled")}](siyuan://blocks/${hl.id})`;
+            }).join("\n\n---\n\n");
             await navigator.clipboard.writeText(lines);
             showMessage(t(i18n, "highlight.copied"), 2000);
         } catch {
@@ -1429,6 +1520,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function runPurifyWechat(): Promise<void> {
         if (!docId || purifying) return;
+        if (!(await ensureWritableDoc())) return;
         purifying = true;
         try {
             const result = await purifyWechatArticle(facade.pluginInstance, docId);
@@ -1865,6 +1957,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         readingTimerPersistedMinutes = 0;
         readingTimer = createReadingTimer();
         readPointRestoredDocId = "";
+        docAttrReadonly = false;
         wechatAutoScannedDocId = "";
         modeSwitchAnchorId = null;
         moreToolsOpen = false;
@@ -2029,7 +2122,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const currentDocId = docId;
         const host = protyleHost;
         const contextReady = Boolean(context && context.id === currentDocId);
-        void mode;
+        const currentMode = mode;
         if (!currentDocId || !host || !contextReady || !ready) {
             if (readPointHandle) {
                 readPointHandle.disconnect();
@@ -2043,9 +2136,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
         let restoreRetryTimer: number | null = null;
         let settleTimer: number | null = null;
         let restoreMutationObserver: MutationObserver | null = null;
-        const initialReadPoint = untrack(() => context?.readPoint);
-        const needsRestore = Boolean(initialReadPoint && readPointRestoredDocId !== currentDocId);
-        // 在断点恢复完成（或用户真实主动滚动）前，严格冻结写入，防止首屏 scrollTop=0 反向覆写 custom-lv-read-point
+        const switchAnchor = untrack(() => modeSwitchAnchorId);
+        const initialReadPoint = switchAnchor ?? untrack(() => context?.readPoint);
+        const needsRestore = Boolean(initialReadPoint && (switchAnchor !== null || readPointRestoredDocId !== currentDocId));
+        // 在断点恢复完成（或用户真实主动滚动）前，严格冻结写入，防止首屏或切模式 scrollTop=0 反向覆写 custom-lv-read-point
         let writeFrozen = needsRestore;
 
         const clearRestoreWatchers = () => {
@@ -2066,6 +2160,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const unfreezeOnUserScroll = () => {
             if (disposed || !writeFrozen) return;
             writeFrozen = false;
+            modeSwitchAnchorId = null;
             readPointRestoredDocId = currentDocId;
             clearRestoreWatchers();
             if (settleTimer !== null) {
@@ -2107,12 +2202,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (needsRestore && initialReadPoint) {
             const targetBlockId = initialReadPoint;
             const startedAt = Date.now();
+            const isModeDomReady = (): boolean => {
+                if (!protyleHost) return false;
+                if (currentMode === "edit") {
+                    return Boolean(protyleHost.querySelector(".protyle-wysiwyg:not(.fn__none) [data-node-id]"));
+                }
+                return Boolean(protyleHost.querySelector('.protyle-preview:not(.fn__none) .b3-typography [id], .protyle-preview:not(.fn__none) [data-node-id]'));
+            };
             const tryRestore = (): boolean => {
                 if (disposed || !mounted || docId !== currentDocId || !protyleHost) return true;
                 if (!writeFrozen) return true;
-                const ok = scrollAndPulseReadPoint(protyleHost, targetBlockId);
-                if (ok) {
+                if (isModeDomReady() && scrollAndPulseReadPoint(protyleHost, targetBlockId)) {
                     readPointRestoredDocId = currentDocId;
+                    modeSwitchAnchorId = null;
                     currentBookmarkBlockId = targetBlockId;
                     clearRestoreWatchers();
                     settleTimer = window.setTimeout(() => {
@@ -2122,11 +2224,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 }
                 if (Date.now() - startedAt >= 4000) {
                     clearRestoreWatchers();
-                    const hasRenderedBlocks = Boolean(
-                        protyleHost.querySelector('.protyle-preview .b3-typography [id], .protyle-wysiwyg [data-node-id]:not([data-type="NodeDocument"])')
-                    );
-                    if (hasRenderedBlocks) {
+                    if (isModeDomReady()) {
                         readPointRestoredDocId = currentDocId;
+                        modeSwitchAnchorId = null;
                         writeFrozen = false;
                     }
                     return true;
@@ -2141,7 +2241,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             restoreMutationObserver = new MutationObserver(() => {
                                 void tryRestore();
                             });
-                            restoreMutationObserver.observe(host, { childList: true, subtree: true });
+                            restoreMutationObserver.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
                         } catch {
                             restoreMutationObserver = null;
                         }
@@ -2290,29 +2390,34 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function quoteExcerpt(memo?: string, color?: string): Promise<void> {
         if (!excerpt?.text || !docId || excerptBusy) return;
+        if (!(await ensureWritableDoc())) return;
         excerptBusy = true;
         try {
             let targetBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
+            const selectionContext = extractSelectionSearchContext(protyleHost, excerptRange, excerpt.text);
             if (!targetBlockId) {
-                const wysiwyg = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg") ?? null;
+                const wysiwyg = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg:not(.fn__none)") ?? null;
                 const matchedRange = wysiwyg ? findTextRangeInWysiwyg(wysiwyg, excerpt.text) : null;
                 const startEl = matchedRange?.startContainer instanceof Element
                     ? matchedRange.startContainer
                     : matchedRange?.startContainer?.parentElement;
-                const matchedBlock = startEl?.closest("[data-node-id]");
+                let matchedBlock = startEl?.closest("[data-node-id]") ?? null;
+                if (matchedBlock?.getAttribute("data-type") === "NodeListItem") {
+                    matchedBlock = matchedBlock.parentElement?.closest("[data-node-id]") ?? null;
+                }
                 const candidateId = matchedBlock?.getAttribute("data-node-id") ?? "";
                 if (candidateId && candidateId !== docId && matchedBlock?.getAttribute("data-type") !== "NodeDocument") {
                     targetBlockId = candidateId;
                 }
             }
             if (!targetBlockId) {
-                targetBlockId = await resolveExcerptBlockId(docId, excerpt.text);
+                targetBlockId = await resolveExcerptBlockId(docId, excerpt.text, selectionContext);
             }
             if (!targetBlockId || targetBlockId === docId) {
                 await copyText(memo ? `${excerpt.text}\n\n💡 ${memo}` : excerpt.text);
                 return;
             }
-            const newBlockId = await insertQuoteExcerpt(targetBlockId, excerpt.text, memo);
+            const newBlockId = await insertQuoteExcerpt(targetBlockId, excerpt.text, memo, { normalizeListAnchor: true });
             try {
                 await markGleanHighlight(newBlockId, color);
             } catch (err) {
@@ -2334,6 +2439,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function handleMemoKeyDown(event: KeyboardEvent): void {
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
@@ -2609,6 +2715,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleSaveGhostreaderCallout(): Promise<void> {
         if (!docId || !ghostreaderResult || ghostreaderInserting) return;
+        if (!(await ensureWritableDoc())) return;
         // 2026-11-21 走查修复（P2）：插入前校验解读来源段落与当前选中段落一致，杜绝跨文档/跨段落串写
         if (ghostreaderResult.sourceBlockId !== excerpt?.blockId) {
             showMessage(t(i18n, "msg.ghostreaderStale"), 3200, "error");
@@ -2733,6 +2840,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function insertAiResultCallout(): Promise<void> {
         if (!docId || !aiResult || insertingCallout) return;
+        if (!(await ensureWritableDoc())) return;
         insertingCallout = true;
         try {
             await insertAiCalloutToDocument(docId, aiResult.text, {
@@ -2753,6 +2861,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleSyncMetaCallout(): Promise<void> {
         if (!docId || syncingMetaCallout) return;
+        if (!(await ensureWritableDoc())) return;
         syncingMetaCallout = true;
         try {
             const labels = {
@@ -2808,6 +2917,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function insertQuestionCallout(): Promise<void> {
         if (!docId || !questionResult || insertingCallout) return;
+        if (!(await ensureWritableDoc())) return;
         insertingCallout = true;
         const body = questionResult.evidence.length > 0
             ? `${questionResult.answer}\n\n${questionResult.evidence.map((line) => `> ${line}`).join("\n")}`
@@ -2829,8 +2939,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     function setMode(next: "read" | "edit"): void {
         if (mode === next) return;
-        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? null;
+        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? context?.readPoint ?? null;
         modeSwitchAnchorId = capturedAnchor;
+        if (capturedAnchor) currentBookmarkBlockId = capturedAnchor;
         const switchDocId = docId;
         mode = next;
         if (protyle) {
@@ -2843,28 +2954,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (companionTab === "fold") {
                 void refreshFoldNodes(switchDocId);
             }
-        }
-        if (capturedAnchor && protyleHost && switchDocId) {
-            void (async () => {
-                await tick();
-                if (!mounted || docId !== switchDocId || mode !== next || modeSwitchAnchorId !== capturedAnchor) return;
-                if (next === "edit") {
-                    await waitForWysiwygReady(protyleHost, 900);
-                    if (!mounted || docId !== switchDocId || mode !== next || modeSwitchAnchorId !== capturedAnchor) return;
-                }
-                const hostEl = protyleHost;
-                if (!hostEl) return;
-                const activeScroller = hostEl.querySelector<HTMLElement>(
-                    next === "edit" ? ".protyle-content:not(.fn__none)" : ".protyle-preview:not(.fn__none)"
-                );
-                if (activeScroller && activeScroller.scrollTop >= 4) return;
-                const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(capturedAnchor) : capturedAnchor;
-                const targetEl = hostEl.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`)
-                    ?? hostEl.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
-                if (targetEl && targetEl.getClientRects().length > 0) {
-                    targetEl.scrollIntoView({ block: "center", behavior: "auto" });
-                }
-            })();
         }
         showMessage(t(i18n, next === "edit" ? "reader.editHint" : "reader.readHint"), 2500);
     }
@@ -3409,7 +3498,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         {/if}
         {#if docId}
             <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} />
-            <ReaderSearch bind:open={searchOpen} host={protyleHost} {i18n} onClose={() => { searchOpen = false; }} />
+            <ReaderSearch bind:open={searchOpen} host={protyleHost} {docId} {mode} stage={protyleStage} {i18n} onClose={() => { searchOpen = false; }} />
             {#if excerpt?.text && !searchOpen}
                 <div
                     class="glean-reader__selection-bar"
@@ -3605,6 +3694,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             bind:value={ghostreaderCustomQuery}
                             placeholder={t(i18n, "ghost.customPlaceholder")}
                             onkeydown={(e) => {
+                                if (e.isComposing || e.keyCode === 229) return;
                                 if (e.key === "Enter" && ghostreaderCustomQuery.trim()) {
                                     void handleGhostreader("custom", ghostreaderCustomQuery);
                                 }
@@ -4586,6 +4676,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                 bind:value={editingMemoDraft}
                                                 placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                                 onkeydown={(e) => {
+                                                    if (e.isComposing || e.keyCode === 229) return;
                                                     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(hl); }
                                                     if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
                                                 }}
@@ -4635,6 +4726,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                 bind:value={replyDraft}
                                                 placeholder={t(i18n, "highlight.replyPlaceholder")}
                                                 onkeydown={(e) => {
+                                                    if (e.isComposing || e.keyCode === 229) return;
                                                     if (e.key === "Enter") { e.preventDefault(); void submitHighlightReply(hl); }
                                                     if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
                                                 }}
@@ -5057,6 +5149,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         onUpdated={(next) => {
             docHighlights = docHighlights.map((item) => item.id === next.id ? next : item);
             if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+            facade.notifyDataChanged();
         }}
         onDeleted={(id) => {
             docHighlights = docHighlights.filter((item) => item.id !== id);

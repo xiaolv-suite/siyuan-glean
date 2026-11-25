@@ -216,6 +216,21 @@ export interface ReadingClipContext {
     aiTags?: string[];
     time?: string;
     favorite?: boolean;
+    readonly?: boolean;
+}
+
+export function isDocReadonlyByAttrs(ial: Record<string, string | null | undefined> | null | undefined): boolean {
+    return ial?.["custom-siyuan-readonly"] === "true";
+}
+
+export async function isDocumentReadonly(docId: string): Promise<boolean> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return false;
+    try {
+        const ial = await getBlockAttrs(docId);
+        return isDocReadonlyByAttrs(ial);
+    } catch {
+        return false;
+    }
 }
 
 /** 编辑器上下文只读当前根块属性；旧索引不能冒充正在阅读的状态。 */
@@ -244,6 +259,7 @@ export async function readClipContext(docId: string): Promise<ReadingClipContext
         aiTags: attrs.aiTags ?? [],
         time: attrs.time,
         favorite: Boolean(attrs.favorite),
+        readonly: isDocReadonlyByAttrs(ial),
     };
 }
 

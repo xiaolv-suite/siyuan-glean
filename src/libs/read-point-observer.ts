@@ -22,8 +22,13 @@ function getBlockId(el: Element): string {
     return el.getAttribute("data-node-id") || el.getAttribute("id") || "";
 }
 
+function isHiddenNode(el: Element): boolean {
+    return typeof el.closest === "function" && Boolean(el.closest(".fn__none"));
+}
+
 function isValidReadingBlock(el: Element, docId: string): boolean {
     if (el.getAttribute("data-type") === "NodeDocument") return false;
+    if (isHiddenNode(el)) return false;
     const id = getBlockId(el);
     return BLOCK_ID_PATTERN.test(id) && id !== docId;
 }
@@ -38,7 +43,7 @@ function collectCandidateBlocks(root: HTMLElement, docId: string): HTMLElement[]
             if (isValidReadingBlock(node, docId)) found.add(node);
         }
     } else {
-        for (const node of Array.from(root.querySelectorAll<HTMLElement>(".protyle-preview .b3-typography [id]"))) {
+        for (const node of Array.from(root.querySelectorAll<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography [id]"))) {
             if (isValidReadingBlock(node, docId)) found.add(node);
         }
     }
@@ -69,7 +74,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
 
     const resolveViewport = (): HTMLElement => {
         return readingViewport(host)
-            ?? host.querySelector<HTMLElement>(".protyle-content, .protyle-preview, .protyle-preview .b3-typography")
+            ?? host.querySelector<HTMLElement>(".protyle-content:not(.fn__none), .protyle-preview:not(.fn__none) .b3-typography, .protyle-preview:not(.fn__none)")
             ?? host;
     };
 
@@ -80,14 +85,36 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
         const rect = viewport.getBoundingClientRect();
         const centerY = rect.top + rect.height / 2;
         const blocks = collectCandidateBlocks(viewport, docId);
+        if (blocks.length === 0) return null;
+
+        let spanMatch: HTMLElement | null = null;
+        let nearestVisible: HTMLElement | null = null;
+        let nearestDist = Infinity;
+        let lastVisible: HTMLElement | null = null;
 
         for (const block of blocks) {
             const bRect = block.getBoundingClientRect();
+            if (bRect.height <= 0 || bRect.width <= 0) continue;
             if (bRect.top <= centerY && bRect.bottom >= centerY) {
-                return block;
+                spanMatch = block;
+            }
+            if (bRect.bottom > rect.top && bRect.top < rect.bottom) {
+                lastVisible = block;
+                const dist = bRect.bottom < centerY ? centerY - bRect.bottom : bRect.top > centerY ? bRect.top - centerY : 0;
+                if (dist < nearestDist) {
+                    nearestDist = dist;
+                    nearestVisible = block;
+                }
             }
         }
-        return null;
+
+        if (spanMatch) return spanMatch;
+        const atBottomOrShort = viewport.scrollHeight <= viewport.clientHeight + 24
+            || (viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 24);
+        if (atBottomOrShort && lastVisible) {
+            return nearestVisible ?? lastVisible;
+        }
+        return nearestVisible;
     }
 
     function onTargetBlockCandidate(blockId: string) {
@@ -113,6 +140,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
     }
 
     let observer: IntersectionObserver | null = null;
+    let lastObserverShort: boolean | null = null;
     const observedNodes = new WeakSet<Element>();
     let scrollRaf: number | null = null;
     const scrollHandler = () => {
@@ -141,11 +169,19 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
                 observer.disconnect();
                 observer = null;
             }
+            lastObserverShort = null;
+        }
+
+        const isShortViewport = viewport.scrollHeight <= viewport.clientHeight + 1;
+        if (lastObserverShort !== null && lastObserverShort !== isShortViewport && observer) {
+            observer.disconnect();
+            observer = null;
         }
 
         if (typeof IntersectionObserver !== "undefined") {
             try {
                 if (!observer) {
+                    lastObserverShort = isShortViewport;
                     observer = new IntersectionObserver(
                         (entries) => {
                             if (disposed) return;
@@ -160,7 +196,7 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
                         },
                         {
                             root: viewport === host ? null : viewport,
-                            rootMargin: "-45% 0px -45% 0px",
+                            rootMargin: isShortViewport ? "0px" : "-45% 0px -45% 0px",
                             threshold: 0,
                         }
                     );
@@ -232,10 +268,14 @@ export function scrollAndPulseReadPoint(host: HTMLElement | null, blockId: strin
     const previewVisibleMatch = host.querySelector<HTMLElement>(`.protyle-preview:not(.fn__none) .b3-typography [id="${escaped}"]`);
     const wysiwygVisibleMatch = host.querySelector<HTMLElement>(`.protyle-wysiwyg:not(.fn__none) [data-node-id="${escaped}"]`);
     const previewFallbackMatch = host.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
+    const previewAttrFallbackMatch = host.querySelector<HTMLElement>(`.protyle-preview:not(.fn__none) [id="${escaped}"]`);
     const fallbackMatch = host.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`);
-    const target = [previewVisibleMatch, wysiwygVisibleMatch, previewFallbackMatch, fallbackMatch].find(
-        (el): el is HTMLElement => Boolean(el && (typeof el.getClientRects !== "function" || el.getClientRects().length > 0))
-    ) ?? previewVisibleMatch ?? wysiwygVisibleMatch ?? previewFallbackMatch ?? fallbackMatch;
+    const isVisibleMatch = (el: HTMLElement | null): el is HTMLElement => {
+        if (!el || isHiddenNode(el)) return false;
+        if (typeof el.getClientRects === "function") return el.getClientRects().length > 0;
+        return true;
+    };
+    const target = [previewVisibleMatch, wysiwygVisibleMatch, previewFallbackMatch, previewAttrFallbackMatch, fallbackMatch].find(isVisibleMatch);
     if (!target) return false;
 
     target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });

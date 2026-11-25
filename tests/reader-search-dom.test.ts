@@ -61,6 +61,7 @@ class MockElement extends MockNode {
         while (cur) {
             if (selector.includes("[hidden]") && cur.attributes.has("hidden")) return cur;
             if (selector.includes("[aria-hidden='true']") && cur.attributes.get("aria-hidden") === "true") return cur;
+            if (selector.includes(".fn__none") && cur.attributes.get("class")?.split(/\s+/).includes("fn__none")) return cur;
             if (selector.includes(".glean-reader__find-bar") && cur.attributes.get("class")?.includes("glean-reader__find-bar")) return cur;
             cur = cur.parentElement;
         }
@@ -324,5 +325,62 @@ test("CSS.highlights 注入与降级：支持高亮注册并在清理时安全�
     // 清理全局 mock
     delete (globalThis as unknown as { CSS?: unknown }).CSS;
     delete (globalThis as unknown as { Highlight?: unknown }).Highlight;
+});
+
+test("P1-R9-GLEAN-1: 全文搜排除 .fn__none 避免切模式命中翻倍，且复用容器引用时 contextKey 变化强制重置高亮", () => {
+    setupMockEnvironment();
+
+    class MockHighlight {
+        ranges: MockRange[];
+        constructor(...ranges: MockRange[]) {
+            this.ranges = ranges;
+        }
+    }
+
+    const registry = new Map<string, MockHighlight>();
+    (globalThis as unknown as { CSS: unknown }).CSS = {
+        highlights: {
+            set: (name: string, h: MockHighlight) => registry.set(name, h),
+            delete: (name: string) => registry.delete(name),
+            clear: () => registry.clear(),
+        },
+    };
+    (globalThis as unknown as { Highlight: unknown }).Highlight = MockHighlight;
+
+    try {
+        const host = new MockElement("div");
+        const preview = host.appendChild(new MockElement("div"));
+        preview.setAttribute("class", "protyle-preview");
+        preview.appendChild(new MockElement("p")).appendChild(new MockText("Target phrase once"));
+
+        const wysiwyg = host.appendChild(new MockElement("div"));
+        wysiwyg.setAttribute("class", "protyle-wysiwyg fn__none");
+        wysiwyg.appendChild(new MockElement("p")).appendChild(new MockText("Target phrase once"));
+
+        const controller = new ReaderDOMSearchController();
+        controller.setRoot(host as unknown as HTMLElement, "docA:read:ready");
+        controller.open("Target");
+        assert.equal(controller.getState().totalMatches, 1, "隐藏的 .protyle-wysiwyg.fn__none 不应重复计数");
+
+        // 切到 loading 态（同一 host 引用）：必须立刻清理旧高亮与计数
+        controller.setRoot(null, "docB:read:loading");
+        assert.equal(controller.getState().totalMatches, 0);
+        assert.equal(registry.has(HIGHLIGHT_NAME_ALL), false);
+
+        // 新文档就绪并切回同一 host：不能因 root === host 短路而残留旧高亮
+        preview.childNodes = [];
+        preview.appendChild(new MockElement("p")).appendChild(new MockText("Target and Target"));
+        controller.setRoot(host as unknown as HTMLElement, "docB:read:ready");
+        assert.equal(controller.getState().totalMatches, 2);
+
+        // 同文档切到 edit 模式：.fn__none 反转，仍只有 1 份命中且 contextKey 触发刷新
+        preview.setAttribute("class", "protyle-preview fn__none");
+        wysiwyg.setAttribute("class", "protyle-wysiwyg");
+        controller.setRoot(host as unknown as HTMLElement, "docB:edit:ready");
+        assert.equal(controller.getState().totalMatches, 1);
+    } finally {
+        delete (globalThis as unknown as { CSS?: unknown }).CSS;
+        delete (globalThis as unknown as { Highlight?: unknown }).Highlight;
+    }
 });
 

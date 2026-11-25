@@ -78,7 +78,7 @@ export async function dispatchUnifiedAiChat(
     if (typeof lvAi?.chat === "function") {
         try {
             const aiConfig = lvAi.getConfig?.();
-            if (aiConfig?.apiKey) {
+            if (aiConfig?.hasSecret || aiConfig?.endpoint || aiConfig?.model) {
                 const res = await lvAi.chat({
                     source: "拾遗",
                     messages: [{ role: "user", content: prompt }],

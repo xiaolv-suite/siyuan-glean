@@ -16,7 +16,7 @@ import { loadUiPrefs } from "./services/prefs.ts";
 import { applyThemePaletteToDom, clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog.ts";
-import { createDialogSingleton } from "./libs/dialog-singleton.ts";
+import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
 import { registerAutoSnapshotHook } from "./services/clip-store.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
@@ -42,7 +42,7 @@ function safePerfMeasure(name: string, startMark: string, endMark: string): void
 /** UI icon declarations for static analysis: <symbol id="iconGleanWheat"></symbol><symbol id="icon-lv-glean"></symbol><symbol id="iconGleanGear"></symbol><symbol id="iconGleanPopup"></symbol><symbol id="iconGleanRefresh"></symbol><symbol id="iconGleanArchive"></symbol><symbol id="iconGleanInbox"></symbol><symbol id="iconGleanNews"></symbol><symbol id="iconGleanCamera"></symbol><symbol id="iconGleanSpark"></symbol><symbol id="iconGleanPin"></symbol><symbol id="iconGleanEdit"></symbol><symbol id="iconGleanLocal"></symbol><symbol id="iconGleanClose"></symbol><symbol id="iconGleanExternal"></symbol><symbol id="iconGleanPlus"></symbol><symbol id="iconGleanCard"></symbol><symbol id="iconGleanSearch"></symbol><symbol id="iconGleanArrowUp"></symbol><symbol id="iconGleanArrowDown"></symbol><symbol id="iconGleanArrowRight"></symbol><symbol id="iconGleanArrowLeft"></symbol><symbol id="iconGleanCheck"></symbol><symbol id="iconGleanAccordion"></symbol><symbol id="iconGleanCollapseAll"></symbol><symbol id="iconGleanExpandAll"></symbol><symbol id="iconGleanCopy"></symbol><symbol id="iconGleanDownload"></symbol><symbol id="iconGleanHeart"></symbol><symbol id="iconGleanHeartOutline"></symbol><symbol id="iconGleanBookmark"></symbol><symbol id="iconGleanFlame"></symbol><symbol id="iconGleanPlay"></symbol><symbol id="iconGleanPause"></symbol><symbol id="iconGleanStop"></symbol><symbol id="iconGleanBolt"></symbol><symbol id="iconGleanStar"></symbol><symbol id="iconGleanStarOutline"></symbol><symbol id="iconGleanClock"></symbol><symbol id="iconGleanShield"></symbol><symbol id="iconGleanShieldCheck"></symbol><symbol id="iconGleanUser"></symbol><symbol id="iconGleanTag"></symbol><symbol id="iconGleanComment"></symbol><symbol id="iconGleanTrash"></symbol><symbol id="iconGleanSidebar"></symbol> */
 export default class LvGleanPlugin extends Plugin implements GleanFacade, IGleanContext {
     declare i18n: I18nBundle;
-    readonly disposer: DisposerRegistry = createDisposer();
+    disposer: DisposerRegistry = createDisposer();
     isMobile = false; loaded = false; lastReadingDocId = ""; libraryOpenRequest = 0; readerOpenRequest = 0;
     settings: GleanSettings = DEFAULT_SETTINGS; recentReadings: RecentReadingEntry[] = [];
     private topBarElement?: HTMLElement; noticeHubCleaner?: () => void; backupCleaner?: () => void;
@@ -54,8 +54,15 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     readonly destroyedLibraryTabIds = new Set<string>(); readonly pendingReaderDocIds = new Map<string, string>();
     readonly destroyedReaderTabIds = new Set<string>();
 
-    private readonly backupRotation = createBackupRotation({ plugin: this, getSettings: () => this.settings, setSettings: (s) => { this.settings = s; }, isLoaded: () => this.loaded, notifyDataChanged: () => this.notifyDataChanged(), disposer: this.disposer });
-    private readonly launchpadBadge = createLaunchpadBadge({ plugin: this, getI18n: () => this.i18n, getSettings: () => this.settings, isLoaded: () => this.loaded, getTopBarElement: () => this.topBarElement, openPanel: (v) => this.openPanel(v), openInbox: () => this.openInbox(), openReadingDocument: (id, b) => this.openReadingDocument(id, b), currentDocId: () => this.currentDocId(), addCurrentDocToLibrary: () => this.addCurrentDocToLibrary(), notifyDataChanged: () => this.notifyDataChanged(), syncKnownClipDocIds: (ids) => this.syncKnownClipDocIds(ids), getRecentReadings: () => this.recentReadings, getLastReadingDocId: () => this.lastReadingDocId, disposer: this.disposer });
+    private createBackupRotationCoordinator() {
+        return createBackupRotation({ plugin: this, getSettings: () => this.settings, setSettings: (s) => { this.settings = s; }, isLoaded: () => this.loaded, notifyDataChanged: () => this.notifyDataChanged(), disposer: this.disposer });
+    }
+    private createLaunchpadBadgeCoordinator() {
+        return createLaunchpadBadge({ plugin: this, getI18n: () => this.i18n, getSettings: () => this.settings, isLoaded: () => this.loaded, getTopBarElement: () => this.topBarElement, openPanel: (v) => this.openPanel(v), openInbox: () => this.openInbox(), openReadingDocument: (id, b) => this.openReadingDocument(id, b), currentDocId: () => this.currentDocId(), addCurrentDocToLibrary: () => this.addCurrentDocToLibrary(), notifyDataChanged: () => this.notifyDataChanged(), syncKnownClipDocIds: (ids) => this.syncKnownClipDocIds(ids), getRecentReadings: () => this.recentReadings, getLastReadingDocId: () => this.lastReadingDocId, disposer: this.disposer });
+    }
+
+    private backupRotation = this.createBackupRotationCoordinator();
+    private launchpadBadge = this.createLaunchpadBadgeCoordinator();
     private readonly readerActions: ReaderActionsCoordinator = createReaderActions(this);
     private readonly inboxSync: InboxSyncCoordinator = createInboxSync(this);
 
@@ -68,13 +75,20 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     private readonly openOnboardingSingleton = createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "onboarding.title"), closeLabel: t(this.i18n, "action.close"), component: OnboardingDialog, props: { facade: this }, width: "680px", height: "560px", callback: onClose }));
     private readonly openWorkbenchPopupSingleton = createDialogSingleton((initialPreviewId: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "workbench.popupTitle"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialPreviewId }, width: "1020px", height: "680px", containerClass: "glean-tab-root", callback: onClose }));
     private readonly openMobileWorkbenchSingleton = createDialogSingleton((initialView: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "pluginName"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialView }, width: "100vw", height: "100dvh", containerClass: "glean-mobile-fullscreen-dialog", callback: onClose }));
-    private openMigrateSingleton?: (args: undefined) => ReturnType<typeof svelteDialog>; private openImportSingleton?: (args: undefined) => ReturnType<typeof svelteDialog>; private openSettingsSingleton?: (args: undefined) => ReturnType<typeof svelteDialog>;
+    private openMigrateSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
+    private openImportSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
+    private openSettingsSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
 
     constructor(options: { app: unknown; name: string; displayName: string; i18n: I18nBundle }) { super(options as never); }
     get pluginInstance(): this { return this; }
 
     async onload() {
         safePerfMark("lv:siyuan-glean:onload:start");
+        if (this.disposer?.isDisposed) {
+            this.disposer = createDisposer();
+            this.backupRotation = this.createBackupRotationCoordinator();
+            this.launchpadBadge = this.createLaunchpadBadgeCoordinator();
+        }
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();
@@ -219,8 +233,18 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.eventBus.off("open-siyuan-url-plugin", this.onPluginUrl);
         this.eventBus.off("sync-end", this.onSyncEnd);
         this.disposeReadingContext?.(); this.disposeReadingContext = null;
+        this.openOnboardingSingleton?.close?.();
+        this.openWorkbenchPopupSingleton?.close?.();
+        this.openMobileWorkbenchSingleton?.close?.();
+        this.openMigrateSingleton?.close?.();
+        this.openImportSingleton?.close?.();
+        this.openSettingsSingleton?.close?.();
         clearThemePaletteFromDom();
         this.topBarElement = undefined;
+    }
+
+    async uninstall() {
+        await this.onunload();
     }
 
     hasClipDocId(docId: string): boolean { return this.knownClipDocIds.has(docId) || isKnownClipDocId(docId); }

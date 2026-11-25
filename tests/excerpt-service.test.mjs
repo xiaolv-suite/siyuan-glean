@@ -328,3 +328,51 @@ test("同一导出恢复键不能被另一份内容复用", async () => {
     await assert.rejects(exportQuotesToDoc([exportEntry], "box-export-changed", exportKey), { reason: "unknown" });
     await assert.rejects(exportQuotesToDoc([{ ...exportEntry, text: "修改后的引用" }], "box-export-changed", exportKey), { reason: "operationChanged" });
 });
+
+test("P1-R9-GLEAN-2: 紧列表 <li> 跳过 NodeListItem 并向外部 NodeList 或叶子段落锚定，避免误插引述块", async () => {
+    const docId = "20261125110000-docroot";
+    const listId = "20261125110001-list001";
+    const liId = "20261125110002-item001";
+
+    // 1. 阅读态紧列表：<li> 带 id，外层 <ul> 带 listId
+    const host = element();
+    const preview = element(host, { class: "protyle-preview" });
+    const typo = element(preview, { class: "b3-typography" });
+    const ul = element(typo, { id: listId });
+    const li = element(ul, { id: liId });
+    li.tagName = "LI";
+    const liText = textNode(li);
+
+    const picked = selection({
+        anchorNode: liText,
+        focusNode: liText,
+        ranges: [range(liText, liText)],
+        text: "紧列表条目内容",
+    });
+    const res = excerptFromSelection(host, picked, docId);
+    assert.deepEqual(res, { text: "紧列表条目内容", blockId: listId }, "跳过 <li> 节点本身，落点到外层列表而非 NodeListItem");
+
+    // 2. insertQuoteExcerpt 在 normalizeListAnchor: true 时将 NodeListItem ('i') 解析为外层 NodeList ('l')
+    const insertCalls = [];
+    globalThis.__gleanExcerptPost = async (route, body) => {
+        if (route === "/api/query/sql") {
+            if (body.stmt.includes(liId)) {
+                return { code: 0, data: [{ id: liId, type: "i", parent_id: listId }] };
+            }
+            if (body.stmt.includes(listId)) {
+                return { code: 0, data: [{ id: listId, type: "l", parent_id: docId }] };
+            }
+            return { code: 0, data: [] };
+        }
+        if (route === "/api/block/insertBlock") {
+            insertCalls.push(body);
+            return { code: 0, data: [{ doOperations: [{ id: "20261125110003-quote01" }] }] };
+        }
+        return { code: 0, data: [] };
+    };
+
+    const quoteId = await insertQuoteExcerpt(liId, "紧列表条目内容", undefined, { normalizeListAnchor: true });
+    assert.equal(quoteId, "20261125110003-quote01");
+    assert.equal(insertCalls.length, 1);
+    assert.equal(insertCalls[0].previousID, listId);
+});

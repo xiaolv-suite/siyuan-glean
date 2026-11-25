@@ -1840,5 +1840,8 @@
   "inbox.duplicateSameSource": "An article from the same source already exists: \"${title}\"",
   "inbox.duplicateSameUrl": "An article with the same URL is already in the library",
   "inbox.viewExistingDoc": "View existing doc",
-  "capture.activityClipTitle": "Clipped \"${title}\""
+  "capture.activityClipTitle": "Clipped \"${title}\"",
+  "highlight.sourceDeleted": "Source document deleted",
+  "highlight.cleanDeadCard": "Remove orphan highlight",
+  "reader.readonlyBlocked": "This document is read-only; write action was blocked"
 }

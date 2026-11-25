@@ -15,8 +15,10 @@ import {
     showNotice,
     lvLaunchpad,
     lvActivity,
+    lvNotify,
     notifyClipSuccess,
 } from "../libs/notice.ts";
+import { normalizeUrl } from "../domain/url.ts";
 
 export interface LaunchpadBadgeCoordinatorOptions {
     plugin: Plugin;
@@ -199,16 +201,17 @@ export class LaunchpadBadgeCoordinator {
                 return;
             }
 
-            const isUrl = /^https?:\/\//i.test(text);
+            const normalizedClipboardUrl = !/\s/.test(text) ? normalizeUrl(text) : "";
+            const isUrl = Boolean(normalizedClipboardUrl);
             const now = new Date();
             const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
             const title = isUrl ? `剪藏 ${dateStr}` : (text.slice(0, 30).replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim() || `剪藏 ${dateStr}`);
-            const md = isUrl ? `[来源链接](${text})\n\n> 剪藏自系统剪贴板` : `${text}\n\n> 剪藏自系统剪贴板`;
+            const md = isUrl ? `[来源链接](${normalizedClipboardUrl})\n\n> 剪藏自系统剪贴板` : `${text}\n\n> 剪藏自系统剪贴板`;
             let targetNotebook = this.getSettings().anchorNotebooks[0] || "";
             let createdDocId: string | undefined;
 
             try {
-                const { listNotebooks, createDocWithMd } = await import("../api/client.ts");
+                const { listNotebooks, createDocWithMd, querySql, removeDoc, deleteBlock } = await import("../api/client.ts");
                 const openNbs = await listNotebooks();
                 const hubNb = openNbs.find(
                     (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
@@ -219,7 +222,34 @@ export class LaunchpadBadgeCoordinator {
                     return;
                 }
 
-                const { captureDocument } = await import("../services/clip-store.ts");
+                const { captureDocument, findClipUrlConflict } = await import("../services/clip-store.ts");
+                const notifyUrlConflict = (conflict: { id: string; title?: string; hpath?: string }) => {
+                    const confTitle = conflict.title || conflict.hpath || "";
+                    lvNotify.card({
+                        source: "小驴拾遗",
+                        category: "clip-conflict",
+                        title: t(this.getI18n(), "inbox.duplicate"),
+                        message: confTitle ? `已存在相同来源文章：《${confTitle}》` : "读库中已收录过同 URL 的文章",
+                        level: "warn",
+                        duration: 6000,
+                        actions: [
+                            {
+                                label: "查看已有文档",
+                                primary: true,
+                                onClick: () => this.openReadingDocumentFn(conflict.id),
+                            },
+                        ],
+                    });
+                };
+
+                if (isUrl) {
+                    const preConflict = await findClipUrlConflict(normalizedClipboardUrl, undefined, this.plugin).catch(() => null);
+                    if (preConflict) {
+                        notifyUrlConflict(preConflict);
+                        return;
+                    }
+                }
+
                 const rootPrefix = this.getSettings().rootPath
                     ? this.getSettings().rootPath!.trim().replace(/\/+$/, "")
                     : targetNotebook === hubNb?.id
@@ -229,7 +259,23 @@ export class LaunchpadBadgeCoordinator {
                 const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
                 if (docId) {
                     createdDocId = docId;
-                    await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? text : undefined });
+                    const captured = await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? normalizedClipboardUrl : undefined });
+                    if (captured.conflict) {
+                        if (!captured.attrs?.status && docId !== captured.conflict.id) {
+                            try {
+                                const rows = await querySql<{ box?: string; path?: string }>(
+                                    `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
+                                ).catch(() => []);
+                                if (rows?.[0]?.box && rows?.[0]?.path) {
+                                    await removeDoc(rows[0].box, rows[0].path);
+                                } else {
+                                    await deleteBlock(docId);
+                                }
+                            } catch { /* ignore cleanup error */ }
+                        }
+                        notifyUrlConflict(captured.conflict);
+                        return;
+                    }
                     if (typeof lvLaunchpad?.haptic === "function") lvLaunchpad.haptic(10);
                     notifyClipSuccess({
                         docId,
@@ -252,7 +298,7 @@ export class LaunchpadBadgeCoordinator {
                         notebookId: targetNotebook,
                         title,
                         md,
-                        url: isUrl ? text : undefined,
+                        url: isUrl ? normalizedClipboardUrl : undefined,
                         isUrl,
                         ...(createdDocId ? { createdDocId } : {}),
                     });
