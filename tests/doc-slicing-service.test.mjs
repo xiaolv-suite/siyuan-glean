@@ -30,7 +30,7 @@ globalThis.__gleanDocSlicingPost = (endpoint, payload) => {
     return { code: 0, data: null };
 };
 
-const { createSliceSubDocuments } = await import("../src/services/doc-slicing-service.ts");
+const { createSliceSubDocuments, clearSliceDocCheckpointsForTest } = await import("../src/services/doc-slicing-service.ts");
 
 test("createSliceSubDocuments 在缺失笔记本或存储路径时安全拒止", async () => {
     const context = {
@@ -64,4 +64,71 @@ test("createSliceSubDocuments 在缺失笔记本或存储路径时安全拒止",
     assert.equal(result.createdCount, 0);
     assert.equal(result.failedCount, 1);
     assert.ok(result.errors[0].includes("无法获取"));
+});
+
+test("createSliceSubDocuments 建文后写属性失败仍记录已建 docId，重试复用不再重复建文", async () => {
+    clearSliceDocCheckpointsForTest();
+    let createCount = 0;
+    let failWriteAttrs = true;
+    const savedAttrs = new Map();
+    globalThis.__gleanDocSlicingPost = (endpoint, payload) => {
+        if (endpoint === "/api/filetree/createDocWithMd") {
+            createCount += 1;
+            return { code: 0, data: "20261125120000-slice99" };
+        }
+        if (endpoint === "/api/attr/setBlockAttrs") {
+            if (failWriteAttrs) return { code: 1, msg: "temporary attr write error" };
+            savedAttrs.set(payload.id, payload.attrs);
+            return { code: 0, data: null };
+        }
+        if (endpoint === "/api/attr/getBlockAttrs") {
+            return { code: 0, data: savedAttrs.get(payload.id) ?? {} };
+        }
+        if (endpoint === "/api/query/sql") {
+            return { code: 0, data: [{ id: "20261125120000-slice99", content: "第 1 片：引言", hpath: "/长文/第 1 片：引言", box: "nb-slice", updated: "20261125120000" }] };
+        }
+        return { code: 0, data: null };
+    };
+
+    const plugin = {
+        async loadData() { return undefined; },
+        async saveData() {},
+    };
+    const context = {
+        id: "20261125120000-root002",
+        title: "万字长文",
+        status: "reading",
+        contentType: "fulltext",
+        url: "https://example.com/long-article-2",
+        location: { box: "nb-slice", hpath: "/长文" },
+        readMinutesRaw: null,
+    };
+    const plan = {
+        totalSlices: 1,
+        targetMinutes: 8,
+        slices: [
+            {
+                index: 1,
+                title: "第 1 片：引言",
+                startBlockId: "20261125120000-blk0002",
+                sectionIds: ["20261125120000-blk0002"],
+                sectionTitles: ["引言"],
+                estimatedWords: 1200,
+                estimatedMinutes: 3,
+            },
+        ],
+    };
+
+    const first = await createSliceSubDocuments(plugin, context, plan);
+    assert.equal(createCount, 1);
+    assert.equal(first.createdCount, 1);
+    assert.deepEqual(first.createdDocIds, ["20261125120000-slice99"]);
+    assert.equal(first.failedCount, 1);
+
+    failWriteAttrs = false;
+    const retry = await createSliceSubDocuments(plugin, context, plan);
+    assert.equal(createCount, 1, "重试不得再次调用 createDocWithMd 制造重复切片");
+    assert.equal(retry.createdCount, 1);
+    assert.equal(retry.failedCount, 0);
+    assert.deepEqual(retry.createdDocIds, ["20261125120000-slice99"]);
 });

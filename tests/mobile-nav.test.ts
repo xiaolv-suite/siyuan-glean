@@ -294,7 +294,7 @@ test("Mobile Spec v1: 统一入口挂载 lvLaunchpad.ensureMobileEntry() 并在 
     assert.match(index, /lvLaunchpad\?\.ensureMobileEntry/);
     assert.match(index, /this\.mobileEntryCleaner = lvLaunchpad\.ensureMobileEntry\(\)/);
     assert.match(index, /this\.mobileEntryCleaner\?\.\(\);/);
-    assert.match(index, /actions:\s*\["今日阅读池",\s*"继续上次阅读",\s*"稍后读收件箱",\s*"剪藏剪贴板内容"\]/);
+    assert.match(index, /actions:\s*\["剪藏剪贴板内容",\s*"今日阅读池",\s*"继续上次阅读",\s*"稍后读收件箱"\]/);
 });
 
 test("Mobile Spec v1: 手机端自有面板唤起走全屏 Dialog (100vw/100dvh + safe-area + 下滑关闭)", () => {

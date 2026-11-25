@@ -143,7 +143,7 @@ export async function readerArticleQuestion(
         const beforeAttrs = before.attrs;
         const beforeLocation = { box: before.meta.box, hpath: before.meta.hpath };
         const parsedAttrs = parseClipAttrs(beforeAttrs);
-        if (!parsedAttrs.status || parsedAttrs.internal || parsedAttrs.excluded) return { ok: false, skipped: "invalid" as const };
+        if (parsedAttrs.internal || parsedAttrs.excluded) return { ok: false, skipped: "invalid" as const };
         let currentSettings = activeAiSettings(plugin, settings);
         if (!articleQuestionEnabled(currentSettings)) return { ok: false, skipped: "off" as const };
         try {

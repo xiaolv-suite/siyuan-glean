@@ -170,6 +170,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         void import("./services/clip-sync-queue.ts").then(({ installClipSyncQueue }) => {
             if (this.loaded) this.disposeSyncQueue = installClipSyncQueue(this);
         }).catch(() => undefined);
+        if (this.settings.ai.presetActions && this.settings.ai.enrichMode !== "off") {
+            void import("./services/ai-actions.ts").then(({ ensurePresetActions }) => ensurePresetActions()).catch(() => undefined);
+        }
         if (this.isMobile) return;
         if (this.topBarElement) return;
         this.topBarElement = this.addTopBar({
@@ -228,7 +231,11 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     scheduleDeferredBackup(delayMs = 60000): void { this.backupRotation?.scheduleDeferredBackup(delayMs); }
     triggerDailyAutoBackup(options?: { internalSchedule?: boolean }) { return this.backupRotation?.triggerDailyAutoBackup(options) ?? Promise.resolve(); }
     async updateSettings(patch: Partial<GleanSettings>, options: { expected?: GleanSettings } = {}): Promise<void> {
-        this.settings = await saveSettings(this, { ...this.settings, ...patch }, options); this.notifyDataChanged();
+        this.settings = await saveSettings(this, { ...this.settings, ...patch }, options);
+        if (this.settings.ai.presetActions && this.settings.ai.enrichMode !== "off") {
+            void import("./services/ai-actions.ts").then(({ ensurePresetActions }) => ensurePresetActions()).catch(() => undefined);
+        }
+        this.notifyDataChanged();
     }
     dumpData(): Promise<Record<string, unknown>> { return this.backupRotation?.dumpData() ?? Promise.resolve({}); }
     restoreData(data: Record<string, unknown>): Promise<boolean> { return this.backupRotation?.restoreData(data) ?? Promise.resolve(false); }
@@ -245,7 +252,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     getUnreadCount(): number { return this.launchpadBadge?.getUnreadCount() ?? 0; }
     refreshUnreadCount(): Promise<void> { return this.launchpadBadge?.refreshUnreadCount() ?? Promise.resolve(); }
     registerLaunchpad(): void {
-        // actions: ["今日阅读池", "继续上次阅读", "稍后读收件箱", "剪藏剪贴板内容"]
+        // actions: ["剪藏剪贴板内容", "今日阅读池", "继续上次阅读", "稍后读收件箱"]
         this.launchpadBadge?.registerLaunchpad();
     }
     handleQuickAction(action: string): Promise<void> {
@@ -307,10 +314,19 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     recordRecentReading(docId: string, title = ""): void {
         const cleanId = docId.trim(); if (!cleanId) return;
         const cleanTitle = title.trim(); const prev = this.recentReadings[0];
+        const existing = this.recentReadings.find((entry) => entry.id === cleanId);
         this.lastReadingDocId = cleanId;
         this.recentReadings = addRecentReading(this.recentReadings, { id: cleanId, title: cleanTitle });
         if (!prev || prev.id !== cleanId || (cleanTitle && prev.title !== cleanTitle)) {
             document.dispatchEvent(new CustomEvent("glean:recent-reading-changed", { detail: { docId: cleanId } }));
+        }
+        if (!cleanTitle && !existing?.title && /^\d{14}-[0-9a-z]{7}$/.test(cleanId)) {
+            void import("./services/clip-store.ts").then(({ fetchDocMeta }) => fetchDocMeta(cleanId)).then((meta) => {
+                const resolved = (meta?.title || meta?.hpath?.split("/").filter(Boolean).pop() || "").trim();
+                if (this.loaded && resolved && !this.recentReadings.find((entry) => entry.id === cleanId)?.title) {
+                    this.recordRecentReading(cleanId, resolved);
+                }
+            }).catch(() => undefined);
         }
     }
     async openLibraryArticle(docId: string): Promise<void> {

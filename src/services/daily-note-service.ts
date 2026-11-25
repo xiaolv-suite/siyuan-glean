@@ -81,7 +81,7 @@ export async function recordDailyNoteReading(
         dailyDocId = await findTodayDailyNoteDocId(targetNb);
     } catch { /* ignore */ }
 
-    // 若全库尚无今日日记，才调用端点创建
+    // 若全库尚无今日日记，才调用端点创建（绝不无参发 {} 触发 v3.8.12 notebook 必填报错）
     if (!dailyDocId) {
         let targetNb = notebookId;
         try {
@@ -89,11 +89,16 @@ export async function recordDailyNoteReading(
             const resolved = await resolveDailyNotebookId();
             if (resolved) targetNb = resolved;
         } catch { /* ignore */ }
-        if (targetNb?.trim()) {
-            dailyDocId = await createDailyNote(targetNb).catch(() => null);
+        if (!targetNb?.trim()) {
+            try {
+                const { listNotebooks } = await import("../api/client.ts");
+                const notebooks = await listNotebooks().catch(() => []);
+                const openNb = notebooks.find((n) => !n.closed) ?? notebooks[0];
+                if (openNb?.id) targetNb = openNb.id;
+            } catch { /* ignore */ }
         }
-        if (!dailyDocId) {
-            dailyDocId = await createDailyNote().catch(() => null);
+        if (targetNb?.trim()) {
+            dailyDocId = await createDailyNote(targetNb.trim()).catch(() => null);
         }
     }
 

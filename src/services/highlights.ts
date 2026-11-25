@@ -84,6 +84,34 @@ interface ToHighlightOptions {
     allowCrossDoc?: boolean;
 }
 
+function splitTrailingBlockquoteMemo(rawMarkdown: string): { body: string; memo: string } | null {
+    const normalized = String(rawMarkdown ?? "").replace(/\r\n?/g, "\n").trim();
+    if (!normalized) return null;
+    const match = /^(?:([\s\S]*?)(?:\n(?:>\s*\n)*>\s*💡[ \t]*([\s\S]+))|([\s\S]*?)(?:\n+\s*💡[ \t]*([\s\S]+)))$/.exec(normalized);
+    if (!match) return null;
+    const body = (match[1] ?? match[3] ?? "").trim();
+    const rawMemo = (match[2] ?? match[4] ?? "").trim();
+    if (!body || !rawMemo) return null;
+    const cleanMemo = rawMemo
+        .split("\n")
+        .map((line) => line.replace(/^>\s?/, "").trim())
+        .filter(Boolean)
+        .join("\n");
+    if (!cleanMemo) return null;
+    return { body, memo: cleanMemo };
+}
+
+function stripTrailingMemoFromContent(quoteText: string, memo: string): string {
+    const trimmedMemo = memo.trim();
+    if (!trimmedMemo) return quoteText;
+    const compactMemo = trimmedMemo.replace(/\s+/g, " ");
+    const escapedFull = trimmedMemo.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+    const escapedCompact = compactMemo.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+    const stripped = quoteText
+        .replace(new RegExp(`(?:\\s*💡\\s*(?:${escapedFull}|${escapedCompact}))\\s*$`), "")
+        .trim();
+    return stripped || quoteText;
+}
 function mapWhaleColorToChipColor(styleColor: string, customColor: string): string {
     if (styleColor === "red" || styleColor === "blue" || styleColor === "green" || styleColor === "yellow") {
         return styleColor;
@@ -192,12 +220,17 @@ function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOpt
         const gleanReplies = parseSiyuanCommentReplies(parseIalAttr(ial, "custom-clip-hl-replies"));
         if (gleanReplies.length > 0) replies = gleanReplies;
     } else {
-        const memoSplit = quoteText.split(/(?:\r?\n)+\s*💡\s*/);
-        if (memoSplit.length > 1) {
-            quoteText = memoSplit[0].trim();
-            memoText = memoSplit.slice(1).join("\n").trim();
+        const mdMemo = splitTrailingBlockquoteMemo(row.markdown);
+        const contentMemoMatch = quoteText.split(/(?:\r?\n)+\s*💡\s*/);
+        if (mdMemo) {
+            memoText = mdMemo.memo;
+            quoteText = stripTrailingMemoFromContent(quoteText, mdMemo.memo);
+        } else if (contentMemoMatch.length > 1) {
+            quoteText = contentMemoMatch[0].trim();
+            memoText = contentMemoMatch.slice(1).join("\n").trim();
         } else if (ialMemo) {
             memoText = ialMemo;
+            quoteText = stripTrailingMemoFromContent(quoteText, ialMemo);
         }
         const gleanTag = parseIalAttr(ial, "custom-clip-hl-tag");
         if (gleanTag) annotationTag = gleanTag;
@@ -549,10 +582,8 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
                 const kram = await getBlockKramdown(targetId);
                 if (kram) {
                     const cleanKram = kram.replace(/\{:[^}]*\}\s*$/g, "").trim();
-                    const parts = cleanKram.split(/(?:\r?\n)+\s*💡\s*/);
-                    if (parts.length > 0 && parts[0]) {
-                        quoteMarkdown = parts[0].trim();
-                    }
+                    const split = splitTrailingBlockquoteMemo(cleanKram);
+                    quoteMarkdown = split ? split.body : cleanKram;
                 }
             } catch {
                 // 异常时回退到内存缓存的 markdown
@@ -560,10 +591,8 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
 
             if (!quoteMarkdown && item.markdown) {
                 const cleanItemMd = item.markdown.replace(/\{:[^}]*\}\s*$/g, "").trim();
-                const parts = cleanItemMd.split(/(?:\r?\n)+\s*💡\s*/);
-                if (parts.length > 0 && parts[0]) {
-                    quoteMarkdown = parts[0].trim();
-                }
+                const split = splitTrailingBlockquoteMemo(cleanItemMd);
+                quoteMarkdown = split ? split.body : cleanItemMd;
             }
 
             if (!quoteMarkdown) {

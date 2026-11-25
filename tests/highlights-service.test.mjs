@@ -516,4 +516,36 @@ test("编辑引述块批注想法时，完整保留 Markdown 加粗、公式与�
     assert.ok(updated.markdown.includes("💡 这是新想法"), "新批注必须正确追加");
 });
 
+test("思源 blocks.content 将引述与 💡 批注粘连时仍正确分列 text 与 memo，且不误截引文内的 💡", async () => {
+    const fixture = harness();
+    const squashedId = quoteId(101);
+    const inlineBulbId = quoteId(102);
+    fixture.addBlock(squashedId, originalId, {
+        type: "b",
+        content: "核心原则-3💡 R4实测批注",
+        markdown: "> 核心原则-3\n>\n> 💡 R4实测批注",
+    });
+    fixture.setAttrs(squashedId, { "custom-clip-highlight": "yellow" });
+
+    fixture.addBlock(inlineBulbId, originalId, {
+        type: "b",
+        content: "这里有一个💡灵感符号属于原文",
+        markdown: "> 这里有一个💡灵感符号属于原文",
+    });
+    fixture.setAttrs(inlineBulbId, { "custom-clip-highlight": "yellow" });
+
+    const items = await listDocHighlights(originalId);
+    const squashed = items.find((it) => it.id === squashedId);
+    assert.equal(squashed?.text, "核心原则-3");
+    assert.equal(squashed?.memo, "R4实测批注");
+
+    await updateHighlightMemo(squashed, "更新后的想法");
+    const afterUpdate = fixture.block(squashedId);
+    assert.equal(afterUpdate.markdown, "> 核心原则-3\n>\n> 💡 更新后的想法");
+
+    const inlineBulb = items.find((it) => it.id === inlineBulbId);
+    assert.equal(inlineBulb?.text, "这里有一个💡灵感符号属于原文");
+    assert.equal(inlineBulb?.memo, undefined);
+});
+
 

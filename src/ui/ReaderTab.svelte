@@ -26,9 +26,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { isWechatUrl, cleanWechatArticleUrl, extractWechatAuthor, displayWechatAuthor, cleanWechatNoise, repairWechatContent } from "../domain/wechat";
     import { chunkSpeechText, clampSpeechRate, resumeSpeechChunkIndex, speechLanguage } from "../domain/speech";
     import type { ClipStatus } from "../domain/schema";
-    import { DEFAULT_SETTINGS } from "../services/settings";
+    import { DEFAULT_SETTINGS, type GleanSettings } from "../services/settings";
+    import { safeDocTitleFromHPath } from "../libs/lv-notice-kit";
     import {
         batchSetStatusDetailed,
+        captureDocument,
+        fetchDocMeta,
         measureClipBody,
         readClipContext,
         saveReadingMinutes,
@@ -139,6 +142,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
     const rankTitleId = idFor("rank-title");
 
     let docId = $state<string | null>(null);
+    let docTitle = $state<string>("");
+    let addingToLibrary = $state(false);
+    let activeSettings = $state<GleanSettings>(untrack(() => facade.settings));
     let mode = $state<"read" | "edit">(DEFAULT_SETTINGS.reader.defaultMode);
     let protyleHost = $state<HTMLDivElement | null>(null);
     let protyleInstance = $state<unknown>(null);
@@ -285,7 +291,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (!docId || foldNodes.length === 0 || foldAiBusy) return;
         foldAiBusy = true;
         try {
-            const res = await enrichFoldNodesWithAi(facade.pluginInstance, facade.settings, foldNodes);
+            const res = await enrichFoldNodesWithAi(facade.pluginInstance, activeSettings, foldNodes);
             if (res.ok && res.count > 0) {
                 foldNodes = res.nodes;
                 foldAiEnriched = true;
@@ -484,9 +490,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     onMount(() => {
         mounted = true;
+        activeSettings = facade.settings;
         docId = facade.consumeReaderFocus(tabId);
         refreshRecentReadings();
-        mode = facade.settings.reader.defaultMode;
+        mode = activeSettings.reader.defaultMode;
         void loadUiPrefs(facade.pluginInstance).then((prefs) => {
             if (!mounted) return;
             if (!appearanceTouched) readerAppearance = prefs.readerAppearance;
@@ -541,19 +548,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let excerpt = $state<{ text: string; blockId: string } | null>(null);
 
     // AI 伴读段（D-0030）：显式动作 + 结果卡；额度与富化共享。
-    const aiOn = $derived(readerAiEnabled(facade.settings));
+    const aiOn = $derived(readerAiEnabled(activeSettings));
     // 自定义通道缺少地址、模型或密钥名时，动作保持禁用并给出可操作的配置入口。
     // 思源内置通道的具体模型由内核设置管理，插件不臆测其可用性。
     const aiConfigured = $derived(
-        facade.settings.ai.channel !== "custom"
-            || Boolean(facade.settings.ai.customBaseUrl.trim() && facade.settings.ai.customModel.trim() && facade.settings.ai.customSecretName.trim())
+        activeSettings.ai.channel !== "custom"
+            || Boolean(activeSettings.ai.customBaseUrl.trim() && activeSettings.ai.customModel.trim() && activeSettings.ai.customSecretName.trim())
     );
     const aiReady = $derived(aiOn && aiConfigured);
-    const relatedOn = $derived(aiReady && facade.settings.ai.relatedWhileReading);
-    const articleQuestionOn = $derived(articleQuestionEnabled(facade.settings));
+    const relatedOn = $derived(aiReady && activeSettings.ai.relatedWhileReading);
+    const articleQuestionOn = $derived(articleQuestionEnabled(activeSettings));
     const channelLabel = $derived(
-        facade.settings.ai.channel === "custom"
-            ? facade.settings.ai.customModel || "custom"
+        activeSettings.ai.channel === "custom"
+            ? activeSettings.ai.customModel || "custom"
             : t(i18n, "reader.aiChannelSiyuan")
     );
     let aiBusy = $state("");
@@ -755,7 +762,48 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function retryContext(): void {
-        if (docId) void loadContext(docId);
+        if (docId) {
+            void loadContext(docId);
+            void loadDocTitle(docId);
+        }
+    }
+
+    async function loadDocTitle(id: string): Promise<void> {
+        try {
+            const meta = await fetchDocMeta(id);
+            if (!mounted || docId !== id) return;
+            const resolved = safeDocTitleFromHPath(meta, meta.title || meta.hpath || "").trim();
+            if (resolved) {
+                docTitle = resolved;
+                facade.recordRecentReading(id, resolved);
+            }
+        } catch {
+            // ignore title fallback failure
+        }
+    }
+
+    async function addCurrentNoteToLibrary(): Promise<void> {
+        if (!docId || addingToLibrary) return;
+        const targetDocId = docId;
+        addingToLibrary = true;
+        try {
+            const res = await captureDocument(facade.pluginInstance, targetDocId, { src: "manual" });
+            if (!mounted || docId !== targetDocId) return;
+            if (res.captured) {
+                showMessage(t(i18n, "reader.addedToLibrary"), 2500);
+                facade.notifyDataChanged();
+                await loadContext(targetDocId);
+            } else if (res.conflict) {
+                showMessage(t(i18n, "inbox.duplicate"), 3000);
+                await loadContext(targetDocId);
+            } else {
+                showMessage(t(i18n, "msg.actionFailed"), 3000);
+            }
+        } catch {
+            showMessage(t(i18n, "msg.actionFailed"), 3000);
+        } finally {
+            addingToLibrary = false;
+        }
     }
 
     async function loadOutline(id: string, retryAttempt = 0): Promise<void> {
@@ -1053,14 +1101,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
     async function invokeWhaleCommentFromSelection(): Promise<void> {
         if (!docId || !excerpt?.text) return;
         const savedText = excerpt.text;
+        const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
         let rangeToUse = excerptRange;
 
         // 若处于阅读预览态（无 data-node-id），先切到编辑态并等待 wysiwyg DOM 就绪再定位 Range
-        if (mode === "read" || !excerpt.blockId) {
+        if (mode === "read" || !savedBlockId) {
             await setMode("edit");
             await tick();
             const wysiwyg = await waitForWysiwygReady(protyleHost, 1800);
-            const matched = findTextRangeInWysiwyg(wysiwyg, savedText);
+            const matched = findTextRangeInWysiwyg(wysiwyg, savedText, savedBlockId);
             if (matched) {
                 rangeToUse = matched;
             } else {
@@ -1086,12 +1135,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     async function invokeWhaleAiFromSelection(): Promise<void> {
         if (!docId || !excerpt?.text) return;
         const savedText = excerpt.text;
+        const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
         let rangeToUse = excerptRange;
-        if (mode === "read" || !excerpt.blockId) {
+        if (mode === "read" || !savedBlockId) {
             await setMode("edit");
             await tick();
             const wysiwyg = await waitForWysiwygReady(protyleHost, 1800);
-            const matched = findTextRangeInWysiwyg(wysiwyg, savedText);
+            const matched = findTextRangeInWysiwyg(wysiwyg, savedText, savedBlockId);
             if (matched) rangeToUse = matched;
         }
         const res = triggerWhaleAiExplain(facade.pluginInstance.app, protyleInstance, rangeToUse);
@@ -1747,8 +1797,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
         if (action === "done" && (!context || context.id !== docId || statusBusy || context.status === "done")) return;
         if (action === "excerpt") {
-            excerpt = excerptFromSelection(protyleHost, window.getSelection());
-            if (!excerpt?.blockId || !context || context.id !== docId || excerptBusy) return;
+            excerpt = excerptFromSelection(protyleHost, window.getSelection(), docId);
+            if (!excerpt?.text || !docId || excerptBusy) return;
         }
         event.preventDefault();
         event.stopPropagation();
@@ -1806,6 +1856,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         sessionGeneration += 1;
         contextRequests.invalidate();
         context = null;
+        docTitle = "";
         contextLoading = true;
         contextError = false;
         readingTimerDocId = "";
@@ -1851,6 +1902,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
         void loadWhaleCustomTags(facade.pluginInstance.app).then((tags) => { if (mounted) whaleCustomTags = tags; });
         void untrack(() => loadContext(id));
+        void untrack(() => loadDocTitle(id));
         void untrack(() => loadOutline(id));
         void untrack(() => loadDocHighlights(id));
         return () => {
@@ -1878,10 +1930,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const onRecentReading = () => refreshRecentReadings();
         const onResize = () => protyle?.resize();
         const onData = () => {
+            activeSettings = facade.settings;
             if (docId) {
                 // 正文可能已在 Protyle 或其他页签中修改，避免伴读继续使用旧导出。
                 clearReaderMarkdownCache(facade.pluginInstance, docId);
                 void loadContext(docId);
+                void loadDocTitle(docId);
                 void loadOutline(docId);
                 void loadDocHighlights(docId);
                 if (companionTab === "fold") {
@@ -1895,7 +1949,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const onSelect = () => {
             const selection = window.getSelection();
             if (selectionBelongsToHost(protyleHost, selection)) {
-                const next = excerptFromSelection(protyleHost, selection);
+                const next = excerptFromSelection(protyleHost, selection, docId);
                 if (next) {
                     excerpt = next;
                     excerptRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
@@ -1984,23 +2038,53 @@ import { aiFailureKey } from "../libs/ai-feedback";
             return;
         }
 
+        let disposed = false;
         let restoreTimer: number | null = null;
         let restoreRetryTimer: number | null = null;
+        let settleTimer: number | null = null;
+        let restoreMutationObserver: MutationObserver | null = null;
         const initialReadPoint = untrack(() => context?.readPoint);
-        if (readPointRestoredDocId !== currentDocId && initialReadPoint) {
+        const needsRestore = Boolean(initialReadPoint && readPointRestoredDocId !== currentDocId);
+        // 在断点恢复完成（或用户真实主动滚动）前，严格冻结写入，防止首屏 scrollTop=0 反向覆写 custom-lv-read-point
+        let writeFrozen = needsRestore;
+
+        const clearRestoreWatchers = () => {
+            if (restoreTimer !== null) {
+                window.clearTimeout(restoreTimer);
+                restoreTimer = null;
+            }
+            if (restoreRetryTimer !== null) {
+                window.clearInterval(restoreRetryTimer);
+                restoreRetryTimer = null;
+            }
+            if (restoreMutationObserver) {
+                restoreMutationObserver.disconnect();
+                restoreMutationObserver = null;
+            }
+        };
+
+        const unfreezeOnUserScroll = () => {
+            if (disposed || !writeFrozen) return;
+            writeFrozen = false;
             readPointRestoredDocId = currentDocId;
-            const targetBlockId = initialReadPoint;
-            restoreTimer = window.setTimeout(() => {
-                if (!mounted || docId !== currentDocId || !protyleHost) return;
-                const ok = scrollAndPulseReadPoint(protyleHost, targetBlockId);
-                if (!ok) {
-                    restoreRetryTimer = window.setTimeout(() => {
-                        if (mounted && docId === currentDocId && protyleHost) {
-                            scrollAndPulseReadPoint(protyleHost, targetBlockId);
-                        }
-                    }, 300);
-                }
-            }, 120);
+            clearRestoreWatchers();
+            if (settleTimer !== null) {
+                window.clearTimeout(settleTimer);
+                settleTimer = null;
+            }
+        };
+
+        const onUserKeyScroll = (event: KeyboardEvent) => {
+            if (event.key === " " || event.key === "Spacebar" || event.key === "PageDown" || event.key === "PageUp" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+                unfreezeOnUserScroll();
+            }
+        };
+
+        if (needsRestore) {
+            host.addEventListener("wheel", unfreezeOnUserScroll, { passive: true, once: true });
+            host.addEventListener("touchmove", unfreezeOnUserScroll, { passive: true, once: true });
+            host.addEventListener("pointerdown", unfreezeOnUserScroll, { passive: true, once: true });
+            window.addEventListener("keydown", onUserKeyScroll, { passive: true });
         }
 
         if (readPointHandle) {
@@ -2010,7 +2094,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             host,
             docId: currentDocId,
             dwellMs: 1000,
+            isWriteFrozen: () => writeFrozen,
             onReadPointChange(blockId) {
+                if (writeFrozen) return;
                 if (mounted && docId === currentDocId) {
                     currentBookmarkBlockId = blockId;
                     void saveReadPoint(facade.pluginInstance, currentDocId, blockId);
@@ -2018,12 +2104,66 @@ import { aiFailureKey } from "../libs/ai-feedback";
             },
         });
 
+        if (needsRestore && initialReadPoint) {
+            const targetBlockId = initialReadPoint;
+            const startedAt = Date.now();
+            const tryRestore = (): boolean => {
+                if (disposed || !mounted || docId !== currentDocId || !protyleHost) return true;
+                if (!writeFrozen) return true;
+                const ok = scrollAndPulseReadPoint(protyleHost, targetBlockId);
+                if (ok) {
+                    readPointRestoredDocId = currentDocId;
+                    currentBookmarkBlockId = targetBlockId;
+                    clearRestoreWatchers();
+                    settleTimer = window.setTimeout(() => {
+                        if (!disposed) writeFrozen = false;
+                    }, 900);
+                    return true;
+                }
+                if (Date.now() - startedAt >= 4000) {
+                    clearRestoreWatchers();
+                    const hasRenderedBlocks = Boolean(
+                        protyleHost.querySelector('.protyle-preview .b3-typography [id], .protyle-wysiwyg [data-node-id]:not([data-type="NodeDocument"])')
+                    );
+                    if (hasRenderedBlocks) {
+                        readPointRestoredDocId = currentDocId;
+                        writeFrozen = false;
+                    }
+                    return true;
+                }
+                return false;
+            };
+
+            restoreTimer = window.setTimeout(() => {
+                if (!tryRestore() && !disposed) {
+                    if (typeof MutationObserver !== "undefined" && host instanceof Node) {
+                        try {
+                            restoreMutationObserver = new MutationObserver(() => {
+                                void tryRestore();
+                            });
+                            restoreMutationObserver.observe(host, { childList: true, subtree: true });
+                        } catch {
+                            restoreMutationObserver = null;
+                        }
+                    }
+                    restoreRetryTimer = window.setInterval(() => {
+                        void tryRestore();
+                    }, 120);
+                }
+            }, 60);
+        }
+
         return () => {
-            if (restoreTimer !== null) {
-                window.clearTimeout(restoreTimer);
+            disposed = true;
+            clearRestoreWatchers();
+            if (settleTimer !== null) {
+                window.clearTimeout(settleTimer);
             }
-            if (restoreRetryTimer !== null) {
-                window.clearTimeout(restoreRetryTimer);
+            if (needsRestore) {
+                host.removeEventListener("wheel", unfreezeOnUserScroll);
+                host.removeEventListener("touchmove", unfreezeOnUserScroll);
+                host.removeEventListener("pointerdown", unfreezeOnUserScroll);
+                window.removeEventListener("keydown", onUserKeyScroll);
             }
             if (readPointHandle) {
                 readPointHandle.disconnect();
@@ -2152,19 +2292,23 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (!excerpt?.text || !docId || excerptBusy) return;
         excerptBusy = true;
         try {
-            let targetBlockId = excerpt.blockId;
+            let targetBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
             if (!targetBlockId) {
                 const wysiwyg = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg") ?? null;
                 const matchedRange = wysiwyg ? findTextRangeInWysiwyg(wysiwyg, excerpt.text) : null;
                 const startEl = matchedRange?.startContainer instanceof Element
                     ? matchedRange.startContainer
                     : matchedRange?.startContainer?.parentElement;
-                targetBlockId = startEl?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? "";
+                const matchedBlock = startEl?.closest("[data-node-id]");
+                const candidateId = matchedBlock?.getAttribute("data-node-id") ?? "";
+                if (candidateId && candidateId !== docId && matchedBlock?.getAttribute("data-type") !== "NodeDocument") {
+                    targetBlockId = candidateId;
+                }
             }
             if (!targetBlockId) {
                 targetBlockId = await resolveExcerptBlockId(docId, excerpt.text);
             }
-            if (!targetBlockId) {
+            if (!targetBlockId || targetBlockId === docId) {
                 await copyText(memo ? `${excerpt.text}\n\n💡 ${memo}` : excerpt.text);
                 return;
             }
@@ -2321,19 +2465,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function runSummarize(): Promise<void> {
-        if (!context || context.id !== docId || aiBusy || !aiReady) return;
-        const current = context;
+        if (!docId || aiBusy || !aiReady) return;
+        const targetDocId = docId;
         const generation = sessionGeneration;
         aiBusy = "summarize";
         aiResult = null;
         summarySaved = false;
         try {
-            const outcome = await readerSummarize(facade.pluginInstance, current.id, facade.settings);
-            if (!currentSession(current.id, generation)) return;
+            const outcome = await readerSummarize(facade.pluginInstance, targetDocId, activeSettings);
+            if (!currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.text) {
                 aiResult = { kind: "summarize", action: t(i18n, "reader.aiSummarize"), text: outcome.text, scope: "full" };
             } else if (outcome.skipped === "cap") {
-                showMessage(t(i18n, "ai.capReached", { n: facade.settings.ai.enrichDailyCap }), 4000);
+                showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
@@ -2346,19 +2490,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function runTranslate(): Promise<void> {
-        if (!context || context.id !== docId || aiBusy || !aiReady || !excerpt?.text) return;
-        const current = context;
+        if (!docId || aiBusy || !aiReady || !excerpt?.text) return;
+        const targetDocId = docId;
         const generation = sessionGeneration;
         aiBusy = "translate";
         aiResult = null;
         summarySaved = false;
         try {
-            const outcome = await readerTranslate(facade.pluginInstance, current.id, excerpt.text, facade.settings);
-            if (!currentSession(current.id, generation)) return;
+            const outcome = await readerTranslate(facade.pluginInstance, targetDocId, excerpt.text, activeSettings);
+            if (!currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.text) {
                 aiResult = { kind: "translate", action: t(i18n, "reader.aiTranslate"), text: outcome.text, scope: "selection" };
             } else if (outcome.skipped === "cap") {
-                showMessage(t(i18n, "ai.capReached", { n: facade.settings.ai.enrichDailyCap }), 4000);
+                showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped !== "off") {
                 showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
             }
@@ -2371,14 +2515,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function triggerQuickQuestion(promptText: string): void {
-        if (!context || context.id !== docId || aiBusy || !aiReady || !articleQuestionOn) return;
+        if (!docId || aiBusy || !aiReady || !articleQuestionOn) return;
         question = promptText;
         void runArticleQuestion();
     }
 
     async function runArticleQuestion(): Promise<void> {
-        if (!context || context.id !== docId || aiBusy || !aiReady || !articleQuestionOn) return;
-        const current = context;
+        if (!docId || aiBusy || !aiReady || !articleQuestionOn) return;
+        const targetDocId = docId;
         const generation = sessionGeneration;
         const source = questionMode === "selection" && excerpt?.blockId ? excerpt.text : "";
         if (questionMode === "selection" && !source) {
@@ -2388,12 +2532,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
         aiBusy = "question";
         questionResult = null;
         try {
-            const outcome = await readerArticleQuestion(facade.pluginInstance, current.id, question, facade.settings, source, questionMode === "selection" ? excerpt?.blockId ?? "" : "");
-            if (!currentSession(current.id, generation)) return;
+            const outcome = await readerArticleQuestion(facade.pluginInstance, targetDocId, question, activeSettings, source, questionMode === "selection" ? excerpt?.blockId ?? "" : "");
+            if (!currentSession(targetDocId, generation)) return;
             if (outcome.ok && outcome.result) {
                 questionResult = { answer: outcome.result.answer, evidence: outcome.result.evidence, truncated: Boolean(outcome.truncated), scope: questionMode };
             } else if (outcome.skipped === "cap") {
-                showMessage(t(i18n, "ai.capReached", { n: facade.settings.ai.enrichDailyCap }), 4000);
+                showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped === "changed") {
                 showMessage(t(i18n, "reader.articleQuestion.changed"), 3500);
             } else if (outcome.skipped === "invalid") {
@@ -2422,7 +2566,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         ghostreaderBusy = true;
         const sourceText = excerpt.text;
         const sourceBlockId = excerpt.blockId;
-        const title = context?.title;
+        const title = context?.title || docTitle;
 
         ghostreaderResult = {
             action,
@@ -2446,12 +2590,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         ghostreaderResult.answer = partial;
                     }
                 },
-                { plugin: facade.pluginInstance, settings: facade.settings, docId: srcDocId }
+                { plugin: facade.pluginInstance, settings: activeSettings, docId: srcDocId }
             );
             if (!currentSession(srcDocId, generation)) return; // 已切换文档：丢弃过期结果
             ghostreaderResult = res;
             if (res.status === "failed" && res.skipped === "cap") {
-                showMessage(t(i18n, "ai.capReached", { n: String(facade.settings.ai.enrichDailyCap) }), 3500);
+                showMessage(t(i18n, "ai.capReached", { n: String(activeSettings.ai.enrichDailyCap) }), 3500);
             }
         } catch (err) {
             if (ghostreaderResult && currentSession(srcDocId, generation)) {
@@ -2519,19 +2663,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function runRelated(): Promise<void> {
-        if (!context || context.id !== docId || aiBusy || !aiReady) return;
-        const current = context;
+        if (!docId || aiBusy || !aiReady) return;
+        const targetDocId = docId;
+        const targetTitle = context?.title || docTitle || "";
         const generation = sessionGeneration;
         aiBusy = "related";
         relatedReason = null;
         try {
-            const outcome = await findRelatedOutcome(current.id, current.title, [], { plugin: facade.pluginInstance, settings: facade.settings });
-            if (!currentSession(current.id, generation)) return;
+            const outcome = await findRelatedOutcome(targetDocId, targetTitle, [], { plugin: facade.pluginInstance, settings: activeSettings });
+            if (!currentSession(targetDocId, generation)) return;
             relatedItems = outcome.items;
             relatedReason = outcome.reason;
             relatedShown = true;
         } catch {
-            if (currentSession(current.id, generation)) {
+            if (currentSession(targetDocId, generation)) {
                 relatedItems = [];
                 relatedReason = "error";
                 relatedShown = true;
@@ -2690,6 +2835,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         mode = next;
         if (protyle) {
             protyle.setMode(modeValue(next));
+        }
+        if (next === "read" && switchDocId) {
+            clearReaderMarkdownCache(facade.pluginInstance, switchDocId);
+            void loadOutline(switchDocId);
+            void loadDocHighlights(switchDocId);
+            if (companionTab === "fold") {
+                void refreshFoldNodes(switchDocId);
+            }
         }
         if (capturedAnchor && protyleHost && switchDocId) {
             void (async () => {
@@ -2918,6 +3071,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     function backToLibrary(): void {
         stopSpeech();
         if (context?.id === docId) void facade.openLibraryArticle(context.id);
+        else facade.openPanel("library");
     }
 
     function carrierLabel(value: string | undefined): string {
@@ -2960,7 +3114,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         type="button"
                         class="glean-reader__toolbar-title glean-linkish"
                         style="background: transparent; border: none; padding: 0; text-align: left; cursor: pointer;"
-                        title={`${context?.title || t(i18n, "panel.untitled")}${t(i18n, "reader.openDocHint")}`}
+                        title={`${context?.title || docTitle || t(i18n, "panel.untitled")}${t(i18n, "reader.openDocHint")}`}
                         onclick={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }}
                         oncontextmenu={async (e) => {
                             if (docId) {
@@ -2982,11 +3136,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 }
                             }
                         }}
-                    >{context?.title || t(i18n, "panel.untitled")}</button>
+                    >{context?.title || docTitle || t(i18n, "panel.untitled")}</button>
                     {#if context}
                         <span class="glean-reader__toolbar-meta">
                             {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title={t(i18n, "reader.authorContactHint", {name: authorPerson.name})} onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · 约 {estReadingMinutes}m{/if}
                         </span>
+                    {:else if !contextLoading && !contextError}
+                        <span class="glean-reader__toolbar-meta">{t(i18n, "reader.notInLibraryBadge")}</span>
                     {/if}
                 </div>
             </div>
@@ -3835,13 +3991,22 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     {/if}
                 </div>
             {:else if !isWechatArticle && (companionTab === "tools" || companionTab === "all")}
-                <div class="glean-reader__meta">
-                    <span class={`glean-carrier-badge glean-carrier-badge--${resolveCarrier(context?.contentType)}`}>
-                        {carrierLabel(context?.contentType)}
-                    </span>
-                    {#if context?.site}<span>{context.site}</span>{/if}
-                    {#if context?.author}<span>{context.author}</span>{/if}
-                </div>
+                {#if context}
+                    <div class="glean-reader__meta">
+                        <span class={`glean-carrier-badge glean-carrier-badge--${resolveCarrier(context.contentType)}`}>
+                            {carrierLabel(context.contentType)}
+                        </span>
+                        {#if context.site}<span>{context.site}</span>{/if}
+                        {#if context.author}<span>{context.author}</span>{/if}
+                    </div>
+                {:else if !contextLoading && !contextError}
+                    <div class="glean-reader__meta">
+                        <span class="glean-carrier-badge glean-carrier-badge--local">{t(i18n, "reader.notInLibraryBadge")}</span>
+                        <button type="button" class="glean-btn glean-btn--pri glean-btn--xs" disabled={addingToLibrary} onclick={() => void addCurrentNoteToLibrary()}>
+                            {addingToLibrary ? t(i18n, "reader.addingToLibrary") : t(i18n, "reader.addToLibrary")}
+                        </button>
+                    </div>
+                {/if}
             {/if}
             {#if (companionTab === "outline" || companionTab === "all") && context && !contextLoading}
                 <div class="glean-reader__metric-capsule" role="region" aria-label={t(i18n, "panel.rankTitle")}>
@@ -4582,13 +4747,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <div id={recentTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.recentTitle")}</div>
                         <div class="glean-reader__recent-list">
                             {#each recentReadings as item (item.id)}
+                                {@const displayRecentTitle = item.title || (item.id === docId ? docTitle : "") || t(i18n, "panel.untitled")}
                                 <button
                                     class="glean-reader__recent-item"
                                     class:glean-reader__recent-item--current={item.id === docId}
                                     aria-current={item.id === docId ? "page" : undefined}
-                                    title={item.title || item.id}
+                                    title={displayRecentTitle}
                                     onclick={() => openRecentReading(item)}
-                                >{item.title || item.id}</button>
+                                >{displayRecentTitle}</button>
                             {:else}
                                 <div class="glean-reader__hint">{t(i18n, "reader.recentEmpty")}</div>
                             {/each}
@@ -4637,7 +4803,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         </div>
                     {/if}
                     <details id={toolsAppearancePanelId} class="glean-reader__section glean-reader__section--utility glean-reader__appearance glean-reader__fold" aria-labelledby={toolsAppearanceTitleId} bind:open={toolsAppearanceOpen}>
-                        <summary id={toolsAppearanceTitleId} class="glean-reader__section-title">{t(i18n, "reader.appearanceTitle")}</summary>
+                        <summary id={toolsAppearanceTitleId} class="glean-reader__section-title"><span>{t(i18n, "reader.appearanceTitle")}</span></summary>
                         <label>{t(i18n, "reader.appearanceFontSize")}
                             <select class="b3-select" disabled={appearanceBusy} value={readerAppearance.fontSize} onchange={(event) => void updateAppearance("fontSize", (event.currentTarget as HTMLSelectElement).value)}>
                                 <option value="small">{t(i18n, "reader.appearanceSmall")}</option>
@@ -4673,7 +4839,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {#if companionTab === "all" || companionTab === "tools"}
                 {#if companionTab === "all"}
                     <details id={moreToolsId} class="glean-reader__section glean-reader__section--utility glean-reader__more-tools glean-reader__fold" aria-labelledby={moreToolsTitleId} bind:open={moreToolsOpen}>
-                        <summary id={moreToolsTitleId} class="glean-reader__section-title">{t(i18n, "reader.moreTools")}</summary>
+                        <summary id={moreToolsTitleId} class="glean-reader__section-title"><span>{t(i18n, "reader.moreTools")}</span></summary>
                         {@render toolsBody()}
                     </details>
                 {:else}
@@ -4683,158 +4849,164 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </div>
                 {/if}
             {/if}
-            {#if context}
-                {#if docId}
-                    {#if (companionTab === "all" || companionTab === "notes") && excerpt}
-                        <div class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={excerptTitleId}>
-                            <div id={excerptTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.excerptTitle")}</div>
-                            {#if excerpt}
-                                <div class="glean-reader__excerpt" title={excerpt.text}>
-                                    {excerpt.text.slice(0, 80)}{excerpt.text.length > 80 ? "…" : ""}
-                                </div>
-                                {#if !excerpt.blockId}
-                                    <div class="glean-reader__issue"><span>{t(i18n, "reader.excerptNoBlock")}</span></div>
-                                {/if}
-                                <div class="glean-reader__ops">
-                                    <button
-                                        class="glean-btn glean-btn--pri"
-                                        aria-busy={excerptBusy}
-                                        disabled={!excerpt.blockId || excerptBusy}
-                                        title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")}
-                                        onclick={() => void quoteExcerpt()}
-                                    >{t(i18n, "reader.excerptQuote")}</button>
-                                    <button class="glean-btn glean-btn--ghost" disabled={!excerpt.blockId} title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")} onclick={() => void cardFromExcerpt()}>
-                                        {t(i18n, "flashcard.make")}
-                                    </button>
-                                    <button class="glean-btn glean-btn--ghost" onclick={() => void copyExcerpt()}>
-                                        {t(i18n, "reader.copy")}
-                                    </button>
-                                </div>
-                            {:else}
-                                <div class="glean-reader__hint">{t(i18n, "reader.excerptHint")}</div>
-                            {/if}
+            {#if (companionTab === "all" || companionTab === "notes") && excerpt}
+                <div class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={excerptTitleId}>
+                    <div id={excerptTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.excerptTitle")}</div>
+                    {#if excerpt}
+                        <div class="glean-reader__excerpt" title={excerpt.text}>
+                            {excerpt.text.slice(0, 80)}{excerpt.text.length > 80 ? "…" : ""}
+                        </div>
+                        {#if !excerpt.blockId}
+                            <div class="glean-reader__issue"><span>{t(i18n, "reader.excerptNoBlock")}</span></div>
+                        {/if}
+                        <div class="glean-reader__ops">
+                            <button
+                                class="glean-btn glean-btn--pri"
+                                aria-busy={excerptBusy}
+                                disabled={!excerpt.blockId || excerptBusy}
+                                title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")}
+                                onclick={() => void quoteExcerpt()}
+                            >{t(i18n, "reader.excerptQuote")}</button>
+                            <button class="glean-btn glean-btn--ghost" disabled={!excerpt.blockId} title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")} onclick={() => void cardFromExcerpt()}>
+                                {t(i18n, "flashcard.make")}
+                            </button>
+                            <button class="glean-btn glean-btn--ghost" onclick={() => void copyExcerpt()}>
+                                {t(i18n, "reader.copy")}
+                            </button>
+                        </div>
+                    {:else}
+                        <div class="glean-reader__hint">{t(i18n, "reader.excerptHint")}</div>
+                    {/if}
+                </div>
+            {/if}
+            {#if companionTab === "all" || companionTab === "ai"}
+                <div class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={aiTitleId}>
+                    <div id={aiTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.aiTitle")}</div>
+                    {#if !context && !contextLoading && !contextError}
+                        <div class="glean-reader__context-state glean-reader__context-state--unfiled" role="status">
+                            <div class="glean-reader__hint">{t(i18n, "reader.aiUnfiledNotice")}</div>
+                            <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={addingToLibrary} onclick={() => void addCurrentNoteToLibrary()}>
+                                {addingToLibrary ? t(i18n, "reader.addingToLibrary") : t(i18n, "reader.addToLibrary")}
+                            </button>
                         </div>
                     {/if}
-                    {#if companionTab === "all" || companionTab === "ai"}
-                        <div class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={aiTitleId}>
-                            <div id={aiTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.aiTitle")}</div>
-                            {#if !aiOn}
-                                <div class="glean-reader__hint">{t(i18n, "reader.aiOff")}</div>
-                                <button class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.settings")}</button>
-                            {:else}
-                                <div class="glean-reader__hint">
-                                    {t(i18n, aiConfigured ? "reader.aiPrivacy" : "reader.aiSetupMissing")}
-                                </div>
-                                {#if !aiConfigured}
-                                    <button class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.settings")}</button>
-                                {/if}
-                                <div class="glean-reader__ops">
-                                    <button class="glean-btn glean-btn--pri" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy) || !aiReady} onclick={() => void runSummarize()}>
-                                        <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanSpark" /></svg>{t(i18n, "reader.aiSummarize")}
-                                    </button>
-                                    <button
-                                        class="glean-btn glean-btn--ghost"
-                                        aria-busy={Boolean(aiBusy)}
-                                        disabled={Boolean(aiBusy) || !aiReady || !excerpt?.text}
-                                        title={excerpt?.text ? "" : t(i18n, "reader.excerptHint")}
-                                        onclick={() => void runTranslate()}
-                                    >{t(i18n, "reader.aiTranslate")}</button>
-                                    {#if relatedOn}
-                                        <button class="glean-btn glean-btn--ghost" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy)} onclick={() => void runRelated()}>
-                                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
-                                            <span>{t(i18n, "reader.aiRelated")}</span>
-                                        </button>
-                                    {/if}
-                                    {#if articleQuestionOn}
-                                        <div class="glean-reader__question">
-                                            <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
-                                            <div class="glean-reader__preset-prompts" role="group" aria-label={t(i18n, "reader.articleQuestion.action")}>
-                                                <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptPoints"))}>
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                                                    <span>{t(i18n, "reader.quickPromptPoints")}</span>
-                                                </button>
-                                                <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptActionable"))}>
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
-                                                    <span>{t(i18n, "reader.quickPromptActionable")}</span>
-                                                </button>
-                                                <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptSummary"))}>
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                                                    <span>{t(i18n, "reader.quickPromptSummary")}</span>
-                                                </button>
-                                            </div>
-                                            <div class="glean-reader__ops">
-                                                <button class="glean-btn glean-btn--ghost" disabled={!aiReady} class:glean-seg__btn--on={questionMode === "full"} onclick={() => { questionMode = "full"; }}>{t(i18n, "reader.articleQuestion.full")}</button>
-                                                <button class="glean-btn glean-btn--ghost" disabled={!aiReady || !excerpt?.blockId} class:glean-seg__btn--on={questionMode === "selection"} onclick={() => { questionMode = "selection"; }}>{t(i18n, "reader.articleQuestion.selection")}</button>
-                                                <button class="glean-btn glean-btn--pri" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy) || !aiReady || !question.trim()} onclick={() => void runArticleQuestion()}>{t(i18n, "reader.articleQuestion.ask")}</button>
-                                            </div>
-                                        </div>
-                                    {/if}
-                                </div>
-                            {#if aiBusy}
-                                <div class="glean-reader__ai-status" role="status" aria-live="polite">
-                                    <span class="glean-reader__ai-status-dot" aria-hidden="true"></span>
-                                    {aiBusyMessage()}
-                                </div>
-                            {/if}
-                            {#if aiResult}
-                                <div class="glean-reader__ai-card" role="status" aria-live="polite">
-                                    <div class="glean-reader__ai-src">
-                                        {t(i18n, "reader.aiSource", { channel: channelLabel, action: aiResult.action })}
-                                    </div>
-                                    <div class="glean-reader__ai-scope">{t(i18n, aiResult.scope === "full" ? "reader.aiScopeFull" : "reader.aiScopeSelection")}</div>
-                                    <div class="glean-reader__ai-text">{aiResult.text}</div>
-                                    <div class="glean-reader__ops">
-                                        <button class="glean-btn glean-btn--ghost" onclick={() => void copyAiResult()}>
-                                            {t(i18n, "reader.copy")}
-                                        </button>
-                                        {#if aiResult.kind === "summarize"}
-                                            <button class="glean-btn glean-btn--ghost" aria-busy={summarySaving} disabled={summarySaving || summarySaved} onclick={() => void keepSummary()}>
-                                                {t(i18n, summarySaved ? "reader.aiSummarySaved" : "reader.aiSaveSummary")}
-                                            </button>
-                                        {/if}
-                                        <button class="glean-btn glean-btn--ghost" disabled={insertingCallout} onclick={() => void insertAiResultCallout()}>
-                                            {t(i18n, "reader.aiInsertCallout")}
-                                        </button>
-                                        <button class="glean-btn glean-btn--ghost" onclick={() => { aiResult = null; }}>
-                                            {t(i18n, "action.close")}
-                                        </button>
-                                    </div>
-                                </div>
-                            {/if}
-                            {#if questionResult}
-                                <div class="glean-reader__ai-card" role="status" aria-live="polite">
-                                    <div class="glean-reader__ai-src">{t(i18n, "reader.articleQuestion.action")}</div>
-                                    <div class="glean-reader__ai-scope">{t(i18n, questionResult.scope === "full" ? "reader.aiScopeFull" : "reader.aiScopeSelection")}</div>
-                                    <div class="glean-reader__ai-text">{questionResult.answer}</div>
-                                    {#if questionResult.truncated}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.truncated")}</div>{/if}
-                                    {#if questionResult.evidence.length > 0}
-                                        <div class="glean-reader__ai-src">{t(i18n, "reader.articleQuestion.evidence")}</div>
-                                        {#each questionResult.evidence as evidence}<blockquote>{evidence}</blockquote>{/each}
-                                    {:else}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.insufficient")}</div>{/if}
-                                    <div class="glean-reader__ops">
-                                        <button class="glean-btn glean-btn--ghost" onclick={() => void copyText(`${questionResult!.answer}\n\n${questionResult!.evidence.join("\n")}`)}>{t(i18n, "reader.copy")}</button>
-                                        <button class="glean-btn glean-btn--ghost" disabled={insertingCallout} onclick={() => void insertQuestionCallout()}>{t(i18n, "reader.aiInsertCallout")}</button>
-                                        <button class="glean-btn glean-btn--ghost" onclick={() => { questionResult = null; }}>{t(i18n, "action.close")}</button>
-                                    </div>
-                                </div>
-                            {/if}
-                            {#if relatedShown && relatedItems.length > 0}
-                                <div class="glean-reader__related">
-                                    {#each relatedItems as item (item.id)}
-                                        <button class="glean-reader__related-item" title={item.title} onclick={() => openRelatedDoc(item.id, item.title)}>
-                                            {item.title}
-                                        </button>
-                                    {/each}
-                                </div>
-                            {:else if relatedShown}
-                                <div class="glean-reader__hint" role={relatedReason === "error" ? "alert" : "status"}>
-                                    {relatedStatusMessage(relatedReason)}
-                                </div>
-                            {/if}
+                    {#if !aiOn}
+                        <div class="glean-reader__hint">{t(i18n, "reader.aiOff")}</div>
+                        <button class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.settings")}</button>
+                    {:else}
+                        <div class="glean-reader__hint">
+                            {t(i18n, aiConfigured ? "reader.aiPrivacy" : "reader.aiSetupMissing")}
+                        </div>
+                        {#if !aiConfigured}
+                            <button class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.settings")}</button>
                         {/if}
-                    </div>
+                        <div class="glean-reader__ops">
+                            <button class="glean-btn glean-btn--pri" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy) || !aiReady} onclick={() => void runSummarize()}>
+                                <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanSpark" /></svg>{t(i18n, "reader.aiSummarize")}
+                            </button>
+                            <button
+                                class="glean-btn glean-btn--ghost"
+                                aria-busy={Boolean(aiBusy)}
+                                disabled={Boolean(aiBusy) || !aiReady || !excerpt?.text}
+                                title={excerpt?.text ? "" : t(i18n, "reader.excerptHint")}
+                                onclick={() => void runTranslate()}
+                            >{t(i18n, "reader.aiTranslate")}</button>
+                            {#if relatedOn}
+                                <button class="glean-btn glean-btn--ghost" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy)} onclick={() => void runRelated()}>
+                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
+                                    <span>{t(i18n, "reader.aiRelated")}</span>
+                                </button>
+                            {/if}
+                            {#if articleQuestionOn}
+                                <div class="glean-reader__question">
+                                    <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
+                                    <div class="glean-reader__preset-prompts" role="group" aria-label={t(i18n, "reader.articleQuestion.action")}>
+                                        <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptPoints"))}>
+                                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
+                                            <span>{t(i18n, "reader.quickPromptPoints")}</span>
+                                        </button>
+                                        <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptActionable"))}>
+                                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
+                                            <span>{t(i18n, "reader.quickPromptActionable")}</span>
+                                        </button>
+                                        <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptSummary"))}>
+                                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
+                                            <span>{t(i18n, "reader.quickPromptSummary")}</span>
+                                        </button>
+                                    </div>
+                                    <div class="glean-reader__ops">
+                                        <button class="glean-btn glean-btn--ghost" disabled={!aiReady} class:glean-seg__btn--on={questionMode === "full"} onclick={() => { questionMode = "full"; }}>{t(i18n, "reader.articleQuestion.full")}</button>
+                                        <button class="glean-btn glean-btn--ghost" disabled={!aiReady || !excerpt?.blockId} class:glean-seg__btn--on={questionMode === "selection"} onclick={() => { questionMode = "selection"; }}>{t(i18n, "reader.articleQuestion.selection")}</button>
+                                        <button class="glean-btn glean-btn--pri" aria-busy={Boolean(aiBusy)} disabled={Boolean(aiBusy) || !aiReady || !question.trim()} onclick={() => void runArticleQuestion()}>{t(i18n, "reader.articleQuestion.ask")}</button>
+                                    </div>
+                                </div>
+                            {/if}
+                        </div>
+                    {#if aiBusy}
+                        <div class="glean-reader__ai-status" role="status" aria-live="polite">
+                            <span class="glean-reader__ai-status-dot" aria-hidden="true"></span>
+                            {aiBusyMessage()}
+                        </div>
+                    {/if}
+                    {#if aiResult}
+                        <div class="glean-reader__ai-card" role="status" aria-live="polite">
+                            <div class="glean-reader__ai-src">
+                                {t(i18n, "reader.aiSource", { channel: channelLabel, action: aiResult.action })}
+                            </div>
+                            <div class="glean-reader__ai-scope">{t(i18n, aiResult.scope === "full" ? "reader.aiScopeFull" : "reader.aiScopeSelection")}</div>
+                            <div class="glean-reader__ai-text">{aiResult.text}</div>
+                            <div class="glean-reader__ops">
+                                <button class="glean-btn glean-btn--ghost" onclick={() => void copyAiResult()}>
+                                    {t(i18n, "reader.copy")}
+                                </button>
+                                {#if aiResult.kind === "summarize" && context}
+                                    <button class="glean-btn glean-btn--ghost" aria-busy={summarySaving} disabled={summarySaving || summarySaved} onclick={() => void keepSummary()}>
+                                        {t(i18n, summarySaved ? "reader.aiSummarySaved" : "reader.aiSaveSummary")}
+                                    </button>
+                                {/if}
+                                <button class="glean-btn glean-btn--ghost" disabled={insertingCallout} onclick={() => void insertAiResultCallout()}>
+                                    {t(i18n, "reader.aiInsertCallout")}
+                                </button>
+                                <button class="glean-btn glean-btn--ghost" onclick={() => { aiResult = null; }}>
+                                    {t(i18n, "action.close")}
+                                </button>
+                            </div>
+                        </div>
+                    {/if}
+                    {#if questionResult}
+                        <div class="glean-reader__ai-card" role="status" aria-live="polite">
+                            <div class="glean-reader__ai-src">{t(i18n, "reader.articleQuestion.action")}</div>
+                            <div class="glean-reader__ai-scope">{t(i18n, questionResult.scope === "full" ? "reader.aiScopeFull" : "reader.aiScopeSelection")}</div>
+                            <div class="glean-reader__ai-text">{questionResult.answer}</div>
+                            {#if questionResult.truncated}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.truncated")}</div>{/if}
+                            {#if questionResult.evidence.length > 0}
+                                <div class="glean-reader__ai-src">{t(i18n, "reader.articleQuestion.evidence")}</div>
+                                {#each questionResult.evidence as evidence}<blockquote>{evidence}</blockquote>{/each}
+                            {:else}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.insufficient")}</div>{/if}
+                            <div class="glean-reader__ops">
+                                <button class="glean-btn glean-btn--ghost" onclick={() => void copyText(`${questionResult!.answer}\n\n${questionResult!.evidence.join("\n")}`)}>{t(i18n, "reader.copy")}</button>
+                                <button class="glean-btn glean-btn--ghost" disabled={insertingCallout} onclick={() => void insertQuestionCallout()}>{t(i18n, "reader.aiInsertCallout")}</button>
+                                <button class="glean-btn glean-btn--ghost" onclick={() => { questionResult = null; }}>{t(i18n, "action.close")}</button>
+                            </div>
+                        </div>
+                    {/if}
+                    {#if relatedShown && relatedItems.length > 0}
+                        <div class="glean-reader__related">
+                            {#each relatedItems as item (item.id)}
+                                <button class="glean-reader__related-item" title={item.title} onclick={() => openRelatedDoc(item.id, item.title)}>
+                                    {item.title}
+                                </button>
+                            {/each}
+                        </div>
+                    {:else if relatedShown}
+                        <div class="glean-reader__hint" role={relatedReason === "error" ? "alert" : "status"}>
+                            {relatedStatusMessage(relatedReason)}
+                        </div>
                     {/if}
                 {/if}
+            </div>
+            {/if}
+            {#if context}
                 {#if companionTab === "tools" || companionTab === "all"}
                     <div class="glean-reader__ops glean-reader__tools-footer-ops">
                         <button class="glean-btn glean-btn--ghost" onclick={() => openFormattingDialog(facade, context!.id)}>{t(i18n, "formatting.open")}</button>
@@ -4867,8 +5039,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     {/if}
                     <button class="glean-reader__back" onclick={backToLibrary}>{t(i18n, "reading.backToLibrary")}</button>
                 {/if}
-            {:else if !contextLoading && !contextError}
-                <div class="glean-reader__issue"><span>{t(i18n, "reader.emptyHint")}</span></div>
+            {:else if !contextLoading && !contextError && (companionTab === "tools" || companionTab === "all")}
+                <div class="glean-reader__hint">{t(i18n, "reader.toolsUnfiledHint")}</div>
             {/if}
         </aside>
     {/if}

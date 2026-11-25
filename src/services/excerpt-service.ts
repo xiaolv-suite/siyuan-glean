@@ -48,8 +48,65 @@ export function selectionBelongsToHost(host: Element | null, selection: Selectio
     }
 }
 
+function hasPreviewOrDocContainerClass(el: Element): boolean {
+    const classList = (el as Element & { classList?: { contains?: (token: string) => boolean } }).classList;
+    if (typeof classList?.contains === "function") {
+        if (classList.contains("protyle-preview") || classList.contains("b3-typography") || classList.contains("protyle-wysiwyg")) {
+            return true;
+        }
+    }
+    const cls = el.getAttribute("class") ?? "";
+    return /\b(?:protyle-preview|b3-typography|protyle-wysiwyg)\b/.test(cls);
+}
+
+function isDocumentRootNode(el: Element, docId?: string | null): boolean {
+    if (el.getAttribute("data-type") === "NodeDocument") return true;
+    const nodeId = el.getAttribute("data-node-id") ?? "";
+    const idAttr = el.getAttribute("id") ?? "";
+    if (docId && (nodeId === docId || idAttr === docId)) return true;
+    return hasPreviewOrDocContainerClass(el);
+}
+
+function isInPreviewTypography(el: Element | null, host: Element): boolean {
+    let cur = el;
+    while (cur && cur !== host) {
+        if (typeof cur.closest === "function") {
+            try {
+                if (cur.closest(".protyle-preview, .b3-typography")) return true;
+            } catch {
+                // ignore mock closest implementations
+            }
+        }
+        const cls = cur.getAttribute("class") ?? "";
+        if (/\b(?:protyle-preview|b3-typography)\b/.test(cls)) return true;
+        cur = cur.parentElement;
+    }
+    return false;
+}
+
+function resolveSelectionBlockId(host: Element, anchorNode: Node, docId?: string | null): string {
+    let current: Element | null = anchorNode.nodeType === 1 ? (anchorNode as Element) : anchorNode.parentElement;
+    const inPreview = isInPreviewTypography(current, host);
+    while (current && current !== host && host.contains(current)) {
+        if (!isDocumentRootNode(current, docId)) {
+            const nodeId = current.getAttribute("data-node-id") ?? "";
+            if (BLOCK_ID_PATTERN.test(nodeId) && nodeId !== docId) {
+                return nodeId;
+            }
+            if (inPreview) {
+                const idAttr = current.getAttribute("id") ?? "";
+                if (BLOCK_ID_PATTERN.test(idAttr) && idAttr !== docId) {
+                    return idAttr;
+                }
+            }
+        }
+        current = current.parentElement;
+    }
+    return "";
+}
+
 /** 从 DOM 选区提取摘录：仅当完整选区落在宿主元素内；无文本返回 null。 */
-export function excerptFromSelection(host: Element | null, selection: Selection | null): ExcerptSelection | null {
+export function excerptFromSelection(host: Element | null, selection: Selection | null, docId?: string | null): ExcerptSelection | null {
     if (!host || !selection) return null;
     try {
         if (selection.isCollapsed !== false) return null;
@@ -67,10 +124,8 @@ export function excerptFromSelection(host: Element | null, selection: Selection 
         }
         const text = clampExcerpt(selection.toString());
         if (!text) return null;
-        const anchor = anchorNode.nodeType === 1 ? (anchorNode as Element) : anchorNode.parentElement;
-        const blockEl = anchor?.closest("[data-node-id]");
-        const blockId = blockEl && blockEl !== host && host.contains(blockEl) ? blockEl.getAttribute("data-node-id") ?? "" : "";
-        return { text, blockId: BLOCK_ID_PATTERN.test(blockId) ? blockId : "" };
+        const blockId = resolveSelectionBlockId(host, anchorNode, docId);
+        return { text, blockId };
     } catch {
         return null;
     }

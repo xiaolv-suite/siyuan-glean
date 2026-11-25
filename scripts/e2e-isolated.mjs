@@ -360,6 +360,12 @@ async function runNativeSiYuanBrowserSuite({
         await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
         await page.locator('#lv-desktop-launchpad-popover').waitFor({ state: "visible", timeout: 10000 });
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-tile').filter({ hasText: "拾遗" }).first().hover();
+        // 验证「剪藏剪贴板内容」已提升至前 2 位（默认展示前 3 项即可直接可见）
+        await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "剪藏剪贴板内容" }).first().waitFor({ state: "visible", timeout: 5000 });
+        const expandBtn = page.locator('#lv-desktop-launchpad-popover .lv-pop-actions-limit-btn').first();
+        if (await expandBtn.isVisible().catch(() => false)) {
+            await expandBtn.click();
+        }
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().waitFor({ state: "visible", timeout: 5000 });
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().click();
 
@@ -569,7 +575,11 @@ async function runNativeSiYuanBrowserSuite({
 
         const readerLoc = page.locator(".glean-reader").first();
         await readerLoc.waitFor({ state: "visible", timeout: 15000 });
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1400);
+        if (resumeTargetBlock) {
+            const afterOpenAttr = await readClip(fulltextDocId);
+            assert.equal(afterOpenAttr.readPoint, resumeTargetBlock, "重开文章 1.4s 后 custom-lv-read-point 不得被首屏 scrollTop=0 反向覆写");
+        }
         await page.screenshot({ path: path.join(outDir, "11-reader-read-mode.png") });
 
         // 点击切换至【编辑】态
@@ -696,6 +706,37 @@ async function runNativeSiYuanBrowserSuite({
         assert.equal(offCenterItems.length, 0, `工具栏/按钮/徽章/标签文字与边框垂直居中偏差必须 <= 1.5px，超标项: ${JSON.stringify(offCenterItems)}`);
 
         await page.screenshot({ path: path.join(outDir, "12-reader-edit-mode.png") });
+
+        // ③ 切回阅读态验证：自动刷新大纲 + preview 划词摘录正常落库（P0-GLEAN-1）
+        const readModeBtn = page.locator('.glean-reader .glean-reader__mode button.glean-seg__btn').filter({ hasText: /^(阅读|Read)$/i }).first();
+        await readModeBtn.click();
+        const previewTypoLoc = page.locator('.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-preview .b3-typography').first();
+        await previewTypoLoc.waitFor({ state: "visible", timeout: 15000 });
+        await page.waitForTimeout(400);
+
+        const beforeBlocks = await client.apiChecked("/api/block/getChildBlocks", { id: fulltextDocId });
+        const beforeCount = (beforeBlocks || []).length;
+        const selectedInfo = await page.evaluate(() => {
+            const host = document.querySelector(".glean-reader__host");
+            const candidates = Array.from(host?.querySelectorAll(".protyle-preview .b3-typography p[id]") ?? []);
+            const p = candidates.find((el) => !el.closest("blockquote, li, [custom-glean-slot='meta-callout']")) ?? candidates[0];
+            if (!p || !p.firstChild) return { ok: false, id: "" };
+            const range = document.createRange();
+            range.selectNodeContents(p);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+            document.dispatchEvent(new Event("selectionchange"));
+            return { ok: Boolean(sel && sel.toString().trim().length > 0), id: p.getAttribute("id") || "" };
+        });
+        assert.equal(selectedInfo.ok, true, "阅读态必须成功选中正文段落");
+        assert.notEqual(selectedInfo.id, fulltextDocId, "所选段落 ID 不得为文档根 ID");
+        const excerptBtn = page.locator(".glean-reader__selection-bar button.glean-reader__selection-btn").filter({ hasText: /摘录为引述|Quote/i }).first();
+        await excerptBtn.waitFor({ state: "visible", timeout: 5000 });
+        await excerptBtn.click();
+        await page.waitForTimeout(1000);
+        const afterBlocks = await client.apiChecked("/api/block/getChildBlocks", { id: fulltextDocId });
+        assert.ok((afterBlocks || []).length > beforeCount, `阅读态划词摘录必须真实插入引述块 (before=${beforeCount}, after=${(afterBlocks || []).length})`);
 
         // 关闭阅读器页签以恢复工作台主视图焦点
         await page.evaluate(() => {

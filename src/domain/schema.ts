@@ -16,6 +16,7 @@ export const CLIP_SOURCES = [
     "web-clipper",
     "inbox",
     "manual",
+    "drag",
     "migration",
     "import-pocket",
     "import-omnivore",

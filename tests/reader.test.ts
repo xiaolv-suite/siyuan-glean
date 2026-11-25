@@ -21,8 +21,9 @@ const escape = (value: string) => value
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-test("clampExcerpt：压缩空白并截断", () => {
-    assert.equal(clampExcerpt("  a\n\n b  "), "a b");
+test("clampExcerpt：保留必要换行并压缩行内空白后截断", () => {
+    assert.equal(clampExcerpt("  a\n\n b  "), "a\n\nb");
+    assert.equal(clampExcerpt("  a\r\n\r\n\r\n  b  \t c  "), "a\n\nb c");
     assert.equal(clampExcerpt("x".repeat(EXCERPT_MAX_LENGTH + 10)).length, EXCERPT_MAX_LENGTH);
     assert.equal(clampExcerpt("   "), "");
 });

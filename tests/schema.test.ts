@@ -205,3 +205,8 @@ test("ATTR.gleanHighlight 契约守门：符合 Issue #17 建议联动多维数�
     assert.equal(ATTR.gleanHighlight, "custom-lv-glean-highlight");
     assert.equal(ATTR.highlightColor, "custom-clip-hl-color");
 });
+
+test("CLIP_SOURCES 合法包含 drag 拖放来源且可往返序列化", () => {
+    assert.equal(parseClipAttrs({ [ATTR.src]: "drag" }).src, "drag");
+    assert.deepEqual(serializePatch({ src: "drag" }), { [ATTR.src]: "drag" });
+});

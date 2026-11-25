@@ -170,3 +170,50 @@ test("scrollAndPulseReadPoint 兼容默认阅读态 .protyle-preview .b3-typogra
     assert.deepEqual(block.scrollIntoViewOpts, { block: "center", behavior: "smooth" });
     assert.equal(block.classList.has("glean-pulse-highlight"), true);
 });
+
+test("createReadPointObserver 在 isWriteFrozen 返回 true 时冻结写入，防止首屏反向覆写", () => {
+    const origWindow = (globalThis as any).window;
+    const listeners = new Map<string, Set<() => void>>();
+    const host = new MockElement();
+    const block = new MockElement();
+    block.setAttribute("data-node-id", "20261027120000-blk0001");
+    host.appendChild(block);
+
+    (globalThis as any).window = {
+        addEventListener: (t: string, fn: () => void) => {
+            if (!listeners.has(t)) listeners.set(t, new Set());
+            listeners.get(t)!.add(fn);
+        },
+        removeEventListener: () => {},
+    };
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCaf = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => { cb(0); return 1; };
+    globalThis.cancelAnimationFrame = () => {};
+
+    let frozen = true;
+    const writes: string[] = [];
+    const origAdd = host.addEventListener;
+    let scrollCb: (() => void) | null = null;
+    host.addEventListener = ((type: string, fn: () => void) => {
+        if (type === "scroll") scrollCb = fn;
+    }) as any;
+
+    try {
+        const handle = createReadPointObserver({
+            host: host as unknown as HTMLElement,
+            docId: "20261027120000-root001",
+            dwellMs: 0,
+            isWriteFrozen: () => frozen,
+            onReadPointChange: (id) => writes.push(id),
+        });
+        scrollCb?.();
+        assert.deepEqual(writes, [], "冻结期间不得触发断点写入");
+        handle.disconnect();
+    } finally {
+        host.addEventListener = origAdd;
+        globalThis.requestAnimationFrame = origRaf;
+        globalThis.cancelAnimationFrame = origCaf;
+        (globalThis as any).window = origWindow;
+    }
+});

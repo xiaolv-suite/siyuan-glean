@@ -8,6 +8,8 @@ export interface ReadPointObserverOptions {
     onReadPointChange: (blockId: string) => void;
     /** 驻留记录防抖时间，默认 1000ms（Issue #17 标准） */
     dwellMs?: number;
+    /** 返回 true 时冻结断点写入（如正在恢复历史断点） */
+    isWriteFrozen?: () => boolean;
 }
 
 export interface ReadPointObserverHandle {
@@ -48,7 +50,7 @@ function collectCandidateBlocks(root: HTMLElement, docId: string): HTMLElement[]
  * 遵循 Issue #17 统领指令与小驴生态跨插件联邦标准。
  */
 export function createReadPointObserver(options: ReadPointObserverOptions): ReadPointObserverHandle {
-    const { host, docId, onReadPointChange, dwellMs = 1000 } = options;
+    const { host, docId, onReadPointChange, dwellMs = 1000, isWriteFrozen } = options;
     if (!host || typeof window === "undefined") {
         return { disconnect: () => {}, captureCurrentPoint: () => null };
     }
@@ -90,12 +92,18 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
 
     function onTargetBlockCandidate(blockId: string) {
         if (disposed || !blockId || blockId === activeBlockId) return;
+        if (isWriteFrozen?.()) return;
         if (blockId === pendingBlockId && dwellTimer !== null) return;
 
         clearDwell();
         pendingBlockId = blockId;
         dwellTimer = setTimeout(() => {
             if (disposed) return;
+            if (isWriteFrozen?.()) {
+                dwellTimer = null;
+                pendingBlockId = null;
+                return;
+            }
             activeBlockId = pendingBlockId;
             if (activeBlockId) {
                 onReadPointChange(activeBlockId);
@@ -221,8 +229,13 @@ export function createReadPointObserver(options: ReadPointObserverOptions): Read
 export function scrollAndPulseReadPoint(host: HTMLElement | null, blockId: string | null | undefined): boolean {
     if (!host || !blockId || !BLOCK_ID_PATTERN.test(blockId)) return false;
     const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(blockId) : blockId;
-    const target = host.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`)
-        ?? host.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
+    const previewVisibleMatch = host.querySelector<HTMLElement>(`.protyle-preview:not(.fn__none) .b3-typography [id="${escaped}"]`);
+    const wysiwygVisibleMatch = host.querySelector<HTMLElement>(`.protyle-wysiwyg:not(.fn__none) [data-node-id="${escaped}"]`);
+    const previewFallbackMatch = host.querySelector<HTMLElement>(`.protyle-preview .b3-typography [id="${escaped}"]`);
+    const fallbackMatch = host.querySelector<HTMLElement>(`[data-node-id="${escaped}"]`);
+    const target = [previewVisibleMatch, wysiwygVisibleMatch, previewFallbackMatch, fallbackMatch].find(
+        (el): el is HTMLElement => Boolean(el && (typeof el.getClientRects !== "function" || el.getClientRects().length > 0))
+    ) ?? previewVisibleMatch ?? wysiwygVisibleMatch ?? previewFallbackMatch ?? fallbackMatch;
     if (!target) return false;
 
     target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });

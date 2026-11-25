@@ -133,7 +133,7 @@ export class LaunchpadBadgeCoordinator {
                 const n = this.getUnreadCount();
                 return n > 0 ? `${n} 篇未读` : undefined;
             },
-            actions: ["今日阅读池", "继续上次阅读", "稍后读收件箱", "剪藏剪贴板内容"],
+            actions: ["剪藏剪贴板内容", "今日阅读池", "继续上次阅读", "稍后读收件箱"],
             topBarElement: this.getTopBarElement(),
             onClick: () => this.openInboxFn(),
             onAction: (action) => void this.handleQuickAction(action),
@@ -200,31 +200,35 @@ export class LaunchpadBadgeCoordinator {
             }
 
             const isUrl = /^https?:\/\//i.test(text);
-            const openNbs = await (await import("../api/client.ts")).listNotebooks();
-            const hubNb = openNbs.find(
-                (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
-            );
-            const targetNotebook = this.getSettings().anchorNotebooks[0] || hubNb?.id || openNbs[0]?.id;
-            if (!targetNotebook) {
-                showNotice(t(this.getI18n(), "capture.noAnchorNotebook"), 4000, "warn");
-                return;
-            }
-
-            const { createDocWithMd } = await import("../api/client.ts");
-            const { captureDocument } = await import("../services/clip-store.ts");
             const now = new Date();
             const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
             const title = isUrl ? `剪藏 ${dateStr}` : (text.slice(0, 30).replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim() || `剪藏 ${dateStr}`);
             const md = isUrl ? `[来源链接](${text})\n\n> 剪藏自系统剪贴板` : `${text}\n\n> 剪藏自系统剪贴板`;
-            const rootPrefix = this.getSettings().rootPath
-                ? this.getSettings().rootPath!.trim().replace(/\/+$/, "")
-                : targetNotebook === hubNb?.id
-                  ? "/04-小驴拾遗"
-                  : "";
+            let targetNotebook = this.getSettings().anchorNotebooks[0] || "";
+            let createdDocId: string | undefined;
 
             try {
+                const { listNotebooks, createDocWithMd } = await import("../api/client.ts");
+                const openNbs = await listNotebooks();
+                const hubNb = openNbs.find(
+                    (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
+                );
+                targetNotebook = targetNotebook || hubNb?.id || openNbs[0]?.id || "";
+                if (!targetNotebook) {
+                    showNotice(t(this.getI18n(), "capture.noAnchorNotebook"), 4000, "warn");
+                    return;
+                }
+
+                const { captureDocument } = await import("../services/clip-store.ts");
+                const rootPrefix = this.getSettings().rootPath
+                    ? this.getSettings().rootPath!.trim().replace(/\/+$/, "")
+                    : targetNotebook === hubNb?.id
+                      ? "/04-小驴拾遗"
+                      : "";
+
                 const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
                 if (docId) {
+                    createdDocId = docId;
                     await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? text : undefined });
                     if (typeof lvLaunchpad?.haptic === "function") lvLaunchpad.haptic(10);
                     notifyClipSuccess({
@@ -242,14 +246,19 @@ export class LaunchpadBadgeCoordinator {
                 }
             } catch (err) {
                 console.warn("[glean] 剪贴板剪藏失败，进入离线待同步队列:", err);
-                const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
-                enqueuePendingClip({
-                    notebookId: targetNotebook,
-                    title,
-                    md,
-                    url: isUrl ? text : undefined,
-                    isUrl,
-                });
+                try {
+                    const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
+                    enqueuePendingClip({
+                        notebookId: targetNotebook,
+                        title,
+                        md,
+                        url: isUrl ? text : undefined,
+                        isUrl,
+                        ...(createdDocId ? { createdDocId } : {}),
+                    });
+                } catch (queueErr) {
+                    console.warn("[glean] 离线队列写入失败:", queueErr);
+                }
             }
             return;
         }

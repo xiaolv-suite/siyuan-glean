@@ -739,9 +739,6 @@ async function doMountBoard() {
                     </button>
                 {/each}
             </div>
-            <div class="glean-settings__nav-ecosystem" title={ecosystemBadgeText}>
-                <span class="glean-settings__ecosystem-badge">{ecosystemBadgeText}</span>
-            </div>
         </nav>
         <div id={panelId} class="glean-settings__content" role="tabpanel" aria-labelledby={`${idPrefix}-tab-${activeSection}`} tabindex="-1" inert={saveBusy}>
             <header class="glean-settings__pagehead">
@@ -1799,14 +1796,6 @@ async function doMountBoard() {
         gap: var(--glean-space-2);
     }
 
-    .glean-settings__nav-ecosystem {
-        margin-top: auto;
-        padding: var(--glean-space-3) var(--glean-space-1) 0;
-        border-top: 1px dashed var(--glean-border-soft);
-        font-size: var(--glean-text-xs);
-        line-height: var(--glean-leading-tight);
-    }
-
     .glean-settings__ecosystem-badge {
         display: inline-flex;
         align-items: center;
@@ -1830,10 +1819,6 @@ async function doMountBoard() {
         .glean-settings__layout {
             flex-direction: column;
             gap: var(--glean-space-4);
-        }
-
-        .glean-settings__nav-ecosystem {
-            display: none;
         }
 
         .glean-settings__nav {
@@ -1918,10 +1903,6 @@ async function doMountBoard() {
         .glean-settings__layout {
             flex-direction: column;
             gap: var(--glean-space-3);
-        }
-
-        .glean-settings__nav-ecosystem {
-            display: none;
         }
 
         .glean-settings__nav {

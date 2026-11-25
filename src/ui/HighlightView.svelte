@@ -935,8 +935,8 @@ function focusHighlightRow(id: string): void {
 <div class="glean-panel glean-highlights" tabindex="-1" bind:this={rootEl} aria-busy={loading || exportBusy} aria-labelledby={titleId}>
     <div class="glean-highlights__head">
         <div class:glean-sr-only={facade.isMobile}>
-            <h2 id={titleId} class="glean-highlights__title">{t(i18n, "highlight.title")}</h2>
-            <p class="glean-highlights__subtitle">{scope === "current" ? t(i18n, "highlight.current") : t(i18n, "highlight.allLibrary")}</p>
+            <h2 id={titleId} class="glean-highlights__title">{scope === "current" ? t(i18n, "highlight.title") : t(i18n, "highlight.allLibrary")}</h2>
+            <p class="glean-highlights__subtitle">{scope === "current" ? (docTitle || t(i18n, "highlight.current")) : t(i18n, "highlight.emptyHint")}</p>
         </div>
         <div class="glean-highlights__tools glean-highlights__tools--scope" role="group" aria-label={t(i18n, "highlight.title")}>
             <button aria-pressed={scope === "current"} disabled={exportBusy} onclick={() => scope = "current"}>{t(i18n, "highlight.current")}</button>
@@ -1088,7 +1088,7 @@ function focusHighlightRow(id: string): void {
         {#if hasFilters}
             <div class="glean-empty glean-highlights__empty" role="status"><div class="glean-empty__hint">{t(i18n, "library.noMatch")}</div><button class="glean-btn glean-btn--ghost" onclick={clearFilters}>{t(i18n, "library.clearFilters")}</button></div>
         {:else}
-            <div class="glean-empty glean-highlights__empty"><div class="glean-empty__art"><svg aria-hidden="true"><use href="#iconGleanWheat" /></svg></div><div class="glean-empty__title">{t(i18n, "highlight.empty")}</div><div class="glean-empty__hint">{t(i18n, "highlight.emptyHint")}</div></div>
+            <div class="glean-empty glean-highlights__empty"><div class="glean-empty__art"><svg aria-hidden="true"><use href="#iconGleanWheat" /></svg></div><div class="glean-empty__title">{t(i18n, scope === "library" ? "highlight.allLibraryEmpty" : "highlight.empty")}</div><div class="glean-empty__hint">{t(i18n, scope === "library" ? "highlight.allLibraryEmptyHint" : "highlight.emptyHint")}</div></div>
         {/if}
     {/if}
     {#if !loadError}

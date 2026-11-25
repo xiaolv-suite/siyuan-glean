@@ -106,7 +106,7 @@ test("接受正文内反向跨块选区，并保留 Unicode 与 4000 字上限",
     const result = excerptFromSelection(fixture.host, picked);
 
     assert.equal(result.blockId, "20261004120001-bbbbbbb");
-    assert.equal(result.text, "中文🙂 世界 " + "a".repeat(3992));
+    assert.equal(result.text, "中文🙂\n世界 " + "a".repeat(3992));
     assert.equal(picked.textReads, 1);
 });
 
@@ -280,6 +280,43 @@ test("未知创建结果重试只查原目标，不会再次 createDocWithMd", a
         return true;
     });
     assert.equal(creates, 1);
+});
+
+test("P0-GLEAN-1：阅读态 preview 禁止返回文档根节点 docId，优先取段落 [id] 或空串交由文本反查", () => {
+    const docId = "20261125101959-rootdoc";
+    const paraId = "20261125101959-para001";
+    const host = element();
+    const docRoot = element(host, { "data-node-id": docId, "data-type": "NodeDocument" });
+    const previewWrap = element(docRoot, { class: "protyle-preview", "data-node-id": docId });
+    const typography = element(previewWrap, { class: "b3-typography" });
+    const para = element(typography, { id: paraId });
+    const paraText = textNode(para);
+    const unIdedSpan = element(typography, {});
+    const unIdedText = textNode(unIdedSpan);
+
+    // 1. 段落带 id 时必须返回段落块 ID，绝不返回外层 docId
+    const pickedPara = selection({
+        anchorNode: paraText,
+        focusNode: paraText,
+        ranges: [range(paraText, paraText)],
+        text: "阅读态选中的段落文字",
+    });
+    assert.deepEqual(excerptFromSelection(host, pickedPara, docId), {
+        text: "阅读态选中的段落文字",
+        blockId: paraId,
+    });
+
+    // 2. 即使节点本身无 id，也不得越级返回 NodeDocument / docId，必须返回空串交由 resolveExcerptBlockId 反查
+    const pickedUnIded = selection({
+        anchorNode: unIdedText,
+        focusNode: unIdedText,
+        ranges: [range(unIdedText, unIdedText)],
+        text: "无块 ID 的文本",
+    });
+    assert.deepEqual(excerptFromSelection(host, pickedUnIded, docId), {
+        text: "无块 ID 的文本",
+        blockId: "",
+    });
 });
 
 test("同一导出恢复键不能被另一份内容复用", async () => {
