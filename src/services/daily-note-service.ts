@@ -2,11 +2,11 @@ import { appendBlock, createDailyNote, getBlockAttrs, insertBlockMarkdownAfter, 
 import { withDocLock } from "../libs/notice.ts";
 import {
     DAILY_NOTE_SLOT_KEY,
-    DEFAULT_DAILY_NOTE_LABELS,
     formatDailyNoteReadingMarkdown,
     type DailyNoteLabels,
     type DailyNoteReadingEntry,
 } from "../domain/daily-note.ts";
+import { buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone } from "../libs/lv-notice-kit.ts";
 import { fetchDocMeta, readClip, setDailyNoteSlotAttr } from "./clip-store.ts";
 
 export interface RecordDailyNoteResult {
@@ -139,14 +139,25 @@ export async function recordDailyNoteReading(
             let createdBlockId = "";
             if (headingId) {
                 createdBlockId = await insertBlockMarkdownAfter(headingId, markdown);
-            } else {
-                const sectionHeader = labels?.sectionHeader || DEFAULT_DAILY_NOTE_LABELS.sectionHeader;
-                const newHeadingId = await appendBlock(dailyDocId, sectionHeader, "markdown");
+            } else if (labels?.sectionHeader?.trim()) {
+                const newHeadingId = await appendBlock(dailyDocId, labels.sectionHeader.trim(), "markdown");
                 createdBlockId = await insertBlockMarkdownAfter(newHeadingId, markdown);
+            } else {
+                const zone = await ensureXiaolvDiaryZone(dailyDocId);
+                createdBlockId = await insertBlockMarkdownAfter(zone.anchorBlockId, markdown);
             }
 
             if (createdBlockId) {
-                await setDailyNoteSlotAttr(createdBlockId, articleDocId);
+                const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                    type: "阅读拾遗",
+                    body: meta.title || articleDocId,
+                    source: "siyuan-glean",
+                    module: "reading",
+                    target: articleDocId,
+                    refDocId: articleDocId,
+                    refDocTitle: meta.title || "",
+                });
+                await setDailyNoteSlotAttr(createdBlockId, articleDocId, unifiedAttrs);
             }
 
             return { ok: true, dailyDocId, blockId: createdBlockId, updated: false };

@@ -358,6 +358,7 @@ test("P1-R9-GLEAN-3: ai-gateway 不再判已剥离的 lvAi.getConfig()?.apiKey�
             apiKey: "sk-stripped-from-getconfig",
             model: "test-model",
         });
+        await new Promise((r) => setTimeout(r, 20));
         const cfg = lvAi.getConfig();
         assert.equal(cfg?.apiKey, undefined, "浏览器态 getConfig() 已剥离明文 apiKey");
         assert.equal(cfg?.hasSecret, true);

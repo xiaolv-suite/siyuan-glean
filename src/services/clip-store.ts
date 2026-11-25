@@ -177,10 +177,14 @@ export async function setMetaCalloutSlotAttr(blockId: string): Promise<void> {
     await setBlockAttrs(blockId, { [META_CALLOUT_SLOT_KEY]: META_CALLOUT_SLOT_VALUE });
 }
 
-/** 为日记阅读记录块挂载 custom-glean-reading-doc 属性，由 clip-store 统一封装保障数据主权 */
-export async function setDailyNoteSlotAttr(blockId: string, docId: string): Promise<void> {
+/** 为日记阅读记录块挂载 custom-glean-reading-doc 与统一 LifeLog 属性，由 clip-store 统一封装保障数据主权 */
+export async function setDailyNoteSlotAttr(
+    blockId: string,
+    docId: string,
+    extraAttrs?: Record<string, string>,
+): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
-    await setBlockAttrs(blockId, { [DAILY_NOTE_SLOT_KEY]: docId });
+    await setBlockAttrs(blockId, { ...(extraAttrs ?? {}), [DAILY_NOTE_SLOT_KEY]: docId });
 }
 
 export async function readClipDocument(docId: string, exportOptions: ExportMarkdownOptions = {}): Promise<{ meta: DocMeta; attrs: ClipAttrs; markdown: string }> {
