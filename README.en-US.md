@@ -184,18 +184,20 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.11 (Cumulative Updates)**:
+**v1.4.12 (2026-11-26 Milestone Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Preview-Mode Selection Excerpts & Ghostreader Companion**: Select body text directly inside `.protyle-preview` to create quote excerpts, 4-color highlights, block notes, inline **Ghostreader** Q&A, selection translation, Quote Cards, and flashcards; fixed a reactive `AbortController` self-cancellation bug in `ReaderTab` when triggering AI actions and isolated reader overlays (`isolation: isolate`) so they never bleed over modals;
-- **Unified `.lv-ai-thinking` Wait UX Across 15 AI & Semantic Search Entrypoints**: All 15 AI/embedding flows now render the cancelable `.lv-ai-thinking` progress card with `AbortSignal` support and non-blocking browser fetch (eliminating `fetchSyncPost` stalls), plus non-clipping companion tab pills;
+- **Preview-Mode Selection Excerpts & Ghostreader Companion**: Select body text directly inside `.protyle-preview` to create quote excerpts, 4-color highlights, block notes, inline **Ghostreader** Q&A, selection translation, Quote Cards, and flashcards; respects official `custom-sy-readonly` / `custom-siyuan-readonly` flags; fixed a reactive `AbortController` self-cancellation bug in `ReaderTab` and isolated reader overlays (`isolation: isolate`);
+- **Unified `.lv-ai-thinking` Wait UX Across 15 AI & Semantic Search Entrypoints**: All 15 AI/embedding flows render the cancelable `.lv-ai-thinking` progress card with `AbortSignal` support and non-blocking browser fetch, plus non-clipping companion tab pills;
 - **Four-Level Folded Daily Note Zone & Conflict Prevention**: Reading footprints and Today's Resurface daily plans write into the folded `#### 🐴 小驴记录` zone with unified LifeLog attributes, prioritizing existing daily notes across notebooks with double conflict copy exclusion;
-- **Ecosystem Hub Integration**: Direct Launchpad entry to Glean home & secondary actions, unified notification/activity bus, and cross-plugin backup/restore;
-- **Zero `:has()` Performance & Zero `:root` Leakage**: Strictly `0` `:has()` selectors, `0` `:root` leaks, and `0` `blur(>=15px)` across source and built CSS; removed global `MutationObserver` and unused orphan modules, and deferred rolling backup scheduling post-startup;
+- **Shared Ecosystem Hubs & Block Assistant**: Direct Launchpad entry to Glean home & secondary actions, unified AI Router, Block Assistant 1–8 native base + custom double-click, notification/activity bus, and cross-plugin backup/restore;
+- **60fps Zero `:has()` / Zero Heavy-Blur Performance**: Strictly `0` `:has()` selectors, `0` `:root` leaks, and `0` `blur(>=15px)` in source and built CSS; removed global `MutationObserver` and deferred rolling backup scheduling post-startup;
 - **Smart Formatting Modal & AI Batch Panel**: Added side-by-side Markdown cleanup preview (`FormattingDialog`) and batch AI enrichment workbench (`AiBatchPanel`).
 
 <details>
-<summary>View Historical Releases</summary>
+<summary>View Historical Releases (v1.4.11 and earlier)</summary>
+
+- **v1.4.11 (2026-11-23)**: Deferred rolling backups post-startup, loadIndex generation guard, and cold-start regression hardening.
 
 - **SiYuan 3.8.10+ Native Adaptations**: Immersive Zen reading mode (`F11`) automatically coordinates folding/restoring native docks; preview card titles and reader entry support native document tree context menus (`showDocTreeNativeMenu`).
 - **Interaction & Shortcut Hardening**: Tag alias manager modal supports Escape key dismissal; ecosystem-wide clipboard error-handling contracts enforced.

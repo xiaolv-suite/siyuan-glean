@@ -111,7 +111,7 @@ function copyDistToWorkspace(workspace) {
         {
             name: PLUGIN_ID,
             displayName: manifest.displayName?.["zh-CN"] || manifest.displayName?.default || "小驴拾遗",
-            version: manifest.version || "1.4.11",
+            version: manifest.version || "1.4.12",
             enabled: true,
             incompatible: false,
             disabledInPublish: true,
