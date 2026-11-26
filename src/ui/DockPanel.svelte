@@ -12,7 +12,7 @@ import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
 import { displaySiteName, type ClipStatus } from "../domain/schema";
 import { normalizeUrl } from "../domain/url";
-import { batchSetStatusDetailed, captureDocument, findClipUrlConflict, reconcileIndex, writeClip, type StatusWriteResult } from "../services/clip-store";
+import { batchSetStatusDetailed, captureDocument, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, type StatusWriteResult } from "../services/clip-store";
 import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown, exportSelectedClipsCsv } from "../services/library-export-service";
@@ -126,6 +126,7 @@ let quickCaptureBusy = $state(false);
 let loadError = $state(false);
 let offline = $state(false);
 let index = $state<GleanIndex>({ version: 1, updatedAt: "", clips: {}, candidates: {} });
+let unregisteredCount = $state(0);
 let activeQueue = $state<ClipStatus>("inbox");
 let keyword = $state("");
 let wechatScanning = $state(false);
@@ -1711,6 +1712,9 @@ const reload = createRefreshQueue(async () => {
         }
         index = await reconcileIndex(facade.pluginInstance, facade.settings);
         loadError = false;
+        void listUnregisteredDocs().then((list) => {
+            if (!disposed) unregisteredCount = list.length;
+        }).catch(() => undefined);
     } catch (error) {
         console.warn("[glean] 读库对账失败:", error);
         loadError = true;
@@ -3215,6 +3219,15 @@ function carrierLabel(entry: ClipIndexEntry): string {
     return clipType(entry);
 }
 
+function primaryActionLabel(entry: ClipIndexEntry): string {
+    if (openTargetForCarrier(entry.contentType, entry.url) === "source") {
+        return t(i18n, "action.openSourceLink");
+    }
+    if (entry.status === "reading") return t(i18n, "action.continueReading");
+    if (entry.status === "done") return t(i18n, "action.readAgain");
+    return t(i18n, "action.startReading");
+}
+
 function openAsset(path: string) {
     if (facade.isMobile && typeof window !== "undefined") {
         window.open(path.startsWith("/") ? path : `/${path}`, "_blank");
@@ -3557,14 +3570,14 @@ $effect(() => {
                         <button
                             type="button"
                             class="glean-icon-btn glean-head-action glean-head-action--primary"
-                            title={t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToInbox")}
-                            aria-label={t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToInbox")}
+                            title={t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToLibrary")}
+                            aria-label={t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToLibrary")}
                             aria-busy={quickCaptureBusy}
                             disabled={quickCaptureBusy}
                             onclick={() => void quickCapture()}
                         >
                             <svg aria-hidden="true"><use href="#iconGleanPlus" /></svg>
-                            <span class="glean-head-action__label">{t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToInbox")}</span>
+                            <span class="glean-head-action__label">{t(i18n, view === "resurface" ? "action.quickCapture" : "action.addToLibrary")}</span>
                         </button>
                     {/if}
                     <button type="button" class="glean-icon-btn glean-head-action" title={t(i18n, "panel.popup")} aria-label={t(i18n, "panel.popup")} onclick={() => openPopup()}>
@@ -3725,6 +3738,15 @@ $effect(() => {
                         <span class="glean-q__n">{queueCount(queue)}</span>
                     </button>
                 {/each}
+                <button
+                    type="button"
+                    class="glean-q glean-q--unregistered"
+                    title={t(i18n, "unregister.entryDesc")}
+                    onclick={() => facade.openUnregisteredDocsDialog?.()}
+                >
+                    <span>{t(i18n, "unregister.entryButton")}</span>
+                    {#if unregisteredCount > 0}<span class="glean-q__n">{unregisteredCount}</span>{/if}
+                </button>
             </nav>
 
             {#if !facade.isMobile && isTabCanvas}
@@ -4061,7 +4083,12 @@ $effect(() => {
                 {#if candidateCount > 0 && !governanceCueMuted("candidates", governanceMuted)}
                 <div class="glean-candidates" role="status" aria-live="polite" aria-atomic="true">
                     <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanInbox" /></svg>
-                    <span class="glean-banner__text">{t(i18n, "panel.candidatesDetected", { n: candidateCount })}</span>
+                    <span class="glean-banner__text">
+                        {t(i18n, "panel.candidatesDetected", { n: candidateCount })}
+                        {#if activeQueue === "inbox" && !authorTimeline}
+                            <span class="glean-candidates__subhint"> · {t(i18n, "candidate.groupHint")}</span>
+                        {/if}
+                    </span>
                     <button class="glean-cap-btn" onclick={openCandidateQueue}>{t(i18n, "panel.viewCandidates")}</button>
                     <button class="glean-linkish" onclick={() => void muteGovernanceCue("candidates")}>{t(i18n, "panel.governanceMuteToday")}</button>
                 </div>
@@ -4207,6 +4234,8 @@ $effect(() => {
                                     <ClipStatusActions
                                         {i18n}
                                         status={entry.status || "inbox"}
+                                        contentType={entry.contentType}
+                                        url={entry.url}
                                         disabled={Boolean(statusActionId)}
                                         onStartReading={() => void startReading(entry)}
                                         onSetStatus={(status) => void setStatus(entry, status)}
@@ -4224,6 +4253,7 @@ $effect(() => {
                                             <button class="glean-btn glean-btn--ghost" onclick={() => void copyEntryCitation(entry, "gbt")}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg> <span>{t(i18n, "citation.copyGBT")}</span></button>
                                             <button class="glean-btn glean-btn--ghost" disabled={snappingId === entry.id} onclick={() => void takeSnapshot(entry)} title={snapshotLabel(entry)} aria-label={snapshotLabel(entry)}>{snapshotLabel(entry)}</button>
                                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} aria-pressed={isPinnedToday(entry)} onclick={() => void toggleSurfacePin(entry)}>{surfacePinLabel(entry)}</button>
+                                            <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>
                                         </ActionPopover>
                                     </div>
                                 </div>
@@ -4485,8 +4515,8 @@ $effect(() => {
                                             {#if entry.status === "archived"}
                                                 <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openRestoreDialog(entry.id); }}>{t(i18n, "action.restore")}</button>
                                             {:else}
-                                                <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{t(i18n, entry.status === "reading" ? "action.continueReading" : entry.status === "done" ? "action.readAgain" : "action.startReading")}</button>
-                                                <button class="glean-btn glean-btn--ghost glean-drow__done-btn" disabled={Boolean(statusActionId) || entry.status === "done"} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "done"); }}>{t(i18n, "action.markDone")}</button>
+                                                <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{primaryActionLabel(entry)}</button>
+                                                <button class="glean-btn glean-btn--ghost glean-drow__done-btn" disabled={Boolean(statusActionId) || entry.status === "done"} title={t(i18n, "action.markDoneHint")} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "done"); }}>{t(i18n, "action.markDone")}</button>
                                             {/if}
                                             <ActionPopover label={t(i18n, "library.moreActions")} compact>
                                                 <AuthorEditor {facade} docId={entry.id} onSaved={reload} />
@@ -4504,6 +4534,7 @@ $effect(() => {
                                                     <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "later"} onclick={() => void setStatus(entry, "later")}>{t(i18n, "action.moveToLater")}</button>
                                                     <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openArchiveDialog(entry.id)}>{t(i18n, "action.archive")}</button>
                                                 {/if}
+                                                <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>
                                                 <button class="glean-btn glean-btn--ghost" disabled={snappingId === entry.id} onclick={() => void takeSnapshot(entry)} title={snapshotLabel(entry)} aria-label={snapshotLabel(entry)}>{snapshotLabel(entry)}</button>
                                                 <button class="glean-btn glean-btn--ghost" disabled={Boolean(exportingMarkdownId)} aria-busy={exportingMarkdownId === entry.id} onclick={() => void exportMarkdown(entry)}>{t(i18n, "export.markdown")}</button>
                                                 <button class="glean-btn glean-btn--ghost" disabled={enrichingId === entry.id} onclick={() => void enrich(entry)}>{t(i18n, "ai.actionEnrich")}</button>
@@ -4530,7 +4561,7 @@ $effect(() => {
                                                 {#if candidateMissing(entry)}<span class="glean-drow__len">{candidateMissing(entry)}</span>{/if}
                                                 <span class="glean-drow__st">
                                                     <span class="glean-candidate-state">{t(i18n, "candidate.pending")}</span>
-                                                    {#if entry.url}<button class="glean-card__capture" disabled={Boolean(candidateBusyId)} aria-busy={candidateBusyId === entry.id} onclick={(e) => { e.stopPropagation(); void capture(entry); }}>{t(i18n, "action.addToInbox")}</button>{/if}
+                                                    {#if entry.url}<button class="glean-card__capture" disabled={Boolean(candidateBusyId)} aria-busy={candidateBusyId === entry.id} onclick={(e) => { e.stopPropagation(); void capture(entry); }}>{t(i18n, "action.addToLibrary")}</button>{/if}
                                                 </span>
                                             </div>
                                         </div>
@@ -4727,7 +4758,7 @@ $effect(() => {
                             </div>
                             {#if entry.kind === "candidate"}
                                 <div class="glean-card__ops">
-                                    {#if entry.url}<button class="glean-card__capture" disabled={Boolean(candidateBusyId)} aria-busy={candidateBusyId === entry.id} onclick={() => void capture(entry)}>{t(i18n, "action.addToInbox")}</button>{/if}
+                                    {#if entry.url}<button class="glean-card__capture" disabled={Boolean(candidateBusyId)} aria-busy={candidateBusyId === entry.id} onclick={() => void capture(entry)}>{t(i18n, "action.addToLibrary")}</button>{/if}
                                     <button class="glean-op-btn" disabled={Boolean(candidateBusyId)} title={t(i18n, "candidate.fixUrl")} aria-label={t(i18n, "candidate.fixUrl")} onclick={() => startCandidateUrlEdit(entry)}><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanEdit" /></svg></button>
                                     {#if !entry.url}<button class="glean-op-btn" disabled={Boolean(candidateBusyId)} title={t(i18n, "candidate.captureLocal")} aria-label={t(i18n, "candidate.captureLocal")} onclick={() => void captureAsLocal(entry)}><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanLocal" /></svg></button>{/if}
                                     <button class="glean-op-btn" disabled={Boolean(candidateBusyId)} title={t(i18n, "candidate.exclude")} aria-label={t(i18n, "candidate.exclude")} onclick={() => void excludeCandidate(entry)}><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanClose" /></svg></button>
@@ -4759,7 +4790,7 @@ $effect(() => {
                                         {#if entry.status === "archived"}
                                             <button class="glean-btn glean-btn--ghost glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openRestoreDialog(entry.id); }}>{t(i18n, "action.restore")}</button>
                                         {:else}
-                                            <button class="glean-btn glean-btn--pri glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{t(i18n, entry.status === "reading" ? "action.continueReading" : entry.status === "done" ? "action.readAgain" : "action.startReading")}</button>
+                                            <button class="glean-btn glean-btn--pri glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{primaryActionLabel(entry)}</button>
                                         {/if}
                                         <ActionPopover label={t(i18n, "library.moreActions")} compact>
                                             <AuthorEditor {facade} docId={entry.id} onSaved={reload} />
@@ -4775,9 +4806,10 @@ $effect(() => {
                                             </details>
                                             {#if entry.status !== "archived"}
                                                 <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "later"} onclick={() => void setStatus(entry, "later")}>{t(i18n, "action.moveToLater")}</button>
-                                                <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "done"} onclick={() => void setStatus(entry, "done")}>{t(i18n, "action.markDone")}</button>
+                                                <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "done"} title={t(i18n, "action.markDoneHint")} onclick={() => void setStatus(entry, "done")}>{t(i18n, "action.markDone")}</button>
                                                 <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openArchiveDialog(entry.id)}>{t(i18n, "action.archive")}</button>
                                             {/if}
+                                            <button class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>
                                             <button class="glean-btn glean-btn--ghost" disabled={snappingId === entry.id} onclick={() => void takeSnapshot(entry)} title={snapshotLabel(entry)} aria-label={snapshotLabel(entry)}>{snapshotLabel(entry)}</button>
                                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(exportingMarkdownId)} aria-busy={exportingMarkdownId === entry.id} onclick={() => void exportMarkdown(entry)}>{t(i18n, "export.markdown")}</button>
                                             <button class="glean-btn glean-btn--ghost" disabled={enrichingId === entry.id} onclick={() => void enrich(entry)}>{t(i18n, "ai.actionEnrich")}</button>

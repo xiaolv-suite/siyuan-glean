@@ -1118,6 +1118,15 @@ async function doMountBoard() {
                     {exportBusy === "markdownArchive" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportMarkdownArchive")}
                 </button>
             </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "unregister.listTitle")}
+                    <div class="glean-set-row__desc">{t(i18n, "unregister.entryDesc")}</div>
+                </div>
+                <button type="button" class="glean-btn glean-action-btn" onclick={() => facade.openUnregisteredDocsDialog?.()}>
+                    {t(i18n, "unregister.entryButton")}
+                </button>
+            </div>
             {#if exportError}
                 <div class="glean-set-row" role="alert">
                     <span class="glean-settings__error">{exportError}</span>

@@ -16,7 +16,7 @@ test("wide workbench header exposes prototype capture plus popup, organize and s
     assert.match(actions, /aria-busy=\{quickCaptureBusy\}/);
     assert.match(actions, /disabled=\{quickCaptureBusy\}/);
     assert.match(actions, /action\.quickCapture/);
-    assert.match(actions, /action\.addToInbox/);
+    assert.match(actions, /action\.(?:addToLibrary|addToInbox)/);
     assert.match(actions, /panel\.popupShort/);
     assert.match(actions, /panel\.migrateShort/);
     assert.match(actions, /panel\.settings/);

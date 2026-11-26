@@ -9,7 +9,7 @@ import {
     renderArticleHighlightsMarkdown, type AnnotationReply, type ArticleHighlightGroup,
     type HighlightExportLabels, type HighlightItem, type HighlightRoot,
 } from "../domain/highlights";
-import { CLIP_STATUSES, parseClipAttrs, parseUserTags } from "../domain/schema";
+import { ATTR, CLIP_STATUSES, parseClipAttrs, parseUserTags } from "../domain/schema";
 import { withDocLock } from "../libs/notice";
 import {
     batchReadClipAttrs, readClip, readHighlightColor, reconcileIndex,
@@ -148,6 +148,8 @@ function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOpt
     const isSiyuanComment = ial.includes('custom-siyuan-comment="true"') || ial.includes("custom-siyuan-comment=true");
     const ialMemo = parseIalAttr(ial, "memo");
     const isMemoBlock = Boolean(ialMemo) && !ial.includes("custom-glean-slot=");
+    const carded = parseIalAttr(ial, ATTR.gleanCarded).toLowerCase() === "true"
+        || new RegExp(`(?:^|[\\s{])${ATTR.gleanCarded}=true(?:\\s|$|\\})`, "i").test(ial);
 
     if (row.type === "d" || (row.type !== "b" && !highlight.trim() && !isSiyuanComment && !isMemoBlock)) return null;
     if (!isHighlightId(row.id) || typeof row.content !== "string" || typeof row.markdown !== "string") {
@@ -279,6 +281,7 @@ function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOpt
         groupMasterId,
         annotationKind,
         annotationTag,
+        ...(carded ? { carded: true } : {}),
         markdown: row.markdown,
         source: { content: row.content, markdown: row.markdown, type: row.type, highlight },
     };

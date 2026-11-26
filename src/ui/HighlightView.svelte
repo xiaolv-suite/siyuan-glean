@@ -34,6 +34,7 @@ import { openRoamingDialog } from "./roaming-dialog";
 import ActionPopover from "./ActionPopover.svelte";
 import { formatBibTeX, formatGBT7714, formatCitation, citationSuccessKey, type CitationFormat, type CitationItem } from "../domain/citation";
 import { buildHighlightFlashcardPayload } from "../domain/highlight-pipeline";
+import { markHighlightCarded } from "../services/clip-store";
 import { dispatchHighlightToFlashcard } from "../services/highlight-pipeline-service";
 import AiThinkingCard from "./AiThinkingCard.svelte";
 
@@ -231,6 +232,9 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
         }
         if (request !== generation) return;
         items = next;
+        for (const entry of next) {
+            if (entry.carded) enrolledFlashcardIds.add(entry.id);
+        }
         if (editingAnnotation) {
             const refreshed = next.find((entry) => entry.id === editingAnnotation!.id);
             if (refreshed) editingAnnotation = refreshed;
@@ -569,6 +573,10 @@ async function pushToCards(item: HighlightItem): Promise<void> {
         });
         if (res.ok) {
             enrolledFlashcardIds.add(item.id);
+            void markHighlightCarded(item.id).catch(() => undefined);
+            if (item.sourceBlockId && item.sourceBlockId !== item.id) {
+                void markHighlightCarded(item.sourceBlockId).catch(() => undefined);
+            }
             showMessage(t(i18n, "reader.extractedToCards"), 2500);
         } else {
             void card(item);
@@ -836,8 +844,11 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
             docTags: item.tags || [],
         });
         const res = await dispatchHighlightToFlashcard(facade, payload);
-        if (res.success) {
+        if (res.success && res.mode === "automated") {
             enrolledFlashcardIds.add(item.id);
+            if (item.id !== payload.sourceBlockId) {
+                void markHighlightCarded(item.id).catch(() => undefined);
+            }
         }
     } catch (err) {
         console.warn("[glean] 高亮制卡失败:", err);
@@ -1271,7 +1282,7 @@ function focusHighlightRow(id: string): void {
                                 type="button"
                                 class="glean-highlights__pipeline-btn"
                                 class:glean-highlights__pipeline-btn--enrolled={enrolledFlashcardIds.has(item.id)}
-                                disabled={Boolean(cardingPipelineId) || exportBusy}
+                                disabled={Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
                                 onclick={() => void makeFlashcardFromHighlight(item)}
                                 title={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                 aria-label={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
@@ -1497,7 +1508,7 @@ function focusHighlightRow(id: string): void {
                                             type="button"
                                             class="glean-highlights__pipeline-btn"
                                             class:glean-highlights__pipeline-btn--enrolled={enrolledFlashcardIds.has(item.id)}
-                                            disabled={Boolean(cardingPipelineId) || exportBusy}
+                                            disabled={Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
                                             onclick={() => void makeFlashcardFromHighlight(item)}
                                             title={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                             aria-label={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}

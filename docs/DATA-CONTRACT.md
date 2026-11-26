@@ -84,7 +84,9 @@ Markdown 导出是用户显式触发的只读下载，不新增文章属性、�
 | `custom-clip-snapshot` | string | 单文件 HTML 快照的 assets 路径（T-1504，防内容/链接腐烂） |
 | `custom-clip-src` | string | 来源管道：`web-clipper`/`inbox`/`manual`/`migration`/`import-*` |
 | `custom-clip-excluded` | boolean | 用户明确判定“不是文章”的持久标记；`true` 时不再提示候选，用户显式收录可清除 |
+| `custom-clip-unregistered` | boolean | 用户显式执行「移出拾遗库（保留原文档）」后的持久标记；删除 `custom-clip-status` 与派生 `clips` 索引，默认写 `true` 抑制再次进入待确认候选（若用户允许重新候选则传 `null` 删除）；保留正文、URL、来源、阅读进度、断点、时长、高亮、快照与已建闪卡；重新收录时自动删除并无损恢复 |
 | `custom-clip-internal` | boolean | 本插件自己生成的周报、数据库、闪卡宿主标记；仅排除未收录候选与迁移预览，不抹除已有有效状态的文章 |
+| `custom-lv-glean-carded` | boolean | 块级属性：高亮/引述块通过生态桥真实创建闪卡成功后，由 `clip-store` 经后端 `setBlockAttrs` 写回源高亮块，表示「已制卡」持久状态（降级仅复制 Markdown 不写入）；严禁修改前台 `.protyle-wysiwyg` DOM |
 
 写入规则：
 
@@ -101,6 +103,7 @@ Markdown 导出是用户显式触发的只读下载，不新增文章属性、�
 9. 所有显式收录入口在写入前以 `normalizeUrl` 检查库内已有来源。发现同 URL 时默认不创建第二份，返回已有文档供界面打开核对；用户明确选择“仍保留第二份”后才允许写入。查重扫描分页未完整成功时必须报错并停止，不能以部分结果判定无冲突。用户显式收录同时可解除此前的 `custom-clip-excluded=true`。
 10. `custom-clip-done-time` 只描述最近一次显式完成（D-0028）：`clip-store` 的显式状态动作把状态写成 `done` 时写入当前时刻；归档、恢复或重读都不删除旧值，`archived` 保留“读过”事实。旧数据、无已读时间的外部导入缺键即“完成时间未知”；聚合层（`domain/stats.ts`）的时间性统计（本周完成、周报列表）只按完成时间计，无完成时间的已读只计入状态总数，不得用文档 `updated` 或迁移当天伪造。正文测量（T-1727）只允许显式动作触发：导出正文后按 `domain/content.ts` 规则重算 `words/minutes` 并写回，不修改用户正文，不删除既有快照；“重新剪藏”是打开原文让用户用官方剪藏扩展重剪的显式导航，插件不静默覆盖文档内容。
 11. `custom-clip-pinned` 只由用户显式的“钉住今日/取消钉住”动作经 `clip-store` 写入或删除，值必须是本地日期 `YYYYMMDD`；重浮挑选仅将等于今天的值排在普通候选之前，不改变状态、priority、last-surfaced 或每日数量。未行动文章次日自然回池，旧日期不再置顶但属性不被后台清理。
+12. `unregisterClip` 在同一文档锁与索引锁内读回根块 IAL，仅清除 `custom-clip-status`（传 `null`）并按 `allowCandidate` 写 `custom-clip-unregistered`（`allowCandidate ? null : "true"`），同步经 `applyAttrsToIndex` 从 `glean-index.json.clips` 与 `knownClipDocIds` 移除该文档；绝不删除或移动思源文档，绝不篡改正文、来源、阅读进度、断点、累计时长、高亮子块、快照或已建闪卡。重新通过 `captureClip` / `captureDocument` 收录时自动传 `null` 删除 `custom-clip-unregistered` 并写回 `status = "inbox"`，既有进度与高亮无损恢复。高亮通过生态桥真实创建闪卡成功后经 `clip-store.markHighlightCarded` 写 `custom-lv-glean-carded = "true"` 到源块。
 
 ### URL 比较键（D-0020）
 

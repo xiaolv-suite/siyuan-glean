@@ -1442,6 +1442,24 @@
     color: var(--glean-color-action);
 }
 
+.glean-q--unregistered {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--glean-border-soft) 80%, transparent);
+    background: transparent;
+    font-size: var(--glean-text-xs);
+    opacity: 0.88;
+
+    &:hover {
+        opacity: 1;
+        color: var(--glean-color-action);
+    }
+}
+
+.glean-candidates__subhint {
+    color: var(--glean-ink-2);
+    font-size: var(--glean-text-xs);
+}
+
 /* 读库键盘操作提示（T-3392）：桌面端行内快捷键，光标激活时加深。 */
 .glean-kbdhint {
     display: flex;
@@ -5092,6 +5110,11 @@ mark.glean-search-highlight {
 
     &--archive {
         color: var(--glean-ink-2);
+    }
+
+    &--unregister {
+        color: var(--glean-ink-2);
+        border-style: dashed;
     }
 }
 

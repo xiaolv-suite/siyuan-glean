@@ -39,6 +39,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         saveReadingMinutes,
         writeClip,
         markGleanHighlight,
+        markHighlightCarded,
         type ReadingClipContext,
     } from "../services/clip-store";
     import { snapshotClip } from "../services/snapshot-service";
@@ -1062,6 +1063,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
             const list = await listDocHighlights(id);
             if (docId === id && mounted) {
                 docHighlights = list;
+                for (const hl of list) {
+                    if (hl.carded) {
+                        enrolledFlashcardKeys.add(hl.id);
+                        enrolledFlashcardKeys.add(extractDeliveryKey(id, hl.id, hl.text));
+                        if (hl.sourceBlockId) {
+                            enrolledFlashcardKeys.add(hl.sourceBlockId);
+                            enrolledFlashcardKeys.add(extractDeliveryKey(id, hl.sourceBlockId, hl.text));
+                        }
+                    }
+                }
             }
         } catch (error) {
             console.debug("[glean] 载入本文批注失败:", error);
@@ -1336,7 +1347,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 sourceDocId, sourceTitle: context.title, tags: context.tags || [],
                 requestId: extractDeliveryKey(sourceDocId, hl.id, hl.text) });
             if (context?.id !== sourceDocId) return;
-            if (res.ok) { enrolledFlashcardKeys.add(hl.id); showMessage(t(i18n, "reader.extractedToCards"), 2500); }
+            if (res.ok) {
+                enrolledFlashcardKeys.add(hl.id);
+                if (typeof markHighlightCarded === "function") {
+                    void markHighlightCarded(hl.id).catch(() => undefined);
+                    if (hl.sourceBlockId && hl.sourceBlockId !== hl.id) void markHighlightCarded(hl.sourceBlockId).catch(() => undefined);
+                }
+                showMessage(t(i18n, "reader.extractedToCards"), 2500);
+            }
             else showMessage(t(i18n, res.state === "unknown" ? "reader.extractPending" : "reader.extractFailed"), 4000);
         } finally { flashcardPipelineBusy = false; }
     }
@@ -2560,7 +2578,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
             const res = await sendExtractToCardsSafely({ content: text, sourceBlockId, sourceDocId,
                 sourceTitle: context.title, tags: context.tags || [], requestId });
             if (context?.id !== sourceDocId) return;
-            if (res.ok) { enrolledFlashcardKeys.add(requestId); showMessage(t(i18n, "reader.extractedToCards"), 2500); }
+            if (res.ok) {
+                enrolledFlashcardKeys.add(requestId);
+                if (typeof markHighlightCarded === "function") void markHighlightCarded(sourceBlockId).catch(() => undefined);
+                showMessage(t(i18n, "reader.extractedToCards"), 2500);
+            }
             else showMessage(t(i18n, res.state === "unknown" ? "reader.extractPending" : "reader.extractFailed"), 4000);
         } finally { flashcardPipelineBusy = false; }
     }
@@ -2656,6 +2678,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             const res = await dispatchHighlightToFlashcard(facade, payload);
             if (res.success && res.mode === "automated") {
                 enrolledFlashcardKeys.add(key);
+                enrolledFlashcardKeys.add(blockId);
             }
         } finally {
             flashcardPipelineBusy = false;
@@ -3612,10 +3635,25 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <span>{t(i18n, "reader.immersiveExit")}</span>
                         </button>
                     {/if}
+                    {#if context}
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
+                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowUp" /></svg>
+                            <span>{t(i18n, "action.unregister")}</span>
+                        </button>
+                    {/if}
                 </ActionPopover>
 
                 {#if context}
                     <button
+                        type="button"
+                        class="glean-btn glean-btn--ghost glean-reader__toolbar-done"
+                        aria-busy={statusBusy}
+                        disabled={statusBusy || context.status === "done"}
+                        title={t(i18n, "action.markDoneHint")}
+                        onclick={() => void writeStatus("done")}
+                    >{t(i18n, "action.markDone")}</button>
+                    <button
+                        type="button"
                         class="glean-btn glean-btn--pri glean-reader__toolbar-primary"
                         aria-busy={statusBusy}
                         disabled={statusBusy}
@@ -4344,10 +4382,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <ClipStatusActions
                             {i18n}
                             status={context.status}
+                            contentType={context.contentType}
+                            url={context.url}
                             disabled={statusBusy}
                             showDone={false}
                             onStartReading={() => void startReading()}
                             onSetStatus={(status) => void writeStatus(status)}
+                            onArchive={() => { if (context) facade.openArchiveDialog(context.id); }}
+                            onRestore={() => { if (context) facade.openRestoreDialog(context.id); }}
+                            onUnregister={() => { if (context) facade.openUnregisterDialog?.(context.id); }}
                         />
                     </div>
                     <div class="glean-reader__rank-row" style="margin-top: 8px;">

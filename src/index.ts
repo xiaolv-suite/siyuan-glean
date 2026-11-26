@@ -458,7 +458,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         menu.addSeparator(); menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.roaming"), click: () => void this.triggerRoamingPick() });
         menu.addSeparator(); menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.settings"), click: () => this.openSettings() });
     }
-    openArchiveDialog(docId: string): void { this.readerActions.openArchiveDialog(docId); } openRestoreDialog(docId: string): void { this.readerActions.openRestoreDialog(docId); }
+    openArchiveDialog(docId: string): void { this.readerActions.openArchiveDialog(docId); } openRestoreDialog(docId: string): void { this.readerActions.openRestoreDialog(docId); } openUnregisterDialog(docId: string): void { this.readerActions.openUnregisterDialog(docId); } openUnregisteredDocsDialog(): void { this.readerActions.openUnregisteredDocsDialog(); }
     addCurrentDocToLibrary(): Promise<void> { return this.inboxSync.addCurrentDocToLibrary(); }
     private readonly onMenuContent = (e: any): void => { this.inboxSync.onMenuContent(e); };
     private readonly onMenuInbox = (e: any): void => { this.inboxSync.onMenuInbox(e); };
