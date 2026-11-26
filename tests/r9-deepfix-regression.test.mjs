@@ -639,6 +639,7 @@ test("R9 静态与 Svelte 编译守门: 预览定位、双视图同步、只读�
 
     // 4. P1-R9-GLEAN-3: 只读文档判据与拦截 + IME 守卫 + @media print
     assert.match(readerSrc, /protyle\?\.disabled/);
+    assert.match(readerSrc, /custom-sy-readonly/);
     assert.match(readerSrc, /custom-siyuan-readonly/);
     assert.match(readerSrc, /contenteditable='false'/);
     assert.match(readerSrc, /ensureWritableDoc/);

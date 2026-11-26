@@ -28,7 +28,7 @@ registerHooks({
     },
 });
 
-const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, findClipUrlConflict, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
+const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, findClipUrlConflict, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
     "../src/services/clip-store.ts"
 );
 const { readClipAuthor, saveClipAuthor } = await import("../src/services/clip-store.ts");
@@ -851,4 +851,11 @@ test("首次导入收录写入导出文件的可靠已读时间，无时间不�
         time: "20200102030405", contentType: "link",
     });
     assert.equal(unknown.attrs.doneTime, undefined);
+});
+
+test("isDocReadonlyByAttrs 并列兼容 custom-sy-readonly 与 custom-siyuan-readonly", () => {
+    assert.equal(isDocReadonlyByAttrs({ "custom-sy-readonly": "true" }), true);
+    assert.equal(isDocReadonlyByAttrs({ "custom-siyuan-readonly": "true" }), true);
+    assert.equal(isDocReadonlyByAttrs({ "custom-sy-readonly": "false", "custom-siyuan-readonly": "false" }), false);
+    assert.equal(isDocReadonlyByAttrs(undefined), false);
 });

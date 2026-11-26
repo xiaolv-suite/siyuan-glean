@@ -750,7 +750,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (docAttrReadonly || context?.readonly) return true;
         const inst = protyleInstance as { protyle?: { disabled?: boolean }; disabled?: boolean } | null;
         if (inst?.protyle?.disabled === true || inst?.disabled === true) return true;
-        if (protyleHost?.querySelector(".protyle-wysiwyg[contenteditable='false'], [custom-siyuan-readonly='true']")) {
+        if (protyleHost?.querySelector(".protyle-wysiwyg[contenteditable='false'], [custom-sy-readonly='true'], [custom-siyuan-readonly='true']")) {
             return true;
         }
         return false;

@@ -224,7 +224,7 @@ export interface ReadingClipContext {
 }
 
 export function isDocReadonlyByAttrs(ial: Record<string, string | null | undefined> | null | undefined): boolean {
-    return ial?.["custom-siyuan-readonly"] === "true";
+    return ial?.["custom-sy-readonly"] === "true" || ial?.["custom-siyuan-readonly"] === "true";
 }
 
 export async function isDocumentReadonly(docId: string): Promise<boolean> {
