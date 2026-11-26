@@ -263,7 +263,7 @@
   "clip.timeSource.source": "Source time",
   "clip.timeSource.document": "Document time",
   "clip.timeSource.capture": "Capture time",
-  "clip.timeSource.legacy": "Legacy time",
+  "clip.timeSource.legacy": "Earlier clipping",
   "clip.timeSource.unknown": "Time source unknown",
   "msg.candidateExcluded": "Candidate excluded",
   "msg.candidateNeedsUrl": "Add a source URL, or capture it as a local document",

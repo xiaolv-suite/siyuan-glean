@@ -184,15 +184,15 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.11 (2026-11-23 · Cumulative Updates)**:
+**v1.4.11 (Cumulative Updates)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Mobile Immersion Space Compaction**: Compacted mobile toolbar height, eliminating clutter and maximizing viewport real estate for focused article reading;
-- **Annotation & Companion Bar Polish**: Enhanced hover annotation bar layout on high-density documents with smoother companion drawer transitions;
-- **Daily Note Sync Hardening & Conflict Prevention**: Reading footprints automatically reuse today's existing daily note across all notebooks with native default fallbacks and double conflict copy exclusions;
-- **Zero Typing Latency**: Scoped mutation and position tracking during typing to eliminate background scans and frame drops;
-- **Launchpad Anchor Stabilization**: Jitter-free topbar presence with instant Bento Launchpad access even in single-plugin installations;
-- **Settings UX & Low Power**: Form inputs aligned with `$ui-checker` 47-point standards, and background sentinel timers extended to 30s.
+- **Preview-Mode Selection Excerpts & Ghostreader Companion**: Select body text directly inside `.protyle-preview` to create quote excerpts, 4-color highlights, block notes, inline **Ghostreader** Q&A, selection translation, Quote Cards, and flashcards; fixed a reactive `AbortController` self-cancellation bug in `ReaderTab` when triggering AI actions and isolated reader overlays (`isolation: isolate`) so they never bleed over modals;
+- **Unified `.lv-ai-thinking` Wait UX Across 15 AI & Semantic Search Entrypoints**: All 15 AI/embedding flows now render the cancelable `.lv-ai-thinking` progress card with `AbortSignal` support and non-blocking browser fetch (eliminating `fetchSyncPost` stalls), plus non-clipping companion tab pills;
+- **Four-Level Folded Daily Note Zone & Conflict Prevention**: Reading footprints and Today's Resurface daily plans write into the folded `#### 🐴 小驴记录` zone with unified LifeLog attributes, prioritizing existing daily notes across notebooks with double conflict copy exclusion;
+- **Ecosystem Hub Integration**: Direct Launchpad entry to Glean home & secondary actions, unified notification/activity bus, and cross-plugin backup/restore;
+- **Zero `:has()` Performance & Zero `:root` Leakage**: Strictly `0` `:has()` selectors, `0` `:root` leaks, and `0` `blur(>=15px)` across source and built CSS; removed global `MutationObserver` and unused orphan modules, and deferred rolling backup scheduling post-startup;
+- **Smart Formatting Modal & AI Batch Panel**: Added side-by-side Markdown cleanup preview (`FormattingDialog`) and batch AI enrichment workbench (`AiBatchPanel`).
 
 <details>
 <summary>View Historical Releases</summary>
@@ -235,7 +235,7 @@ Please submit bug reports and feature requests via [GitHub Issues](https://githu
 - Development & Testing Protocol: see [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md)
 - Capability Boundaries & Environment Matrix: see [docs/CAPABILITY-MATRIX.md](docs/CAPABILITY-MATRIX.md)
 - Real-Host Acceptance & Known Blockers: see [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) and [docs/BLOCKERS.md](docs/BLOCKERS.md)
-- Build & Verification: Requires Node.js `>=24` and pnpm `12.5.1`. Common commands: `pnpm check`, `pnpm test`, and `pnpm build`.
+- Build & Verification: Requires Node.js `>=24` and pnpm `12.14.0`. Common commands: `pnpm check`, `pnpm test`, and `pnpm build`.
 
 ## License
 

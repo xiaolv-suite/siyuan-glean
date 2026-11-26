@@ -478,4 +478,11 @@ test("全仓 15 处 AI/语义检索入口全部接入标准 .lv-ai-thinking 与 
 
     const settings = read("src/ui/SettingsView.svelte");
     assert.match(settings, /\{#if testBusy\}[\s\S]{0,300}<AiThinkingCard[\s\S]{0,300}onCancel=\{cancelTestChannel\}/);
+
+    // 2026-11-26 走查根治：ReaderTab docId/protyleHost $effect 内的重置与 aiAbort/ghostreaderAbort/foldAiAbort
+    // 必须处于 untrack(...) 内部，禁止因设置 AbortController 而自触发重跑、当场中止 AI 请求并弹回 outline。
+    assert.match(
+        reader,
+        /\$effect\(\(\)\s*=>\s*\{\s*const id = docId;\s*const host = protyleHost;\s*if \(!id \|\| !host\) return;[\s\S]{0,300}untrack\(\(\)\s*=>\s*\{[\s\S]*aiAbort\?\.abort\(\);[\s\S]*companionTab = "outline";[\s\S]*\}\);/,
+    );
 });
