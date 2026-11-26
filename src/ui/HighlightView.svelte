@@ -4,6 +4,7 @@
 // 下 .glean-highlights__items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }，
 // .glean-highlights__empty { width: min(100%, 720px); align-self: center; }。
 import { tick, untrack } from "svelte";
+import { SvelteSet } from "svelte/reactivity";
 import { showMessage } from "../libs/notice";
 import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
@@ -99,7 +100,7 @@ let loadedContext = "";
 let tagAliasGeneration = 0;
 let allGroupsOpen = $state(true);
 let groupOpenMap = $state<Record<string, boolean>>({});
-let enrolledFlashcardIds = $state(new Set<string>());
+const enrolledFlashcardIds = new SvelteSet<string>();
 let cardingPipelineId = $state("");
 
 function isGroupOpen(rootId: string): boolean {

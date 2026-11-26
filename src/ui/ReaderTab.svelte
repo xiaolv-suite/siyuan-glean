@@ -16,8 +16,8 @@
     import type { ProtyleController } from "../libs/protyle-controller";
     import ProtyleHost from "./ProtyleHost.svelte";
     import ReadingPositionControls from "./ReadingPositionControls.svelte";
-    import { onMount, tick } from "svelte";
-    import { untrack } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
+    import { SvelteSet } from "svelte/reactivity";
     import type { GleanFacade } from "../types";
     import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
@@ -1830,7 +1830,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (searchOpen) {
                 event.preventDefault();
                 event.stopPropagation();
-                searchOpen = false;
+                closeReaderSearch();
                 return;
             }
             if (shortcutHelp) {
@@ -2626,7 +2626,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     let flashcardPipelineBusy = $state(false);
-    const enrolledFlashcardKeys = $state(new Set<string>());
+    const enrolledFlashcardKeys = new SvelteSet<string>();
+
+    function closeReaderSearch(): void {
+        searchOpen = false;
+        const root = readerRoot;
+        if (!root) return;
+        root.focus({ preventScroll: true });
+        void tick().then(() => {
+            if (!searchOpen && readerRoot && (document.activeElement === document.body || !readerRoot.contains(document.activeElement))) {
+                readerRoot.focus({ preventScroll: true });
+            }
+        });
+    }
 
     async function makeFlashcardFromExcerpt(): Promise<void> {
         if (!excerpt?.text || !excerpt.blockId || flashcardPipelineBusy) return;
@@ -3658,7 +3670,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         {/if}
         {#if docId}
             <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} />
-            <ReaderSearch bind:open={searchOpen} host={protyleHost} {docId} {mode} stage={protyleStage} {i18n} onClose={() => { searchOpen = false; }} />
+            <ReaderSearch bind:open={searchOpen} host={protyleHost} {docId} {mode} stage={protyleStage} {i18n} onClose={closeReaderSearch} />
             {#if excerpt?.text && !searchOpen}
                 <div
                     class="glean-reader__selection-bar"
