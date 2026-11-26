@@ -244,8 +244,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let searchOpen = $state(false);
     let docHighlights = $state<HighlightItem[]>([]);
     let highlightsLoading = $state(false);
-    let marginNotesOpen = $state(true);
-    let highlightsOpen = $state(false);
+    let marginNotesOpen = $state(false);
+    let highlightsOpen = $state(true);
     let outlineOpen = $state(true);
     let isShortViewport = $state(false);
 
@@ -283,7 +283,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let pendingScrollBlockId = $state<string | null>(null);
     let docAttrReadonly = $state(false);
     const showBackToTop = $derived((readingPercentage ?? 0) > 12);
-    let companionTab = $state<"outline" | "notes" | "ai" | "tools" | "fold" | "all">("outline");
+    let companionTab = $state<"outline" | "notes" | "ai" | "tools" | "fold" | "all">("notes");
     let foldNodes = $state<FoldNode[]>([]);
     let foldLoading = $state(false);
     let foldGlobalLevel = $state<FoldLevel>(2);
@@ -2055,7 +2055,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             stopSpeech();
             docHighlights = [];
             readingPercentage = null;
-            companionTab = "outline";
+            companionTab = "notes";
             editingAnnotation = null;
             foldNodes = [];
             foldLoading = false;
@@ -3439,42 +3439,42 @@ import { aiFailureKey } from "../libs/ai-feedback";
             </div>
 
             <div class="glean-reader__toolbar-right">
-                <button
-                    type="button"
-                    class="glean-icon-btn glean-reader__toolbar-search"
-                    class:glean-icon-btn--active={searchOpen}
-                    aria-expanded={searchOpen}
-                    title="{t(i18n, 'reader.searchTitle')} (Ctrl+F)"
-                    aria-label={t(i18n, "reader.searchTitle")}
-                    onclick={() => { searchOpen = !searchOpen; }}
-                >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
-                </button>
+                {#if context && hasSourceAction(context.contentType, context.url)}
+                    <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm glean-reader__toolbar-source" onclick={openSource} title={t(i18n, "clip.openSource")}>
+                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
+                        <span>{t(i18n, "reader.openWebpage")}</span>
+                    </button>
+                {/if}
+
+                {#if context}
+                    <button
+                        type="button"
+                        class="glean-btn glean-btn--ghost glean-btn--sm glean-reader__toolbar-done"
+                        class:glean-gm-btn--fresh={context.status === "done"}
+                        aria-busy={statusBusy}
+                        disabled={statusBusy || context.status === "done"}
+                        title={t(i18n, "action.markDoneHint")}
+                        onclick={() => void writeStatus("done")}
+                    >{context.status === "done" ? `${t(i18n, "status.done")} ✓` : t(i18n, "action.markDone")}</button>
+                {/if}
 
                 <button
                     type="button"
-                    class="glean-icon-btn glean-reader__toolbar-fold"
-                    class:glean-icon-btn--active={companionTab === "fold"}
-                    title="{t(i18n, 'foldReader.navTitle')} (Alt+Z)"
-                    aria-label={t(i18n, "foldReader.navTitle")}
-                    onclick={toggleFoldReader}
+                    class="glean-btn glean-btn--sm glean-reader__toolbar-sidebar glean-gm-btn--accent"
+                    class:is-active={!sidebarCollapsed && !zenMode}
+                    aria-busy={sidebarBusy}
+                    disabled={sidebarBusy}
+                    aria-expanded={!sidebarCollapsed && !zenMode}
+                    aria-controls={sidebarId}
+                    title={t(i18n, sidebarCollapsed || zenMode ? "reader.sidebarShow" : "reader.sidebarHide")}
+                    aria-label={t(i18n, sidebarCollapsed || zenMode ? "reader.sidebarShow" : "reader.sidebarHide")}
+                    onclick={toggleCompanion}
                 >
                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
+                    <span>{sidebarCollapsed || zenMode ? t(i18n, "reader.toggleHighlightsShow") : t(i18n, "reader.toggleHighlightsHide")} ({docHighlights.length})</span>
                 </button>
 
                 <div class="glean-reader__appearance-wrap" style="position: relative;">
-                    <button
-                        type="button"
-                        class="glean-btn glean-btn--ghost glean-reader__toolbar-appearance"
-                        class:glean-btn--active={appearanceOpen}
-                        aria-expanded={appearanceOpen}
-                        aria-controls={appearancePanelId}
-                        title={t(i18n, "reader.appearanceTitle")}
-                        aria-label={t(i18n, "reader.appearanceTitle")}
-                        onclick={toggleAppearance}
-                    >
-                        <span style="font-weight: 700; font-size: 13px; font-family: serif;">Aa</span>
-                    </button>
                     <details
                         id={appearancePanelId}
                         class="glean-reader__appearance-popover"
@@ -3523,7 +3523,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         aria-checked={currentThemePalette === p.id}
                                         class="glean-reader__palette-opt"
                                         class:glean-reader__palette-opt--active={currentThemePalette === p.id}
-                                        style="width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 50%; padding: 0; background: {p.brand}; border: {currentThemePalette === p.id ? '2.5px solid var(--glean-color-action)' : '1px solid var(--glean-border-soft)'}; box-shadow: {currentThemePalette === p.id ? '0 0 0 2px color-mix(in srgb, var(--glean-color-action) 30%, transparent)' : 'none'}; cursor: pointer; touch-action: manipulation;"
+                                        style="width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-radius: 50%; padding: 0; background: {p.brand}; border: {currentThemePalette === p.id ? '2px solid var(--glean-gm-fg)' : '1px solid var(--glean-line)'}; cursor: pointer;"
                                         title={t(i18n, p.nameKey)}
                                         onclick={() => void selectPalette(p.id)}
                                     ></button>
@@ -3533,74 +3533,38 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </details>
                 </div>
 
-                <button
-                    type="button"
-                    class="glean-icon-btn glean-reader__toolbar-zen"
-                    class:glean-icon-btn--active={zenMode}
-                    title="{t(i18n, zenMode ? 'reader.zenExit' : 'reader.zenEnter')} (F11)"
-                    aria-label={t(i18n, zenMode ? 'reader.zenExit' : 'reader.zenEnter')}
-                    onclick={toggleZenMode}
-                >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                </button>
-
-                <button
-                    type="button"
-                    class="glean-icon-btn glean-reader__toolbar-sidebar"
-                    class:glean-icon-btn--active={!sidebarCollapsed && !zenMode}
-                    aria-busy={sidebarBusy}
-                    disabled={sidebarBusy}
-                    aria-expanded={!sidebarCollapsed && !zenMode}
-                    aria-controls={sidebarId}
-                    title={t(i18n, sidebarCollapsed || zenMode ? "reader.sidebarShow" : "reader.sidebarHide")}
-                    aria-label={t(i18n, sidebarCollapsed || zenMode ? "reader.sidebarShow" : "reader.sidebarHide")}
-                    onclick={toggleCompanion}
-                >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
-                </button>
-
-                {#if context}
-                    <button
-                        type="button"
-                        class="glean-icon-btn glean-reader__toolbar-fav"
-                        class:glean-reader__toolbar-fav--active={context.favorite}
-                        title={context.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction") + " (Alt+F)"}
-                        aria-label={t(i18n, "roaming.favoriteAction")}
-                        onclick={() => void toggleFavorite()}
-                    >
-                        <svg class="glean-icon glean-icon--xs" class:glean-icon--fav={context.favorite} aria-hidden="true"><use href={context.favorite ? "#iconGleanHeart" : "#iconGleanHeartOutline"} /></svg>
-                    </button>
-                {/if}
-
                 <ActionPopover label={t(i18n, "reader.moreActions")} compact>
+                    {#if context}
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-primary" aria-busy={statusBusy} disabled={statusBusy} title={t(i18n, "reader.doneNextHint")} onclick={() => void doneAndNext()}>
+                            ✓→ {t(i18n, "reader.doneNext")}
+                        </button>
+                    {/if}
+                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-appearance" aria-expanded={appearanceOpen} aria-controls={appearancePanelId} onclick={toggleAppearance}>
+                        <span style="font-weight: 700; font-size: 12px; font-family: serif;">Aa</span>
+                        <span>{t(i18n, "reader.fontAndWidth")}</span>
+                    </button>
                     <button type="button" class="glean-btn glean-btn--ghost" onclick={() => setMode(mode === "read" ? "edit" : "read")}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                         <span>{t(i18n, mode === "read" ? "reader.modeEdit" : "reader.modeRead")}{facade.isMobile ? "" : " (Alt+E)"}</span>
                     </button>
-                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { searchOpen = !searchOpen; }}>
+                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-search" onclick={() => { searchOpen = !searchOpen; }}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
                         <span>{t(i18n, "reader.searchTitle")}{facade.isMobile ? "" : " (Ctrl+F)"}</span>
                     </button>
-                    <button type="button" class="glean-btn glean-btn--ghost" onclick={toggleFoldReader}>
+                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-fold" onclick={toggleFoldReader}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
                         <span>{t(i18n, "foldReader.navTitle")}{facade.isMobile ? "" : " (Alt+Z)"}</span>
                     </button>
                     {#if context}
-                        <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void toggleFavorite()}>
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-fav" class:glean-reader__toolbar-fav--active={context.favorite} onclick={() => void toggleFavorite()}>
                             <svg class="glean-icon glean-icon--xs" class:glean-icon--fav={context.favorite} aria-hidden="true"><use href={context.favorite ? "#iconGleanHeart" : "#iconGleanHeartOutline"} /></svg>
                             <span>{context.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction")}{facade.isMobile ? "" : " (Alt+F)"}</span>
                         </button>
                     {/if}
-                    <button type="button" class="glean-btn glean-btn--ghost" onclick={toggleZenMode}>
+                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-zen" onclick={toggleZenMode}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
                         <span>{t(i18n, zenMode ? "reader.zenExit" : "reader.zenEnter")} (F11)</span>
                     </button>
-                    {#if context && hasSourceAction(context.contentType, context.url)}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-source" onclick={openSource}>
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanExternal" /></svg>
-                            <span>{t(i18n, "clip.openSource")}</span>
-                        </button>
-                    {/if}
                     <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-native" onclick={openNativeTab}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanLocal" /></svg>
                         <span>{t(i18n, "reader.openNative")}</span>
@@ -3636,31 +3600,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         </button>
                     {/if}
                     {#if context}
+                        <div class="glean-gm-popover-sep"></div>
                         <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowUp" /></svg>
                             <span>{t(i18n, "action.unregister")}</span>
                         </button>
                     {/if}
                 </ActionPopover>
-
-                {#if context}
-                    <button
-                        type="button"
-                        class="glean-btn glean-btn--ghost glean-reader__toolbar-done"
-                        aria-busy={statusBusy}
-                        disabled={statusBusy || context.status === "done"}
-                        title={t(i18n, "action.markDoneHint")}
-                        onclick={() => void writeStatus("done")}
-                    >{t(i18n, "action.markDone")}</button>
-                    <button
-                        type="button"
-                        class="glean-btn glean-btn--pri glean-reader__toolbar-primary"
-                        aria-busy={statusBusy}
-                        disabled={statusBusy}
-                        title={t(i18n, "reader.doneNextHint")}
-                        onclick={() => void doneAndNext()}
-                    >✓→ {t(i18n, "reader.doneNext")}</button>
-                {/if}
             </div>
         </div>
         {#if shortcutHelp}
@@ -4136,52 +4082,38 @@ import { aiFailureKey } from "../libs/ai-feedback";
             <div class="glean-reader__side-nav" role="tablist" aria-label={t(i18n, "reader.companionTitle")}>
                 <button
                     type="button"
-                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--outline"
-                    class:glean-reader__side-nav-btn--active={companionTab === "outline"}
-                    onclick={() => { companionTab = "outline"; outlineOpen = true; }}
-                >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                    <span>大纲{#if outline.length > 0} <small style="opacity:.8;font-size:10px">({outline.length})</small>{/if}</span>
-                </button>
-                <button
-                    type="button"
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--notes"
                     class:glean-reader__side-nav-btn--active={companionTab === "notes"}
                     onclick={() => { companionTab = "notes"; highlightsOpen = true; }}
                 >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
-                    <span>批注{#if docHighlights.length > 0} <small style="opacity:.8;font-size:10px">({docHighlights.length})</small>{/if}</span>
+                    <span>{t(i18n, "reader.companionHighlights")}{#if docHighlights.length > 0} ({docHighlights.length}){/if}</span>
                 </button>
                 <button
                     type="button"
-                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--fold"
-                    class:glean-reader__side-nav-btn--active={companionTab === "fold"}
-                    onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}
+                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--outline"
+                    class:glean-reader__side-nav-btn--active={companionTab === "outline"}
+                    onclick={() => { companionTab = "outline"; outlineOpen = true; }}
                 >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
-                    <span>五阶分层</span>
+                    <span>{t(i18n, "reader.companionOutline")}{#if outline.length > 0} ({outline.length}){/if}</span>
                 </button>
-                {#if aiOn}
-                    <button
-                        type="button"
-                        class="glean-reader__side-nav-btn glean-reader__side-nav-btn--ai"
-                        class:glean-reader__side-nav-btn--active={companionTab === "ai"}
-                        onclick={() => companionTab = "ai"}
-                    >
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                        <span>AI 伴读</span>
-                    </button>
-                {/if}
                 <button
                     type="button"
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
-                    class:glean-reader__side-nav-btn--active={companionTab === "tools"}
-                    onclick={() => { companionTab = "tools"; moreToolsOpen = true; }}
+                    class:glean-reader__side-nav-btn--active={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
+                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { companionTab = "tools"; moreToolsOpen = true; } }}
                 >
-                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanGear" /></svg>
-                    <span>工具</span>
+                    <span>{t(i18n, "reader.companionMore")}</span>
                 </button>
             </div>
+            {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
+                <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
+                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; moreToolsOpen = true; }}>属性与工具</button>
+                    {#if aiOn}
+                        <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>AI 伴读</button>
+                    {/if}
+                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>五阶分层</button>
+                </div>
+            {/if}
             {#if isWechatArticle && (companionTab === "tools" || companionTab === "all")}
                 <div class="glean-wechat-publisher" role="region" aria-label={t(i18n, "wechat.badge")}>
                     <div class="glean-wechat-publisher__head">
@@ -4734,18 +4666,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
             {#snippet highlightsOps()}
                 <div class="glean-reader__highlights-actions">
-                    {#if whaleStatus.installed}
-                        <button
-                            type="button"
-                            class="glean-btn glean-btn--ghost glean-btn--xs glean-reader__whale-slide-btn"
-                            class:glean-btn--active={whaleStatus.slideActive}
-                            aria-pressed={whaleStatus.slideActive}
-                            title={t(i18n, "reader.whaleSlideMode")}
-                            onclick={(e) => { e.stopPropagation(); handleToggleWhaleSlide(); }}
-                        >
-                            <span>{t(i18n, "reader.whaleSlideMode")}</span>
-                        </button>
-                    {/if}
                     <button
                         type="button"
                         class="glean-btn glean-btn--ghost glean-btn--xs glean-reader__highlights-rescan-btn"
@@ -4758,27 +4678,41 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <svg class="glean-icon glean-icon--xs" class:glean-spin={highlightsLoading} aria-hidden="true">
                             <use href="#iconGleanRefresh" />
                         </svg>
-                        <span>{t(i18n, "action.refresh")}</span>
                     </button>
-                    {#if docHighlights.length > 0}
-                        <button
-                            type="button"
-                            class="glean-btn glean-btn--ghost glean-btn--sm glean-reader__highlights-copy-all"
-                            onclick={(e) => { e.stopPropagation(); void copyAllDocHighlights(); }}
-                            title={t(i18n, "reader.copyAllHighlights")}
-                        >
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
-                            {t(i18n, "reader.copyAllHighlights")}
-                        </button>
-                        <button
-                            type="button"
-                            class="glean-btn glean-btn--ghost glean-btn--sm glean-reader__highlights-doc-btn"
-                            onclick={(e) => { e.stopPropagation(); void createDocFromDocHighlights(); }}
-                            title={t(i18n, "highlight.createArticleDoc")}
-                        >
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                            {t(i18n, "highlight.createArticleDoc")}
-                        </button>
+                    {#if docHighlights.length > 0 || whaleStatus.installed}
+                        <ActionPopover label={t(i18n, "library.moreActions")} compact>
+                            {#if docHighlights.length > 0}
+                                <button
+                                    type="button"
+                                    class="glean-btn glean-btn--ghost glean-reader__highlights-copy-all"
+                                    onclick={() => void copyAllDocHighlights()}
+                                    title={t(i18n, "reader.copyAllHighlights")}
+                                >
+                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
+                                    <span>{t(i18n, "reader.copyAllHighlights")}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="glean-btn glean-btn--ghost glean-reader__highlights-doc-btn"
+                                    onclick={() => void createDocFromDocHighlights()}
+                                    title={t(i18n, "highlight.createArticleDoc")}
+                                >
+                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
+                                    <span>{t(i18n, "highlight.createArticleDoc")}</span>
+                                </button>
+                            {/if}
+                            {#if whaleStatus.installed}
+                                <button
+                                    type="button"
+                                    class="glean-btn glean-btn--ghost glean-reader__whale-slide-btn"
+                                    class:glean-btn--active={whaleStatus.slideActive}
+                                    aria-pressed={whaleStatus.slideActive}
+                                    onclick={handleToggleWhaleSlide}
+                                >
+                                    <span>{t(i18n, "reader.whaleSlideMode")}</span>
+                                </button>
+                            {/if}
+                        </ActionPopover>
                     {/if}
                 </div>
             {/snippet}
@@ -4961,72 +4895,80 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                     {/if}
                                     <div class="glean-reader__highlight-footer">
                                         <div class="glean-reader__highlight-footer-left">
-                                            <button class="glean-op-btn glean-op-btn--primary-soft" type="button" title={t(i18n, "annotationEditor.openEditor")} aria-label={t(i18n, "annotationEditor.openEditor")} onclick={(e) => { e.stopPropagation(); editingAnnotation = hl; }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
-                                            </button>
-                                            <button class="glean-op-btn" type="button" title={t(i18n, "highlight.filterAnnotationTag")} aria-label={t(i18n, "highlight.filterAnnotationTag")} onclick={(e) => { e.stopPropagation(); tagPickerId = tagPickerId === hl.id ? "" : hl.id; replyingId = ""; }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTag" /></svg>
-                                            </button>
-                                            <button class="glean-op-btn" type="button" title={t(i18n, "highlight.addReply")} aria-label={t(i18n, "highlight.addReply")} onclick={(e) => { e.stopPropagation(); replyingId = replyingId === hl.id ? "" : hl.id; replyDraft = ""; tagPickerId = ""; }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanComment" /></svg>
-                                            </button>
-                                            {#if hl.annotationKind === "siyuan-comment" && whaleStatus.installed}
-                                                <button class="glean-op-btn" type="button" title={t(i18n, "highlight.whaleEdit")} aria-label={t(i18n, "highlight.whaleEdit")} onclick={(e) => { e.stopPropagation(); openWhaleCommentEditor(facade.pluginInstance.app, hl.commentBlockId || hl.id, e.currentTarget as HTMLElement); }}>
-                                                    <span>🐋</span>
+                                            <button class="glean-linkish" type="button" onclick={(e) => { e.stopPropagation(); openHighlightSource(hl); }}>{t(i18n, "reader.jumpToBlock")}</button>
+                                            <ActionPopover label={t(i18n, "library.moreActions")} compact>
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => { editingAnnotation = hl; }}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
+                                                    <span>{t(i18n, "annotationEditor.openEditor")}</span>
                                                 </button>
-                                            {/if}
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => { tagPickerId = tagPickerId === hl.id ? "" : hl.id; replyingId = ""; }}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTag" /></svg>
+                                                    <span>{t(i18n, "highlight.filterAnnotationTag")}</span>
+                                                </button>
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => { replyingId = replyingId === hl.id ? "" : hl.id; replyDraft = ""; tagPickerId = ""; }}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanComment" /></svg>
+                                                    <span>{t(i18n, "highlight.addReply")}</span>
+                                                </button>
+                                                {#if hl.annotationKind === "siyuan-comment" && whaleStatus.installed}
+                                                    <button class="glean-btn glean-btn--ghost" type="button" onclick={(e) => openWhaleCommentEditor(facade.pluginInstance.app, hl.commentBlockId || hl.id, e.currentTarget as HTMLElement)}>
+                                                        <span>🐋 {t(i18n, "highlight.whaleEdit")}</span>
+                                                    </button>
+                                                {/if}
+                                                {#if hl.commentDocId}
+                                                    <button class="glean-btn glean-btn--ghost" type="button" onclick={() => openHighlightCommentBlock(hl)}>{t(i18n, "highlight.jumpToComment")}</button>
+                                                {/if}
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => void copyHighlightQuote(hl)}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
+                                                    <span>{t(i18n, "highlight.copyShare")}</span>
+                                                </button>
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => quoteCardFromHighlight(hl)}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
+                                                    <span>{t(i18n, "quoteCard.action")}</span>
+                                                </button>
+                                                {#if hasCommonInstalled}
+                                                    <button class="glean-btn glean-btn--ghost glean-reader__push-common-btn" type="button" onclick={() => void saveHighlightToCommon(hl)}>
+                                                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBookmark" /></svg>
+                                                        <span>{t(i18n, "quoteCard.saveToCommon")}</span>
+                                                    </button>
+                                                {/if}
+                                                <button class="glean-btn glean-btn--ghost" type="button" class:glean-ghost-btn={!hasExamInstalled} onclick={() => void examFromHighlight(hl)}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBolt" /></svg>
+                                                    <span>{t(i18n, "reader.examMake")}</span>
+                                                </button>
+                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => void handleDeleteHighlight(hl)}>
+                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
+                                                    <span>{t(i18n, confirmDeleteId === hl.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</span>
+                                                </button>
+                                            </ActionPopover>
                                         </div>
                                         <div class="glean-reader__highlight-footer-right">
-                                            <button class="glean-op-btn" type="button" title={t(i18n, "highlight.copyShare")} aria-label={t(i18n, "highlight.copyShare")} onclick={(e) => { e.stopPropagation(); void copyHighlightQuote(hl); }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
-                                            </button>
-                                            <button class="glean-op-btn" type="button" title={t(i18n, "quoteCard.action")} aria-label={t(i18n, "quoteCard.action")} onclick={(e) => { e.stopPropagation(); quoteCardFromHighlight(hl); }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                                            </button>
                                             {#if hasCardsInstalled}
                                                 <button
-                                                    class="glean-op-btn glean-reader__push-cards-btn glean-reader__pipeline-btn"
+                                                    class="glean-btn glean-btn--xs glean-reader__push-cards-btn glean-reader__pipeline-btn glean-gm-btn--accent"
                                                     class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
+                                                    class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
                                                     type="button"
                                                     disabled={enrolledFlashcardKeys.has(hl.id)}
-                                                    title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "quoteCard.pushToCards")}
-                                                    aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "quoteCard.pushToCards")}
+                                                    title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
+                                                    aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                                     onclick={(e) => { e.stopPropagation(); void pushHighlightToCards(hl); }}
                                                 >
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true">
-                                                        <use href={enrolledFlashcardKeys.has(hl.id) ? "#iconGleanCheck" : "#iconGleanCard"} />
-                                                    </svg>
+                                                    <span>{enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : `+ ${t(i18n, "pipeline.makeFlashcard")}`}</span>
                                                 </button>
                                             {:else}
-                                                <button class="glean-op-btn glean-ghost-btn" type="button" title={t(i18n, "reader.cardGhostHint")} aria-label={t(i18n, "flashcard.make")} onclick={(e) => { e.stopPropagation(); void cardFromHighlight(hl); }}>
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
+                                                <button
+                                                    class="glean-btn glean-btn--xs glean-reader__pipeline-btn glean-gm-btn--accent"
+                                                    class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
+                                                    class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
+                                                    type="button"
+                                                    disabled={enrolledFlashcardKeys.has(hl.id)}
+                                                    title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
+                                                    aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
+                                                    onclick={(e) => { e.stopPropagation(); void cardFromHighlight(hl); }}
+                                                >
+                                                    <span>{enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : `+ ${t(i18n, "flashcard.make")}`}</span>
                                                 </button>
                                             {/if}
-                                            {#if hasCommonInstalled}
-                                                <button class="glean-op-btn glean-reader__push-common-btn" type="button" title={t(i18n, "quoteCard.saveToCommon")} aria-label={t(i18n, "quoteCard.saveToCommon")} onclick={(e) => { e.stopPropagation(); void saveHighlightToCommon(hl); }}>
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBookmark" /></svg>
-                                                </button>
-                                            {/if}
-                                            <button class="glean-op-btn" type="button" class:glean-ghost-btn={!hasExamInstalled} title={hasExamInstalled ? t(i18n, "reader.examMake") : t(i18n, "reader.examGhostHint")} aria-label={t(i18n, "reader.examMake")} onclick={(e) => { e.stopPropagation(); void examFromHighlight(hl); }}>
-                                                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBolt" /></svg>
-                                            </button>
-                                            <button
-                                                class="glean-op-btn glean-op-btn--danger"
-                                                type="button"
-                                                title={t(i18n, confirmDeleteId === hl.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}
-                                                aria-label={t(i18n, confirmDeleteId === hl.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}
-                                                onclick={(e) => { e.stopPropagation(); void handleDeleteHighlight(hl); }}
-                                            >
-                                                {#if confirmDeleteId === hl.id}
-                                                    <span>✓?</span>
-                                                {:else}
-                                                    <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
-                                                {/if}
-                                            </button>
-                                            {#if hl.commentDocId}
-                                                <button class="glean-linkish" type="button" onclick={(e) => { e.stopPropagation(); openHighlightCommentBlock(hl); }}>{t(i18n, "highlight.jumpToComment")}</button>
-                                            {/if}
-                                            <button class="glean-linkish" type="button" onclick={(e) => { e.stopPropagation(); openHighlightSource(hl); }}>{t(i18n, "reader.jumpToBlock")}</button>
                                         </div>
                                     </div>
                                 </div>

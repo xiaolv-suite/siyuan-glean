@@ -141,7 +141,7 @@ test("HighlightView 接线：全库制卡贯通与导出预览 Escape 退出交�
     const view = readFileSync(new URL("../src/ui/HighlightView.svelte", import.meta.url), "utf8");
     // 全库与当前文档均支持制卡（不再用 {#if scope === "current"} 人为屏蔽）
     assert.doesNotMatch(view, /\{#if scope === "current"\}<button[^>]*flashcard\.make/);
-    assert.match(view, /onclick=\{\(\) => void card\(item\)\}\s+title=\{t\(i18n, "flashcard\.make"\)\}/);
+    assert.match(view, /onclick=\{\(\) => void card\(item\)\}/);
     // 导出预览支持 <svelte:window> Escape 关闭
     assert.match(view, /<svelte:window onkeydown=\{onWindowKeyDown\} \/>/);
     assert.match(view, /if \(event\.key === "Escape"\) \{/);
@@ -149,7 +149,7 @@ test("HighlightView 接线：全库制卡贯通与导出预览 Escape 退出交�
     // 搜索输入框按 Escape 清空当前搜索词
     assert.match(view, /if \(event\.key === "Escape" && search\)/);
     // 统计优先：顶部指标条
-    assert.match(view, /class="glean-stat-strip"/);
+    assert.match(view, /class="glean-stat-strip\b/);
 });
 
 test("HighlightView 行级键盘导航复用读库仲裁层（T-3399 / T-3509）", () => {
@@ -222,8 +222,8 @@ test("HighlightView 接线：支持平铺与按文章聚类双视图切换（T-3
     assert.match(view, /renderArticleHighlightsMarkdown/);
     assert.match(view, /let viewMode = \$state<"timeline" \| "article">\("timeline"\)/);
     assert.match(view, /const articleGroups = \$derived\(groupHighlightsByArticle\(filtered\)\)/);
-    assert.match(view, /onclick=\{\(\) => viewMode = "timeline"\}/);
-    assert.match(view, /onclick=\{\(\) => viewMode = "article"\}/);
+    assert.match(view, /viewMode = "timeline"/);
+    assert.match(view, /viewMode = "article"/);
     assert.match(view, /class="glean-highlights__article-groups"/);
     assert.match(view, /copyArticleQuotes\(group\)/);
     assert.match(view, /exportArticleQuotes\(group\)/);

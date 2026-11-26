@@ -37,7 +37,7 @@ test("阅读页签覆盖正文诊断、载体降级、摘录、制卡、回跳�
     assert.match(reader, /disabled=\{!excerpt\.blockId\} title=\{excerpt\.blockId \? "" : t\(i18n, "reader\.excerptNoBlock"\)\}/);
     assert.match(reader, /openLibraryArticle/);
     assert.match(reader, /doneAndNext/);
-    assert.equal((reader.match(/>✓→ \{t\(i18n, "reader\.doneNext"\)\}<\/button>/g) ?? []).length, 1);
+    assert.equal((reader.match(/✓→ \{t\(i18n, "reader\.doneNext"\)\}/g) ?? []).length, 1);
 });
 
 test("工作台预览写入保留索引待同步结果，作者编辑也显示恢复提示", () => {
@@ -84,8 +84,8 @@ test("阅读页签快照图标和移动阅读动作可发现且可操作", () =>
 });
 
 test("阅读页签桌面首屏保留原型的外观与原文入口，窄屏不增加工具栏高度", () => {
-    assert.match(reader, /class="glean-btn glean-btn--ghost glean-reader__toolbar-appearance"/);
-    assert.match(reader, /class="glean-btn glean-btn--ghost glean-reader__toolbar-source"/);
+    assert.match(reader, /class="[^"]*glean-reader__toolbar-appearance[^"]*"/);
+    assert.match(reader, /class="[^"]*glean-reader__toolbar-source[^"]*"/);
     assert.match(reader, /bind:open=\{appearanceOpen\}/);
     assert.match(styles, /@media \(max-width: 720px\)[\s\S]*\.glean-reader__toolbar-appearance,[\s\S]*display: none/);
 });

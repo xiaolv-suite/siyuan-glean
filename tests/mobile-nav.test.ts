@@ -11,12 +11,12 @@ const read = (file: string) => readFileSync(resolve(root, file), "utf8");
 test("mobile dock exposes four navigation destinations without changing desktop views", () => {
     const source = read("src/ui/DockPanel.svelte");
     assert.match(source, /class:glean-panel--mobile=\{facade\.isMobile\}/);
-    assert.match(source, /\{#if !facade\.isMobile\}/);
+    assert.match(source, /\{#if !facade\.isMobile && isTabCanvas\}/);
     assert.match(source, /<nav class="glean-mobile-nav"/);
-    assert.match(source, /mobile\.navHome/);
-    assert.match(source, /mobile\.navLibrary/);
-    assert.match(source, /mobile\.navHighlights/);
-    assert.match(source, /mobile\.navSettings/);
+    assert.match(source, /nav\.triage/);
+    assert.match(source, /nav\.readingList/);
+    assert.match(source, /nav\.highlights/);
+    assert.match(source, /nav\.archived/);
     assert.match(source, /aria-current=\{mobileActive === item\.key \? "page" : undefined\}/);
     assert.match(source, /facade\.openSettings\(\)/);
 });
@@ -25,7 +25,7 @@ test("desktop Dock keeps a compact four-view navigator and wide workbench uses t
     const source = read("src/ui/DockPanel.svelte");
     const styles = read("src/index.scss");
     assert.match(source, /class="glean-panel-host"/);
-    assert.match(source, /<div class="glean-views(?:\s+glean-views--with-roam)?">/);
+    assert.match(source, /class="glean-views glean-gm-dock-nav"/);
     assert.match(styles, /\.glean-panel-host\s*\{[\s\S]*container-name:\s*glean-shell/);
     assert.match(styles, /\.glean-panel-host > \.glean-panel\s*\{[\s\S]*width:\s*100%[\s\S]*min-width:\s*0/);
     assert.match(styles, /@container glean-shell \(min-width: 760px\)[\s\S]*\.glean-panel--shell:not\(\.glean-panel--mobile\)\s*\{[\s\S]*display:\s*grid/);
@@ -36,7 +36,7 @@ test("mobile more menu provides a reachable statistics view", () => {
     const source = read("src/ui/DockPanel.svelte");
     assert.match(source, /aria-current=\{view === "stats" \? "page" : undefined\}/);
     assert.match(source, /closeMobileMore\(true\); selectMobileView\("stats"\)/);
-    assert.match(source, /t\(i18n, "view\.stats"\)/);
+    assert.match(source, /t\(i18n, "nav\.statsAndTools"\)/);
 });
 
 test("mobile stats navigation returns focus after removing the More menu", () => {
@@ -322,7 +322,7 @@ test("Mobile Fix: 切断 isTabCanvas 误触发、横幅移入列表滚动区、�
 
     assert.match(dock, /initialView\?:\s*string/);
     assert.match(dock, /if \(facade\.isMobile\)\s*\{\s*isTabCanvas = false;/);
-    assert.match(dock, /\{#if !facade\.isMobile && isTabCanvas\}\s*<div class="glean-libbar">/);
+    assert.match(dock, /\{#if !facade\.isMobile && isTabCanvas\}\s*<header class="glean-gm-lib-header">/);
     assert.match(dock, /class="glean-mobile-topbar__close"/);
     assert.match(dock, /<div class="glean-list">\s*\{#if facade\.isMobile\}\s*<div class="glean-mobile-list-banners">/);
     assert.match(styles, /\.glean-panel--mobile\[data-glean-keyboard-open\][\s\S]*?\.glean-mobile-nav\s*\{\s*display:\s*none\s*!important;/);

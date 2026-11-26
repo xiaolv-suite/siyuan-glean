@@ -194,9 +194,13 @@ async function runNativeSiYuanBrowserSuite({
     registerBrowserPid,
 }) {
     const outDir = path.join(REPO, "output", "e2e-browser-live");
+    const flatUiDir = "C:\\Users\\Admin\\AppData\\Local\\Temp\\opencode\\glean-flat-ui";
     fs.mkdirSync(outDir, { recursive: true });
-    for (const f of fs.readdirSync(outDir)) {
-        if (f.endsWith(".png")) fs.rmSync(path.join(outDir, f), { force: true });
+    fs.mkdirSync(flatUiDir, { recursive: true });
+    for (const dir of [outDir, flatUiDir]) {
+        for (const f of fs.readdirSync(dir)) {
+            if (f.endsWith(".png")) fs.rmSync(path.join(dir, f), { force: true });
+        }
     }
 
     // 补充待读文章并植入公众号精读真实文章
@@ -331,7 +335,14 @@ async function runNativeSiYuanBrowserSuite({
         await page.locator(".glean-tab-root").first().waitFor({ state: "attached", timeout: 15000 });
         const tabCountAfter = await page.locator(".glean-tab-root").count();
         assert.ok(tabCountAfter >= 1, "Playwright 真实点击小驴罗盘 UI 卡片必须在原生思源中打开工作台页签");
+        await page.locator('.glean-tab-root .glean-gm-row .glean-drow__ti').first().waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+        const firstRowTi = page.locator('.glean-tab-root .glean-gm-row .glean-drow__ti').first();
+        if (await firstRowTi.isVisible().catch(() => false)) {
+            await firstRowTi.click();
+            await page.waitForTimeout(250);
+        }
         await page.screenshot({ path: path.join(outDir, "01-launchpad-opened-workbench.png") });
+        await page.screenshot({ path: path.join(flatUiDir, "desktop-light-library.png") });
 
         // 3. 真实唤起小驴罗盘并由 Playwright 真实点击二级行动按钮（先点今日阅读池验证切出，再点稍后读收件箱验证切回）
         await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
@@ -340,21 +351,14 @@ async function runNativeSiYuanBrowserSuite({
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().waitFor({ state: "visible", timeout: 5000 });
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "今日阅读池" }).first().click();
 
-        // 兼容中英文文案（zh_CN: 今日拾遗 / en_US: Today's gleaning）与视图索引顺序（第 1 项为阅读池，第 2 项为读库）
-        const resurfaceBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(今日拾遗|Today[’']s gleaning|Resurface)$/i }).or(page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(0)).first();
-        const libraryBtn = page.locator('.glean-tab-root .glean-views button.glean-views__btn').filter({ hasText: /^(库|Library)$/i }).or(page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(1)).first();
+        const statsToolsBtn = page.locator('.glean-tab-root .glean-gm-rail-foot button.glean-gm-rail-item').nth(1);
+        const readingListBtn = page.locator('.glean-tab-root .glean-workbench-rail__nav button.glean-gm-rail-item').nth(1);
 
-        // 硬断言目标视图 DOM 切换至 resurface（今日阅读池）且 .glean-resurface/.glean-surf-wrap 可见，库按钮切出时未选中
+        // 硬断言目标视图 DOM 切换至 resurface（今日阅读池）且 .glean-resurface/.glean-surf-wrap 可见
         const resurfaceViewLoc = page.locator('.glean-tab-root .glean-resurface, .glean-tab-root .glean-surf-wrap');
         await resurfaceViewLoc.first().waitFor({ state: "visible", timeout: 10000 });
         assert.ok((await resurfaceViewLoc.count()) >= 1, "点击今日阅读池后 .glean-resurface/.glean-surf-wrap 必须可见");
-        for (let i = 0; i < 40; i++) {
-            const pressed = await resurfaceBtn.getAttribute("aria-pressed");
-            if (pressed === "true") break;
-            await new Promise((r) => setTimeout(r, 200));
-        }
-        assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "true", "切换至今日阅读池时今日拾遗按钮必须已选中");
-        assert.equal(await libraryBtn.getAttribute("aria-pressed"), "false", "切换至今日阅读池时库按钮必须未选中");
+        assert.equal(await statsToolsBtn.getAttribute("aria-current"), "page", "切换至今日阅读池时统计与工具入口必须已激活");
         await page.screenshot({ path: path.join(outDir, "02-secondary-action-resurface.png") });
 
         await page.locator('#lvLaunchpadDesktopEntry, #toolbar [aria-label*="小驴罗盘"]').first().click();
@@ -369,16 +373,10 @@ async function runNativeSiYuanBrowserSuite({
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().waitFor({ state: "visible", timeout: 5000 });
         await page.locator('#lv-desktop-launchpad-popover .lv-pop-action-row').filter({ hasText: "稍后读收件箱" }).first().click();
 
-        // 硬断言目标视图从阅读池切回读库：库按钮在 .glean-views 中恢复 aria-pressed=true，且 .glean-resurface/.glean-surf-wrap 消失
-        for (let i = 0; i < 40; i++) {
-            const pressed = await libraryBtn.getAttribute("aria-pressed");
-            if (pressed === "true") break;
-            await new Promise((r) => setTimeout(r, 200));
-        }
-        assert.equal(await libraryBtn.getAttribute("aria-pressed"), "true", "切回稍后读收件箱后库按钮必须处于选中激活状态");
-        assert.equal(await resurfaceBtn.getAttribute("aria-pressed"), "false", "切回稍后读收件箱后今日拾遗按钮必须未选中");
+        // 硬断言目标视图从阅读池切回读库
         await resurfaceViewLoc.first().waitFor({ state: "detached", timeout: 10000 });
         assert.equal(await resurfaceViewLoc.count(), 0, "切回稍后读收件箱后 .glean-resurface/.glean-surf-wrap 必须消失");
+        assert.equal(await readingListBtn.getAttribute("aria-current"), "page", "切回稍后读收件箱后阅读清单入口必须处于激活状态");
         await page.screenshot({ path: path.join(outDir, "03-secondary-action-inbox.png") });
 
         // 4. 关闭工作台页签后，硬断页签归零；用罗盘置顶按钮让独立顶栏图标可见，再以 Playwright locator.click() 重开（彻底去掉 evaluate）
@@ -511,38 +509,36 @@ async function runNativeSiYuanBrowserSuite({
         const dialogCountAfter2ndEsc = await page.locator(".glean-settings").count();
         assert.equal(dialogCountAfter2ndEsc, 0, "第 2 次按 Escape 必须关闭空闲态设置主弹窗");
 
-        // 5b. 全页签视图遍历（读库 列表/看板/筛选浮层 → 统计 → 摘录墙 → 今日拾遗 + 漫游盲盒弹窗）
-        const clickWorkbenchNav = async (index, fallbackBtn) => {
-            const railItem = page.locator('.glean-tab-root .glean-workbench-rail__nav .glean-workbench-rail__item').nth(index);
-            if (await railItem.isVisible().catch(() => false)) {
-                await railItem.click();
-            } else {
-                await fallbackBtn.click();
-            }
+        // 5b. 全页签视图遍历（待分拣 / 阅读清单 / 高亮摘录 / 已归档 / 阅读统计与工具）
+        const clickRailMain = async (index) => {
+            await page.locator('.glean-tab-root .glean-workbench-rail__nav .glean-gm-rail-item').nth(index).click();
         };
 
-        await clickWorkbenchNav(2, page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(2));
+        await clickRailMain(0); // 待分拣
+        await page.locator('.glean-tab-root .glean-gm-lib-sheet').first().waitFor({ state: "visible", timeout: 10000 });
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: path.join(flatUiDir, "desktop-light-triage.png") });
+
+        await page.locator('.glean-tab-root .glean-gm-rail-foot .glean-gm-rail-item').nth(1).click(); // 阅读统计与工具
         await page.locator('.glean-tab-root .glean-stats').first().waitFor({ state: "visible", timeout: 10000 });
         await page.screenshot({ path: path.join(outDir, "13-stats-view.png") });
 
-        await clickWorkbenchNav(3, page.locator('.glean-tab-root .glean-views button.glean-views__btn').nth(3));
+        await clickRailMain(2); // 高亮摘录
         await page.locator('.glean-tab-root .glean-highlights').first().waitFor({ state: "visible", timeout: 10000 });
         await page.locator('.glean-tab-root .glean-highlights__loading').first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(300);
         await page.screenshot({ path: path.join(outDir, "14-highlights-view.png") });
+        await page.screenshot({ path: path.join(flatUiDir, "desktop-light-highlights.png") });
 
-        await clickWorkbenchNav(1, libraryBtn);
-        await page.locator('.glean-tab-root .glean-filters--compact').first().waitFor({ state: "visible", timeout: 10000 });
-        const kanbanToggle = page.locator('.glean-tab-root .glean-layout-seg button, .glean-tab-root .glean-seg__btn').filter({ hasText: /^(看板|Kanban)$/i }).first();
-        if (await kanbanToggle.isVisible().catch(() => false)) {
-            await kanbanToggle.click();
-            await page.locator('.glean-tab-root .glean-kanban').first().waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
-            const listToggle = page.locator('.glean-tab-root .glean-layout-seg button, .glean-tab-root .glean-seg__btn').filter({ hasText: /^(列表|List)$/i }).first();
-            if (await listToggle.isVisible().catch(() => false)) await listToggle.click();
+        await clickRailMain(1); // 回到阅读清单
+        await page.locator('.glean-tab-root .glean-gm-filter-bar').first().waitFor({ state: "visible", timeout: 10000 });
+        const filterDrawerBtn = page.locator('.glean-tab-root .glean-gm-filter-bar button').filter({ hasText: /筛选/i }).first();
+        if (await filterDrawerBtn.isVisible().catch(() => false)) {
+            await filterDrawerBtn.click();
+            await page.locator('.glean-tab-root .glean-gm-filter-drawer .glean-filters--compact').first().waitFor({ state: "visible", timeout: 5000 });
+            await filterDrawerBtn.click();
         }
-        await clickWorkbenchNav(0, resurfaceBtn);
-        await resurfaceViewLoc.first().waitFor({ state: "visible", timeout: 10000 });
-        const roamingBtn = page.locator('.glean-tab-root .glean-resurface__roaming-action, .glean-tab-root button').filter({ hasText: /漫游|盲盒|Roaming/i }).first();
+        const roamingBtn = page.locator('.glean-tab-root .glean-gm-preview-pane button').filter({ hasText: /漫游|盲盒|Roaming/i }).first();
         if (await roamingBtn.isVisible().catch(() => false)) {
             await roamingBtn.click();
             const roamingDlg = page.locator('.glean-roaming-dialog').first();
@@ -581,6 +577,7 @@ async function runNativeSiYuanBrowserSuite({
             assert.equal(afterOpenAttr.readPoint, resumeTargetBlock, "重开文章 1.4s 后 custom-lv-read-point 不得被首屏 scrollTop=0 反向覆写");
         }
         await page.screenshot({ path: path.join(outDir, "11-reader-read-mode.png") });
+        await page.screenshot({ path: path.join(flatUiDir, "desktop-light-reader.png") });
 
         // 点击切换至【编辑】态
         const editModeBtn = page.locator('.glean-reader .glean-reader__mode button.glean-seg__btn').filter({ hasText: /^(编辑|Edit)$/i }).first();
@@ -798,11 +795,12 @@ async function runNativeSiYuanBrowserSuite({
         const mobileScrollWidthHome = await mobilePage.evaluate(() => document.documentElement.scrollWidth);
         assert.ok(mobileScrollWidthHome <= 390, `390×844 移动端首页 scrollWidth 必须 <= 390，实测 ${mobileScrollWidthHome}`);
         await mobilePage.screenshot({ path: path.join(outDir, "08-mobile-native-workbench.png") });
+        await mobilePage.screenshot({ path: path.join(flatUiDir, "mobile-390x844-library.png") });
 
         // 移动端底栏切读库/摘录验证无横向溢出
         const mobileNavButtons = mobilePage.locator(".glean-mobile-nav button");
         const navCount = await mobileNavButtons.count();
-        for (let i = 0; i < Math.min(3, navCount); i += 1) {
+        for (let i = 0; i < Math.min(4, navCount); i += 1) {
             await mobileNavButtons.nth(i).click();
             await new Promise((r) => setTimeout(r, 200));
             const sw = await mobilePage.evaluate(() => document.documentElement.scrollWidth);
@@ -814,8 +812,20 @@ async function runNativeSiYuanBrowserSuite({
         await mobilePage.close();
 
         // 8. 经真实思源内核 /api/setting/setAppearance 切深浅主题 (mode 1: Dark ↔ mode 0: Light)
-        const desktopPanel = page.locator(".glean-panel").first();
-        await desktopPanel.waitFor({ state: "attached", timeout: 10000 });
+        // 先关闭 Step 6 打开的 Dock 侧栏并切回拾遗工作台主页签，确保暗色截图真实展现石墨清雾 64/36 工作台
+        await page.evaluate(() => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.toggleDockSidebar?.();
+            p?.openWorkbench?.();
+        });
+        await page.waitForTimeout(400);
+        const desktopPanel = page.locator(".glean-tab-root .glean-panel").first();
+        await desktopPanel.waitFor({ state: "visible", timeout: 10000 });
+        const darkFirstRow = page.locator('.glean-tab-root .glean-gm-row .glean-drow__ti').first();
+        if (await darkFirstRow.isVisible().catch(() => false)) {
+            await darkFirstRow.click();
+            await page.waitForTimeout(200);
+        }
 
         // 切至深色主题 (mode: 1)
         await client.apiChecked("/api/setting/setAppearance", { ...(appearance || {}), mode: 1, modeOS: false });
@@ -836,6 +846,7 @@ async function runNativeSiYuanBrowserSuite({
             return p ? window.getComputedStyle(p).backgroundColor : "";
         });
         await page.screenshot({ path: path.join(outDir, "09-theme-dark.png") });
+        await page.screenshot({ path: path.join(flatUiDir, "desktop-dark-library.png") });
 
         // 切回浅色主题 (mode: 0)
         await client.apiChecked("/api/setting/setAppearance", { ...(appearance || {}), mode: 0, modeOS: false });

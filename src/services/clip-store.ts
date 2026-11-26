@@ -1410,3 +1410,63 @@ export async function rebuildIndex(plugin: Plugin, settings: GleanSettings): Pro
     if (!isCurrentReconcile(plugin, generation)) throw new Error("Index rebuild superseded");
     return saveScannedIndex(plugin, settings, scopes, index, generation);
 }
+
+/** 从 URL 快速创建并收录文章到「待分拣」队列（保留底层契约与重复检测）。 */
+export async function captureUrlToTriage(
+    plugin: Plugin,
+    settings: GleanSettings,
+    rawUrl: string,
+    customTitle?: string,
+): Promise<{
+    ok: boolean;
+    docId?: string;
+    title?: string;
+    conflict?: DocMeta;
+    errorKey?: string;
+}> {
+    const normalized = normalizeUrl(rawUrl);
+    if (!normalized) return { ok: false, errorKey: "msg.candidateInvalidUrl" };
+
+    const preConflict = await findClipUrlConflict(normalized, undefined, plugin).catch(() => null);
+    if (preConflict) return { ok: false, conflict: preConflict };
+
+    const { listNotebooks, createDocWithMd, removeDoc, deleteBlock } = await import("../api/client");
+    const openNbs = await listNotebooks().catch(() => []);
+    const hubNb = openNbs.find((n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || ""));
+    const targetNotebook = settings.anchorNotebooks[0] || hubNb?.id || openNbs[0]?.id || "";
+    if (!targetNotebook) return { ok: false, errorKey: "capture.noAnchorNotebook" };
+
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+    const safeCustom = (customTitle ?? "").replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim();
+    const fallbackTitle = `${siteFromUrl(normalized) || "网页"} ${dateStr}`;
+    const title = safeCustom || fallbackTitle;
+    const rootPrefix = settings.rootPath
+        ? settings.rootPath.trim().replace(/\/+$/, "")
+        : targetNotebook === hubNb?.id
+          ? "/04-小驴拾遗"
+          : "";
+    const md = `[来源链接](${normalized})\n\n> 收录于「待分拣」`;
+    const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
+    if (!docId) return { ok: false, errorKey: "msg.captureFailed" };
+
+    const captured = await captureDocument(plugin, docId, {
+        src: "manual",
+        url: normalized,
+        status: "inbox",
+        contentType: "link",
+    });
+    if (captured.conflict) {
+        if (!captured.attrs?.status && docId !== captured.conflict.id) {
+            try {
+                const rows = await querySql<{ box?: string; path?: string }>(
+                    `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
+                ).catch(() => []);
+                if (rows?.[0]?.box && rows?.[0]?.path) await removeDoc(rows[0].box, rows[0].path);
+                else await deleteBlock(docId);
+            } catch {}
+        }
+        return { ok: false, conflict: captured.conflict };
+    }
+    return { ok: true, docId, title };
+}

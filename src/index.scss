@@ -108,32 +108,55 @@
     --glean-color-data-hover: #059669;
     --glean-color-data-soft: color-mix(in srgb, var(--glean-color-data) 12%, transparent);
 
-    /* 插件自有表面/文本/线条基元（浅色 · doc#22 v2 温润纸白层次）：
+    /* 风格 A · 石墨清雾（Graphite-Mist）语义令牌（浅色默认） */
+    --glean-gm-canvas: #F7F8FA;
+    --glean-gm-surface: #FFFFFF;
+    --glean-gm-rail: #FAFBFD;
+    --glean-gm-subtle: #F1F3F7;
+    --glean-gm-hover: #F5F7FA;
+    --glean-gm-line: #E8EBF0;
+    --glean-gm-line2: #D6DCE6;
+    --glean-gm-fg: #16181D;
+    --glean-gm-fg2: #4A505E;
+    --glean-gm-muted: #798193;
+    --glean-gm-faint: #A1A8B8;
+    --glean-gm-primary-bg: #1E2430;
+    --glean-gm-primary-fg: #FFFFFF;
+    --glean-gm-primary-hover: #2C3445;
+    --glean-gm-accent: #5B6AD0;
+    --glean-gm-accent-ink: #4756BC;
+    --glean-gm-accent-wash: #EEF0FD;
+    --glean-gm-accent-line: #D7DCF9;
+    --glean-gm-fresh: #2A7A56;
+    --glean-gm-fresh-wash: #EDF7F2;
+    --glean-gm-fresh-line: #CBE6D9;
+
+    /* 插件自有表面/文本/线条基元（浅色 · 石墨清雾层次）：
        保证思源换主题时拾遗界面颜色不被污染。 */
     --glean-surface-base: #ffffff;
-    --glean-ink: #181a1f;
-    --glean-ink-2: #4b5563;
-    --glean-ink-3: #6b7280;
-    --glean-line: rgba(15, 23, 42, 0.08);
-    --glean-line-strong: rgba(15, 23, 42, 0.14);
-    --glean-danger: #b91c1c;
-    --glean-ok: #166534;
+    --glean-ink: #16181d;
+    --glean-ink-2: #4a505e;
+    --glean-ink-3: #798193;
+    --glean-line: #e8ebf0;
+    --glean-line-strong: #d6dce6;
+    --glean-danger: #b43c32;
+    --glean-ok: #2a7a56;
     /* DL2 阶段2 补齐：b3 codemod 映射目标 token（与雷切同口径的语义补位） */
-    --glean-warning: #a15c07;
-    --glean-surface-muted: #eef1f5;
+    --glean-warning: #9c6a22;
+    --glean-surface-muted: #f1f3f7;
     --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 6%, transparent);
     --glean-on-action: #ffffff;
     --glean-on-danger: #ffffff;
 
-    /* 品牌底色与卡片双层浮起（doc#22 v2 温润纸白底 + 纯白卡片） */
-    --glean-app-background: #f6f7f9;
+    /* 品牌底色与卡片层次（石墨清雾极浅冷雾底 + 纯白画布） */
+    --glean-app-background: #f7f8fa;
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: #f8f9fb;
+    --glean-card-surface-elevated: #fafbfd;
 
-    /* 重点对比块（视觉重音）：doc#22 v2 沉稳石板深色卡片与清晰近白文字 */
-    --glean-surface-dark-contrast: #1e293b;
-    --glean-text-dark-contrast: #f8fafc;
-    --glean-text-dark-contrast-muted: #cbd5e1;
+    /* 重点对比块（视觉重音）：沉静石墨深色块 */
+    --glean-surface-dark-contrast: #1e2430;
+    --glean-text-dark-contrast: #ffffff;
+    --glean-text-dark-contrast-muted: #a1a8b8;
 
     --glean-accent-a: #0D9488;
     --glean-accent-b: #0F766E;
@@ -155,9 +178,9 @@
     --glean-radius: 12px;
     --glean-radius-20: var(--glean-radius-xl);
     --glean-badge-bg: color-mix(in srgb, var(--glean-ink-2) 8%, transparent);
-    --glean-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --glean-shadow-float: 0 12px 32px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.05);
-    --glean-shadow-control: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --glean-shadow-card: none;
+    --glean-shadow-float: 0 8px 24px rgba(16, 18, 23, 0.08);
+    --glean-shadow-control: none;
     --glean-shadow-knob: 0 1px 2px rgba(15, 23, 42, 0.18);
     --glean-shadow-accent: 0 1px 4px color-mix(in srgb, var(--glean-color-action) 22%, transparent);
     --glean-shadow-focus: 0 0 0 3px color-mix(in srgb, var(--glean-color-action) 18%, transparent);
@@ -359,20 +382,20 @@
     --glean-error-surface: color-mix(in srgb, var(--glean-danger) 8%, transparent);
     --glean-status-surface: var(--glean-card-surface);
     --glean-section-surface: var(--glean-card-surface-elevated);
-    --glean-inset-surface: #f1f3f6;
+    --glean-inset-surface: #f1f3f7;
     --glean-muted-badge-surface: color-mix(in srgb, var(--glean-ink-2) 9%, transparent);
 
     /* 运行时自适应变量默认基线 */
-    --glean-rail-w: 216px;
+    --glean-rail-w: 204px;
     --glean-trans-fast: 140ms ease-out;
     --glean-space-0-5: 2px;
-    --glean-shadow-floating: 0 8px 24px rgba(15, 23, 42, 0.12);
-    --glean-radius-dialog: 14px;
+    --glean-shadow-floating: 0 8px 24px rgba(16, 18, 23, 0.08);
+    --glean-radius-dialog: 12px;
     --glean-text-meta: 11px;
     --glean-text-body: 13px;
     --glean-motion-fast: 140ms;
     --glean-radius-s: 8px;
-    --glean-radius-m: 12px;
+    --glean-radius-m: 10px;
     --glean-safe-bottom: 0px;
     --glean-keyboard-inset: 0px;
     --glean-mobile-nav-space: 0px;
@@ -382,8 +405,8 @@
     --glean-reader-background: var(--glean-app-background);
     --glean-reader-foreground: var(--glean-ink);
     --glean-reader-font-size: 1em;
-    --glean-reader-line-height: 1.6;
-    --glean-reader-width: min(100%, 760px);
+    --glean-reader-line-height: 1.65;
+    --glean-reader-width: min(100%, 680px);
     --glean-outline-level: 1;
     --glean-visual-viewport-height: 100dvh;
     --glean-preview-rail-width: 220px;
@@ -473,47 +496,70 @@
 
 :where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane),
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane):where([data-theme-mode="dark"], [data-theme="dark"], .b3-theme-dark) {
-    /* 插件自有基元（暗色 · doc#22 v2 暖炭黑护眼层次）：与浅色一一对应，仍独立于宿主配色。 */
-    --glean-surface-base: #1c1f25;
-    --glean-ink: #eceff4;
-    --glean-ink-2: #b4bac5;
-    --glean-ink-3: #838a97;
-    --glean-line: rgba(255, 255, 255, 0.08);
-    --glean-line-strong: rgba(255, 255, 255, 0.14);
-    --glean-danger: #fca5a5;
-    --glean-ok: #6ee7b7;
+    /* 风格 A · 石墨清雾（暗色 · 深炭护眼层次） */
+    --glean-gm-canvas: #14161B;
+    --glean-gm-surface: #1C1F26;
+    --glean-gm-rail: #181B22;
+    --glean-gm-subtle: #1F242E;
+    --glean-gm-hover: #252A35;
+    --glean-gm-line: #252A35;
+    --glean-gm-line2: #323846;
+    --glean-gm-fg: #EEF0F4;
+    --glean-gm-fg2: #B9C0CE;
+    --glean-gm-muted: #848C9E;
+    --glean-gm-faint: #5B6273;
+    --glean-gm-primary-bg: #EEF0F4;
+    --glean-gm-primary-fg: #14171D;
+    --glean-gm-primary-hover: #FFFFFF;
+    --glean-gm-accent: #8492EA;
+    --glean-gm-accent-ink: #9AA6F0;
+    --glean-gm-accent-wash: rgba(91, 106, 208, 0.16);
+    --glean-gm-accent-line: rgba(132, 146, 234, 0.30);
+    --glean-gm-fresh: #55BD8D;
+    --glean-gm-fresh-wash: rgba(85, 189, 141, 0.14);
+    --glean-gm-fresh-line: rgba(85, 189, 141, 0.28);
+
+    /* 插件自有基元（暗色）：与浅色一一对应，仍独立于宿主配色。 */
+    --glean-surface-base: #1c1f26;
+    --glean-ink: #eef0f4;
+    --glean-ink-2: #b9c0ce;
+    --glean-ink-3: #848c9e;
+    --glean-line: #252a35;
+    --glean-line-strong: #323846;
+    --glean-danger: #f08a80;
+    --glean-ok: #55bd8d;
     --glean-on-action: #06231f;
     --glean-on-danger: #2b0a08;
-    --glean-warning: #eab364;
-    --glean-surface-muted: #2a2f38;
+    --glean-warning: #dfa953;
+    --glean-surface-muted: #1f242e;
     --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 8%, transparent);
 
     --glean-color-action: #14B8A6;
     --glean-color-action-hover: #2DD4BF;
     --glean-color-data: #34D399;
-    --glean-app-background: #14161a;
+    --glean-app-background: #14161b;
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: #23272f;
-    --glean-surface-dark-contrast: #232a36;
+    --glean-card-surface-elevated: #181b22;
+    --glean-surface-dark-contrast: #14161b;
     --glean-accent-a: #14B8A6;
     --glean-accent-b: #0D9488;
     --glean-shadow-accent: 0 1px 4px rgba(20, 184, 166, 0.24);
-    --glean-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24);
-    --glean-shadow-card-hover: 0 2px 10px rgba(0, 0, 0, 0.28);
-    --glean-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45);
-    --glean-shadow-control: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --glean-shadow-card: none;
+    --glean-shadow-card-hover: none;
+    --glean-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --glean-shadow-control: none;
     --glean-shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.45);
     --glean-grad-soft: color-mix(in srgb, var(--glean-color-action) 10%, var(--glean-card-surface));
-    --glean-border-soft: rgba(255, 255, 255, 0.09);
+    --glean-border-soft: #252a35;
     /* 暗色表面需要更明显的占位层级，避免低透明度骨架和选中态融入背景。 */
     --glean-skeleton: color-mix(in srgb, var(--glean-ink-2) 18%, var(--glean-app-background));
-    --glean-selection-surface: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
-    --glean-primary-soft: color-mix(in srgb, var(--glean-color-action) 15%, var(--glean-card-surface));
+    --glean-selection-surface: rgba(91, 106, 208, 0.16);
+    --glean-primary-soft: rgba(91, 106, 208, 0.16);
     --glean-metric-highlight: color-mix(in srgb, var(--glean-accent-b) 4%, var(--glean-card-surface));
     --glean-error-surface: color-mix(in srgb, var(--glean-danger) 12%, var(--glean-card-surface));
     --glean-status-surface: var(--glean-card-surface);
-    --glean-section-surface: #23272f;
-    --glean-inset-surface: #23272f;
+    --glean-section-surface: #181b22;
+    --glean-inset-surface: #1f242e;
     --glean-muted-badge-surface: color-mix(in srgb, var(--glean-ink-2) 12%, var(--glean-card-surface));
     --glean-st-inbox-text: #eab364;
     --glean-st-later-text: #93c5fd;
@@ -531,9 +577,9 @@
     --glean-color-action: var(--lv-brand);
     --glean-color-action-hover: var(--lv-brand-hover);
     --glean-color-action-soft: var(--lv-brand-soft);
-    --glean-app-background: #f6f7f9;
-    --glean-card-surface-elevated: #f8f9fb;
-    --glean-surface-dark-contrast: #1e293b;
+    --glean-app-background: #f7f8fa;
+    --glean-card-surface-elevated: #fafbfd;
+    --glean-surface-dark-contrast: #1e2430;
     --glean-accent-a: var(--lv-brand);
     --glean-accent-b: var(--lv-brand-hover);
 }
@@ -547,9 +593,9 @@
     --glean-color-action: var(--lv-brand);
     --glean-color-action-hover: var(--lv-brand-hover);
     --glean-color-action-soft: var(--lv-brand-soft);
-    --glean-app-background: #14161a;
-    --glean-card-surface-elevated: #23272f;
-    --glean-surface-dark-contrast: #232a36;
+    --glean-app-background: #14161b;
+    --glean-card-surface-elevated: #181b22;
+    --glean-surface-dark-contrast: #14161b;
     --glean-accent-a: var(--lv-brand);
     --glean-accent-b: var(--lv-brand-hover);
 }
@@ -17298,6 +17344,1025 @@ body.b3-theme-dark .glean-panel--mobile,
     .glean-panel--mobile .glean-card,
     .glean-panel--mobile .glean-surf-card {
         padding: var(--glean-space-3) !important;
+    }
+}
+
+/* ============================================================================
+ * 风格 A · 石墨清雾（Graphite-Mist）家族统一 UI 重构层
+ * 对齐《小驴人脉》《小驴管家》与 doc#31：纯白画布 + 冷雾侧栏 + 沉静石墨黑主钮 + 1px 细线
+ * ============================================================================ */
+
+:is(.glean-panel, .glean-tab-root).glean-gm-shell:not(.glean-panel--mobile) {
+    background: var(--glean-gm-canvas);
+    color: var(--glean-gm-fg);
+}
+
+@container glean-shell (min-width: 760px) {
+    .glean-panel--shell.glean-gm-shell:not(.glean-panel--mobile) {
+        display: grid !important;
+        grid-template-columns: 204px minmax(0, 1fr) !important;
+        background: var(--glean-gm-canvas);
+
+        .glean-gm-rail {
+            width: 204px !important;
+            background: var(--glean-gm-rail) !important;
+            border-right: 1px solid var(--glean-gm-line) !important;
+            padding: 14px 10px 12px !important;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            box-sizing: border-box;
+        }
+
+        .glean-workbench-rail__brand {
+            display: flex !important;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 9px;
+            padding: 4px 8px 12px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--glean-gm-line);
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .glean-gm-mark {
+            width: 26px !important;
+            height: 26px !important;
+            border-radius: 7px !important;
+            background: var(--glean-gm-primary-bg) !important;
+            color: var(--glean-gm-primary-fg) !important;
+            display: grid !important;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 650;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+
+        .glean-gm-brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .glean-workbench-rail__name {
+            display: block !important;
+            font-size: 13px;
+            font-weight: 650;
+            line-height: 1.2;
+            color: var(--glean-gm-fg);
+        }
+
+        .glean-gm-brand-sub {
+            display: block;
+            font-size: 11px;
+            color: var(--glean-gm-muted);
+            margin-top: 2px;
+        }
+
+        .glean-workbench-rail__capture.glean-gm-primary-btn {
+            appearance: none;
+            border: 0 !important;
+            background: var(--glean-gm-primary-bg) !important;
+            color: var(--glean-gm-primary-fg) !important;
+            font-size: 12.5px !important;
+            font-weight: 550 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 6px !important;
+            padding: 8px 10px !important;
+            min-height: 36px !important;
+            height: auto !important;
+            width: 100% !important;
+            max-width: none !important;
+            border-radius: 8px !important;
+            cursor: pointer;
+            margin: 4px 0 10px !important;
+            box-shadow: none !important;
+            transition: background-color 120ms ease;
+
+            span {
+                display: inline !important;
+                font-size: 12.5px !important;
+                max-width: none !important;
+                overflow: visible !important;
+                color: var(--glean-gm-primary-fg) !important;
+            }
+
+            svg {
+                margin: 0 !important;
+            }
+
+            &:hover:not(:disabled) {
+                background: var(--glean-gm-primary-hover) !important;
+                transform: none !important;
+                box-shadow: none !important;
+            }
+        }
+
+        .glean-gm-rail-sec {
+            padding: 8px 9px 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--glean-gm-muted);
+        }
+
+        .glean-workbench-rail__nav {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 2px;
+            width: 100%;
+        }
+
+        .glean-gm-rail-item {
+            appearance: none;
+            border: 0 !important;
+            background: transparent;
+            color: var(--glean-gm-fg2);
+            font-size: 12.5px;
+            font-weight: 500;
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 6px;
+            padding: 7.5px 9px !important;
+            width: 100% !important;
+            min-height: 34px !important;
+            height: auto !important;
+            border-radius: 7px !important;
+            cursor: pointer;
+            text-align: left;
+            box-shadow: none !important;
+
+            span {
+                font-size: 12.5px !important;
+                line-height: 1.3 !important;
+                max-width: none !important;
+                overflow: visible !important;
+                text-overflow: clip !important;
+            }
+
+            &:hover {
+                background: var(--glean-gm-hover) !important;
+                color: var(--glean-gm-fg) !important;
+            }
+
+            &.glean-workbench-rail__item--on {
+                background: var(--glean-gm-accent-wash) !important;
+                color: var(--glean-gm-accent-ink) !important;
+                font-weight: 600;
+                box-shadow: none !important;
+
+                .glean-gm-rail-count {
+                    color: var(--glean-gm-accent-ink) !important;
+                }
+            }
+        }
+
+        .glean-gm-rail-main {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1 1 auto;
+
+            span {
+                white-space: nowrap;
+            }
+        }
+
+        .glean-gm-rail-count {
+            font-size: 11px !important;
+            color: var(--glean-gm-muted);
+            flex-shrink: 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .glean-gm-rail-foot {
+            padding-top: 8px;
+            border-top: 1px solid var(--glean-gm-line);
+            display: grid;
+            gap: 2px;
+            width: 100%;
+        }
+
+        .glean-gm-body {
+            padding: 18px 22px 22px;
+            background: var(--glean-gm-canvas);
+            overflow-y: auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+    }
+}
+
+.glean-gm-svg {
+    width: 15px !important;
+    height: 15px !important;
+    flex-shrink: 0;
+    stroke: currentColor !important;
+    fill: none !important;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.glean-gm-svg--sm {
+    width: 13.5px !important;
+    height: 13.5px !important;
+}
+
+.glean-gm-lib-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+
+.glean-gm-lib-title-group {
+    min-width: 0;
+}
+
+.glean-gm-heading {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--glean-gm-fg);
+    line-height: 1.3;
+}
+
+.glean-gm-subheading {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    color: var(--glean-gm-muted);
+    line-height: 1.45;
+}
+
+.glean-gm-header-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.glean-gm-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    background: var(--glean-gm-subtle);
+    border-radius: 8px;
+    border: 1px solid var(--glean-gm-line);
+}
+
+.glean-gm-seg-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--glean-gm-muted);
+    font-size: 12px;
+    font-weight: 550;
+    padding: 5px 10px;
+    min-height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+        color: var(--glean-gm-fg);
+    }
+
+    &.is-active {
+        background: var(--glean-gm-surface);
+        color: var(--glean-gm-fg);
+        border-color: var(--glean-gm-line);
+    }
+}
+
+.glean-gm-btn {
+    border: 1px solid var(--glean-gm-line2) !important;
+    background: var(--glean-gm-surface) !important;
+    color: var(--glean-gm-fg) !important;
+    border-radius: 7px !important;
+    font-size: 12px !important;
+    font-weight: 550 !important;
+    padding: 5px 11px !important;
+    min-height: 30px;
+    box-shadow: none !important;
+
+    &:hover:not(:disabled) {
+        background: var(--glean-gm-hover) !important;
+    }
+
+    &.glean-gm-btn--primary {
+        background: var(--glean-gm-primary-bg) !important;
+        border-color: var(--glean-gm-primary-bg) !important;
+        color: var(--glean-gm-primary-fg) !important;
+
+        &:hover:not(:disabled) {
+            background: var(--glean-gm-primary-hover) !important;
+            border-color: var(--glean-gm-primary-hover) !important;
+        }
+    }
+
+    &.glean-gm-btn--accent,
+    &.glean-gm-btn--accent.is-active {
+        background: var(--glean-gm-accent-wash) !important;
+        border-color: var(--glean-gm-accent-line) !important;
+        color: var(--glean-gm-accent-ink) !important;
+    }
+
+    &.glean-gm-btn--fresh {
+        background: var(--glean-gm-fresh-wash) !important;
+        border-color: var(--glean-gm-fresh-line) !important;
+        color: var(--glean-gm-fresh) !important;
+        cursor: default;
+    }
+}
+
+.glean-gm-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.glean-gm-search-field {
+    flex: 1 1 220px;
+    min-width: 0;
+    background: var(--glean-gm-surface) !important;
+    border: 1px solid var(--glean-gm-line2) !important;
+    border-radius: 8px !important;
+    min-height: 34px;
+    box-shadow: none !important;
+}
+
+.glean-gm-filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.glean-gm-select {
+    border: 1px solid var(--glean-gm-line2) !important;
+    background: var(--glean-gm-surface) !important;
+    color: var(--glean-gm-fg) !important;
+    border-radius: 7px !important;
+    font-size: 12px !important;
+    min-height: 32px;
+    padding: 4px 10px;
+}
+
+.glean-gm-icon-btn {
+    min-height: 32px;
+    min-width: 32px;
+    border: 1px solid var(--glean-gm-line2) !important;
+    background: var(--glean-gm-surface) !important;
+    border-radius: 7px !important;
+}
+
+.glean-gm-count-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--glean-gm-accent);
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+.glean-gm-filter-drawer {
+    background: var(--glean-gm-surface);
+    border: 1px solid var(--glean-gm-line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 10px;
+}
+
+.glean-gm-saved-views {
+    padding-top: 10px;
+    border-top: 1px solid var(--glean-gm-line);
+}
+
+/* 64 / 36 呼吸感列表 + 静谧速览栏 */
+.glean-gm-lib-sheet {
+    background: var(--glean-gm-surface);
+    border: 1px solid var(--glean-gm-line);
+    border-radius: 10px;
+    overflow: hidden;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 360px;
+
+    &.glean-lib--preview {
+        grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
+    }
+
+    &.glean-lib--has-facet-rail {
+        grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 1fr);
+
+        &.glean-lib--preview {
+            grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 64fr) minmax(0, 36fr);
+        }
+    }
+}
+
+.glean-gm-lib-sheet.glean-lib--preview > .glean-lib__main {
+    display: flex !important;
+}
+
+@container glean-workbench (max-width: 640px) {
+    .glean-gm-lib-sheet.glean-lib--preview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .glean-gm-lib-sheet .glean-gm-preview-pane {
+        display: none !important;
+    }
+}
+
+.glean-gm-list-pane {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--glean-gm-surface);
+}
+
+.glean-gm-dtable {
+    display: flex;
+    flex-direction: column;
+    gap: 0 !important;
+    padding: 0 !important;
+}
+
+.glean-panel .glean-drow.glean-gm-row {
+    margin: 0 !important;
+    padding: 13px 16px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--glean-gm-line) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: var(--glean-gm-surface) !important;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    transition: background-color 120ms ease;
+
+    &:last-child {
+        border-bottom: 0 !important;
+    }
+
+    &:hover {
+        background: var(--glean-gm-hover) !important;
+        box-shadow: none !important;
+        border-color: var(--glean-gm-line) !important;
+    }
+
+    &.is-selected,
+    &.glean-drow--preview {
+        background: var(--glean-gm-accent-wash) !important;
+        box-shadow: none !important;
+    }
+
+    .glean-drow__ti {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--glean-gm-fg);
+        line-height: 1.42;
+        text-align: left;
+    }
+}
+
+.glean-gm-row-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 12px;
+    color: var(--glean-gm-muted);
+    margin-top: 4px !important;
+}
+
+.glean-gm-mini-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.glean-gm-mini-track {
+    width: 44px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--glean-gm-subtle);
+    overflow: hidden;
+    display: inline-block;
+}
+
+.glean-gm-mini-fill {
+    height: 100%;
+    background: var(--glean-gm-accent);
+    border-radius: 999px;
+    display: block;
+}
+
+.glean-gm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--glean-gm-subtle);
+    color: var(--glean-gm-fg2);
+    white-space: nowrap;
+
+    &.glean-gm-pill--accent {
+        background: var(--glean-gm-accent-wash);
+        color: var(--glean-gm-accent-ink);
+    }
+
+    &.glean-gm-pill--fresh {
+        background: var(--glean-gm-fresh-wash);
+        color: var(--glean-gm-fresh);
+    }
+}
+
+.glean-gm-preview-pane {
+    background: var(--glean-gm-rail) !important;
+    border-left: 1px solid var(--glean-gm-line) !important;
+    padding: 18px !important;
+    display: flex;
+    flex-direction: column;
+    min-width: 0 !important;
+    flex-basis: auto !important;
+    width: 100% !important;
+    box-sizing: border-box;
+}
+
+.glean-gm-preview-card {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    flex: 1 1 auto;
+}
+
+.glean-gm-preview-eyebrow {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--glean-gm-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.glean-gm-preview-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--glean-gm-fg);
+}
+
+.glean-gm-preview-meta {
+    font-size: 12px;
+    color: var(--glean-gm-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+}
+
+.glean-gm-preview-desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--glean-gm-fg2);
+}
+
+.glean-gm-preview-box {
+    padding: 12px 13px;
+    background: var(--glean-gm-surface);
+    border: 1px solid var(--glean-gm-line);
+    border-radius: 8px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--glean-gm-fg2);
+
+    b {
+        display: block;
+        font-size: 11.5px;
+        color: var(--glean-gm-muted);
+        margin-bottom: 4px;
+        font-weight: 600;
+    }
+
+    p {
+        margin: 0;
+    }
+}
+
+.glean-gm-preview-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.glean-gm-preview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--glean-gm-line);
+}
+
+.glean-gm-preview-full-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--glean-gm-line);
+}
+
+.glean-gm-picks-list {
+    display: grid;
+    gap: 8px;
+}
+
+.glean-gm-pick-card {
+    padding: 10px 12px;
+    background: var(--glean-gm-surface);
+    border: 1px solid var(--glean-gm-line);
+    border-radius: 8px;
+    display: grid;
+    gap: 4px;
+}
+
+.glean-gm-pick-title {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--glean-gm-fg);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--glean-gm-accent-ink);
+    }
+}
+
+.glean-gm-footer-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--glean-gm-muted);
+}
+
+/* 阅读器伴生栏三级入口次级切换与制卡按钮 */
+.glean-gm-subnav {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--glean-gm-subtle);
+    border: 1px solid var(--glean-gm-line);
+    border-radius: 7px;
+}
+
+.glean-gm-subnav__btn {
+    flex: 1 1 0;
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--glean-gm-muted);
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 4px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+
+    &.is-active {
+        background: var(--glean-gm-surface);
+        color: var(--glean-gm-fg);
+        border-color: var(--glean-gm-line);
+    }
+}
+
+/* 高亮摘录墙石墨清雾适配 */
+.glean-gm-highlights {
+    background: var(--glean-gm-canvas);
+    padding: 18px 22px 24px !important;
+    gap: 14px !important;
+
+    .glean-highlights__title {
+        font-size: 18px !important;
+        font-weight: 650 !important;
+        color: var(--glean-gm-fg);
+    }
+
+    .glean-highlights__subtitle {
+        margin-top: 3px !important;
+        font-size: 12.5px !important;
+        color: var(--glean-gm-muted);
+    }
+
+    .glean-gm-metric-strip {
+        background: var(--glean-gm-surface);
+        border: 1px solid var(--glean-gm-line);
+        border-radius: 10px;
+        box-shadow: none !important;
+    }
+
+    .glean-highlights__item {
+        background: var(--glean-gm-surface) !important;
+        border: 1px solid var(--glean-gm-line) !important;
+        border-left-width: 3px !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+        padding: 13px 14px !important;
+    }
+
+    .glean-gm-hl-foot {
+        margin-top: auto;
+        padding-top: 8px;
+        border-top: 1px solid var(--glean-gm-line);
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px;
+    }
+
+    .glean-gm-hl-foot-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+}
+
+/* 统计与工具箱容器 */
+.glean-gm-tools-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.glean-gm-popover-sep {
+    height: 1px;
+    background: var(--glean-gm-line);
+    margin: 4px 2px;
+}
+
+.glean-gm-palette-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+}
+
+.glean-palette-dot-mini.is-active {
+    outline: 2px solid var(--glean-gm-fg);
+    outline-offset: 1px;
+}
+
+/* 收录文章轻弹窗 */
+.glean-gm-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 260;
+    background: rgba(16, 18, 23, 0.38);
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+
+.glean-gm-modal {
+    width: 100%;
+    max-width: 460px;
+    background: var(--glean-gm-surface);
+    border: 1px solid var(--glean-gm-line2);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--glean-shadow-float);
+}
+
+.glean-gm-modal__head {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--glean-gm-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    b {
+        font-size: 14.5px;
+        font-weight: 650;
+        color: var(--glean-gm-fg);
+    }
+}
+
+.glean-gm-modal__body {
+    padding: 14px 16px 16px;
+    display: grid;
+    gap: 10px;
+}
+
+.glean-gm-modal__desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--glean-gm-muted);
+    line-height: 1.55;
+}
+
+.glean-gm-modal__divider {
+    height: 1px;
+    background: var(--glean-gm-line);
+    margin: 2px 0;
+}
+
+.glean-gm-modal__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.glean-gm-modal__foot-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 移动端适配 */
+.glean-gm-mobile-subbar {
+    padding: 4px 10px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+}
+
+.glean-gm-card {
+    border: 1px solid var(--glean-gm-line) !important;
+    border-radius: 10px !important;
+    background: var(--glean-gm-surface) !important;
+    box-shadow: none !important;
+}
+
+/* 全局石墨清雾按钮/高亮流转/移动端视觉统一 */
+.glean-gm-shell .glean-btn--pri,
+.glean-gm-shell .glean-head-action--primary,
+.glean-gm-highlights .glean-btn--pri {
+    background: var(--glean-gm-primary-bg) !important;
+    border-color: var(--glean-gm-primary-bg) !important;
+    color: var(--glean-gm-primary-fg) !important;
+    box-shadow: none !important;
+}
+
+.glean-gm-highlights .glean-gm-seg-btn {
+    border-radius: 6px !important;
+    min-height: 28px !important;
+    padding: 4px 10px !important;
+    background: transparent !important;
+    color: var(--glean-gm-muted) !important;
+    border: 1px solid transparent !important;
+
+    &.is-active {
+        background: var(--glean-gm-surface) !important;
+        color: var(--glean-gm-fg) !important;
+        border-color: var(--glean-gm-line) !important;
+    }
+}
+
+.glean-gm-highlights .glean-gm-btn {
+    border-radius: 7px !important;
+    min-height: 32px !important;
+}
+
+.glean-gm-highlights .glean-highlights__pipeline-btn {
+    background: var(--glean-gm-accent-wash) !important;
+    border-color: var(--glean-gm-accent-line) !important;
+    color: var(--glean-gm-accent-ink) !important;
+    box-shadow: none !important;
+}
+
+.glean-gm-highlights .glean-highlights__pipeline-btn--enrolled {
+    background: var(--glean-gm-fresh-wash) !important;
+    border-color: var(--glean-gm-fresh-line) !important;
+    color: var(--glean-gm-fresh) !important;
+}
+
+.glean-panel--mobile.glean-gm-shell {
+    background: var(--glean-gm-canvas);
+
+    .glean-panel__head {
+        padding: 0 !important;
+        background: var(--glean-gm-surface);
+        border-bottom: 1px solid var(--glean-gm-line);
+    }
+
+    .glean-mobile-topbar {
+        min-height: 50px !important;
+        padding: 6px 10px !important;
+        gap: 6px !important;
+        border-bottom: 0 !important;
+        background: var(--glean-gm-surface) !important;
+    }
+
+    .glean-mobile-topbar__back {
+        width: 36px !important;
+        min-width: 36px !important;
+        height: 36px !important;
+        min-height: 36px !important;
+    }
+
+    .glean-mobile-topbar__mark {
+        width: 26px !important;
+        height: 26px !important;
+        border-radius: 7px !important;
+        background: var(--glean-gm-primary-bg) !important;
+        color: var(--glean-gm-primary-fg) !important;
+        font-size: 12px !important;
+        font-weight: 650 !important;
+        display: grid !important;
+        place-items: center !important;
+        box-shadow: none !important;
+    }
+
+    .glean-mobile-topbar__copy {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .glean-mobile-topbar__title {
+        font-size: 14.5px !important;
+        font-weight: 650 !important;
+        color: var(--glean-gm-fg) !important;
+        margin: 0 !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .glean-mobile-topbar__sub {
+        font-size: 11px !important;
+        color: var(--glean-gm-muted) !important;
+    }
+
+    .glean-gm-mobile-cap-btn {
+        min-height: 34px !important;
+        padding: 5px 10px !important;
+        border-radius: 7px !important;
+        font-size: 12px !important;
+        white-space: nowrap;
+    }
+
+    .glean-mobile-nav {
+        background: var(--glean-gm-surface) !important;
+        border-top: 1px solid var(--glean-gm-line) !important;
+    }
+
+    .glean-mobile-nav__item {
+        color: var(--glean-gm-muted) !important;
+    }
+
+    .glean-mobile-nav__item--on {
+        background: var(--glean-gm-accent-wash) !important;
+        color: var(--glean-gm-accent-ink) !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .glean-gm-highlights {
+        padding: 12px !important;
+    }
+    .glean-gm-tools-shell .glean-gm-lib-header {
+        padding: 10px 12px 0;
     }
 }
 

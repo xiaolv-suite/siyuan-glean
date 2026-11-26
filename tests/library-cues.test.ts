@@ -33,22 +33,20 @@ test("多条治理提醒默认收纳为会话内摘要，展开不写持久状�
     const source = read("src/ui/DockPanel.svelte");
     assert.match(source, /governanceCueCount/);
     assert.match(source, /governanceExpanded = \$state\(false\)/);
-    assert.match(source, /panel\.governanceSummary/);
+    assert.match(source, /governanceToolsOpen = \$state\(false\)/);
     assert.match(source, /panel\.governanceExpand/);
     assert.match(source, /panel\.governanceCollapse/);
     assert.match(source, /aria-expanded=\{governanceExpanded\}/);
     assert.match(source, /governanceDetailsVisible/);
-    assert.match(source, /governanceExpanded = \$state\(false\)/);
 });
 
 test("候选治理提示提供统一入口并切到待分拣列表", () => {
     const source = read("src/ui/DockPanel.svelte");
     assert.match(source, /function openCandidateQueue\(\): void/);
-    assert.match(source, /view = "library"/);
-    assert.match(source, /activeQueue = "inbox"/);
+    assert.match(source, /openBucket\("triage"\)/);
     assert.match(source, /if \(isTabCanvas\) layoutMode = "list"/);
     assert.match(source, /panel\.viewCandidates/);
-    assert.match(source, /onclick={openCandidateQueue}/);
+    assert.match(source, /onclick=\{openCandidateQueue\}/);
 });
 
 test("治理提示支持按日分别静默，静默动作复用 UI 偏好存储", () => {

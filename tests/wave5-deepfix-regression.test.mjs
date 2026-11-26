@@ -89,7 +89,7 @@ test("P2 看板窄卡按钮防截断、高亮墙全库文案、设置去重底�
 
     assert.match(styles, /\.glean-kcard \.glean-status-actions__btn\s*\{[\s\S]*?min-width:\s*max-content;/);
     assert.match(styles, /\.glean-kcard__foot\s*\{[\s\S]*?flex-direction:\s*column;/);
-    assert.match(highlightView, /scope === "current" \? t\(i18n, "highlight\.title"\) : t\(i18n, "highlight\.allLibrary"\)/);
+    assert.match(highlightView, /scope === "current" \? t\(i18n, "highlight\.title"\) : t\(i18n, "highlight\.wallTitle"\)/);
     assert.match(highlightView, /scope === "library" \? "highlight\.allLibraryEmpty" : "highlight\.empty"/);
     assert.doesNotMatch(settingsView, /glean-settings__nav-ecosystem/);
     assert.doesNotMatch(dailyNote, /createDailyNote\(\)/);

@@ -8,20 +8,18 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 test("wide workbench header exposes prototype capture plus popup, organize and settings actions", () => {
     const source = read("src/ui/DockPanel.svelte");
-    const actions = source.slice(source.indexOf('<div class="glean-head-actions">'), source.indexOf("</div>", source.indexOf('<div class="glean-head-actions">')));
-    assert.match(actions, /isTabCanvas && \(view === "resurface" \|\| view === "library"\)/);
-    assert.match(actions, /quickCapture\(\)/);
+    assert.match(source, /openCaptureModal/);
     assert.match(source, /async function quickCapture\(\): Promise<void>/);
     assert.match(source, /facade\.addCurrentDocToLibrary\(\)/);
-    assert.match(actions, /aria-busy=\{quickCaptureBusy\}/);
-    assert.match(actions, /disabled=\{quickCaptureBusy\}/);
-    assert.match(actions, /action\.quickCapture/);
-    assert.match(actions, /action\.(?:addToLibrary|addToInbox)/);
-    assert.match(actions, /panel\.popupShort/);
-    assert.match(actions, /panel\.migrateShort/);
-    assert.match(actions, /panel\.settings/);
-    assert.equal((actions.match(/glean-head-action__label/g) ?? []).length, 4);
-    assert.equal((actions.match(/aria-label=/g) ?? []).length, 4);
+    assert.match(source, /nav\.captureArticle/);
+    assert.match(source, /nav\.triage/);
+    assert.match(source, /nav\.readingList/);
+    assert.match(source, /nav\.highlights/);
+    assert.match(source, /nav\.archived/);
+    assert.match(source, /nav\.statsAndTools/);
+    assert.match(source, /openPopup\(\)/);
+    assert.match(source, /facade\.openMigrate\(\)/);
+    assert.match(source, /facade\.openSettings\(\)/);
 });
 
 test("labels are enabled only by the wide canvas container and keep theme colors", () => {
@@ -291,7 +289,7 @@ test("desktop header subtitle reflects the current view and active library filte
     assert.match(source, /panel\.headerFiltered/);
     assert.match(source, /panel\.headerView/);
     assert.match(source, /<div class="glean-brand__sub">\{headerSubtitle\}<\/div>/);
-    assert.match(source, /glean-libbar__fav-btn/);
+    assert.match(source, /selectedFavoriteOnly/);
     assert.match(source, /event\.altKey && \(event\.key === "f" \|\| event\.key === "F"\)/);
     assert.match(source, /copyEntryBlockRef\(entry\)/);
     assert.match(source, /copyEntryCitation\(entry, "gbt"\)/);
@@ -339,7 +337,7 @@ test("list, kanban and dock share one batch footer outside their layout branches
     const styles = read("src/index.scss");
     assert.match(source, /import LibraryBatchBar from "\.\/LibraryBatchBar\.svelte"/);
     assert.equal((source.match(/<LibraryBatchBar/g) ?? []).length, 1);
-    assert.match(source, /\{\/if\}\s*<LibraryBatchBar[\s\S]*?\{\.\.\.selectionScope\}[\s\S]*?\/>\s*\{:else if view === "resurface"\}/);
+    assert.match(source, /\{\/if\}\s*<LibraryBatchBar[\s\S]*?\{\.\.\.selectionScope\}[\s\S]*?\/>\s*\{:else if view === "resurface" \|\| view === "stats"\}/);
     assert.match(source, /class="glean-kcard__select"/);
     assert.match(source, /class="glean-drow__select"/);
     assert.doesNotMatch(source, /class:glean-(?:kanban|lib__main|list)--batch/);
@@ -730,7 +728,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     const workbenchPreviewSvelte = read("src/ui/WorkbenchPreview.svelte");
     const statsViewSvelte = read("src/ui/StatsView.svelte");
     const readingContextSvelte = read("src/ui/ReadingContext.svelte");
-    assert.match(highlightViewSvelte, /use href="#iconGleanRefresh"/);
+    assert.match(highlightViewSvelte, /use href="#iconGleanSearch"/);
     assert.match(highlightViewSvelte, /use href="#iconGleanClose"/);
     assert.match(highlightViewSvelte, /use href="#iconGleanNews"/);
     assert.match(highlightViewSvelte, /use href="#iconGleanArchive"/);
@@ -748,9 +746,9 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     // 52. 读库主工作台（DockPanel）更多操作、视图分段与漫游盲盒全套采用 SVG 矢量图标替代 Emoji，分段切换聚焦光圈契约守门
     const dockPanelSvelte = read("src/ui/DockPanel.svelte");
     assert.match(dockPanelSvelte, /glean-mobile-more__item[\s\S]*use href="#iconGleanRefresh"/);
-    assert.match(dockPanelSvelte, /glean-views__btn--roam[\s\S]*use href="#iconGleanRefresh"/);
-    assert.match(dockPanelSvelte, /use href="#iconGleanNews"[\s\S]*view\.modeList/);
-    assert.match(dockPanelSvelte, /use href="#iconGleanCard"[\s\S]*view\.modeKanban/);
+    assert.match(dockPanelSvelte, /roaming\.button/);
+    assert.match(dockPanelSvelte, /view\.modeList/);
+    assert.match(dockPanelSvelte, /view\.modeKanban/);
     assert.match(styles, /\.glean-seg__btn\s*\{[\s\S]*&:focus-visible\s*\{[\s\S]*outline:\s*2px solid var\(--glean-color-action\);/);
 
     // 53. 今日拾遗与漫游阅读抽屉（ResurfaceView 与 RoamingDrawerDialog）SVG 矢量图标替代、全圆角胶囊与无障碍契约守门
@@ -835,8 +833,9 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     assert.match(roamingDrawerSvelte, /use href=\{favoriteOnly \? "#iconGleanHeart" : "#iconGleanHeartOutline"\}/);
     assert.match(roamingDrawerSvelte, /use href="#iconGleanBookmark"/);
 
-    assert.match(dockPanelSvelte, /use href=\{selectedFavoriteOnly \? "#iconGleanHeart" : "#iconGleanHeartOutline"\}/);
-    assert.match(dockPanelSvelte, /use href="#iconGleanBookmark"/);
+    const libraryFiltersSvelte = read("src/ui/LibraryFilters.svelte");
+    assert.match(libraryFiltersSvelte, /use href="#iconGleanHeart"/);
+    assert.match(dockPanelSvelte, /selectedFavoriteOnly/);
 
     assert.match(styles, /\.glean-icon--fav\s*\{\s*color:\s*#EF4444;/);
     assert.match(styles, /\.glean-icon--flame\s*\{\s*color:\s*#F97316;/);
@@ -850,7 +849,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     assert.match(clipRankControlsSvelte, /role="radio"[\s\S]*aria-checked=\{\(rating \?\? 0\) === star\}/);
 
-    assert.match(dockPanelSvelte, /use href="#iconGleanSpark"[\s\S]*wechat\.recognizeSingle/);
+    assert.match(dockPanelSvelte, /wechat\.recognizeSingle/);
 
     assert.match(roamingDrawerSvelte, /glean-roaming-score[\s\S]*use href="#iconGleanFlame"/);
     assert.match(roamingDrawerSvelte, /use href="#iconGleanArrowRight"[\s\S]*roaming\.mobileSwipeTips/);
@@ -863,8 +862,8 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     assert.match(clipRankControlsSvelte, /use href=\{\(rating \?\? 0\) >= star \? "#iconGleanStar" : "#iconGleanStarOutline"\}/);
 
-    assert.match(dockPanelSvelte, /use href="#iconGleanBolt"/);
-    assert.match(dockPanelSvelte, /use href="#iconGleanStar"/);
+    assert.match(dockPanelSvelte, /action\.priority/);
+    assert.match(dockPanelSvelte, /action\.rating/);
 
     assert.match(roamingDrawerSvelte, /use href="#iconGleanBolt"/);
     assert.match(roamingDrawerSvelte, /use href="#iconGleanStar"/);
