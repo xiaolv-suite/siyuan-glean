@@ -1706,10 +1706,10 @@ function focusHighlightRow(id: string): void {
     }
 
     .glean-highlights__title {
-        font-size: 26px;
-        font-weight: 700;
+        font-size: 20px;
+        font-weight: 650;
         line-height: 1.35;
-        letter-spacing: 0;
+        letter-spacing: -0.015em;
     }
 
     .glean-highlights__subtitle {
@@ -1801,6 +1801,8 @@ function focusHighlightRow(id: string): void {
     .glean-highlights__item {
         display: flex;
         flex-direction: column;
+        height: 100%;
+        box-sizing: border-box;
         transition: border-color 160ms var(--glean-ease-out), background-color 160ms var(--glean-ease-out);
     }
 
@@ -1863,7 +1865,7 @@ function focusHighlightRow(id: string): void {
     }
 
     .glean-highlights__item > .glean-highlights__tools--card {
-        margin-top: 12px;
+        margin-top: auto;
     }
 
     .glean-highlights__preview h3 {
@@ -1898,7 +1900,7 @@ function focusHighlightRow(id: string): void {
         .glean-highlights__items {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-            align-items: start;
+            align-items: stretch;
         }
 
         .glean-highlights__empty {
@@ -1914,7 +1916,7 @@ function focusHighlightRow(id: string): void {
         }
 
         .glean-highlights__title {
-            font-size: 24px;
+            font-size: 20px;
         }
 
         .glean-highlights__tools--scope {

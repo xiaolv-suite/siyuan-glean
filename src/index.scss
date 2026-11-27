@@ -104,13 +104,13 @@
     --glean-color-status-archived: #64748B; /* 归档石板灰 */
     --glean-color-wechat: #07c160; /* 微信生态绿 */
 
-    /* 两色分工架构：操作语义 vs 数据语义 */
-    --glean-color-action: #0D9488;
-    --glean-color-action-hover: #0F766E;
-    --glean-color-action-soft: color-mix(in srgb, #0D9488 12%, transparent);
-    --glean-color-data: #10B981;
-    --glean-color-data-hover: #059669;
-    --glean-color-data-soft: color-mix(in srgb, var(--glean-color-data) 12%, transparent);
+    /* 两色分工架构：Graphite-Mist 强调色 vs 数据语义色 */
+    --glean-color-action: #5B6AD0;
+    --glean-color-action-hover: #4756BC;
+    --glean-color-action-soft: #EEF0FD;
+    --glean-color-data: #2A7A56;
+    --glean-color-data-hover: #1F5F42;
+    --glean-color-data-soft: #EDF7F2;
 
     /* 风格 A · 石墨清雾（Graphite-Mist）语义令牌（浅色默认） */
     --glean-gm-canvas: #F7F8FA;
@@ -162,10 +162,10 @@
     --glean-text-dark-contrast: #ffffff;
     --glean-text-dark-contrast-muted: #a1a8b8;
 
-    --glean-accent-a: #0D9488;
-    --glean-accent-b: #0F766E;
-    --glean-grad: var(--glean-color-action);
-    --glean-grad-soft: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-card-surface));
+    --glean-accent-a: #5B6AD0;
+    --glean-accent-b: #4756BC;
+    --glean-grad: var(--glean-gm-primary-bg);
+    --glean-grad-soft: var(--glean-gm-accent-wash);
     --glean-st-inbox: var(--glean-color-status-inbox);
     --glean-st-later: var(--glean-color-status-later);
     --glean-st-reading: var(--glean-color-status-reading);
@@ -532,28 +532,28 @@
     --glean-line-strong: #323846;
     --glean-danger: #f08a80;
     --glean-ok: #55bd8d;
-    --glean-on-action: #06231f;
+    --glean-on-action: #14171d;
     --glean-on-danger: #2b0a08;
     --glean-warning: #dfa953;
     --glean-surface-muted: #1f242e;
     --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 8%, transparent);
 
-    --glean-color-action: #14B8A6;
-    --glean-color-action-hover: #2DD4BF;
-    --glean-color-data: #34D399;
+    --glean-color-action: #8492EA;
+    --glean-color-action-hover: #9AA6F0;
+    --glean-color-data: #55BD8D;
     --glean-app-background: #14161b;
     --glean-card-surface: var(--glean-surface-base);
     --glean-card-surface-elevated: #181b22;
     --glean-surface-dark-contrast: #14161b;
-    --glean-accent-a: #14B8A6;
-    --glean-accent-b: #0D9488;
-    --glean-shadow-accent: 0 1px 4px rgba(20, 184, 166, 0.24);
+    --glean-accent-a: #8492EA;
+    --glean-accent-b: #9AA6F0;
+    --glean-shadow-accent: 0 1px 4px rgba(91, 106, 208, 0.24);
     --glean-shadow-card: none;
     --glean-shadow-card-hover: none;
     --glean-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
     --glean-shadow-control: none;
     --glean-shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.45);
-    --glean-grad-soft: color-mix(in srgb, var(--glean-color-action) 10%, var(--glean-card-surface));
+    --glean-grad-soft: rgba(91, 106, 208, 0.16);
     --glean-border-soft: #252a35;
     /* 暗色表面需要更明显的占位层级，避免低透明度骨架和选中态融入背景。 */
     --glean-skeleton: color-mix(in srgb, var(--glean-ink-2) 18%, var(--glean-app-background));
@@ -573,14 +573,15 @@
 
 /* 拾遗品牌变量作用域收敛：绝不污染全局 :root / 兄弟插件 */
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane) {
-    --lv-brand: #0D9488;
-    --lv-brand-hover: #0F766E;
-    --lv-brand-active: #115E59;
-    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 10%, transparent);
+    --lv-brand: var(--glean-gm-accent, #5B6AD0);
+    --lv-brand-hover: var(--glean-gm-accent-ink, #4756BC);
+    --lv-brand-active: #3F4DA8;
+    --lv-brand-soft: var(--glean-gm-accent-wash, #EEF0FD);
     --lv-accent-wheat: #FB923C;
     --glean-color-action: var(--lv-brand);
     --glean-color-action-hover: var(--lv-brand-hover);
     --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-on-action: var(--glean-gm-primary-fg, #FFFFFF);
     --glean-app-background: #f7f8fa;
     --glean-card-surface-elevated: #fafbfd;
     --glean-surface-dark-contrast: #1e2430;
@@ -590,13 +591,14 @@
 
 :where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane),
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane):where([data-theme-mode="dark"], [data-theme="dark"], .b3-theme-dark) {
-    --lv-brand: #14B8A6;
-    --lv-brand-hover: #2DD4BF;
-    --lv-brand-active: #0D9488;
-    --lv-brand-soft: color-mix(in srgb, var(--lv-brand) 13%, transparent);
+    --lv-brand: var(--glean-gm-accent, #8492EA);
+    --lv-brand-hover: var(--glean-gm-accent-ink, #9AA6F0);
+    --lv-brand-active: #5B6AD0;
+    --lv-brand-soft: var(--glean-gm-accent-wash, rgba(91, 106, 208, 0.16));
     --glean-color-action: var(--lv-brand);
     --glean-color-action-hover: var(--lv-brand-hover);
     --glean-color-action-soft: var(--lv-brand-soft);
+    --glean-on-action: var(--glean-gm-primary-fg, #14171D);
     --glean-app-background: #14161b;
     --glean-card-surface-elevated: #181b22;
     --glean-surface-dark-contrast: #14161b;
@@ -4066,15 +4068,29 @@ mark.glean-search-highlight {
     .glean-card__foot-right {
         display: inline-flex !important;
         align-items: center !important;
-        gap: 4px !important;
+        flex-wrap: nowrap !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        gap: 6px !important;
         margin-left: auto !important;
 
         .glean-btn {
-            height: 24px !important;
-            min-height: 24px !important;
-            padding: 0 8px !important;
-            font-size: 11px !important;
-            border-radius: var(--glean-radius-sm) !important;
+            height: 28px !important;
+            min-height: 28px !important;
+            padding: 0 10px !important;
+            font-size: 12px !important;
+            white-space: nowrap !important;
+            border-radius: 7px !important;
+        }
+
+        @media (max-width: 640px) {
+            .glean-btn {
+                height: auto !important;
+                min-height: 36px !important;
+                padding: 6px 12px !important;
+                font-size: 12px !important;
+                border-radius: 8px !important;
+            }
         }
     }
 }
@@ -6072,9 +6088,17 @@ mark.glean-search-highlight {
     }
 
     &.glean-btn--pri {
-        background: var(--glean-grad);
-        color: var(--glean-on-action);
-        box-shadow: var(--glean-shadow-accent);
+        background: var(--glean-gm-primary-bg, #1E2430);
+        border: 1px solid var(--glean-gm-primary-bg, #1E2430);
+        color: var(--glean-gm-primary-fg, #FFFFFF);
+        min-height: 36px;
+        border-radius: 8px;
+        box-shadow: none;
+
+        &:hover:not(:disabled) {
+            background: var(--glean-gm-primary-hover, #2C3445);
+            border-color: var(--glean-gm-primary-hover, #2C3445);
+        }
     }
 
     &.glean-btn--ghost {
@@ -11405,11 +11429,13 @@ mark.glean-search-highlight {
     }
 
     .glean-stats__overview > .glean-stats__toolbar--actions .glean-btn--pri {
-        flex: 1 1 100%;
+        flex: 0 0 auto;
+        width: 100%;
     }
 
     .glean-stats__overview > .glean-stats__toolbar--actions .glean-btn--ghost {
-        flex: 1 1 120px;
+        flex: 0 0 auto;
+        width: 100%;
         min-width: 0;
     }
 }
@@ -15786,8 +15812,8 @@ body.b3-theme-dark .glean-panel--mobile,
 /* ══════════ 暗黑主题下小驴拾遗设置页与双端操作栏强化 ══════════ */
 :is([data-theme-mode="dark"], [data-appearance="dark"], body.body--dark, body.theme--dark, html.dark, body.dark) .glean-settings {
     .glean-settings__tab--on {
-        background: color-mix(in srgb, var(--glean-pri, #0d9488) 22%, var(--glean-surface, #1e222d)) !important;
-        color: var(--glean-pri, #2dd4bf) !important;
+        background: color-mix(in srgb, var(--glean-gm-accent, #8492EA) 20%, var(--glean-gm-surface, #1C1F26)) !important;
+        color: var(--glean-gm-accent-ink, #9AA6F0) !important;
         font-weight: 600 !important;
     }
 
@@ -15801,8 +15827,8 @@ body.b3-theme-dark .glean-panel--mobile,
         border-color: rgba(255, 255, 255, 0.12) !important;
 
         &--active {
-            border-color: var(--glean-pri, #2dd4bf) !important;
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--glean-pri, #2dd4bf) 30%, transparent) !important;
+            border-color: var(--glean-gm-accent, #8492EA) !important;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--glean-gm-accent, #8492EA) 30%, transparent) !important;
         }
     }
 }
@@ -16337,6 +16363,15 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 /* 阅读器正文阅读纸感舞台与去噪（兼顾阅读模式 .protyle-preview > .b3-typography 与编辑模式 .protyle-wysiwyg） */
+.glean-reader__host .protyle-title {
+    display: none !important;
+}
+
+.glean-reader__host :is(.protyle-preview > .b3-typography h1, .protyle-wysiwyg [data-subtype="h1"]) {
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.35;
+}
 .glean-reader[data-reader-font-size="small"] { --glean-reader-font-size: .92em; }
 .glean-reader[data-reader-font-size="normal"] { --glean-reader-font-size: 1em; }
 .glean-reader[data-reader-font-size="large"] { --glean-reader-font-size: 1.12em; }
@@ -16451,8 +16486,8 @@ body.b3-theme-dark .glean-panel--mobile,
         transition: all 0.15s ease !important;
 
         &:hover:not(:disabled) {
-            background: color-mix(in srgb, var(--lv-brand, #0d9488) 12%, var(--glean-card-surface, #ffffff)) !important;
-            color: var(--lv-brand, #0d9488) !important;
+            background: var(--glean-gm-accent-wash, #EEF0FD) !important;
+            color: var(--glean-gm-accent-ink, #4756BC) !important;
         }
     }
 
@@ -17607,7 +17642,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-gm-heading {
     margin: 0;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 650;
     letter-spacing: -0.015em;
     color: var(--glean-gm-fg);
@@ -17616,7 +17651,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-gm-subheading {
     margin: 3px 0 0;
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--glean-gm-muted);
     line-height: 1.45;
 }
@@ -17645,6 +17680,7 @@ body.b3-theme-dark .glean-panel--mobile,
     color: var(--glean-gm-muted);
     font-size: 12px;
     font-weight: 550;
+    font-variant-numeric: tabular-nums;
     padding: 5px 10px;
     min-height: 28px;
     border-radius: 6px;
@@ -17666,11 +17702,12 @@ body.b3-theme-dark .glean-panel--mobile,
     border: 1px solid var(--glean-gm-line2) !important;
     background: var(--glean-gm-surface) !important;
     color: var(--glean-gm-fg) !important;
-    border-radius: 7px !important;
+    border-radius: 8px !important;
     font-size: 12px !important;
     font-weight: 550 !important;
-    padding: 5px 11px !important;
+    padding: 5px 12px !important;
     min-height: 30px;
+    white-space: nowrap;
     box-shadow: none !important;
 
     &:hover:not(:disabled) {
@@ -17681,6 +17718,8 @@ body.b3-theme-dark .glean-panel--mobile,
         background: var(--glean-gm-primary-bg) !important;
         border-color: var(--glean-gm-primary-bg) !important;
         color: var(--glean-gm-primary-fg) !important;
+        min-height: 36px;
+        border-radius: 8px !important;
 
         &:hover:not(:disabled) {
             background: var(--glean-gm-primary-hover) !important;
@@ -17757,6 +17796,7 @@ body.b3-theme-dark .glean-panel--mobile,
     color: var(--glean-gm-primary-fg, #ffffff);
     font-size: 10.5px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 :where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-gm-count-dot {
@@ -17865,6 +17905,25 @@ body.b3-theme-dark .glean-panel--mobile,
         color: var(--glean-gm-fg);
         line-height: 1.42;
         text-align: left;
+    }
+
+    .glean-drow__ops {
+        opacity: 1 !important;
+        flex-wrap: nowrap !important;
+        white-space: nowrap !important;
+        max-width: none !important;
+        flex-shrink: 0 !important;
+        align-self: center;
+        justify-content: flex-end !important;
+        gap: 6px !important;
+
+        > .glean-btn,
+        .glean-action-popover__trigger {
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            min-height: 30px;
+            border-radius: 8px !important;
+        }
     }
 }
 
@@ -18097,14 +18156,14 @@ body.b3-theme-dark .glean-panel--mobile,
     gap: 14px !important;
 
     .glean-highlights__title {
-        font-size: 18px !important;
+        font-size: 20px !important;
         font-weight: 650 !important;
         color: var(--glean-gm-fg);
     }
 
     .glean-highlights__subtitle {
         margin-top: 3px !important;
-        font-size: 12.5px !important;
+        font-size: 12px !important;
         color: var(--glean-gm-muted);
     }
 
@@ -18115,13 +18174,29 @@ body.b3-theme-dark .glean-panel--mobile,
         box-shadow: none !important;
     }
 
+    .glean-highlights__items:not(.glean-highlights__items--grouped) {
+        padding-left: 0 !important;
+
+        &::before {
+            display: none !important;
+            content: none !important;
+        }
+
+        .glean-highlights__item::after {
+            display: none !important;
+            content: none !important;
+        }
+    }
+
     .glean-highlights__item {
         background: var(--glean-gm-surface) !important;
         border: 1px solid var(--glean-gm-line) !important;
         border-left-width: 3px !important;
-        border-radius: 9px !important;
+        border-radius: 10px !important;
         box-shadow: none !important;
-        padding: 13px 14px !important;
+        padding: 14px 16px !important;
+        height: 100%;
+        box-sizing: border-box;
     }
 
     .glean-gm-hl-foot {
@@ -18270,12 +18345,25 @@ body.b3-theme-dark .glean-panel--mobile,
 
 /* 全局石墨清雾按钮/高亮流转/移动端视觉统一 */
 .glean-gm-shell .glean-btn--pri,
+.glean-gm-shell .glean-card__foot-right .glean-btn--pri,
+.glean-gm-shell .glean-drow__ops .glean-gm-btn--primary,
 .glean-gm-shell .glean-head-action--primary,
 .glean-gm-highlights .glean-btn--pri {
     background: var(--glean-gm-primary-bg) !important;
     border-color: var(--glean-gm-primary-bg) !important;
     color: var(--glean-gm-primary-fg) !important;
     box-shadow: none !important;
+}
+
+.glean-gm-shell .glean-card__foot-right {
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+
+    > .glean-btn,
+    .glean-action-popover__trigger {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+    }
 }
 
 .glean-gm-highlights .glean-gm-seg-btn {
@@ -18285,6 +18373,7 @@ body.b3-theme-dark .glean-panel--mobile,
     background: transparent !important;
     color: var(--glean-gm-muted) !important;
     border: 1px solid transparent !important;
+    font-variant-numeric: tabular-nums;
 
     &.is-active {
         background: var(--glean-gm-surface) !important;
@@ -18294,8 +18383,8 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-gm-highlights .glean-gm-btn {
-    border-radius: 7px !important;
-    min-height: 32px !important;
+    border-radius: 8px !important;
+    min-height: 36px !important;
 }
 
 .glean-gm-highlights .glean-highlights__pipeline-btn {
@@ -18412,6 +18501,17 @@ body.b3-theme-dark .glean-panel--mobile,
         background: var(--glean-gm-accent-wash) !important;
         color: var(--glean-gm-accent-ink) !important;
     }
+
+    .glean-btn--sm,
+    .glean-card__foot-right .glean-btn,
+    .glean-drow__ops .glean-btn,
+    .glean-gm-seg-btn {
+        height: auto !important;
+        min-height: 36px !important;
+        padding: 6px 12px !important;
+        font-size: 12px !important;
+        border-radius: 8px !important;
+    }
 }
 
 @media (max-width: 600px) {
@@ -18420,6 +18520,12 @@ body.b3-theme-dark .glean-panel--mobile,
     }
     .glean-gm-tools-shell .glean-gm-lib-header {
         padding: 10px 12px 0;
+    }
+    .glean-gm-shell .glean-btn--sm,
+    .glean-gm-shell .glean-gm-seg-btn,
+    .glean-gm-highlights .glean-gm-seg-btn {
+        height: auto !important;
+        min-height: 36px !important;
     }
 }
 

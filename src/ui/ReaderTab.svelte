@@ -50,8 +50,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { openDocSlicingDialog } from "./doc-slicing-dialog";
     import { openWeReadGuideDialog } from "./weread-guide-dialog";
     import { purifyWechatArticle } from "../services/wechat-service";
-    import { THEME_PALETTES, type ThemePaletteId } from "../domain/theme-palette";
-    import { applyThemePaletteToDom } from "../libs/theme-palette-controller";
     import { buildSliceStartMap, planDocSlices } from "../domain/doc-slicing";
     import { findRelatedOutcome, type RelatedReason } from "../services/enrich-service";
     import { pickNextUnread } from "../services/resurface-service";
@@ -166,8 +164,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let readPointRestoredDocId = "";
     let wechatAutoScannedDocId = "";
     let modeSwitchAnchorId: string | null = null;
-    let paletteMenuOpen = $state(false);
-    let currentThemePalette = $state<ThemePaletteId>("teal");
     let purifying = $state(false);
     let copyingCleanBody = $state(false);
     let readerRoot = $state<HTMLDivElement | null>(null);
@@ -520,7 +516,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (!appearanceTouched) readerAppearance = prefs.readerAppearance;
             if (!sidebarTouched) sidebarCollapsed = prefs.readerSidebarCollapsed;
             if (!speechRateTouched && prefs.speechRate) speechRate = prefs.speechRate;
-            currentThemePalette = prefs.themePalette || "teal";
         }).catch(() => undefined);
         const root = readerRoot;
         root?.addEventListener("keydown", onReaderKey);
@@ -1022,40 +1017,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
             showMessage(t(i18n, "msg.actionFailed"), 2000);
         }
     }
-
-    async function selectPalette(id: ThemePaletteId): Promise<void> {
-        currentThemePalette = id;
-        applyThemePaletteToDom(null, id);
-        paletteMenuOpen = false;
-        try {
-            await saveUiPrefs(facade.pluginInstance, { themePalette: id });
-            facade.notifyDataChanged();
-        } catch (error) {
-            console.warn("[glean] 保存主题色彩失败:", error);
-        }
-    }
-
-    $effect(() => {
-        if (!paletteMenuOpen) return;
-        const onPointerDown = (event: PointerEvent) => {
-            const target = event.target instanceof Element ? event.target : null;
-            if (target?.closest(".glean-reader__palette-picker")) return;
-            paletteMenuOpen = false;
-        };
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && !event.defaultPrevented) {
-                event.preventDefault();
-                event.stopPropagation();
-                paletteMenuOpen = false;
-            }
-        };
-        document.addEventListener("pointerdown", onPointerDown, true);
-        document.addEventListener("keydown", onKeyDown, true);
-        return () => {
-            document.removeEventListener("pointerdown", onPointerDown, true);
-            document.removeEventListener("keydown", onKeyDown, true);
-        };
-    });
 
     async function loadDocHighlights(id: string): Promise<void> {
         highlightsLoading = true;
@@ -3467,7 +3428,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
                 <button
                     type="button"
-                    class="glean-btn glean-btn--sm glean-reader__toolbar-sidebar glean-gm-btn--accent"
+                    class="glean-btn glean-gm-btn glean-btn--sm glean-reader__toolbar-sidebar glean-gm-btn--accent"
                     class:is-active={!sidebarCollapsed && !zenMode}
                     aria-busy={sidebarBusy}
                     disabled={sidebarBusy}
@@ -3519,23 +3480,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <span class={`glean-reader__theme-dot glean-reader__theme-dot--${readerAppearance.theme}`} aria-hidden="true"></span>
                                 <span>{themeLabel(readerAppearance.theme)}</span>
                             </button>
-                        </div>
-                        <div class="glean-reader__appearance-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
-                            <span>{t(i18n, "settings.themePalette")}</span>
-                            <div class="glean-reader__palette-picker" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                {#each THEME_PALETTES as p}
-                                    <button
-                                        type="button"
-                                        role="menuitemradio"
-                                        aria-checked={currentThemePalette === p.id}
-                                        class="glean-reader__palette-opt"
-                                        class:glean-reader__palette-opt--active={currentThemePalette === p.id}
-                                        style="width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-radius: 50%; padding: 0; background: {p.brand}; border: {currentThemePalette === p.id ? '2px solid var(--glean-gm-fg)' : '1px solid var(--glean-line)'}; cursor: pointer;"
-                                        title={t(i18n, p.nameKey)}
-                                        onclick={() => void selectPalette(p.id)}
-                                    ></button>
-                                {/each}
-                            </div>
                         </div>
                     </details>
                 </div>

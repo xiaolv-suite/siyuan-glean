@@ -53,8 +53,6 @@ import ClipStatusActions from "./ClipStatusActions.svelte";
 import { installMobileViewportVars } from "../libs/mobile-viewport";
 import { installEscapeHandler, installModalFocus } from "../libs/modal-focus";
 import { createRefreshQueue } from "../libs/refresh-queue";
-import { THEME_PALETTES, type ThemePaletteId } from "../domain/theme-palette";
-import { applyThemePaletteToDom } from "../libs/theme-palette-controller";
 import { kernelErrorKind, querySql } from "../api/client";
 import { applySavedView, createSavedView, deleteSavedView, displayTagAlias, governanceCueMuted, localDateStamp, setDefaultSavedView, normalizeTagAliases, SMART_VIEW_PRESETS, instantiateSmartViewPreset, type GovernanceCueKey, type GovernanceMuted, type SavedView, type TagAlias } from "../domain/ui-prefs";
 
@@ -91,8 +89,6 @@ let { facade, initialPreviewId = "", initialView = "", tabId = "", onClose }: Pr
 const i18n = $derived(facade.i18n);
 let currentTime = $state(new Date());
 let dayRefreshTimer: number | null = null;
-let paletteMenuOpen = $state(false);
-let currentThemePalette = $state<ThemePaletteId>("teal");
 
 function scheduleDayRefresh(): void {
     if (typeof window === "undefined") return;
@@ -311,12 +307,10 @@ onMount(() => {
     const onTagAliasesChanged = () => {
         void loadUiPrefs(facade.pluginInstance).then((prefs) => {
             tagAliases = prefs.tagAliases;
-            currentThemePalette = prefs.themePalette || "teal";
         }).catch(() => undefined);
     };
     void loadUiPrefs(facade.pluginInstance).then((prefs) => {
         tagAliases = prefs.tagAliases;
-        currentThemePalette = prefs.themePalette || "teal";
     }).catch(() => undefined);
     document.addEventListener("glean:tag-aliases-changed", onTagAliasesChanged);
     const cleanup = () => {
@@ -2706,18 +2700,6 @@ function matchBadge(item: LibraryMatchTarget): string | null {
     }
 }
 
-async function selectThemePalette(id: ThemePaletteId): Promise<void> {
-    currentThemePalette = id;
-    applyThemePaletteToDom(null, id);
-    paletteMenuOpen = false;
-    try {
-        await saveUiPrefs(facade.pluginInstance, { themePalette: id });
-        facade.notifyDataChanged();
-    } catch (error) {
-        console.warn("[glean] 保存主题色彩失败:", error);
-    }
-}
-
 function openDoc(docId: string) {
     facade.openReadingDocument(docId);
 }
@@ -3108,28 +3090,6 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
             break;
     }
 }
-
-$effect(() => {
-    if (!paletteMenuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest(".glean-palette-quick-wrap")) return;
-        paletteMenuOpen = false;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && !event.defaultPrevented) {
-            event.preventDefault();
-            event.stopPropagation();
-            paletteMenuOpen = false;
-        }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-        document.removeEventListener("pointerdown", onPointerDown, true);
-        document.removeEventListener("keydown", onKeyDown, true);
-    };
-});
 
 $effect(() => {
     const onSwitchView = (event: Event) => {
@@ -3905,22 +3865,6 @@ $effect(() => {
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => openPopup()}>{t(i18n, "panel.popup")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openMigrate()}>{t(i18n, "panel.migrate")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openImport()}>{t(i18n, "import.title")}</button>
-                        <div class="glean-gm-popover-sep"></div>
-                        <div class="glean-gm-palette-row" role="group" aria-label={t(i18n, "settings.themePalette")}>
-                            {#each THEME_PALETTES as p}
-                                <button
-                                    type="button"
-                                    role="menuitemradio"
-                                    aria-checked={currentThemePalette === p.id}
-                                    class="glean-palette-dot-mini"
-                                    class:is-active={currentThemePalette === p.id}
-                                    style="background: {p.brand};"
-                                    title={t(i18n, p.nameKey)}
-                                    aria-label={t(i18n, p.nameKey)}
-                                    onclick={() => void selectThemePalette(p.id)}
-                                ></button>
-                            {/each}
-                        </div>
                     </ActionPopover>
                 </div>
             </header>
@@ -4557,7 +4501,7 @@ $effect(() => {
                                                 <button type="button" class="glean-btn glean-gm-btn" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{t(i18n, "action.readAgain")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openRestoreDialog(entry.id); }}>{t(i18n, "library.restoreToReadingList")}</button>
                                             {:else}
-                                                <button type="button" class="glean-btn glean-gm-btn" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{primaryActionLabel(entry)}</button>
+                                                <button type="button" class="glean-btn glean-gm-btn glean-gm-btn--primary" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{primaryActionLabel(entry)}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost glean-drow__done-btn" disabled={Boolean(statusActionId) || entry.status === "done"} title={t(i18n, "action.markDoneHint")} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "done"); }}>{t(i18n, "action.markDone")}</button>
                                             {/if}
                                             <ActionPopover label={t(i18n, "library.moreActions")} compact>

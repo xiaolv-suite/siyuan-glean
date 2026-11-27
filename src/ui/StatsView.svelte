@@ -823,9 +823,9 @@ function onWindowKeyDown(event: KeyboardEvent): void {
     }
 
     .glean-stats__overview h2 {
-        font-size: 26px;
-        font-weight: 700;
-        line-height: 1.35;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.4;
         letter-spacing: 0;
     }
 
@@ -1146,7 +1146,10 @@ function onWindowKeyDown(event: KeyboardEvent): void {
         .glean-stats__overview .glean-stats__field {
             width: 100%;
             min-width: 0;
+            height: auto;
             min-height: 44px;
+            line-height: 1.4;
+            padding-block: 8px;
         }
 
         .glean-stats__overview > .glean-stats__metrics {
@@ -1213,7 +1216,7 @@ function onWindowKeyDown(event: KeyboardEvent): void {
         }
 
         .glean-stats__overview h2 {
-            font-size: 24px;
+            font-size: 16px;
         }
 
         .glean-stats__activity {
@@ -1232,7 +1235,10 @@ function onWindowKeyDown(event: KeyboardEvent): void {
         .glean-stats__overview .glean-stats__field {
             width: 100%;
             min-width: 0;
+            height: auto;
             min-height: 44px;
+            line-height: 1.4;
+            padding-block: 8px;
         }
 
         .glean-stats__metric,

@@ -13,7 +13,7 @@ import MigrateDialog from "./ui/MigrateDialog.svelte";
 import ImportDialog from "./ui/ImportDialog.svelte";
 import OnboardingDialog from "./ui/OnboardingDialog.svelte";
 import { loadUiPrefs } from "./services/prefs.ts";
-import { applyThemePaletteToDom, clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
+import { clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
@@ -157,13 +157,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     onLayoutReady() {
         safePerfMark("lv:siyuan-glean:onLayoutReady:start");
-        void (async () => {
-            try {
-                const prefs = await loadUiPrefs(this);
-                if (!this.loaded) return;
-                applyThemePaletteToDom(null, prefs.themePalette);
-            } catch {}
-        })();
+        clearThemePaletteFromDom();
         this.scheduleDeferredBackup(60000);
         if (typeof lvTicker?.onDateCross === "function") {
             this.tickerUnsubscribe = lvTicker.onDateCross("siyuan-glean", () => {

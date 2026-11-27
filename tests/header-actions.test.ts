@@ -803,8 +803,8 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     assert.match(inboxSectionSvelte, /glean-inbox__arrow[\s\S]*expanded \? "#iconGleanArrowDown" : "#iconGleanArrowRight"/);
     assert.match(libraryRailGroupSvelte, /glean-rail__arrow[\s\S]*prefs\.collapsed \? "#iconGleanArrowRight" : "#iconGleanArrowDown"/);
 
-    assert.match(settingsViewSvelte, /role="radio"[\s\S]*aria-checked=\{currentThemePalette === palette\.id\}/);
-    assert.match(settingsViewSvelte, /glean-palette-check[\s\S]*use href="#iconGleanCheck"/);
+    assert.doesNotMatch(settingsViewSvelte, /glean-theme-palette-group/);
+    assert.match(settingsViewSvelte, /class="glean-nb-wrap"[\s\S]*use href="#iconGleanCheck"/);
     assert.match(settingsViewSvelte, /glean-nb-search__clear[\s\S]*use href="#iconGleanClose"/);
     assert.match(settingsViewSvelte, /\.glean-nb-count\s*\{[\s\S]*font-variant-numeric:\s*tabular-nums;/);
     assert.match(settingsViewSvelte, /@media \(forced-colors: active\)/);

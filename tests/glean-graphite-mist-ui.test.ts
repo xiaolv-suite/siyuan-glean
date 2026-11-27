@@ -176,3 +176,41 @@ test("走查回归：P0 Dock/移动端治理与子状态/来源编辑、暗黑�
     assert.doesNotMatch(onLayoutReadyBlock, /openOnboarding|onboardingTimer/);
     assert.match(entry, /maybePromptOnboardingOnWorkspaceOpen/);
 });
+
+test("石墨清雾家族像素对齐与旧青绿清零守门（glean 20261127-04）", () => {
+    const tokens = read("src/styles/tokens.scss");
+    const indexScss = read("src/index.scss");
+    const settings = read("src/ui/SettingsView.svelte");
+    const dock = read("src/ui/DockPanel.svelte");
+    const reader = read("src/ui/ReaderTab.svelte");
+    const stats = read("src/ui/StatsView.svelte");
+    const highlights = read("src/ui/HighlightView.svelte");
+
+    // 1. 清零 #0D9488 / #14B8A6 泄漏与冲突多色板面板
+    for (const [label, src] of [
+        ["tokens.scss", tokens],
+        ["index.scss", indexScss],
+        ["SettingsView.svelte", settings],
+        ["DockPanel.svelte", dock],
+        ["ReaderTab.svelte", reader],
+    ] as const) {
+        assert.doesNotMatch(src, /#0D9488|#14B8A6|#0F766E|#2DD4BF/i, `${label} 不得残留旧版亮青绿`);
+    }
+    assert.doesNotMatch(settings, /glean-theme-palette-group|glean-palette-card/);
+    assert.doesNotMatch(dock, /glean-gm-palette-row|THEME_PALETTES/);
+    assert.doesNotMatch(reader, /glean-reader__palette-picker|THEME_PALETTES/);
+
+    // 2. 读库列表行主按钮实心、不折行、移动端触控 >= 36px
+    assert.match(dock, /class="glean-btn glean-gm-btn glean-gm-btn--primary"[^<]*>\{primaryActionLabel\(entry\)\}/);
+    assert.match(indexScss, /\.glean-gm-shell \.glean-card__foot-right \.glean-btn--pri/);
+    assert.match(indexScss, /\.glean-gm-shell \.glean-card__foot-right\s*\{[\s\S]*?flex-wrap:\s*nowrap\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
+    assert.match(indexScss, /\.glean-drow__ops\s*\{[\s\S]*?opacity:\s*1\s*!important;[\s\S]*?flex-wrap:\s*nowrap\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
+
+    // 3. 标题阶梯（主屏 20px / 650、统计概览 h2 16px / 600）、高亮无孤立竖线且等高、阅读器无双 H1
+    assert.match(indexScss, /\.glean-gm-heading\s*\{[\s\S]*?font-size:\s*20px;[\s\S]*?font-weight:\s*650;/);
+    assert.match(stats, /\.glean-stats__overview h2\s*\{[\s\S]*?font-size:\s*16px;[\s\S]*?font-weight:\s*600;/);
+    assert.match(indexScss, /\.glean-gm-highlights[\s\S]*?\.glean-highlights__items:not\(\.glean-highlights__items--grouped\)\s*\{[\s\S]*?padding-left:\s*0\s*!important;/);
+    assert.match(highlights, /\.glean-highlights__items\s*\{\s*display:\s*grid;[\s\S]*?align-items:\s*stretch;/);
+    assert.match(highlights, /\.glean-highlights__item\s*\{[\s\S]*?height:\s*100%;/);
+    assert.match(indexScss, /\.glean-reader__host \.protyle-title\s*\{\s*display:\s*none\s*!important;\s*\}/);
+});
