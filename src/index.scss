@@ -2990,6 +2990,12 @@ mark.glean-search-highlight {
     animation: glean-pulse 1.2s ease-out;
 }
 
+.glean-detached-overlay {
+    border-radius: var(--glean-radius-sm, 6px);
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
 .glean-reader__selection-bar {
     position: absolute;
     bottom: 24px;

@@ -406,7 +406,7 @@ async function handleDelete(item: HighlightItem, immediate = false): Promise<voi
     }
     confirmDeleteId = "";
     try {
-        await deleteAnnotation(item, item.source?.type === "b" ? "delete-block" : "unmark");
+        await deleteAnnotation(item, item.source?.type === "b" && item.annotationKind !== "native-memo" ? "delete-block" : "unmark");
         items = items.filter((entry) => entry.id !== item.id);
         selected = selected.filter((id) => id !== item.id);
         showMessage(t(i18n, "highlight.deleted"), 2000);
@@ -1051,7 +1051,7 @@ function focusHighlightRow(id: string): void {
 
 <svelte:window onkeydown={onWindowKeyDown} />
 
-<div class="glean-panel glean-highlights glean-gm-highlights" tabindex="-1" bind:this={rootEl} aria-busy={loading || exportBusy || batchCarding} aria-labelledby={titleId}>
+<div class="glean-panel glean-highlights glean-gm-highlights" class:glean-panel--mobile={facade.isMobile} tabindex="-1" bind:this={rootEl} aria-busy={loading || exportBusy || batchCarding} aria-labelledby={titleId}>
     <div class="glean-highlights__head">
         <div class:glean-sr-only={facade.isMobile}>
             <h2 id={titleId} class="glean-highlights__title">{scope === "current" ? t(i18n, "highlight.title") : t(i18n, "highlight.wallTitle")}</h2>

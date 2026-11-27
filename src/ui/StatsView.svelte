@@ -430,7 +430,7 @@ function onWindowKeyDown(event: KeyboardEvent): void {
 
 <svelte:window onkeydown={onWindowKeyDown} />
 
-<div class="glean-stats" bind:this={rootEl} tabindex="-1" aria-busy={busy}>
+<div class="glean-stats" class:glean-panel--mobile={facade.isMobile} bind:this={rootEl} tabindex="-1" aria-busy={busy}>
     {#if loading && !index.updatedAt}
         <div class="glean-stats__load-state" role="status" aria-live="polite" aria-busy="true">
             <div class="glean-empty__art" aria-hidden="true"><svg><use href="#iconGleanSpark" /></svg></div>

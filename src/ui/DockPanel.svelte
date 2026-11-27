@@ -1365,10 +1365,21 @@ async function markGroupArticlesDone(group: RailGroupKey, value: string): Promis
         return;
     }
     const ids = targetClips.map((c) => c.id);
-    const res = await batchSetStatusDetailed(facade.pluginInstance, ids, "done");
+    let res: StatusWriteResult;
+    try {
+        res = await batchSetStatusDetailed(facade.pluginInstance, ids, "done");
+    } catch (error) {
+        console.warn("[glean] 分组标记已读失败:", error);
+        showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
+        return;
+    }
     showMessage(t(i18n, "railMenu.markDoneResult", { n: res.succeeded.length }), 3000);
-    facade.notifyDataChanged();
-    await reload();
+    if (res.ok > 0) facade.notifyDataChanged();
+    try {
+        await reload();
+    } catch (error) {
+        console.warn("[glean] 分组标记已读后刷新失败:", error);
+    }
 }
 
 function selectDisplayedArticles(): void {
@@ -2579,9 +2590,10 @@ async function enrich(entry: ClipIndexEntry) {
 async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
     if (statusActionId) return false;
     statusActionId = entry.id;
+    let ok = 0;
     try {
         const result = await batchSetStatusDetailed(facade.pluginInstance, [entry.id], status);
-        const ok = result.ok;
+        ok = result.ok;
         if (ok === 1 && status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
             void recordReadingDone(facade.settings.integration.checkinItemId, entry.id, entry.title);
         }
@@ -2591,15 +2603,20 @@ async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
             : t(i18n, result.indexSyncFailed.length ? "msg.statusIndexPending" : result.ok === 1 ? "msg.statusChanged" : "msg.statusFailed");
         showMessage(message, 3500);
         if (ok === 1) facade.notifyDataChanged();
-        await reload();
-        return ok === 1;
     } catch (error) {
         console.warn("[glean] 状态变更失败:", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
+        statusActionId = "";
         return false;
+    }
+    try {
+        await reload();
+    } catch (error) {
+        console.warn("[glean] 状态变更后刷新失败:", error);
     } finally {
         statusActionId = "";
     }
+    return ok === 1;
 }
 
 async function startReading(entry: ClipIndexEntry) {
@@ -2656,11 +2673,15 @@ async function applySelectedStatus(status: ClipStatus) {
     try {
         result = await batchSetStatusDetailed(facade.pluginInstance, ids, status);
         if (result.ok > 0) facade.notifyDataChanged();
-        await reload();
     } catch (error) {
         console.warn("[glean] 批量状态变更失败:", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
+    }
+    try {
+        await reload();
+    } catch (error) {
+        console.warn("[glean] 批量状态变更后刷新失败:", error);
     }
     if (status === "done" && result.ok > 0 && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
         const completed = result.succeeded
@@ -2905,7 +2926,67 @@ function setKeyboardCursor(id: string): void {
 function cursorAfterRemoval(id: string): string {
     const index = keyboardIds.indexOf(id);
     if (index < 0) return "";
-    return keyboardIds[Math.min(index, keyboardIds.length - 1)] ?? "";
+    const remaining = keyboardIds.filter((itemId) => itemId !== id);
+    if (remaining.length === 0) return "";
+    return remaining[Math.min(index, remaining.length - 1)] ?? "";
+}
+
+async function toggleEntryFavorite(entry: ClipIndexEntry): Promise<void> {
+    if (statusActionId) {
+        showMessage(t(i18n, "msg.statusBusy"), 2500);
+        return;
+    }
+    statusActionId = entry.id;
+    const currentClip = index.clips[entry.id];
+    const nextFav = !(currentClip?.favorite ?? entry.favorite);
+    try {
+        await writeClip(facade.pluginInstance, entry.id, { favorite: nextFav }, { force: true });
+        showMessage(t(i18n, nextFav ? "roaming.favoriteAdded" : "roaming.favoriteRemoved"), 2000);
+        facade.notifyDataChanged();
+    } catch {
+        showMessage(t(i18n, "msg.actionFailed"), 2000);
+        statusActionId = "";
+        return;
+    }
+    try {
+        await reload();
+    } catch (error) {
+        console.warn("[glean] 收藏变更后刷新失败:", error);
+    } finally {
+        statusActionId = "";
+    }
+}
+
+async function recognizeSingleWechatAuthor(entry: ClipIndexEntry): Promise<void> {
+    if (statusActionId) {
+        showMessage(t(i18n, "msg.statusBusy"), 2500);
+        return;
+    }
+    statusActionId = entry.id;
+    let res: string | null = null;
+    try {
+        res = await scanAndFillWechatAuthor(facade.pluginInstance, entry.id, { url: entry.url, site: entry.site });
+        markWechatAttempted([entry.id]);
+    } catch (error) {
+        console.warn("[glean] 公众号作者识别失败:", error);
+        showMessage(t(i18n, "msg.actionFailed"), 2500);
+        statusActionId = "";
+        return;
+    }
+    if (res) {
+        facade.notifyDataChanged();
+        try {
+            await reload();
+        } catch (error) {
+            console.warn("[glean] 公众号作者识别后刷新失败:", error);
+        } finally {
+            statusActionId = "";
+        }
+        showMessage(t(i18n, "wechat.authorRecognized", { name: res }), 2500);
+    } else {
+        statusActionId = "";
+        showMessage(t(i18n, "wechat.authorNotFound"), 2500);
+    }
 }
 
 async function copyEntryBlockRef(entry: { id: string; title?: string }): Promise<void> {
@@ -3062,26 +3143,12 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
             }
             break;
         }
-        case "toggleFavorite": {
-            if (statusActionId) {
-                showMessage(t(i18n, "msg.statusBusy"), 2500);
-                break;
-            }
-            statusActionId = entry.id;
-            const currentClip = index.clips[entry.id];
-            const nextFav = !(currentClip?.favorite ?? entry.favorite);
-            try {
-                await writeClip(facade.pluginInstance, entry.id, { favorite: nextFav }, { force: true });
-                showMessage(t(i18n, nextFav ? "roaming.favoriteAdded" : "roaming.favoriteRemoved"), 2000);
-                facade.notifyDataChanged();
-                await reload();
-            } catch {
-                showMessage(t(i18n, "msg.actionFailed"), 2000);
-            } finally {
-                statusActionId = "";
-            }
+        case "togglePin":
+            await toggleSurfacePin(entry);
             break;
-        }
+        case "toggleFavorite":
+            await toggleEntryFavorite(entry);
+            break;
         case "copyCitation":
             await copyEntryCitation(entry, "gbt");
             break;
@@ -4519,11 +4586,11 @@ $effect(() => {
                                                 <div class="glean-gm-popover-sep"></div>
                                                 <AuthorEditor {facade} docId={entry.id} onSaved={reload} />
                                                 {#if isWechatEntry(entry) && !displayWechatAuthor(entry.author)}
-                                                    <button type="button" class="glean-btn glean-btn--ghost" onclick={async () => { const res = await scanAndFillWechatAuthor(facade.pluginInstance, entry.id, { url: entry.url, site: entry.site }); markWechatAttempted([entry.id]); if (res) { facade.notifyDataChanged(); await reload(); showMessage(t(i18n, "wechat.authorRecognized", { name: res }), 2500); } else { showMessage(t(i18n, "wechat.authorNotFound"), 2500); } }}>{t(i18n, "wechat.recognizeSingle")}</button>
+                                                    <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => void recognizeSingleWechatAuthor(entry)}>{t(i18n, "wechat.recognizeSingle")}</button>
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => void setPriority(entry, cyclePriorityValue(entry.priority))}>{t(i18n, "action.priority")}: {entry.priority ? `P${entry.priority}` : "-"}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => void setRating(entry, cycleRatingValue(entry.rating))}>{t(i18n, "action.rating")}: {entry.rating ? `${entry.rating}★` : "-"}</button>
-                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={async () => { const curFav = Boolean(entry.favorite); await writeClip(facade.pluginInstance, entry.id, { favorite: !curFav }, { force: true }); facade.notifyDataChanged(); await reload(); }}>{entry.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => void toggleEntryFavorite(entry)}>{entry.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} aria-pressed={isPinnedToday(entry)} onclick={() => void toggleSurfacePin(entry)}>{surfacePinLabel(entry)}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={snappingId === entry.id} onclick={() => void takeSnapshot(entry)} title={snapshotLabel(entry)} aria-label={snapshotLabel(entry)}>{snapshotLabel(entry)}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(exportingMarkdownId)} aria-busy={exportingMarkdownId === entry.id} onclick={() => void exportMarkdown(entry)}>{t(i18n, "export.markdown")}</button>

@@ -88,7 +88,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
         type ContactsPerson,
         type TaskHorizonActionPayload,
     } from "../libs/ecosystem-bridge-kit";
-    import { createReadPointObserver, scrollAndPulseReadPoint, type ReadPointObserverHandle } from "../libs/read-point-observer";
+    import {
+        createReadPointObserver,
+        isInWysiwygEditor,
+        scrollAndPulseReadPoint,
+        showDetachedPulseOverlay,
+        type ReadPointObserverHandle,
+    } from "../libs/read-point-observer";
     import { saveReadPoint } from "../services/clip-store";
     import { pickRoamingArticle } from "../domain/roaming";
     import { openRoamingDialog } from "./roaming-dialog";
@@ -422,13 +428,21 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     $effect(() => {
         const authorName = context?.author?.trim();
-        if (authorName && hasContactsInstalled) {
+        const targetDocId = docId;
+        const generation = sessionGeneration;
+        let active = true;
+        if (authorName && hasContactsInstalled && targetDocId) {
             void searchPersonSafely(authorName).then((person) => {
-                authorPerson = person;
+                if (active && mounted && currentSession(targetDocId, generation)) {
+                    authorPerson = person;
+                }
             });
         } else {
             authorPerson = null;
         }
+        return () => {
+            active = false;
+        };
     });
     let recentReadings = $state<RecentReadingEntry[]>([]);
     let readingTimer = $state<ReadingTimerState>(createReadingTimer());
@@ -605,6 +619,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let ghostreaderHasChunk = $state(false);
     let ghostreaderAbort = $state.raw<AbortController | null>(null);
     let ghostreaderResult = $state<GhostreaderResult | null>(null);
+    let ghostreaderSnapshot = $state<{ docId: string; text: string; sourceBlockId?: string } | null>(null);
+    let ghostreaderResultDocId = $state("");
     let ghostreaderInserting = $state(false);
 
     // 高亮结构化大纲状态
@@ -612,25 +628,41 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let highlightOutlineTree = $state<HighlightOutlineTree | null>(null);
     let highlightOutlineLoading = $state(false);
     let highlightOutlineExporting = $state(false);
+    let highlightOutlineGeneration = 0;
+    let authorArticlesGeneration = 0;
 
     let activeTtsEl: HTMLElement | null = null;
+    let clearActiveTtsOverlay: (() => void) | null = null;
 
     function highlightTtsChunk(chunk: string): void {
         if (!protyleHost || !chunk.trim()) return;
         clearTtsHighlight();
         const snippet = chunk.trim().slice(0, 30);
-        const blocks = Array.from(protyleHost.querySelectorAll<HTMLElement>("[data-node-id]"));
+        const candidates = mode === "read"
+            ? Array.from(protyleHost.querySelectorAll<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography [id], .protyle-preview:not(.fn__none) [data-node-id]"))
+            : Array.from(protyleHost.querySelectorAll<HTMLElement>(".protyle-wysiwyg:not(.fn__none) [data-node-id]"));
+        const blocks = candidates.length > 0
+            ? candidates
+            : Array.from(protyleHost.querySelectorAll<HTMLElement>("[data-node-id]"));
         for (const el of blocks) {
             if (el.textContent && el.textContent.includes(snippet)) {
-                el.classList.add("glean-tts-reading-pulse");
                 el.scrollIntoView({ behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest" });
-                activeTtsEl = el;
+                if (isInWysiwygEditor(el)) {
+                    clearActiveTtsOverlay = showDetachedPulseOverlay(el, 0, "glean-tts-reading-pulse");
+                } else {
+                    el.classList.add("glean-tts-reading-pulse");
+                    activeTtsEl = el;
+                }
                 break;
             }
         }
     }
 
     function clearTtsHighlight(): void {
+        if (clearActiveTtsOverlay) {
+            clearActiveTtsOverlay();
+            clearActiveTtsOverlay = null;
+        }
         if (activeTtsEl) {
             activeTtsEl.classList.remove("glean-tts-reading-pulse");
             activeTtsEl = null;
@@ -931,8 +963,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (target) {
             target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
             target.focus({ preventScroll: true });
-            target.classList.add("glean-pulse-highlight");
-            window.setTimeout(() => target.classList.remove("glean-pulse-highlight"), 1200);
+            if (isInWysiwygEditor(target)) {
+                showDetachedPulseOverlay(target, 1200, "glean-pulse-highlight");
+            } else {
+                target.classList.add("glean-pulse-highlight");
+                window.setTimeout(() => target.classList.remove("glean-pulse-highlight"), 1200);
+            }
             return;
         }
         if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: item.id }, keepCursor: false });
@@ -1067,8 +1103,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (target) {
                 target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
                 target.focus({ preventScroll: true });
-                target.classList.add("glean-pulse-highlight");
-                setTimeout(() => target?.classList.remove("glean-pulse-highlight"), 1200);
+                if (isInWysiwygEditor(target)) {
+                    showDetachedPulseOverlay(target, 1200, "glean-pulse-highlight");
+                } else {
+                    target.classList.add("glean-pulse-highlight");
+                    setTimeout(() => target?.classList.remove("glean-pulse-highlight"), 1200);
+                }
                 return;
             }
         }
@@ -1158,7 +1198,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
         confirmDeleteId = "";
         try {
-            await deleteAnnotation(hl, hl.source?.type === "b" ? "delete-block" : "unmark");
+            await deleteAnnotation(hl, hl.source?.type === "b" && hl.annotationKind !== "native-memo" ? "delete-block" : "unmark");
             docHighlights = docHighlights.filter((item) => item.id !== hl.id);
             if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
             showMessage(t(i18n, "highlight.deleted"), 2000);
@@ -2001,12 +2041,17 @@ import { aiFailureKey } from "../libs/ai-feedback";
             aiBusy = "";
             ghostreaderAbort?.abort();
             ghostreaderAbort = null;
+            ghostreaderOpen = false;
+            ghostreaderSnapshot = null;
+            ghostreaderCustomQuery = "";
             ghostreaderBusy = false;
             ghostreaderHasChunk = false;
             ghostreaderResult = null;
+            ghostreaderResultDocId = "";
             foldAiAbort?.abort();
             foldAiAbort = null;
             foldAiBusy = false;
+            foldAiEnriched = false;
             aiResult = null;
             summarySaving = false;
             summarySaved = false;
@@ -2024,6 +2069,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
             docHighlights = [];
             readingPercentage = null;
             companionTab = "notes";
+            outlineMode = "headings";
+            highlightOutlineTree = null;
+            highlightOutlineLoading = false;
+            highlightOutlineExporting = false;
+            highlightOutlineGeneration += 1;
+            authorPerson = null;
+            authorArticles = [];
+            seriesArticles = [];
+            authorArticlesGeneration += 1;
+            wechatAvatar = null;
             editingAnnotation = null;
             foldNodes = [];
             foldLoading = false;
@@ -2099,10 +2154,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 if (next) {
                     excerpt = next;
                     excerptRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+                    if (ghostreaderOpen && docId) {
+                        ghostreaderSnapshot = { docId, text: next.text, sourceBlockId: next.blockId || undefined };
+                    }
                     return;
                 }
             }
-            if (memoInputOpen || selectionBarLock) return;
+            if (memoInputOpen || selectionBarLock || ghostreaderOpen) return;
             if (excerpt !== null || excerptRange !== null) {
                 excerpt = null;
                 excerptRange = null;
@@ -2363,6 +2421,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
             wechatAvatar = null;
             return;
         }
+        const targetDocId = docId;
+        const generation = sessionGeneration;
         scanWechatAvatar();
         if (context?.author && !manual) {
             void loadAuthorArticles(context.author, context.location?.hpath);
@@ -2387,9 +2447,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
         if (detected && detected !== context?.author) {
             try {
-                await writeClip(facade.pluginInstance, docId, { author: detected });
-                if (context) context.author = detected;
+                await writeClip(facade.pluginInstance, targetDocId, { author: detected });
                 facade.notifyDataChanged();
+                if (!mounted || !currentSession(targetDocId, generation)) return;
+                if (context) context.author = detected;
                 void loadAuthorArticles(detected, context?.location?.hpath);
                 if (manual) {
                     showMessage(t(i18n, "wechat.authorRecognized", { name: detected }), 2500);
@@ -2399,54 +2460,57 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } catch (error) {
                 console.warn("[LvGlean] 自动识别微信公众号失败:", error);
             }
-        } else if (manual) {
+        } else if (manual && mounted && currentSession(targetDocId, generation)) {
             showMessage(t(i18n, detected ? "wechat.authorRecognized" : "wechat.authorNotFound", { name: detected || "" }), 2500);
         }
     }
 
     async function loadAuthorArticles(authorName?: string, hpath?: string): Promise<void> {
-        if (!docId) {
+        const targetDocId = docId;
+        const generation = sessionGeneration;
+        const request = ++authorArticlesGeneration;
+        if (!targetDocId) {
             authorArticles = [];
             seriesArticles = [];
             return;
         }
         try {
             const index = await loadIndex(facade.pluginInstance);
+            if (!mounted || !currentSession(targetDocId, generation) || request !== authorArticlesGeneration) return;
             const allClips = Object.values(index.clips);
 
             // 1. 同专栏/同一系列目录下的文章（hpath 共享上级目录且层级深度 >= 2）
+            let nextSeries: Array<{ id: string; title: string }> = [];
             if (hpath) {
                 const parts = hpath.split("/").filter(Boolean);
                 if (parts.length >= 2) {
                     const parentHpath = "/" + parts.slice(0, -1).join("/");
-                    const sameSeries = allClips
-                        .filter((c) => c && c.id !== docId && typeof c.hpath === "string" && c.hpath.startsWith(parentHpath + "/"))
+                    nextSeries = allClips
+                        .filter((c) => c && c.id !== targetDocId && typeof c.hpath === "string" && c.hpath.startsWith(parentHpath + "/"))
                         .sort((a, b) => (a.hpath || "").localeCompare(b.hpath || "") || (a.time || "").localeCompare(b.time || ""))
                         .slice(0, 8)
                         .map((c) => ({ id: c.id, title: c.title || t(i18n, "panel.untitled") }));
-                    seriesArticles = sameSeries;
-                } else {
-                    seriesArticles = [];
                 }
-            } else {
-                seriesArticles = [];
             }
 
             // 2. 同作者/公众号的文章
+            let nextAuthor: Array<{ id: string; title: string }> = [];
             const author = authorName?.trim().toLowerCase();
             if (author) {
-                const sameAuthor = allClips
-                    .filter((c) => c && c.id !== docId && (c.author || "").trim().toLowerCase() === author && !seriesArticles.some((s) => s.id === c.id))
+                nextAuthor = allClips
+                    .filter((c) => c && c.id !== targetDocId && (c.author || "").trim().toLowerCase() === author && !nextSeries.some((s) => s.id === c.id))
                     .sort((a, b) => (b.time || "").localeCompare(a.time || ""))
                     .slice(0, 5)
                     .map((c) => ({ id: c.id, title: c.title || t(i18n, "panel.untitled") }));
-                authorArticles = sameAuthor;
-            } else {
+            }
+            if (!mounted || !currentSession(targetDocId, generation) || request !== authorArticlesGeneration) return;
+            seriesArticles = nextSeries;
+            authorArticles = nextAuthor;
+        } catch {
+            if (mounted && currentSession(targetDocId, generation) && request === authorArticlesGeneration) {
+                seriesArticles = [];
                 authorArticles = [];
             }
-        } catch {
-            seriesArticles = [];
-            authorArticles = [];
         }
     }
 
@@ -2807,10 +2871,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         ghostreaderBusy = false;
         ghostreaderHasChunk = false;
         ghostreaderResult = null;
+        ghostreaderResultDocId = "";
     }
 
     async function handleGhostreader(action: GhostreaderAction, query?: string): Promise<void> {
-        if (!docId || !excerpt?.text || ghostreaderBusy) return;
+        const activeSnapshot = (excerpt?.text && docId)
+            ? { docId, text: excerpt.text, sourceBlockId: excerpt.blockId || undefined }
+            : ghostreaderSnapshot;
+        if (!docId || !activeSnapshot?.text || activeSnapshot.docId !== docId || ghostreaderBusy) return;
         if (!aiOn) {
             showMessage(t(i18n, "reader.aiOff"), 3000);
             return;
@@ -2819,15 +2887,17 @@ import { aiFailureKey } from "../libs/ai-feedback";
         // 插入会把 A 文解读写进 B 文（同文件 runRelated/ai 分支均有 currentSession 守卫，唯此处缺失）。
         const generation = sessionGeneration;
         const srcDocId = docId;
+        ghostreaderSnapshot = { docId: srcDocId, text: activeSnapshot.text, sourceBlockId: activeSnapshot.sourceBlockId };
         ghostreaderAbort?.abort();
         const controller = new AbortController();
         ghostreaderAbort = controller;
         ghostreaderBusy = true;
         ghostreaderHasChunk = false;
-        const sourceText = excerpt.text;
-        const sourceBlockId = excerpt.blockId;
+        const sourceText = activeSnapshot.text;
+        const sourceBlockId = activeSnapshot.sourceBlockId;
         const title = context?.title || docTitle;
 
+        ghostreaderResultDocId = srcDocId;
         ghostreaderResult = {
             action,
             actionLabel: GHOSTREADER_ACTIONS.find((a) => a.id === action)?.label || "伴读分析",
@@ -2855,6 +2925,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             );
             if (controller.signal.aborted || res.aborted || !currentSession(srcDocId, generation)) return; // 已取消或已切换文档：丢弃结果
             ghostreaderResult = res;
+            ghostreaderResultDocId = srcDocId;
             if (res.status === "failed" && res.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: String(activeSettings.ai.enrichDailyCap) }), 3500);
             }
@@ -2873,15 +2944,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function handleSaveGhostreaderCallout(): Promise<void> {
         if (!docId || !ghostreaderResult || ghostreaderInserting) return;
+        const targetDocId = docId;
+        const targetGeneration = sessionGeneration;
+        const resultToSave = ghostreaderResult;
+        const resultDocId = ghostreaderResultDocId;
         if (!(await ensureWritableDoc())) return;
-        // 2026-11-21 走查修复（P2）：插入前校验解读来源段落与当前选中段落一致，杜绝跨文档/跨段落串写
-        if (ghostreaderResult.sourceBlockId !== excerpt?.blockId) {
+        if (!currentSession(targetDocId, targetGeneration) || resultDocId !== targetDocId) {
             showMessage(t(i18n, "msg.ghostreaderStale"), 3200, "error");
             return;
         }
         ghostreaderInserting = true;
         try {
-            const res = await insertGhostreaderCallout(docId, ghostreaderResult, excerpt?.blockId);
+            const res = await insertGhostreaderCallout(targetDocId, resultToSave, resultToSave.sourceBlockId);
+            if (!mounted || !currentSession(targetDocId, targetGeneration)) return;
             if (res.ok) {
                 showMessage(t(i18n, "msg.ghostreaderInserted"), 3000);
             } else {
@@ -2893,14 +2968,21 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function loadHighlightOutline(): Promise<void> {
-        if (!docId) return;
+        const targetDocId = docId;
+        const generation = sessionGeneration;
+        const request = ++highlightOutlineGeneration;
+        if (!targetDocId) return;
         highlightOutlineLoading = true;
         try {
-            highlightOutlineTree = await generateDocHighlightOutline(docId, context?.title);
+            const tree = await generateDocHighlightOutline(targetDocId, context?.title);
+            if (!mounted || !currentSession(targetDocId, generation) || request !== highlightOutlineGeneration) return;
+            highlightOutlineTree = tree;
         } catch (error) {
             console.warn("[glean] 生成高亮大纲失败:", error);
         } finally {
-            highlightOutlineLoading = false;
+            if (currentSession(targetDocId, generation) && request === highlightOutlineGeneration) {
+                highlightOutlineLoading = false;
+            }
         }
     }
 
@@ -3663,7 +3745,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         class="glean-btn glean-btn--ghost glean-reader__selection-btn glean-reader__ghostreader-btn"
                         class:glean-btn--active={ghostreaderOpen}
                         disabled={excerptBusy || ghostreaderBusy || !aiOn}
-                        onclick={() => { ghostreaderOpen = !ghostreaderOpen; }}
+                        onclick={() => {
+                            const nextOpen = !ghostreaderOpen;
+                            ghostreaderOpen = nextOpen;
+                            if (nextOpen && excerpt?.text && docId) {
+                                ghostreaderSnapshot = { docId, text: excerpt.text, sourceBlockId: excerpt.blockId || undefined };
+                            } else if (!nextOpen) {
+                                ghostreaderSnapshot = null;
+                            }
+                        }}
                         title={aiOn ? t(i18n, "ghost.askBtnHint") : t(i18n, "reader.aiOff")}
                     >
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
@@ -3763,7 +3853,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 </div>
             {/if}
 
-            {#if ghostreaderOpen && excerpt?.text}
+            {#if ghostreaderOpen && (ghostreaderSnapshot?.text || excerpt?.text)}
                 <div class="glean-ghostreader-panel" role="region" aria-label={t(i18n, "ghost.panelAria")}>
                     {#if !aiOn}
                         <div class="glean-reader__hint">{t(i18n, "reader.aiOff")}</div>
@@ -3819,7 +3909,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             type="button"
                             class="glean-icon-btn"
                             title={t(i18n, "action.close")}
-                            onclick={() => { ghostreaderOpen = false; }}
+                            onclick={() => { ghostreaderOpen = false; ghostreaderSnapshot = null; }}
                         >
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanClose" /></svg>
                         </button>

@@ -264,3 +264,40 @@ test("P1-R9-GLEAN-2: scrollAndPulseReadPoint 跳过 .fn__none 隐藏节点，cap
         (globalThis as any).window = origWindow;
     }
 });
+
+test("Zero-Touch 编辑态红线：.protyle-wysiwyg 内 [data-node-id] 不写脉冲 class，改用 body 脱离式浮层", () => {
+    const origDocument = (globalThis as any).document;
+    const appended: any[] = [];
+    (globalThis as any).document = {
+        body: {
+            appendChild(node: any) { appended.push(node); return node; },
+        },
+        createElement(tag: string) {
+            return {
+                tagName: tag.toUpperCase(),
+                className: "",
+                style: {},
+                setAttribute() {},
+                remove() {},
+            };
+        },
+    };
+    try {
+        const host = new MockElement();
+        const wysiwyg = new MockElement();
+        wysiwyg.classList.add("protyle-wysiwyg");
+        const block = new MockElement();
+        block.setAttribute("data-node-id", "20261127120000-wys0001");
+        (block as any).closest = (sel: string) => (sel.includes(".protyle-wysiwyg") ? wysiwyg : null);
+        wysiwyg.appendChild(block);
+        host.appendChild(wysiwyg);
+
+        const ok = scrollAndPulseReadPoint(host as unknown as HTMLElement, "20261127120000-wys0001");
+        assert.equal(ok, true);
+        assert.equal(block.classList.has("glean-pulse-highlight"), false, "严禁向编辑态 .protyle-wysiwyg 内块节点写入脉冲 class");
+        assert.equal(appended.length, 1, "应挂载 body 脱离式高亮浮层");
+        assert.match(appended[0].className, /glean-detached-overlay/);
+    } finally {
+        (globalThis as any).document = origDocument;
+    }
+});
