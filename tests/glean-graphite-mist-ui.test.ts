@@ -125,3 +125,54 @@ test("石墨清雾 SCSS 令牌与样式：明暗双色完整、0 全局 :root、
         assert.ok(Number(m[1]) < 15, `Found blur >= 15px: ${m[0]}`);
     }
 });
+
+test("走查回归：P0 Dock/移动端治理与子状态/来源编辑、暗黑纸感护眼、P1 制卡/680px/对比度/44px/冷启动克制", () => {
+    const dock = read("src/ui/DockPanel.svelte");
+    const reader = read("src/ui/ReaderTab.svelte");
+    const highlights = read("src/ui/HighlightView.svelte");
+    const tokens = read("src/styles/tokens.scss");
+    const indexScss = read("src/index.scss");
+    const entry = read("src/index.ts");
+
+    // P0-1: Dock 窄侧栏 ActionPopover 与移动端 mobileMore 菜单均包含 governanceToolsOpen 开关，云端收集箱不屏蔽移动端
+    assert.equal((dock.match(/governanceToolsOpen = !governanceToolsOpen/g) ?? []).length >= 3, true, "Tab/Dock/移动端三端均应可切换 governanceToolsOpen");
+    assert.doesNotMatch(dock, /\{#if !facade\.isMobile && facade\.settings\.cloudInboxEnabled\}/);
+    assert.match(dock, /\{#if facade\.settings\.cloudInboxEnabled\}/);
+
+    // P0-2: 暗黑模式 + 编辑态纸感/护眼背景补齐 !important 与变量覆写
+    assert.match(indexScss, /\.glean-reader\[data-reader-theme="paper"\] \.protyle-wysiwyg\s*\{[\s\S]*?background:\s*#24211d\s*!important;[\s\S]*?color:\s*#ede8df\s*!important;/);
+    assert.match(indexScss, /\.glean-reader\[data-reader-theme="eye"\] \.protyle-wysiwyg\s*\{[\s\S]*?background:\s*#1b2520\s*!important;[\s\S]*?color:\s*#ddebe3\s*!important;/);
+
+    // P0-3: Dock 窄侧栏子状态切换条与候选卡片修正来源 URL
+    assert.match(dock, /class="glean-gm-dock-subbar"[\s\S]*?class="glean-gm-seg"/);
+    assert.equal((dock.match(/startCandidateUrlEdit\(entry\)/g) ?? []).length, 2, "桌面行表与卡片视图均应提供修正来源入口");
+    assert.equal((dock.match(/editingCandidateId === entry\.id/g) ?? []).length, 2, "桌面行表与卡片视图均应提供内联编辑表单");
+
+    // P1: 未入库阅读器高亮制卡走 FSRS dispatchHighlightToFlashcard + flashcardPipelineBusy 防连点 + 移除 3-tab 无效 moreToolsOpen = true
+    assert.match(reader, /async function pushHighlightToCards[\s\S]*?dispatchHighlightToFlashcard\(facade,\s*payload\)/);
+    assert.match(reader, /disabled=\{enrolledFlashcardKeys\.has\(hl\.id\)\s*\|\|\s*flashcardPipelineBusy\}/);
+    assert.doesNotMatch(reader, /companionTab\s*=\s*"tools";\s*moreToolsOpen\s*=\s*true/);
+
+    // P1: HighlightView 批量制卡禁用单卡制卡按钮（平铺与按文章聚合）
+    assert.equal((highlights.match(/disabled=\{batchCarding \|\| Boolean\(cardingPipelineId\)/g) ?? []).length, 2);
+    assert.match(highlights, /if \(batchCarding \|\| cardingPipelineId \|\| exportBusy\) return;/);
+
+    // P1: 阅读器默认舒适宽度收敛至 680px
+    assert.match(indexScss, /\.glean-reader\[data-reader-width="normal"\]\s*\{\s*--glean-reader-width:\s*680px;\s*\}/);
+    assert.match(indexScss, /\.glean-reader\[data-reader-width="normal"\] \.protyle-wysiwyg\s*\{\s*--glean-reader-width:\s*680px;\s*\}/);
+
+    // P1: WCAG 对比度与作者名色彩收敛
+    assert.match(tokens, /--glean-gm-muted:\s*#5A6275;/);
+    assert.match(indexScss, /--glean-gm-muted:\s*#5A6275;/);
+    assert.match(indexScss, /\.glean-gm-count-dot\s*\{[\s\S]*?color:\s*var\(--glean-gm-primary-fg,\s*#ffffff\)/);
+    assert.match(indexScss, /\.glean-source-author\s*\{[\s\S]*?color:\s*var\(--glean-gm-accent-ink/);
+
+    // P1: 390x844 移动端顶栏返回/收录按钮 >= 44px 触控热区
+    assert.match(indexScss, /\.glean-mobile-topbar__back\s*\{[\s\S]*?width:\s*44px\s*!important;[\s\S]*?height:\s*44px\s*!important;/);
+    assert.match(indexScss, /\.glean-gm-mobile-cap-btn\s*\{[\s\S]*?min-width:\s*44px\s*!important;[\s\S]*?min-height:\s*44px\s*!important;/);
+
+    // P1: 冷启动不自动弹出全屏欢迎引导，收口至首次打开拾遗工作台时再温和触发
+    const onLayoutReadyBlock = entry.slice(entry.indexOf("onLayoutReady()"), entry.indexOf("async onDataChanged("));
+    assert.doesNotMatch(onLayoutReadyBlock, /openOnboarding|onboardingTimer/);
+    assert.match(entry, /maybePromptOnboardingOnWorkspaceOpen/);
+});

@@ -1279,12 +1279,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function cardFromHighlight(item: HighlightItem): Promise<void> {
-        if (!item.text || !item.id || !context) return;
+        const targetDocId = context?.id || item.rootId || docId;
+        if (!item.text || !item.id || !targetDocId || flashcardPipelineBusy) return;
         try {
             makeQuoteCardPreview(facade, {
-                title: context.title,
+                title: context?.title || docTitle || t(i18n, "panel.untitled"),
                 quote: item.text,
-                docId: context.id,
+                docId: targetDocId,
                 blockId: item.id,
             });
         } catch (error) {
@@ -1339,23 +1340,29 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function pushHighlightToCards(hl: HighlightItem): Promise<void> {
-        if (!hl.text || !context || flashcardPipelineBusy) return;
-        const sourceDocId = context.id;
+        const sourceDocId = context?.id || hl.rootId || docId;
+        const sourceBlockId = hl.sourceBlockId || hl.id;
+        if (!hl.text || !sourceBlockId || !sourceDocId || flashcardPipelineBusy) return;
         flashcardPipelineBusy = true;
         try {
-            const res = await sendExtractToCardsSafely({ content: hl.text, sourceBlockId: hl.id,
-                sourceDocId, sourceTitle: context.title, tags: context.tags || [],
-                requestId: extractDeliveryKey(sourceDocId, hl.id, hl.text) });
-            if (context?.id !== sourceDocId) return;
-            if (res.ok) {
+            const payload = buildHighlightFlashcardPayload({
+                highlightText: hl.text,
+                contextText: hl.text,
+                sourceBlockId,
+                sourceTitle: context?.title || docTitle || t(i18n, "panel.untitled"),
+                docTags: context?.tags || [],
+            });
+            const res = await dispatchHighlightToFlashcard(facade, payload);
+            if ((context && context.id !== sourceDocId) || (!context && docId !== sourceDocId)) return;
+            if (res.success && res.mode === "automated") {
                 enrolledFlashcardKeys.add(hl.id);
-                if (typeof markHighlightCarded === "function") {
-                    void markHighlightCarded(hl.id).catch(() => undefined);
-                    if (hl.sourceBlockId && hl.sourceBlockId !== hl.id) void markHighlightCarded(hl.sourceBlockId).catch(() => undefined);
+                if (hl.sourceBlockId && hl.sourceBlockId !== hl.id) {
+                    enrolledFlashcardKeys.add(hl.sourceBlockId);
+                    if (typeof markHighlightCarded === "function") {
+                        void markHighlightCarded(hl.id).catch(() => undefined);
+                    }
                 }
-                showMessage(t(i18n, "reader.extractedToCards"), 2500);
             }
-            else showMessage(t(i18n, res.state === "unknown" ? "reader.extractPending" : "reader.extractFailed"), 4000);
         } finally { flashcardPipelineBusy = false; }
     }
 
@@ -4100,14 +4107,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     type="button"
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
                     class:glean-reader__side-nav-btn--active={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
-                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { companionTab = "tools"; moreToolsOpen = true; } }}
+                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { companionTab = "tools"; } }}
                 >
                     <span>{t(i18n, "reader.companionMore")}</span>
                 </button>
             </div>
             {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
                 <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
-                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; moreToolsOpen = true; }}>属性与工具</button>
+                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>属性与工具</button>
                     {#if aiOn}
                         <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>AI 伴读</button>
                     {/if}
@@ -4948,7 +4955,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
                                                     class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
                                                     type="button"
-                                                    disabled={enrolledFlashcardKeys.has(hl.id)}
+                                                    aria-busy={flashcardPipelineBusy}
+                                                    disabled={enrolledFlashcardKeys.has(hl.id) || flashcardPipelineBusy}
                                                     title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                                     aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                                     onclick={(e) => { e.stopPropagation(); void pushHighlightToCards(hl); }}
@@ -4961,7 +4969,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
                                                     class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
                                                     type="button"
-                                                    disabled={enrolledFlashcardKeys.has(hl.id)}
+                                                    aria-busy={flashcardPipelineBusy}
+                                                    disabled={enrolledFlashcardKeys.has(hl.id) || flashcardPipelineBusy}
                                                     title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
                                                     aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
                                                     onclick={(e) => { e.stopPropagation(); void cardFromHighlight(hl); }}

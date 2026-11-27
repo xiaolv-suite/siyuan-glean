@@ -876,6 +876,9 @@ const governanceCueCount = $derived(
 );
 let governanceExpanded = $state(false);
 const governanceDetailsVisible = $derived(governanceCueCount <= 1 || governanceExpanded);
+const hasGovernanceTools = $derived(
+    currentViewWechatWithoutAuthor.length > 0 || stalePool.length > 0 || facade.settings.cloudInboxEnabled || governanceCueCount > 0,
+);
 
 async function muteGovernanceCue(key: GovernanceCueKey): Promise<void> {
     const next = { ...governanceMuted, [key]: localDateStamp() };
@@ -3689,6 +3692,12 @@ $effect(() => {
                                 <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanRefresh" /></svg>
                                 {t(i18n, "roaming.button")}
                             </button>
+                            {#if hasGovernanceTools}
+                                <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(true); governanceToolsOpen = !governanceToolsOpen; if (governanceToolsOpen && view !== "library") view = "library"; }}>
+                                    <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanInbox" /></svg>
+                                    {t(i18n, governanceToolsOpen ? "panel.governanceCollapse" : "panel.governanceExpand")}
+                                </button>
+                            {/if}
                             <button type="button" class="glean-mobile-more__item" role="menuitem" aria-current={view === "stats" ? "page" : undefined} onclick={() => { closeMobileMore(true); selectMobileView("stats"); }}>
                                 <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanNews" /></svg>
                                 {t(i18n, "nav.statsAndTools")}
@@ -3755,6 +3764,11 @@ $effect(() => {
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openUnregisteredDocsDialog?.()}>{t(i18n, "unregister.entryButton")}{#if unregisteredCount > 0} ({unregisteredCount}){/if}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => openStatsAndTools("stats")}>{t(i18n, "nav.statsAndTools")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={triggerRoamingRead}>{t(i18n, "roaming.button")}</button>
+                        {#if hasGovernanceTools}
+                            <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={governanceToolsOpen} onclick={() => { governanceToolsOpen = !governanceToolsOpen; if (governanceToolsOpen && view !== "library") view = "library"; }}>
+                                {t(i18n, governanceToolsOpen ? "panel.governanceCollapse" : "panel.governanceExpand")}
+                            </button>
+                        {/if}
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openMigrate()}>{t(i18n, "panel.migrate")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openImport()}>{t(i18n, "import.title")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.settings")}</button>
@@ -3880,9 +3894,9 @@ $effect(() => {
                         </button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={openTagAliasManager}>{t(i18n, "library.tagAliasManage")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={triggerRoamingRead}>{t(i18n, "roaming.button")}</button>
-                        {#if currentViewWechatWithoutAuthor.length > 0 || stalePool.length > 0 || facade.settings.cloudInboxEnabled || governanceCueCount > 0}
-                            <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { governanceToolsOpen = !governanceToolsOpen; }}>
-                                {t(i18n, "panel.governanceExpand")}
+                        {#if hasGovernanceTools}
+                            <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={governanceToolsOpen} onclick={() => { governanceToolsOpen = !governanceToolsOpen; }}>
+                                {t(i18n, governanceToolsOpen ? "panel.governanceCollapse" : "panel.governanceExpand")}
                             </button>
                         {/if}
                         <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={kbdHelpOpen} onclick={() => { kbdHelpOpen = !kbdHelpOpen; }}>
@@ -4021,7 +4035,17 @@ $effect(() => {
                 <span class="glean-mobile-filter-results" role="status" aria-live="polite">{t(i18n, "library.resultCount", { n: rows.length })}</span>
             </div>
         {:else}
-            <!-- Dock 窄侧栏模式保留简洁筛选折叠条 -->
+            <!-- Dock 窄侧栏模式：补齐待读子状态切换条与简洁筛选折叠条 -->
+            {#if navBucket === "list"}
+                <div class="glean-gm-dock-subbar">
+                    <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.readingList")}>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "active"} aria-pressed={!authorTimeline && listSubFilter === "active"} onclick={() => selectReadingListSub("active")}>{t(i18n, "library.bucketAllUnread")} ({readingListCount})</button>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} aria-pressed={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "later"} aria-pressed={!authorTimeline && listSubFilter === "later"} onclick={() => selectReadingListSub("later")}>{t(i18n, "library.bucketLater")} ({queueStats.counts.later})</button>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} aria-pressed={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
+                    </div>
+                </div>
+            {/if}
             <details class="glean-saved-views-fold glean-filters-fold" class:glean-filters-fold--active={hasFilters}>
                 <summary class="glean-saved-views-fold__summary">
                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
@@ -4183,7 +4207,7 @@ $effect(() => {
                 </div>
             {/if}
             {#if governanceToolsOpen}
-                {#if !facade.isMobile && facade.settings.cloudInboxEnabled}
+                {#if facade.settings.cloudInboxEnabled}
                     <InboxSection {facade} onMutated={() => void reload()} />
                 {/if}
                 {#if currentViewWechatWithoutAuthor.length > 0}
@@ -4777,7 +4801,15 @@ $effect(() => {
                                         <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={Boolean(candidateBusyId)} onclick={() => void captureAsLocal(entry)}>{t(i18n, "candidate.captureLocal")}</button>
                                     {/if}
                                     <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={Boolean(candidateBusyId)} onclick={() => void excludeCandidate(entry)}>{t(i18n, "candidate.exclude")}</button>
+                                    <button type="button" class="glean-op-btn" disabled={Boolean(candidateBusyId)} title={t(i18n, "candidate.fixUrl")} aria-label={t(i18n, "candidate.fixUrl")} onclick={(e) => { e.stopPropagation(); startCandidateUrlEdit(entry); }}><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanEdit" /></svg></button>
                                 </div>
+                                {#if editingCandidateId === entry.id}
+                                    <div class="glean-candidate-edit">
+                                        <input class="b3-text-field" type="url" bind:value={candidateUrlInput} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} />
+                                        <button type="button" class="glean-btn glean-btn--sm" disabled={Boolean(candidateBusyId)} aria-busy={candidateBusyId === entry.id} onclick={() => void saveCandidateUrl(entry)}>{t(i18n, "action.save")}</button>
+                                        <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" onclick={() => (editingCandidateId = "")}>{t(i18n, "action.cancel")}</button>
+                                    </div>
+                                {/if}
                             {:else}
                                 <div class="glean-card__foot">
                                     <div class="glean-card__foot-left">

@@ -895,7 +895,7 @@ async function copyFilteredHighlights(): Promise<void> {
 }
 
 async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
-    if (cardingPipelineId || exportBusy) return;
+    if (batchCarding || cardingPipelineId || exportBusy) return;
     cardingPipelineId = item.id;
     try {
         const payload = buildHighlightFlashcardPayload({
@@ -1385,7 +1385,7 @@ function focusHighlightRow(id: string): void {
                                 class="glean-btn glean-btn--xs glean-highlights__pipeline-btn glean-gm-btn--accent"
                                 class:glean-highlights__pipeline-btn--enrolled={enrolledFlashcardIds.has(item.id)}
                                 class:glean-gm-btn--fresh={enrolledFlashcardIds.has(item.id)}
-                                disabled={Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
+                                disabled={batchCarding || Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
                                 onclick={() => void makeFlashcardFromHighlight(item)}
                                 title={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                 aria-label={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
@@ -1581,7 +1581,7 @@ function focusHighlightRow(id: string): void {
                                             class="glean-btn glean-btn--xs glean-highlights__pipeline-btn glean-gm-btn--accent"
                                             class:glean-highlights__pipeline-btn--enrolled={enrolledFlashcardIds.has(item.id)}
                                             class:glean-gm-btn--fresh={enrolledFlashcardIds.has(item.id)}
-                                            disabled={Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
+                                            disabled={batchCarding || Boolean(cardingPipelineId) || exportBusy || enrolledFlashcardIds.has(item.id)}
                                             onclick={() => void makeFlashcardFromHighlight(item)}
                                             title={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
                                             aria-label={enrolledFlashcardIds.has(item.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
