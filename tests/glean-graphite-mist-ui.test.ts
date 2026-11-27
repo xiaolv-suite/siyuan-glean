@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "svelte/compiler";
 import * as sass from "sass-embedded";
@@ -185,16 +185,34 @@ test("石墨清雾家族像素对齐与旧青绿清零守门（glean 20261127-04
     const reader = read("src/ui/ReaderTab.svelte");
     const stats = read("src/ui/StatsView.svelte");
     const highlights = read("src/ui/HighlightView.svelte");
+    const quoteCard = read("src/domain/quote-card.ts");
+    const quoteCardDialog = read("src/ui/QuoteCardDialog.svelte");
+    const themePalette = read("src/domain/theme-palette.ts");
 
-    // 1. 清零 #0D9488 / #14B8A6 泄漏与冲突多色板面板
+    // 1. 清零 #0D9488 / #14B8A6 / #0F766E / #2DD4BF 泄漏与冲突多色板面板
     for (const [label, src] of [
         ["tokens.scss", tokens],
         ["index.scss", indexScss],
         ["SettingsView.svelte", settings],
         ["DockPanel.svelte", dock],
         ["ReaderTab.svelte", reader],
+        ["quote-card.ts", quoteCard],
+        ["QuoteCardDialog.svelte", quoteCardDialog],
+        ["theme-palette.ts", themePalette],
     ] as const) {
-        assert.doesNotMatch(src, /#0D9488|#14B8A6|#0F766E|#2DD4BF/i, `${label} 不得残留旧版亮青绿`);
+        assert.doesNotMatch(src, /#0D9488|#14B8A6|#0F766E|#2DD4BF|20,\s*184,\s*166|13,\s*148,\s*136/i, `${label} 不得残留旧版亮青绿`);
+    }
+    const distJsPath = resolve(root, "dist/index.js");
+    if (existsSync(distJsPath)) {
+        const distJs = readFileSync(distJsPath, "utf8");
+        assert.doesNotMatch(distJs, /#0D9488|#0F766E|#2DD4BF|20,\s*184,\s*166|13,\s*148,\s*136/i, "dist/index.js 不得残留旧版亮青绿");
+        const distJsWithoutSiblingCommonBadge = distJs.replace(/(?:"xiaolv-common"|common)\s*:\s*["'`]#14b8a6["'`]/gi, "");
+        assert.doesNotMatch(distJsWithoutSiblingCommonBadge, /#14B8A6/i, "dist/index.js 不得残留拾遗旧版 #14B8A6");
+    }
+    const distCssPath = resolve(root, "dist/index.css");
+    if (existsSync(distCssPath)) {
+        const distCss = readFileSync(distCssPath, "utf8");
+        assert.doesNotMatch(distCss, /#0D9488|#14B8A6|#0F766E|#2DD4BF/i, "dist/index.css 不得残留旧版亮青绿");
     }
     assert.doesNotMatch(settings, /glean-theme-palette-group|glean-palette-card/);
     assert.doesNotMatch(dock, /glean-gm-palette-row|THEME_PALETTES/);

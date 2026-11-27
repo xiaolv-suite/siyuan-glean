@@ -40,7 +40,7 @@ test("normalizeThemePaletteId 非法值默认安全回退到 teal", () => {
 
 test("resolveThemePalette 准确返回对应的主题配置", () => {
     const teal = resolveThemePalette("teal");
-    assert.equal(teal.brand, "#0D9488");
+    assert.equal(teal.brand, "#5B6AD0");
 
     const violet = resolveThemePalette("violet");
     assert.equal(violet.brand, "#7C3AED");
