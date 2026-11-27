@@ -6,6 +6,7 @@
 import { tick, untrack } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import { showMessage } from "../libs/notice";
+import { installEscapeHandler } from "../libs/modal-focus";
 import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import {
@@ -921,10 +922,57 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
 }
 
 function hasBlockingOverlay(): boolean {
+    if (rootEl?.querySelector(":popover-open")) return true;
     if (typeof document === "undefined") return false;
     const overlays = document.querySelectorAll<HTMLElement>(".b3-menu, .b3-dialog, dialog[open], [role='dialog'][aria-modal='true'], .glean-dialog");
-    return Array.from(overlays).some((element) => element.getClientRects().length > 0);
+    return Array.from(overlays).some((element) => element.getClientRects().length > 0 && !(rootEl && element.contains(rootEl)));
 }
+
+$effect(() => {
+    const root = rootEl;
+    if (!root) return;
+    return installEscapeHandler(root, () => {
+        if (hasBlockingOverlay()) return false;
+        if (editingMemoId) {
+            editingMemoId = "";
+            return true;
+        }
+        if (replyingId) {
+            replyingId = "";
+            return true;
+        }
+        if (tagPickerId) {
+            tagPickerId = "";
+            return true;
+        }
+        if (search) {
+            search = "";
+            page = 1;
+            return true;
+        }
+        if (searchInputEl && document.activeElement === searchInputEl) {
+            searchInputEl.blur();
+            return true;
+        }
+        if (filterDrawerOpen) {
+            filterDrawerOpen = false;
+            return true;
+        }
+        if (session && !exportBusy) {
+            session = null;
+            exportError = "";
+            exportStatus = "";
+            return true;
+        }
+        if (cursorId) {
+            const previous = cursorId;
+            cursorId = "";
+            focusHighlightRow(previous);
+            return true;
+        }
+        return false;
+    });
+});
 
 function onWindowKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
@@ -1110,7 +1158,19 @@ function focusHighlightRow(id: string): void {
                 type="search"
                 bind:value={search}
                 oninput={() => page = 1}
-                onkeydown={(event) => { if (event.key === "Escape" && search) { event.stopPropagation(); search = ""; page = 1; } }}
+                onkeydown={(event) => {
+                    if (event.isComposing || event.keyCode === 229) return;
+                    if (event.key === "Escape" && search) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        search = "";
+                        page = 1;
+                    } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        searchInputEl?.blur();
+                    }
+                }}
                 placeholder={t(i18n, "highlight.searchPlaceholder")}
                 aria-label={t(i18n, "action.search")}
             />
@@ -1258,7 +1318,7 @@ function focusHighlightRow(id: string): void {
                                     onkeydown={(e) => {
                                         if (e.isComposing || e.keyCode === 229) return;
                                         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
-                                        if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
+                                        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editingMemoId = ""; }
                                     }}
                                 ></textarea>
                                 <div class="glean-annotation-inline-edit__actions">
@@ -1308,7 +1368,7 @@ function focusHighlightRow(id: string): void {
                                     onkeydown={(e) => {
                                         if (e.isComposing || e.keyCode === 229) return;
                                         if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
-                                        if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
+                                        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); replyingId = ""; }
                                     }}
                                 />
                                 <div class="glean-annotation-inline-edit__actions">
@@ -1377,7 +1437,7 @@ function focusHighlightRow(id: string): void {
                                     <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                     <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
                                     <div class="glean-gm-popover-sep"></div>
-                                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
+                                    <button type="button" class="glean-btn glean-btn--ghost" data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
                                 </ActionPopover>
                             </div>
                             <button
@@ -1473,7 +1533,7 @@ function focusHighlightRow(id: string): void {
                                                 onkeydown={(e) => {
                                                     if (e.isComposing || e.keyCode === 229) return;
                                                     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
-                                                    if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
+                                                    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editingMemoId = ""; }
                                                 }}
                                             ></textarea>
                                             <div class="glean-annotation-inline-edit__actions">
@@ -1523,7 +1583,7 @@ function focusHighlightRow(id: string): void {
                                                 onkeydown={(e) => {
                                                     if (e.isComposing || e.keyCode === 229) return;
                                                     if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
-                                                    if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
+                                                    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); replyingId = ""; }
                                                 }}
                                             />
                                             <div class="glean-annotation-inline-edit__actions">
@@ -1573,7 +1633,7 @@ function focusHighlightRow(id: string): void {
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
-                                                <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
                                             </ActionPopover>
                                         </div>
                                         <button

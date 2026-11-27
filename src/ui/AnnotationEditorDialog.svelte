@@ -1,7 +1,7 @@
 <script lang="ts">
     import { tick, untrack } from "svelte";
     import type { App } from "siyuan";
-    import { showMessage } from "../libs/notice";
+    import { lvSurfaceStack, showMessage } from "../libs/notice";
     import { t, type I18nBundle } from "../libs/i18n";
     import { installModalFocus } from "../libs/modal-focus";
     import {
@@ -72,6 +72,15 @@
         const previousFocus = typeof document !== "undefined" && document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
+        const popSurface = lvSurfaceStack.push({
+            id: `glean-ann-editor-${instanceId}`,
+            type: "dialog",
+            dismiss: () => {
+                if (saving || deleting) return "keep";
+                onClose();
+                return true;
+            },
+        });
         const dispose = installModalFocus(el, {
             onClose: () => onClose(),
             returnFocus: previousFocus,
@@ -84,6 +93,7 @@
         });
         return () => {
             active = false;
+            popSurface();
             dispose();
         };
     });

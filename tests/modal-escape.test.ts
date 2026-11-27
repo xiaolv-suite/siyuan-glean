@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { installEscapeHandler, installModalFocus } from "../src/libs/modal-focus.ts";
+import { consumeModalEscape, installEscapeHandler, installModalFocus } from "../src/libs/modal-focus.ts";
 import { createDialogSingleton } from "../src/libs/dialog-singleton.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -251,4 +251,45 @@ test("LibraryBatchBar支持批量条内部获焦时Escape快捷取消选择（T-
     assert.match(batchBar, /if \(event\.key === "Escape" && !busy && selectedCount > 0\) \{/);
     assert.match(batchBar, /if \(barEl && document\.activeElement && barEl\.contains\(document\.activeElement\)\) \{/);
     assert.match(batchBar, /onClear\(\);/);
+});
+
+test("workbenchPopup consumeModalEscape：输入框/行内编辑优先消费 Esc，空闲时允许外层关闭", () => {
+    const current = harness();
+    const modal = new FakeElement();
+    const panel = new FakeElement(modal);
+    const searchInput = new FakeElement(panel);
+    let searchValue = "query";
+    let panelBlurCount = 0;
+
+    const disposeHandler = installEscapeHandler(panel as unknown as HTMLElement, () => {
+        if (searchValue) {
+            searchValue = "";
+            return true;
+        }
+        if ((globalThis.document as unknown as { activeElement: FakeElement }).activeElement === searchInput) {
+            panelBlurCount += 1;
+            (globalThis.document as unknown as { activeElement: FakeElement }).activeElement = modal;
+            return true;
+        }
+        return false;
+    });
+
+    // 1. 搜索框有内容且获焦：consumeModalEscape 返回 "consume" 并清空搜索词
+    (globalThis.document as unknown as { activeElement: FakeElement }).activeElement = searchInput;
+    assert.equal(consumeModalEscape(modal as unknown as HTMLElement), "consume");
+    assert.equal(searchValue, "");
+
+    // 2. 搜索框已清空但仍获焦：consumeModalEscape 返回 "consume" 并退出聚焦
+    assert.equal(consumeModalEscape(modal as unknown as HTMLElement), "consume");
+    assert.equal(panelBlurCount, 1);
+
+    // 3. 焦点已回到外层弹窗且无局部可撤销状态：返回 false 允许外层关闭
+    assert.equal(consumeModalEscape(modal as unknown as HTMLElement), false);
+
+    // 4. 外部宿主弹窗存在时返回 "external"，避免误关或阻断宿主
+    (globalThis.window as unknown as { siyuan: unknown }).siyuan = { dialogs: [{ element: new FakeElement() }] };
+    assert.equal(consumeModalEscape(modal as unknown as HTMLElement), "external");
+
+    disposeHandler();
+    assert.equal(current.listeners.get("keydown")?.length, 0);
 });

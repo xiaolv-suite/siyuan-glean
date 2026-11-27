@@ -53,6 +53,7 @@
     let syncNoticeTimer: number | null = null;
     let activeBubble = $state<{ state: string; label: string; desc: string; x: number; y: number } | null>(null);
     let longPressTimer: number | null = null;
+    let bubbleTimer: number | null = null;
     let longPressed = false;
 
     $effect(() => {
@@ -118,6 +119,7 @@
     onDestroy(() => {
         if (syncNoticeTimer !== null) clearTimeout(syncNoticeTimer);
         if (longPressTimer !== null) clearTimeout(longPressTimer);
+        if (bubbleTimer !== null) clearTimeout(bubbleTimer);
         if (saveTimer !== null) clearTimeout(saveTimer);
         if (!docId || !protyleElement || typeof window === "undefined") return;
         try {
@@ -187,19 +189,29 @@
     function startLongPress(item: { key: ClipStatus; labelKey: string }, e: PointerEvent) {
         longPressed = false;
         if (longPressTimer !== null) clearTimeout(longPressTimer);
+        if (bubbleTimer !== null) {
+            clearTimeout(bubbleTimer);
+            bubbleTimer = null;
+        }
         const target = e.currentTarget as HTMLElement;
         const rect = target.getBoundingClientRect();
         longPressTimer = window.setTimeout(() => {
+            longPressTimer = null;
             longPressed = true;
             lvLaunchpad.haptic(15);
+            const vw = typeof window !== "undefined" ? window.innerWidth : 390;
+            const halfMargin = Math.min(116, Math.max(64, vw * 0.3));
+            const rawCenter = rect.left + rect.width / 2;
+            const clampedX = Math.max(halfMargin, Math.min(rawCenter, Math.max(halfMargin, vw - halfMargin)));
             activeBubble = {
                 state: item.key,
                 label: t(i18n, item.labelKey),
                 desc: t(i18n, `status.desc.${item.key}`),
-                x: rect.left + rect.width / 2,
+                x: clampedX,
                 y: rect.top,
             };
-            setTimeout(() => {
+            bubbleTimer = window.setTimeout(() => {
+                bubbleTimer = null;
                 activeBubble = null;
             }, 2600);
         }, 400);

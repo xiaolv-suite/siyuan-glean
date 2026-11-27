@@ -352,7 +352,7 @@
         <button type="button" class="glean-reading-context__source-btn" disabled={refreshing} onclick={() => void reload()}>{t(i18n, "action.retry")}</button>
     </aside>
 {:else if context}
-    <aside bind:this={rootEl} class="glean-reading-context" class:glean-reading-context--pill={pillMode} aria-labelledby={titleId} aria-busy={busy || measuring || refreshing}>
+    <aside bind:this={rootEl} class="glean-reading-context" class:glean-reading-context--pill={pillMode} class:glean-reading-context--mobile={facade.isMobile} aria-labelledby={titleId} aria-busy={busy || measuring || refreshing}>
         <div class="glean-reading-context__main">
             <div class="glean-reading-context__headline">
                 <span class={`glean-dot glean-dot--${context.status}`} aria-hidden="true"></span>

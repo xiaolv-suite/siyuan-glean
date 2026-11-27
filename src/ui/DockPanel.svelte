@@ -2898,13 +2898,13 @@ function keyboardContext(event: KeyboardEvent): LibraryKeyboardContext {
     };
 }
 
-/** 宿主菜单、插件弹层或已展开的操作浮层打开时，不接管字母键。 */
+/** 宿主菜单、插件弹层或已展开的操作浮层打开时，不接管字母键（忽略包裹自身的弹窗宿主）。 */
 function hasBlockingOverlay(): boolean {
     if (rootEl?.querySelector(":popover-open")) return true;
     if (typeof document === "undefined") return false;
     // 任何可见的菜单/模态层都优先：包括插件自己的别名与预览对话框。
     const overlays = document.querySelectorAll<HTMLElement>(".b3-menu, .b3-dialog, dialog[open], [role='dialog'][aria-modal='true']");
-    return Array.from(overlays).some((element) => element.getClientRects().length > 0);
+    return Array.from(overlays).some((element) => element.getClientRects().length > 0 && !(rootEl && element.contains(rootEl)));
 }
 
 function focusKeyboardRow(id: string): void {
@@ -3250,6 +3250,64 @@ $effect(() => {
     };
     root.addEventListener("keydown", onKeyDown);
     return () => root.removeEventListener("keydown", onKeyDown);
+});
+
+$effect(() => {
+    const root = rootEl;
+    if (!root) return;
+    return installEscapeHandler(root, () => {
+        if (tagAliasManagerOpen) {
+            closeTagAliasManager();
+            return true;
+        }
+        if (captureModalOpen) {
+            closeCaptureModal();
+            return true;
+        }
+        if (hasBlockingOverlay()) return false;
+        if (kbdHelpOpen) {
+            kbdHelpOpen = false;
+            return true;
+        }
+        if (view === "library") {
+            if (editingCandidateId) {
+                editingCandidateId = "";
+                return true;
+            }
+            if (searchInput && document.activeElement === searchInput) {
+                if (keyword) {
+                    markPrefsInteraction();
+                    keyword = "";
+                    return true;
+                }
+                if (searchOpen) {
+                    closeSearch();
+                    return true;
+                }
+                searchInput.blur();
+                return true;
+            }
+            if (searchOpen) {
+                closeSearch();
+                return true;
+            }
+            if (filterDrawerOpen) {
+                filterDrawerOpen = false;
+                return true;
+            }
+            if (selection.size > 0) {
+                clearSelection();
+                return true;
+            }
+            if (keyboardCursorId) {
+                const id = keyboardCursorId;
+                keyboardCursorId = "";
+                focusKeyboardRow(id);
+                return true;
+            }
+        }
+        return false;
+    });
 });
 
 // 切换队列、筛选、布局或视图后，光标只在仍可见时保留。
@@ -3946,7 +4004,19 @@ $effect(() => {
                         aria-label={t(i18n, "panel.searchPlaceholder")}
                         placeholder={t(i18n, "panel.searchPlaceholder")}
                         bind:value={keyword}
-                        onkeydown={(event) => { if (event.key === "Escape") closeSearch(); }}
+                        onkeydown={(event) => {
+                            if (event.isComposing || event.keyCode === 229) return;
+                            if (event.key === "Escape") {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (keyword) {
+                                    markPrefsInteraction();
+                                    keyword = "";
+                                } else {
+                                    searchInput?.blur();
+                                }
+                            }
+                        }}
                     />
                     {#if keyword}
                         <button
