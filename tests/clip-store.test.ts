@@ -859,3 +859,28 @@ test("isDocReadonlyByAttrs 并列兼容 custom-sy-readonly 与 custom-siyuan-rea
     assert.equal(isDocReadonlyByAttrs({ "custom-sy-readonly": "false", "custom-siyuan-readonly": "false" }), false);
     assert.equal(isDocReadonlyByAttrs(undefined), false);
 });
+
+test("findClipUrlConflict 跳过派生索引中已删除文档的游离条目而不中断收录/导入", async () => {
+    const h = harness();
+    const deletedId = "20261127100000-dead001";
+    const liveId = "20261127100000-live001";
+    h.add(deletedId, "box-1", { "custom-clip-status": "later", "custom-clip-url": "https://example.com/stale" });
+    h.add(liveId, "box-1", { "custom-clip-status": "later", "custom-clip-url": "https://example.com/live" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+
+    // 模拟文章在思源文件树中被删除，但 glean-index.json 尚未对账（或 batchGetBlockAttrs 仍有旧属性但 blocks 元数据已空）
+    h.docs.delete(deletedId);
+    const api = (globalThis as Record<string, any>).__gleanTestApi;
+    const origBatch = api.batchGetBlockAttrs;
+    api.batchGetBlockAttrs = async (ids: string[]) => {
+        const res = await origBatch(ids);
+        if (ids.includes(deletedId)) {
+            res.push({ id: deletedId, attrs: { ...(h.attrs.get(deletedId) ?? {}) } });
+        }
+        return res;
+    };
+
+    assert.equal(await findClipUrlConflict("https://example.com/stale", undefined, h.plugin as never), null);
+    assert.equal((await findClipUrlConflict("https://example.com/live", undefined, h.plugin as never))?.id, liveId);
+});
+

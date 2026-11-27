@@ -391,3 +391,37 @@ test("enrichClip 自动读取库内既有标签词表并执行防膨胀对齐（
     const savedAiTags = h.attrs.get("20261031120000-newclip")["custom-clip-ai-tags"].split(",");
     assert.deepEqual(savedAiTags, ["TypeScript", "人工智能", "React", "全新主题"]);
 });
+
+test("enrichClip 在 loadExistingTagVocabulary 期间收到 AbortSignal 取消时中止写回", async () => {
+    const h = harness();
+    h.documents.set("20261127110000-abort01", {
+        id: "20261127110000-abort01",
+        content: "取消测试",
+        hpath: "/取消测试",
+        box: "test-box",
+        type: "d",
+    });
+    h.attrs.set("20261127110000-abort01", { "custom-clip-status": "inbox" });
+    h.answers.push(JSON.stringify({ summary: "不应写入的摘要", tags: ["不应写入"] }));
+
+    const controller = new AbortController();
+    const origLoadData = h.plugin.loadData.bind(h.plugin);
+    let loadCalls = 0;
+    h.plugin.loadData = async (name) => {
+        const res = await origLoadData(name);
+        if (name === "glean-index.json") {
+            loadCalls += 1;
+            // 首次 loadData("glean-index.json") 即 loadExistingTagVocabulary 期间触发取消
+            if (loadCalls >= 1) {
+                controller.abort();
+            }
+        }
+        return res;
+    };
+
+    const outcome = await within(enrichClip(h.plugin, "20261127110000-abort01", h.settings("manual"), { signal: controller.signal }));
+    assert.equal(outcome.ok, false);
+    assert.equal(outcome.aborted, true);
+    assert.equal(h.attrs.get("20261127110000-abort01")?.["custom-clip-summary"], undefined);
+});
+

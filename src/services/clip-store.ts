@@ -355,7 +355,7 @@ export async function findClipUrlConflict(url: string, exceptDocId?: string, plu
                 const targetUrl = pair.attrs[ATTR.url] || "";
                 if (normalizeUrl(targetUrl) !== key && (!canonical || canonicalUrlKey(targetUrl) !== canonical)) continue;
                 const meta = await fetchDocMeta(pair.id);
-                if (!meta.box || !meta.hpath) throw new Error("URL 冲突文档元数据不可用");
+                if (!meta.box || !meta.hpath) continue;
                 return meta;
             }
         }

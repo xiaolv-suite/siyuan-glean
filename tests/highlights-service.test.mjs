@@ -548,4 +548,63 @@ test("思源 blocks.content 将引述与 💡 批注粘连时仍正确分列 tex
     assert.equal(inlineBulb?.memo, undefined);
 });
 
+test("P0-GLEAN-NATIVE-MEMO: 删除原文档引述块上的原生 Memo 或非插件引述块绝不物理删原文块", async () => {
+    const fixture = harness();
+    const nativeMemoQuoteId = quoteId(201);
+    const plainOriginalQuoteId = quoteId(202);
+    const pluginExcerptQuoteId = quoteId(203);
+
+    // 1. 原文档自带引述块 + 思源原生 memo（无 custom-clip-highlight / custom-lv-glean-highlight）
+    fixture.addBlock(nativeMemoQuoteId, originalId, {
+        type: "b",
+        content: "原文自有引述内容",
+        markdown: "> 原文自有引述内容",
+    });
+    fixture.setAttrs(nativeMemoQuoteId, { memo: "我的原生批注" });
+
+    // 2. 原文档自带普通引述块（无插件高亮属性，也无 memo）
+    fixture.addBlock(plainOriginalQuoteId, originalId, {
+        type: "b",
+        content: "原文普通引述",
+        markdown: "> 原文普通引述",
+    });
+
+    // 3. 插件创建的独立高亮/摘录引述块（带 custom-lv-glean-highlight="true" 及后置 memo）
+    fixture.addBlock(pluginExcerptQuoteId, originalId, {
+        type: "b",
+        content: "插件摘录内容",
+        markdown: "> 插件摘录内容\n>\n> 💡 摘录思考",
+    });
+    fixture.setAttrs(pluginExcerptQuoteId, {
+        "custom-lv-glean-highlight": "true",
+        "custom-clip-hl-color": "yellow",
+        memo: "摘录思考",
+    });
+
+    const items = await listDocHighlights(originalId);
+    const nativeItem = items.find((it) => it.id === nativeMemoQuoteId);
+    const plainItem = items.find((it) => it.id === plainOriginalQuoteId);
+    const pluginItem = items.find((it) => it.id === pluginExcerptQuoteId);
+
+    assert.equal(nativeItem?.annotationKind, "native-memo");
+    assert.equal(pluginItem?.annotationKind, "glean");
+
+    // 即使误传 "delete-block"，原生 Memo 引述块绝不调用 deleteBlock，仅清空 memo
+    await deleteAnnotation(nativeItem, "delete-block");
+    assert.ok(fixture.block(nativeMemoQuoteId), "原文档原生 Memo 引述块不得被物理删除");
+    assert.equal(fixture.attributes.get(nativeMemoQuoteId)?.memo ?? null, null);
+    assert.equal(fixture.calls.some((c) => c.route === "/api/block/deleteBlock" && c.body?.id === nativeMemoQuoteId), false);
+
+    // 非插件创建的普通引述块同样禁止 deleteBlock
+    await deleteAnnotation(plainItem, "delete-block");
+    assert.ok(fixture.block(plainOriginalQuoteId), "非插件引述块不得被物理删除");
+    assert.equal(fixture.calls.some((c) => c.route === "/api/block/deleteBlock" && c.body?.id === plainOriginalQuoteId), false);
+
+    // 只有带 custom-lv-glean-highlight / custom-clip-highlight 的插件独立块才允许 deleteBlock
+    await deleteAnnotation(pluginItem, "delete-block");
+    assert.equal(fixture.block(pluginExcerptQuoteId), undefined, "插件独立摘录块允许被删除");
+    assert.ok(fixture.calls.some((c) => c.route === "/api/block/deleteBlock" && c.body?.id === pluginExcerptQuoteId));
+});
+
+
 
