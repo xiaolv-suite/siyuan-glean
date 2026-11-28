@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v1.4.13** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v1.4.14** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,14 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v1.4.13）
+## 🚀 本次更新要点（v1.4.14）
 
-- **石墨雾灰极简 4 入口导航与阅读重塑**：收敛主导航至 4 个核心入口，重构阅读台与高亮摘录区；对齐家族像素规范，清除残留 `#0D9488` 青色并确保移动端 `44px` 触控区；
-- **安全移出读库与走查盲区清零**：支持安全移出读库（保留原笔记正文）与卡片态持久化；修复 Dock 子筛选、暗色 WYSIWYG 对比度、`ReaderSearch` Esc 焦点归位及高亮角标同步；
-- **全生态公共底座合龙**：同步最新 `lv-kit` 零 Protyle DOM 残留治理与 Batch 1 A1–A4 规范，严格保持零 `:has(` 与 60fps 渲染。
+- **全生态底座 v200 瘦身与原生罗盘图标**：接入 5 件根平铺确定性分包按需加载与唯一块助手收编（默认关闭、原生菜单融合、400ms 点选防抖），恢复小驴罗盘思源 3.8+ `litheness` 24×24 线性四宫格图标并全量加固内联线性 SVG；
+- **跨机容灾与 AI 隐私统一闸门**：接入 `lvSnapshotVault` 跨机联合灾备向导，全链路 AI 富化与伴读问答强制经由 `lvAiGate` 隐私闸门放行；
+- **R9 深度修复与极速体验**：合入 R9 深度盲区修复（9/9 通过），严格保持零 `:has(` 与 60fps 流畅阅读体验。
 
 <details>
-<summary>展开查看历史版本更新记录（v1.4.12 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v1.4.13 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v1.4.13**：石墨雾灰极简 4 入口导航与阅读/摘录重塑、安全移出读库（不删正文）、走查盲区清零与 `lv-kit` 零 Protyle DOM 残留治理。
 
 - **v1.4.12**：全生态大重构正式版，预览态划词摘录与 Ghostreader、全 15 处 `.lv-ai-thinking` 等待卡、`#### 🐴 小驴记录` 四级折叠日记区、三大共享中枢与 60fps 性能重构。
 - **v1.4.11**：轮转备份延后调度、索引代际守卫与上下文过滤、冷启优化回归验证。

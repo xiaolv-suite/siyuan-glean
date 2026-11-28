@@ -185,15 +185,20 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.13 (2026-11-27 Maintenance Release)**:
+**v1.4.14 (2026-11-28 V2 Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
+
+- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
+- **Cross-Device Vault, AI Privacy Gate & R9 Deep Fixes**: Integrated `lvSnapshotVault` disaster recovery with fail-closed pointer checks, enforced `lvAiGate` privacy confirmation across AI enrichment/Ghostreader flows, and landed R9 deep fixes with zero `:has(` and zero heavy blur.
+
+<details>
+<summary>View Historical Releases (v1.4.13 and earlier)</summary>
+
+**v1.4.13 (2026-11-27 Maintenance Release)**:
 
 - **Graphite-Mist 4-Entry Navigation & Reader Redesign**: Decluttered navigation to 4 core entries, redesigned Reader & Highlights views, purged `#0D9488` teal leaks, and aligned family pixels and `44px` mobile touch targets;
 - **Safe Unregister & Walkthrough Polish**: Added safe unregister-from-library with persisted carded state; fixed Dock governance/subfilter, dark WYSIWYG contrast, `ReaderSearch` Escape focus return, and reactive highlight badge updates;
 - **Ecosystem `lv-kit` Alignment**: Synced zero-Protyle-DOM-residue fixes and Batch 1 A1–A4 updates with zero `:has(` and zero heavy blur.
-
-<details>
-<summary>View Historical Releases (v1.4.12 and earlier)</summary>
 
 **v1.4.12 (2026-11-26 Milestone Release)**:
 
