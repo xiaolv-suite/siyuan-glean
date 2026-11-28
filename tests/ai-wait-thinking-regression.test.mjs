@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { registerHooks } from "node:module";
 import { compile } from "svelte/compiler";
+
+const require = createRequire(import.meta.url);
+require("../public/lv-kit-ai-hub.js");
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -257,7 +261,13 @@ test("mountLvAiThinkingCard 与 withLvAiWait 挂载 .lv-ai-thinking 卡片并支
     const prevWin = globalThis.window;
     const { doc, body } = makeDomStub();
     globalThis.document = doc;
-    globalThis.window = { setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {} };
+    globalThis.window = {
+        setTimeout,
+        clearTimeout,
+        addEventListener() {},
+        removeEventListener() {},
+        __LV_KIT_CHUNKS__: globalThis.__LV_KIT_CHUNKS__,
+    };
 
     try {
         const container = doc.createElement("div");
@@ -330,6 +340,7 @@ test("coordinators/inbox-sync 与 launchpad-badge 使用 withLvAiWait 挂载标�
         addEventListener() {},
         removeEventListener() {},
         dispatchEvent() { return true; },
+        __LV_KIT_CHUNKS__: globalThis.__LV_KIT_CHUNKS__,
     };
 
     try {

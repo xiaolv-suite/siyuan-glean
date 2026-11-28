@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 import type { UnifiedAiGatewayBridge } from "../src/services/ai-gateway.ts";
+
+const require = createRequire(import.meta.url);
+require("../public/lv-kit-ai-hub.js");
+require("../public/lv-kit-compass.js");
 
 // Node 测试环境没有思源运行时；仅在本测试进程为端点传输提供替身。
 registerHooks({

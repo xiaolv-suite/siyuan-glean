@@ -18,6 +18,7 @@ export interface ReaderAiOutcome {
     ok: boolean;
     text?: string;
     skipped?: "off" | "cap" | "error" | AiCallFailure;
+    policyReason?: string;
     aborted?: boolean;
 }
 
@@ -26,6 +27,7 @@ export interface ArticleQuestionOutcome {
     result?: ArticleQuestionResult;
     truncated?: boolean;
     skipped?: "off" | "cap" | "error" | "changed" | "invalid" | AiCallFailure;
+    policyReason?: string;
     aborted?: boolean;
 }
 
@@ -176,7 +178,7 @@ export async function readerArticleQuestion(
                 ...(options.signal ? { signal: options.signal } : {}),
             });
             if (llm.aborted || options.signal?.aborted) return { ok: false, skipped: "error" as const, aborted: true };
-            if (!llm.ok) return { ok: false, skipped: llm.failure ?? "error" as const };
+            if (!llm.ok) return { ok: false, skipped: llm.failure ?? "error" as const, ...(llm.policyReason ? { policyReason: llm.policyReason } : {}) };
             await recordAiUsage(plugin);
             if (hasSelection && !(await selectionBlockBelongsToDoc(selectionBlockId, docId))) return { ok: false, skipped: "changed" as const };
             const after = await readClipAttributeSnapshot(docId);
@@ -239,8 +241,8 @@ async function readerCall(
                 return { ok: false, skipped: "error", aborted: true };
             }
             if (!llm.ok) {
-                await logAiEvent(plugin, docId, stage, "模型调用失败，已跳过");
-                return { ok: false, skipped: llm.failure ?? "error" };
+                await logAiEvent(plugin, docId, stage, llm.policyReason || "模型调用失败，已跳过");
+                return { ok: false, skipped: llm.failure ?? "error", ...(llm.policyReason ? { policyReason: llm.policyReason } : {}) };
             }
             await recordAiUsage(plugin);
             if (!readerAiEnabled(activeAiSettings(plugin, settings))) return { ok: false, skipped: "off" };

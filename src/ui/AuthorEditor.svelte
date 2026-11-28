@@ -29,6 +29,7 @@
     let suggesting = $state(false);
     let suggestion = $state<AuthorSuggestion | null>(null);
     let suggestionMessage = $state("");
+    let suggestionCustomMessage = $state("");
     let suggestionAdopted = $state(false);
     let suggestionDocId = "";
     let suggestionExpectedAuthor = "";
@@ -170,6 +171,7 @@
         suggesting = false;
         suggestion = null;
         suggestionMessage = "";
+        suggestionCustomMessage = "";
         suggestionAdopted = false;
         suggestionDocId = "";
         suggestionExpectedAuthor = "";
@@ -197,7 +199,8 @@
                 suggestionDocId = id;
                 suggestionExpectedAuthor = expectedAuthor;
             } else if (outcome.reason !== "cancelled") {
-                suggestionMessage = aiFailureKey(outcome.reason) ?? `author.suggestion.${outcome.reason}`;
+                suggestionCustomMessage = outcome.policyReason ?? "";
+                suggestionMessage = outcome.policyReason ? "" : (aiFailureKey(outcome.reason) ?? `author.suggestion.${outcome.reason}`);
                 if (outcome.reason === "changed") needsReload = true;
             }
         } catch {
@@ -301,7 +304,7 @@
                     onCancel={clearSuggestion}
                 />
             {/if}
-            {#if suggestionMessage}<p class="glean-author-editor__status" role="status">{t(i18n, suggestionMessage)}</p>{/if}
+            {#if suggestionCustomMessage}<p class="glean-author-editor__status" role="status">{suggestionCustomMessage}</p>{:else if suggestionMessage}<p class="glean-author-editor__status" role="status">{t(i18n, suggestionMessage)}</p>{/if}
             {#if suggestion && aiOn}
                 <section class="glean-author-editor__suggestion" aria-labelledby={`glean-author-editor-suggestion-title-${docId}`}>
                     <p id={`glean-author-editor-suggestion-title-${docId}`} class="glean-author-editor__suggestion-head" role="heading" aria-level="4"><span>{t(i18n, "author.suggestion.source")}</span><span class="glean-author-editor__badge">AI</span></p>

@@ -7,9 +7,9 @@
     import { onMount, tick } from "svelte";
     import type { GleanFacade } from "../types";
     import { t } from "../libs/i18n";
-    import { showMessage } from "../libs/notice";
+    import { lvNotify, showMessage } from "../libs/notice";
     import { installEscapeHandler } from "../libs/modal-focus";
-    import { buildUnregisterClipInfo, unregisterClip, type UnregisterClipInfo } from "../services/clip-store";
+    import { buildUnregisterClipInfo, captureClip, unregisterClip, type UnregisterClipInfo } from "../services/clip-store";
     import { listDocHighlights } from "../services/highlights";
 
     interface Props {
@@ -66,13 +66,34 @@
         if (pending || loading || loadError) return;
         pending = true;
         actionError = "";
+        const previousStatus = info?.status;
         try {
             const result = await unregisterClip(facade.pluginInstance, docId, { allowCandidate });
             facade.notifyDataChanged();
-            showMessage(
-                t(i18n, result.indexSyncFailed ? "msg.statusIndexPending" : "unregister.done"),
-                result.indexSyncFailed ? 4000 : 3000,
-            );
+            const doneMsg = t(i18n, result.indexSyncFailed ? "msg.statusIndexPending" : "unregister.done");
+            if (result.unregistered && !result.indexSyncFailed && previousStatus && typeof lvNotify?.undo === "function") {
+                lvNotify.undo({
+                    source: t(i18n, "pluginName"),
+                    message: doneMsg,
+                    undoLabel: t(i18n, "resurface.undo"),
+                    duration: 5000,
+                    onUndo: async () => {
+                        try {
+                            await captureClip(facade.pluginInstance, docId, {
+                                status: previousStatus,
+                                clearExcluded: true,
+                                allowDuplicate: true,
+                            });
+                            facade.notifyDataChanged();
+                            showMessage(t(i18n, "unregister.undone"), 2500);
+                        } catch {
+                            showMessage(t(i18n, "msg.actionFailed"), 3000);
+                        }
+                    },
+                });
+            } else {
+                showMessage(doneMsg, result.indexSyncFailed ? 4000 : 3000);
+            }
             pending = false;
             onClose();
         } catch (error) {

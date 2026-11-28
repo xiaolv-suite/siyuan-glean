@@ -159,7 +159,7 @@ ${JSON.stringify(payload, null, 2)}
             return { ok: false, nodes, count: 0, aborted: true };
         }
         if (!outcome.ok || !outcome.text) {
-            return { ok: false, nodes, count: 0, error: outcome.failure || "AI 未返回有效内容" };
+            return { ok: false, nodes, count: 0, error: outcome.policyReason || outcome.failure || "AI 未返回有效内容" };
         }
 
         const rawJson = outcome.text.replace(/```(?:json)?/g, "").replace(/```/g, "").trim();

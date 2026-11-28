@@ -5,6 +5,7 @@
 import type { I18nBundle } from "../libs/i18n.ts";
 import { registerRaikiriModuleSafely } from "../libs/ecosystem-bridge-kit.ts";
 import { lvNotify, lvBackup, lvOmnisearch } from "../libs/notice.ts";
+import { installGleanVaultAdapter } from "../services/vault-adapter.ts";
 
 export interface EcosystemHost {
     i18n: I18nBundle;
@@ -12,6 +13,7 @@ export interface EcosystemHost {
     cardsReviewedHandler?: () => void;
     noticeHubCleaner?: () => void;
     backupCleaner?: () => void;
+    vaultCleaner?: () => void;
     searchCleaner?: () => void;
     openPanel: () => void;
     notifyDataChanged: () => void;
@@ -66,6 +68,8 @@ export function installEcosystemBridges(plugin: EcosystemHost): void {
             async (data: Record<string, unknown>) => plugin.restoreData(data),
         )
         : undefined;
+
+    plugin.vaultCleaner = installGleanVaultAdapter(plugin as never);
 
     plugin.searchCleaner = typeof lvOmnisearch?.registerProvider === "function"
         ? lvOmnisearch.registerProvider("siyuan-glean", async (keyword) => {

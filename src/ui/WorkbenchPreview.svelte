@@ -697,7 +697,7 @@
     {/if}
     {#if editingUrl && candidate}
         <div class="glean-preview__url">
-            <input class="b3-text-field" type="url" bind:value={urlDraft} disabled={busy} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.key === "Enter") { event.preventDefault(); saveUrl(); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingUrl = false; } }} />
+            <input class="b3-text-field" type="url" bind:value={urlDraft} disabled={busy} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); saveUrl(); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingUrl = false; } }} />
             <button type="button" class="glean-btn" disabled={busy} onclick={saveUrl}>{t(i18n, "action.save")}</button>
             <button type="button" class="glean-btn glean-btn--ghost" disabled={busy} onclick={() => editingUrl = false}>{t(i18n, "action.cancel")}</button>
         </div>

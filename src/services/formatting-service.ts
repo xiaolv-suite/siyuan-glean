@@ -64,7 +64,7 @@ export async function planAiFormatting(
     session: FormattingSession,
     settings: GleanSettings,
     options: { signal?: AbortSignal } = {},
-): Promise<{ ok: boolean; reason?: FormattingAiReason }> {
+): Promise<{ ok: boolean; reason?: FormattingAiReason; policyReason?: string }> {
     if (options.signal?.aborted) return { ok: false, reason: "cancelled" };
     if (!formattingAiEnabled(activeAiSettings(plugin, settings))) return { ok: false, reason: "off" };
     if (session.busy || session.state !== "ready") return { ok: false, reason: "busy" };
@@ -86,8 +86,8 @@ export async function planAiFormatting(
             });
             if (outcome.aborted || options.signal?.aborted) return { ok: false, reason: "cancelled" as const };
             if (!outcome.ok) {
-                await logAiEvent(plugin, session.source.id, "formatting-call", "Model call failed");
-                return { ok: false, reason: outcome.failure ?? "error" };
+                await logAiEvent(plugin, session.source.id, "formatting-call", outcome.policyReason || "Model call failed");
+                return { ok: false, reason: outcome.failure ?? "error", ...(outcome.policyReason ? { policyReason: outcome.policyReason } : {}) };
             }
             await recordAiUsage(plugin);
             if (options.signal?.aborted) return { ok: false, reason: "cancelled" as const };

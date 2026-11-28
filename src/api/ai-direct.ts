@@ -8,6 +8,8 @@
 import { getFrontend } from "siyuan";
 import { buildChatPayload, joinApiUrl, isDirectChannelAllowed, parseChatCompletion } from "../domain/ai-direct";
 import type { GleanSettings } from "../services/settings";
+import { formatLvAiPolicyBlockMessage } from "../libs/ai-feedback.ts";
+import { assertLvAiChannelAllowed, resolveLvAiDestinationLabel } from "../libs/notice.ts";
 
 export interface DirectCallResult {
     ok: boolean;
@@ -71,6 +73,22 @@ export async function chatCompletionDirect(
     const url = joinApiUrl(customBaseUrl);
     if (!url) return { ok: false, reason: "no-base-url", kind: "config" };
     if (!customModel.trim()) return { ok: false, reason: "no-model", kind: "config" };
+    const dest = resolveLvAiDestinationLabel({ channel: "user_custom", endpoint: url });
+    try {
+        assertLvAiChannelAllowed({
+            pluginId: "siyuan-glean",
+            source: "小驴拾遗",
+            channel: "user_custom",
+            endpoint: url,
+            usesSharedKey: false,
+        });
+    } catch (error) {
+        return {
+            ok: false,
+            reason: `policy-blocked:${formatLvAiPolicyBlockMessage(error, dest.label)}`,
+            kind: "permission",
+        };
+    }
     const frontend = getFrontend();
     if (!isDirectChannelAllowed(frontend)) {
         return { ok: false, reason: "browser-cors", kind: "browser" };
@@ -143,6 +161,9 @@ export async function testDirectChannel(
 ): Promise<{ ok: boolean; message: string; aborted?: boolean }> {
     const result = await chatCompletionDirect(plugin, settings, '请只回复两个字："正常"', options);
     if (result.ok) return { ok: true, message: result.text!.slice(0, 40) };
+    if (result.reason?.startsWith("policy-blocked:")) {
+        return { ok: false, message: result.reason.slice("policy-blocked:".length) };
+    }
     if (result.reason === "aborted" || options.signal?.aborted) {
         return { ok: false, message: "已取消连接测试", aborted: true };
     }

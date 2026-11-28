@@ -4,6 +4,7 @@
  */
 import type { Plugin } from "siyuan";
 import { DEFAULT_MIGRATE_BATCH_SIZE, MAX_MIGRATE_BATCH_SIZE } from "../domain/migrate-consts.ts";
+import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 export interface GleanSettings {
     version: 1;
@@ -226,6 +227,7 @@ export async function saveSettings(plugin: Plugin, settings: GleanSettings, opti
     const operation = previous.catch(() => undefined).then(async () => {
         if (expected && !settingsEqual(await loadSettings(plugin, { strict: true }), expected)) throw new SettingsConflictError();
         await plugin.saveData(SETTINGS_FILE, normalized);
+        scheduleVaultAutoBackup();
         return normalized;
     });
     settingsQueues.set(plugin, operation);

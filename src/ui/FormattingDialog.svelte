@@ -107,7 +107,8 @@
                 selected = selected.filter((id) => nextCandidates.some((candidate) => candidate.id === id));
                 message = t(i18n, "formatting.aiReady");
             } else {
-                message = t(i18n, aiFailureKey(outcome.reason) ?? `formatting.ai.${outcome.reason ?? "error"}`);
+                message = outcome.policyReason
+                    || t(i18n, aiFailureKey(outcome.reason) ?? `formatting.ai.${outcome.reason ?? "error"}`);
             }
         } finally {
             if (aiAbort === controller) {

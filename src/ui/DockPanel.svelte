@@ -2577,7 +2577,7 @@ async function enrich(entry: ClipIndexEntry) {
         } else if (outcome.skipped === "off") {
             showMessage(t(i18n, "ai.disabled"), 3000);
         } else {
-            showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
+            showMessage(outcome.policyReason || t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), outcome.policyReason ? 4500 : 3000);
         }
         if (outcome.ok) facade.notifyDataChanged();
     } finally {
@@ -2669,6 +2669,11 @@ async function applySelectedStatus(status: ClipStatus) {
     if (selection.size === 0) return;
     const ids = [...selection];
     const total = ids.length;
+    const prevStatusMap = new Map<string, ClipStatus>();
+    for (const id of ids) {
+        const prev = index.clips[id]?.status;
+        if (prev && prev !== status) prevStatusMap.set(id, prev);
+    }
     let result: StatusWriteResult;
     try {
         result = await batchSetStatusDetailed(facade.pluginInstance, ids, status);
@@ -2697,12 +2702,45 @@ async function applySelectedStatus(status: ClipStatus) {
         ...(result.failures.length ? [t(i18n, statusFailureKey(result.failures[0].kind))] : []),
         ...(result.indexSyncFailed.length ? [t(i18n, "msg.indexSyncPendingShort")] : []),
     ].join(" ");
-    showMessage(
-        details
-            ? t(i18n, "msg.statusBatchResultDetailed", { ok: result.ok, total, failed: result.failures.length, details })
-            : t(i18n, "msg.statusBatchResult", { ok: result.ok, total }),
-        4500,
-    );
+    const resultMsg = details
+        ? t(i18n, "msg.statusBatchResultDetailed", { ok: result.ok, total, failed: result.failures.length, details })
+        : t(i18n, "msg.statusBatchResult", { ok: result.ok, total });
+    const undoTargets = result.succeeded
+        .map((id) => [id, prevStatusMap.get(id)] as const)
+        .filter((pair): pair is [string, ClipStatus] => Boolean(pair[1]));
+    if (result.ok > 0 && !details && undoTargets.length > 0 && typeof lvNotify?.undo === "function") {
+        lvNotify.undo({
+            source: t(i18n, "pluginName"),
+            message: resultMsg,
+            undoLabel: t(i18n, "resurface.undo"),
+            duration: 5000,
+            onUndo: async () => {
+                let restored = 0;
+                for (const [docId, prevStatus] of undoTargets) {
+                    try {
+                        await writeClip(
+                            facade.pluginInstance,
+                            docId,
+                            { status: prevStatus },
+                            { force: true, expectedAttrs: { "custom-clip-status": status } },
+                        );
+                        restored += 1;
+                    } catch {
+                        // 状态已被外部修改时保守跳过，避免覆写
+                    }
+                }
+                if (restored > 0) {
+                    facade.notifyDataChanged();
+                    await reload();
+                    showMessage(t(i18n, "library.undoBatchDone", { n: restored }), 2500);
+                } else {
+                    showMessage(t(i18n, "resurface.undoUnavailable"), 3000);
+                }
+            },
+        });
+    } else {
+        showMessage(resultMsg, 4500);
+    }
     const succeeded = new Set(result.succeeded);
     selection = new Set([...selection].filter((id) => !succeeded.has(id) || batchAddedDuringRun.has(id)));
 }
@@ -3098,14 +3136,68 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
             break;
         case "later": {
             if (entry.status === "later") break;
+            const prevStatus = entry.status;
             const next = cursorAfterRemoval(entry.id);
-            if (await setStatus(entry, "later")) setKeyboardCursor(next);
+            if (await setStatus(entry, "later")) {
+                setKeyboardCursor(next);
+                if (prevStatus && typeof lvNotify?.undo === "function") {
+                    const targetId = entry.id;
+                    const title = entry.title || t(i18n, "panel.untitled");
+                    lvNotify.undo({
+                        source: t(i18n, "pluginName"),
+                        message: t(i18n, "library.triageUndoPrompt", { title, status: t(i18n, "status.later") }),
+                        undoLabel: t(i18n, "resurface.undo"),
+                        duration: 5000,
+                        onUndo: async () => {
+                            try {
+                                await writeClip(
+                                    facade.pluginInstance,
+                                    targetId,
+                                    { status: prevStatus },
+                                    { force: true, expectedAttrs: { "custom-clip-status": "later" } },
+                                );
+                                facade.notifyDataChanged();
+                                await reload();
+                            } catch {
+                                showMessage(t(i18n, "resurface.undoUnavailable"), 3000);
+                            }
+                        },
+                    });
+                }
+            }
             break;
         }
         case "markDone": {
             if (entry.status === "done") break;
+            const prevStatus = entry.status;
             const next = cursorAfterRemoval(entry.id);
-            if (await setStatus(entry, "done")) setKeyboardCursor(next);
+            if (await setStatus(entry, "done")) {
+                setKeyboardCursor(next);
+                if (prevStatus && typeof lvNotify?.undo === "function") {
+                    const targetId = entry.id;
+                    const title = entry.title || t(i18n, "panel.untitled");
+                    lvNotify.undo({
+                        source: t(i18n, "pluginName"),
+                        message: t(i18n, "library.triageUndoPrompt", { title, status: t(i18n, "status.done") }),
+                        undoLabel: t(i18n, "resurface.undo"),
+                        duration: 5000,
+                        onUndo: async () => {
+                            try {
+                                await writeClip(
+                                    facade.pluginInstance,
+                                    targetId,
+                                    { status: prevStatus },
+                                    { force: true, expectedAttrs: { "custom-clip-status": "done" } },
+                                );
+                                facade.notifyDataChanged();
+                                await reload();
+                            } catch {
+                                showMessage(t(i18n, "resurface.undoUnavailable"), 3000);
+                            }
+                        },
+                    });
+                }
+            }
             break;
         }
         case "archive":
@@ -3575,7 +3667,7 @@ $effect(() => {
 });
 </script>
 
-<svelte:window ondragend={() => { if (dragId || dragOverCol) { dragId = ""; dragOverCol = null; } }} onkeydown={(e) => { if (e.key === "Escape" && tagAliasManagerOpen) { e.preventDefault(); closeTagAliasManager(); } }} />
+<svelte:window ondragend={() => { if (dragId || dragOverCol) { dragId = ""; dragOverCol = null; } }} onkeydown={(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Escape" && tagAliasManagerOpen) { e.preventDefault(); closeTagAliasManager(); } }} />
 
 <div class="glean-panel-host" bind:this={hostEl}>
     {#if isExternalDragActive}
@@ -3878,7 +3970,7 @@ $effect(() => {
                         aria-label={t(i18n, "panel.searchPlaceholder")}
                         placeholder={t(i18n, "panel.searchPlaceholder")}
                         bind:value={keyword}
-                        onkeydown={(event) => { if (event.key === "Escape") closeSearch(); }}
+                        onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Escape") closeSearch(); }}
                     />
                     {#if keyword}
                         <button
@@ -4074,7 +4166,7 @@ $effect(() => {
                             <option value="">{t(i18n, "library.savedViews")}</option>
                             {#each savedViews as saved (saved.id)}<option value={saved.id}>{saved.name}</option>{/each}
                         </select>
-                        <input class="b3-text-field" maxlength="40" value={savedViewName} placeholder={t(i18n, "library.savedViewName")} aria-label={t(i18n, "library.savedViewName")} oninput={(event) => (savedViewName = (event.currentTarget as HTMLInputElement).value)} onkeydown={(event) => { if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); saveCurrentView(); } }} />
+                        <input class="b3-text-field" maxlength="40" value={savedViewName} placeholder={t(i18n, "library.savedViewName")} aria-label={t(i18n, "library.savedViewName")} oninput={(event) => (savedViewName = (event.currentTarget as HTMLInputElement).value)} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); saveCurrentView(); } }} />
                         <button class="glean-btn" disabled={!savedViewName.trim() || savedViews.length >= 20} onclick={saveCurrentView}>{t(i18n, "library.savedViewSave")}</button>
                         <button class="glean-btn glean-btn--ghost" disabled={!savedViewId} onclick={makeDefaultSavedView}>{t(i18n, "library.savedViewDefault")}</button>
                         <button class="glean-btn glean-btn--ghost" disabled={!savedViewId} onclick={removeSavedView}>{t(i18n, "library.savedViewDelete")}</button>
@@ -5058,7 +5150,7 @@ $effect(() => {
                         bind:value={captureUrlInput}
                         placeholder={t(i18n, "capture.urlPlaceholder")}
                         aria-label={t(i18n, "capture.urlPlaceholder")}
-                        onkeydown={(e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); void submitCaptureUrl(); } }}
+                        onkeydown={(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
                     />
                     <input
                         class="b3-text-field"

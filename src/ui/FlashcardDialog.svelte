@@ -74,7 +74,8 @@
                 message = t(i18n, "flashcard.aiReady");
             } else {
                 const reason = outcome.reason ?? "error";
-                message = t(i18n, aiFailureKey(reason) ?? (reason === "sourceChanged" || reason === "readFailed" || reason === "cancelled" || reason === "busy" ? `flashcard.save.${reason}` : `flashcard.ai.${reason}`));
+                message = outcome.policyReason
+                    || t(i18n, aiFailureKey(reason) ?? (reason === "sourceChanged" || reason === "readFailed" || reason === "cancelled" || reason === "busy" ? `flashcard.save.${reason}` : `flashcard.ai.${reason}`));
             }
         } finally {
             if (aiAbort === controller) aiAbort = null;

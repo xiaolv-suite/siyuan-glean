@@ -21,6 +21,7 @@ import {
     type GovernanceMuted,
 } from "../domain/ui-prefs.ts";
 import { normalizeThemePaletteId, type ThemePaletteId } from "../domain/theme-palette.ts";
+import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 export type OnboardingStep = 1 | 2 | 3 | 4;
 
@@ -196,6 +197,7 @@ export async function saveUiPrefs(plugin: Plugin, patch: UiPrefsPatch, options: 
         }
         const result = clonePrefs(merged);
         await plugin.saveData(PREFS_FILE, result);
+        scheduleVaultAutoBackup();
         return result;
     });
     saveQueues.set(plugin as object, operation);
@@ -277,6 +279,7 @@ function queueViewPrefOp(
         }
         const result = clonePrefs(merged);
         await plugin.saveData(PREFS_FILE, result);
+        scheduleVaultAutoBackup();
         return result;
     });
     saveQueues.set(plugin as object, operation);

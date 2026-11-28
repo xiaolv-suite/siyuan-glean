@@ -575,7 +575,7 @@ $effect(() => {
                 </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>
@@ -649,7 +649,7 @@ $effect(() => {
                 </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>
@@ -695,7 +695,7 @@ $effect(() => {
                     </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>

@@ -6,7 +6,7 @@ import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent,
 import type { GleanSettings } from "./settings";
 
 export type AuthorSuggestionReason = "off" | "cap" | "empty" | "invalid" | "changed" | "cancelled" | "error" | AiCallFailure;
-export type AuthorSuggestionOutcome = { ok: true; suggestion: AuthorSuggestion } | { ok: false; reason: AuthorSuggestionReason };
+export type AuthorSuggestionOutcome = { ok: true; suggestion: AuthorSuggestion } | { ok: false; reason: AuthorSuggestionReason; policyReason?: string };
 
 export function authorSuggestionEnabled(settings: GleanSettings): boolean {
     return settings.ai.enrichMode !== "off" && settings.ai.authorSuggestionEnabled === true;
@@ -57,8 +57,8 @@ export async function suggestClipAuthor(
             });
             if (outcome.aborted || options.signal?.aborted) return { ok: false, reason: "cancelled" };
             if (!outcome.ok) {
-                await logAiEvent(plugin, docId, "author-suggestion-call", "Author suggestion model unavailable");
-                return { ok: false, reason: outcome.failure ?? "error" };
+                await logAiEvent(plugin, docId, "author-suggestion-call", outcome.policyReason || "Author suggestion model unavailable");
+                return { ok: false, reason: outcome.failure ?? "error", ...(outcome.policyReason ? { policyReason: outcome.policyReason } : {}) };
             }
             await recordAiUsage(plugin);
             const afterCall = stopped();

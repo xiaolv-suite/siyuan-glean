@@ -11,7 +11,7 @@
 import type { Plugin } from "siyuan";
 import { getSharedAiRouter } from "../libs/lv-ai-router";
 import { insertBlockMarkdownAfter, appendBlock } from "../api/client";
-import { withDocLock } from "../libs/notice";
+import { assertLvAiChannelAllowed, LvAiPolicyBlockedError, resolveLvAiDestinationLabel, withDocLock } from "../libs/notice";
 import type { AiCallFailure } from "../domain/enrich";
 import {
     buildGhostreaderPrompt,
@@ -20,7 +20,7 @@ import {
     type GhostreaderAction,
     type GhostreaderResult,
 } from "../domain/ghostreader";
-import { dispatchUnifiedAiChat } from "./ai-gateway";
+import { dispatchUnifiedAiChat, formatPolicyBlockedMessage, GLEAN_PLUGIN_ID, GLEAN_SOURCE_LABEL } from "./ai-gateway";
 import { activeAiSettings, aiQuotaAvailable, logAiEvent, recordAiUsage } from "./enrich-service";
 import { DEFAULT_SETTINGS, type GleanSettings } from "./settings";
 
@@ -115,7 +115,42 @@ export async function executeGhostreader(
             };
         }
 
-        if (plugin && currentSettings && currentSettings.ai.channel === "custom") {
+        if (currentSettings && currentSettings.ai.channel === "custom") {
+            if (!plugin) {
+                const dest = resolveLvAiDestinationLabel({ channel: "user_custom", endpoint: currentSettings.ai.customBaseUrl });
+                try {
+                    assertLvAiChannelAllowed({
+                        pluginId: GLEAN_PLUGIN_ID,
+                        source: GLEAN_SOURCE_LABEL,
+                        channel: "user_custom",
+                        endpoint: currentSettings.ai.customBaseUrl,
+                        usesSharedKey: false,
+                    });
+                } catch (err) {
+                    return {
+                        action,
+                        actionLabel: meta.label,
+                        sourceText,
+                        sourceBlockId,
+                        answer: "",
+                        timestamp,
+                        status: "failed",
+                        skipped: "permission",
+                        error: formatPolicyBlockedMessage(err, dest.label),
+                    };
+                }
+                return {
+                    action,
+                    actionLabel: meta.label,
+                    sourceText,
+                    sourceBlockId,
+                    answer: "",
+                    timestamp,
+                    status: "failed",
+                    skipped: "error",
+                    error: "当前上下文缺少插件实例，无法读取自定义 AI 密钥",
+                };
+            }
             const combinedPrompt = `${systemPrompt}\n\n${prompt}`;
             const res = await dispatchUnifiedAiChat(plugin, currentSettings, combinedPrompt, {
                 priority: "high",
@@ -136,7 +171,7 @@ export async function executeGhostreader(
             }
             if (!res.ok) {
                 if (context?.docId) {
-                    await logAiEvent(plugin, context.docId, "ghostreader", res.failure ?? "custom_error");
+                    await logAiEvent(plugin, context.docId, "ghostreader", res.policyReason || res.failure || "custom_error");
                 }
                 return {
                     action,
@@ -147,7 +182,7 @@ export async function executeGhostreader(
                     timestamp,
                     status: "failed",
                     skipped: res.failure ?? "error",
-                    error: "自定义 AI 通道请求失败",
+                    error: res.policyReason || "自定义 AI 通道请求失败",
                 };
             }
             const answer = (res.text || "").trim() || "暂无解读内容";
@@ -168,6 +203,7 @@ export async function executeGhostreader(
         let accumulated = "";
 
         const aiResponse = await router.chat({
+            source: GLEAN_PLUGIN_ID,
             taskType: "socratic",
             messages: [
                 { role: "system", content: systemPrompt },
@@ -196,11 +232,14 @@ export async function executeGhostreader(
             };
         }
 
+        const policyBlockedEntry = aiResponse.fallbackHistory?.find((h) =>
+            /仅允许思源本体 AI|未被授权读取生态共享 AI Key|目标域名已偏离/.test(h?.error || "")
+        );
         const answer = (accumulated || aiResponse.content || "").trim() || "暂无解读内容";
         if (aiResponse.ok && plugin && aiResponse.provider !== "rule_fallback") {
             await recordAiUsage(plugin);
         } else if (!aiResponse.ok && plugin && context?.docId) {
-            await logAiEvent(plugin, context.docId, "ghostreader", aiResponse.error || "router_failed");
+            await logAiEvent(plugin, context.docId, "ghostreader", policyBlockedEntry?.error || aiResponse.error || "router_failed");
         }
         return {
             action,
@@ -210,9 +249,22 @@ export async function executeGhostreader(
             answer,
             timestamp,
             status: aiResponse.ok ? "ready" : "failed",
-            ...(aiResponse.error ? { error: aiResponse.error } : {}),
+            ...(!aiResponse.ok && policyBlockedEntry ? { skipped: "permission" as const, error: policyBlockedEntry.error } : (aiResponse.error ? { error: aiResponse.error } : {})),
         };
     } catch (error) {
+        if (error instanceof LvAiPolicyBlockedError) {
+            return {
+                action,
+                actionLabel: meta.label,
+                sourceText,
+                sourceBlockId,
+                answer: "",
+                timestamp,
+                status: "failed",
+                skipped: "permission",
+                error: error.message,
+            };
+        }
         return {
             action,
             actionLabel: meta.label,

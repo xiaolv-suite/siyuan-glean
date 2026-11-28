@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { compile } from "svelte/compiler";
+
+const require = createRequire(import.meta.url);
+require("../public/lv-kit-ai-hub.js");
+require("../public/lv-kit-compass.js");
 
 registerHooks({
     resolve(specifier, context, nextResolve) {

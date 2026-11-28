@@ -166,12 +166,13 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
   - All article state facts are stored as standard SiYuan document attributes (IAL): `custom-clip-status`, `custom-clip-priority`, `custom-clip-rating`, `custom-clip-author`, `custom-clip-readpoint`, `custom-clip-aitags`, etc.;
   - User-edited fields are never overwritten: manually adjusted URLs, authors, ratings, and statuses take absolute precedence;
   - Clean note bodies: The plugin makes zero modifications to note markdown content beyond user-created annotations. Uninstalling the plugin leaves all document attributes intact in SiYuan.
-- **Local Storage Architecture**:
-  - Runtime configurations, UI preferences, and the derived index live in your local workspace under: `data/storage/petal/siyuan-glean`;
+- **Local Storage & Cross-Device Recovery**:
+  - Runtime configurations (without plaintext keys), UI preferences, and the derived index live in your local workspace under `data/storage/petal/siyuan-glean`;
+  - Cross-device disaster recovery snapshots are compressed to `data/assets/xiaolv-vault-siyuan-glean.lvsnap.gz` (automatically stripping any API keys or tokens and guarding against empty-store overwrites) so reading queues, carded states, reading positions, and preferences sync seamlessly across devices;
   - You can export full read-only backups or standard RFC 4180 CSV / Markdown archives at any time via **Settings ➔ Data & Recovery**.
-- **Zero Network Activity by Default**:
+- **Zero Telemetry & Transparent AI Routing**:
   - The core library, reader, quote cards, heatmap stats, roaming drawer, and citations operate **100% offline** with zero telemetry or tracking;
-  - AI features are strictly opt-in and triggered solely by explicit user interaction.
+  - AI features are strictly opt-in and triggered only by explicit user action, defaulting to SiYuan's built-in AI or your explicitly configured endpoint (with keys stored in SiYuan's encrypted secrets vault). You can enforce "SiYuan Built-in AI Only" or revoke per-plugin shared key permissions anytime in Lv Launchpad.
 
 ## 🔌 Compatibility, Host Environments & Acceptance Boundaries
 

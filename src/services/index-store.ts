@@ -8,6 +8,7 @@ import { normalizeAuthor } from "../domain/author.ts";
 import { inspectCandidate, type CandidateEvidence, type CandidateMissing, type CandidateProbe } from "../domain/candidate-policy.ts";
 import type { ReadingPosition } from "../domain/reading-position.ts";
 import { parseClipAttrs, parseUserTags, type ClipStatus } from "../domain/schema.ts";
+import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 const INDEX_FILE = "glean-index.json";
 const INDEX_VERSION = 1;
@@ -227,6 +228,7 @@ export async function saveIndex(plugin: Plugin, index: GleanIndex, options: { re
     index.version = INDEX_VERSION;
     index.updatedAt = new Date().toISOString();
     await plugin.saveData(INDEX_FILE, index);
+    if (canPublish) scheduleVaultAutoBackup();
     return index;
 }
 

@@ -36,6 +36,7 @@ import { GLEAN_SVG_ICONS } from "./bootstrap/icons.ts";
 import { addRecentReading, type RecentReadingEntry } from "./domain/recent-reading.ts";
 import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
+import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
 const DOCK_TYPE = "glean-dock"; const TAB_TYPE = "glean-library"; const READER_TAB_TYPE = "glean-reader";
 function safePerfMark(name: string): void { if (typeof performance !== "undefined" && typeof performance.mark === "function") { try { performance.mark(name); } catch {} } }
 function safePerfMeasure(name: string, startMark: string, endMark: string): void { if (typeof performance !== "undefined" && typeof performance.measure === "function") { try { performance.measure(name, startMark, endMark); } catch {} } }
@@ -46,7 +47,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     isMobile = false; loaded = false; lastReadingDocId = ""; libraryOpenRequest = 0; readerOpenRequest = 0;
     settings: GleanSettings = DEFAULT_SETTINGS; recentReadings: RecentReadingEntry[] = [];
     private topBarElement?: HTMLElement; noticeHubCleaner?: () => void; backupCleaner?: () => void;
-    searchCleaner?: () => void; mobileEntryCleaner?: () => void; disposeSyncQueue?: () => void;
+    vaultCleaner?: () => void; searchCleaner?: () => void; mobileEntryCleaner?: () => void; disposeSyncQueue?: () => void;
     tickerUnsubscribe?: () => void; unregisterRaikiri?: () => void;
     disposeReadingContext: (() => void) | null = null; disposeBridge: (() => void) | null = null;
     cardsReviewedHandler?: () => void; onboardingTimer: number | null = null; private onboardingAutoPrompted = false;
@@ -205,7 +206,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.knownClipDocIds?.clear?.();
         this.disposeSyncQueue?.(); this.disposeSyncQueue = undefined; this.mobileEntryCleaner?.(); this.mobileEntryCleaner = undefined;
         this.searchCleaner?.(); this.searchCleaner = undefined; this.launchpadCleaner?.(); this.launchpadCleaner = undefined;
-        this.backupCleaner?.(); this.backupCleaner = undefined; this.tickerUnsubscribe?.(); this.tickerUnsubscribe = undefined;
+        this.backupCleaner?.(); this.backupCleaner = undefined; this.vaultCleaner?.(); this.vaultCleaner = undefined;
+        this.tickerUnsubscribe?.(); this.tickerUnsubscribe = undefined;
         this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined;
         this.readerOpenRequest += 1; this.libraryOpenRequest += 1; this.pendingLibraryDocIds.clear(); this.destroyedLibraryTabIds.clear();
         this.pendingReaderDocIds.clear(); this.destroyedReaderTabIds.clear();
@@ -259,6 +261,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
             window.dispatchEvent(new CustomEvent("lv-glean:data-changed", { detail: { v: 1, source: "siyuan-glean", type: "data-changed", at: new Date().toISOString() } }));
         }
+        if (this.loaded) scheduleVaultAutoBackup();
         void this.refreshUnreadCount();
     }
 

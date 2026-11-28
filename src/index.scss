@@ -15258,6 +15258,30 @@ body.b3-theme-dark .glean-panel--mobile,
     color: var(--glean-ink-2);
 }
 
+.glean-mobile-typography-sheet__header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--glean-space-1-5);
+}
+
+.glean-mobile-typography-sheet__reset {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--glean-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--glean-ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+}
+
 .glean-mobile-typography-sheet__close {
     width: 44px;
     height: 44px;

@@ -207,7 +207,7 @@ export async function draftQuestionCard(
     session: FlashcardSession,
     settings: GleanSettings,
     options: { signal?: AbortSignal } = {},
-): Promise<{ ok: boolean; reason?: QuestionCardReason }> {
+): Promise<{ ok: boolean; reason?: QuestionCardReason; policyReason?: string }> {
     if (!questionCardEnabled(activeAiSettings(plugin, settings))) return { ok: false, reason: "off" };
     if (session.cancelled || options.signal?.aborted) return { ok: false, reason: "cancelled" };
     if (session.busy || session.state !== "ready") return { ok: false, reason: "busy" };
@@ -230,7 +230,7 @@ export async function draftQuestionCard(
                 ...(options.signal ? { signal: options.signal } : {}),
             });
             if (outcome.aborted || options.signal?.aborted) return { ok: false, reason: "cancelled" as const };
-            if (!outcome.ok) return { ok: false, reason: outcome.failure ?? "error" as const };
+            if (!outcome.ok) return { ok: false, reason: outcome.failure ?? "error" as const, ...(outcome.policyReason ? { policyReason: outcome.policyReason } : {}) };
             await recordAiUsage(plugin);
             if (session.cancelled || options.signal?.aborted) return { ok: false, reason: "cancelled" as const };
             if (!questionCardEnabled(activeAiSettings(plugin, settings))) return { ok: false, reason: "off" as const };

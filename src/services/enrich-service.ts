@@ -131,6 +131,7 @@ export interface EnrichOutcome {
     duplicates: DuplicateWarning[];
     /** 未富化的原因：off / cap / parse / error；成功为空串 */
     skipped?: "off" | "cap" | "parse" | "error" | AiCallFailure;
+    policyReason?: string;
     aborted?: boolean;
     indexSyncFailed?: boolean;
 }
@@ -143,12 +144,13 @@ export async function callLLM(
     settings: GleanSettings,
     msg: string,
     options: { priority?: "high" | "low"; signal?: AbortSignal } = { priority: "low" }
-): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; aborted?: boolean }> {
+): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; policyReason?: string; aborted?: boolean }> {
     const res = await dispatchUnifiedAiChat(plugin, settings, msg, options);
     return {
         ok: res.ok,
         ...(res.text ? { text: res.text } : {}),
         ...(res.failure ? { failure: res.failure } : {}),
+        ...(res.policyReason ? { policyReason: res.policyReason } : {}),
         ...(res.aborted ? { aborted: true } : {}),
     };
 }
@@ -220,8 +222,8 @@ async function enrichClipInner(plugin: Plugin, docId: string, settings: GleanSet
             return { ok: false, duplicates: [], skipped: "error", aborted: true };
         }
         if (!llm.ok) {
-            await appendLog(plugin, docId, "llm", "模型调用失败，已跳过");
-            return { ok: false, duplicates: [], skipped: llm.failure ?? "error" };
+            await appendLog(plugin, docId, "llm", llm.policyReason || "模型调用失败，已跳过");
+            return { ok: false, duplicates: [], skipped: llm.failure ?? "error", ...(llm.policyReason ? { policyReason: llm.policyReason } : {}) };
         }
         await recordAiUsage(plugin);
         currentSettings = activeAiSettings(plugin, settings);

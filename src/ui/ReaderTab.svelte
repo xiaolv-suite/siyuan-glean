@@ -52,6 +52,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { purifyWechatArticle } from "../services/wechat-service";
     import { buildSliceStartMap, planDocSlices } from "../domain/doc-slicing";
     import { findRelatedOutcome, type RelatedReason } from "../services/enrich-service";
+    import { resolveGleanAiDestination } from "../services/ai-gateway";
     import { pickNextUnread } from "../services/resurface-service";
     import { articleQuestionEnabled, clearReaderMarkdownCache, insertAiCalloutToDocument, readerAiEnabled, readerArticleQuestion, readerSummarize, readerTranslate, saveReaderSummary } from "../services/reader-ai";
     import { syncMetaCalloutToDocument } from "../services/meta-callout-service";
@@ -594,11 +595,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
     const aiReady = $derived(aiOn && aiConfigured);
     const relatedOn = $derived(aiReady && activeSettings.ai.relatedWhileReading);
     const articleQuestionOn = $derived(articleQuestionEnabled(activeSettings));
-    const channelLabel = $derived(
-        activeSettings.ai.channel === "custom"
-            ? activeSettings.ai.customModel || "custom"
-            : t(i18n, "reader.aiChannelSiyuan")
-    );
+    const channelLabel = $derived.by(() => {
+        const dest = resolveGleanAiDestination(activeSettings);
+        if (activeSettings.ai.channel === "custom") {
+            const model = activeSettings.ai.customModel.trim();
+            return model ? `${dest.label} · ${model}` : dest.label;
+        }
+        return dest.kind === "siyuan" ? t(i18n, "reader.aiChannelSiyuan") : dest.label;
+    });
     let aiBusy = $state("");
     let aiAbort = $state.raw<AbortController | null>(null);
     let aiResult = $state<{ kind: "summarize" | "translate"; action: string; text: string; scope: "full" | "selection" } | null>(null);
@@ -1755,6 +1759,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function onReaderKey(event: KeyboardEvent): void {
+        if (event.isComposing || event.keyCode === 229) return;
         const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="dialog"], [aria-modal="true"]'))
             .some((element) => element.getClientRects().length > 0);
         if (event.key === "F11") {
@@ -2750,7 +2755,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped !== "off") {
-                showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
+                showMessage(outcome.policyReason || t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), outcome.policyReason ? 4500 : 3000);
             }
         } catch (error) {
             if (!controller.signal.aborted) {
@@ -2804,7 +2809,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
             } else if (outcome.skipped !== "off") {
-                showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
+                showMessage(outcome.policyReason || t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), outcome.policyReason ? 4500 : 3000);
             }
         } catch (error) {
             if (!controller.signal.aborted) {
@@ -2850,7 +2855,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             } else if (outcome.skipped === "invalid") {
                 showMessage(t(i18n, "reader.articleQuestion.invalid"), 3000);
             } else if (outcome.skipped !== "off") {
-                showMessage(t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), 3000);
+                showMessage(outcome.policyReason || t(i18n, aiFailureKey(outcome.skipped) ?? "ai.enrichFailed"), outcome.policyReason ? 4500 : 3000);
             }
         } catch (error) {
             if (!controller.signal.aborted) {

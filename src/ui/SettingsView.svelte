@@ -21,7 +21,7 @@ import FlashcardRecoveryPanel from "./FlashcardRecoveryPanel.svelte";
 import AiTagMergePanel from "./AiTagMergePanel.svelte";
 import SnapshotGovernance from "./SnapshotGovernance.svelte";
 import AiThinkingCard from "./AiThinkingCard.svelte";
-import { lvEcosystem } from "../libs/notice";
+import { getLvEcosystemToggles, lvEcosystem, lvSnapshotVault, resolveLvAiDestinationLabel } from "../libs/notice";
 
 interface Props {
     facade: GleanFacade;
@@ -107,6 +107,14 @@ let exportBusy = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
 let exportError = $state("");
 let lastExport = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
 let ecosystemBadgeText = $state(typeof lvEcosystem !== "undefined" ? lvEcosystem.getStatusBadgeText() : "");
+let vaultBusy = $state(false);
+let ecosystemToggles = $state(getLvEcosystemToggles());
+const aiDestinationInfo = $derived(
+    resolveLvAiDestinationLabel({
+        channel: aiChannel === "custom" ? "user_custom" : "siyuan",
+        endpoint: aiChannel === "custom" ? customBaseUrl : "",
+    })
+);
 
 let aiLog = $state<AiLogEntry[] | null>(null);
 let aiLogLoading = $state(false);
@@ -312,6 +320,12 @@ onMount(() => {
     };
     refreshUsage();
     document.addEventListener("glean:data-changed", refreshUsage);
+    const refreshToggles = () => {
+        if (active) ecosystemToggles = getLvEcosystemToggles();
+    };
+    if (typeof window !== "undefined") {
+        window.addEventListener("lv-ecosystem-toggles-changed", refreshToggles);
+    }
     return () => {
         active = false;
         mounted = false;
@@ -319,6 +333,9 @@ onMount(() => {
         testAbort = null;
         unregisterCloseGuard?.();
         document.removeEventListener("glean:data-changed", refreshUsage);
+        if (typeof window !== "undefined") {
+            window.removeEventListener("lv-ecosystem-toggles-changed", refreshToggles);
+        }
     };
 });
 
@@ -690,6 +707,47 @@ async function doMountBoard() {
         boardBusy = false;
     }
 }
+
+async function runVaultBackupNow() {
+    if (vaultBusy) return;
+    vaultBusy = true;
+    try {
+        const res = await lvSnapshotVault.runBackupNow("siyuan-glean");
+        if (res?.ok) {
+            showMessage(t(i18n, "vault.backupSuccess", { count: res.recordCount ?? 0, rev: res.snapshotRevision ?? 1 }), 3500);
+        } else if (res?.reason === "no_data_skip") {
+            showMessage(t(i18n, "vault.backupEmptySkipped"), 3000);
+        } else if (res?.reason === "empty_store_refused") {
+            showMessage(t(i18n, "vault.backupEmptyRefused"), 4500);
+        } else if (res?.reason === "revision_conflict") {
+            showMessage(t(i18n, "vault.backupConflict"), 4500);
+        } else if (res?.reason === "plaintext_secret_detected") {
+            showMessage(t(i18n, "vault.backupSecretBlocked"), 4500);
+        } else if (res?.reason === "no_open_notebook") {
+            showMessage(t(i18n, "vault.backupNoNotebook"), 4000);
+        } else {
+            showMessage(t(i18n, "vault.backupFailed"), 3500);
+        }
+    } catch (error) {
+        console.warn("[glean] 容灾中心备份失败:", error);
+        showMessage(t(i18n, "vault.backupFailed"), 3500);
+    } finally {
+        vaultBusy = false;
+    }
+}
+
+async function openVaultRestoreWizard() {
+    if (vaultBusy) return;
+    vaultBusy = true;
+    try {
+        await lvSnapshotVault.openRestoreWizardDialog();
+    } catch (error) {
+        console.warn("[glean] 打开跨机恢复向导失败:", error);
+        showMessage(t(i18n, "vault.wizardOpenFailed"), 3500);
+    } finally {
+        vaultBusy = false;
+    }
+}
 </script>
 
 <svelte:window onkeydown={handleWindowKeydown} />
@@ -957,6 +1015,14 @@ async function doMountBoard() {
                     >{t(i18n, "settings.channelCustom")}</button>
                 </div>
             </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.aiDestinationLabel", { label: aiDestinationInfo.label })}
+                    {#if ecosystemToggles.aiSiyuanOnly && aiChannel === "custom"}
+                        <div class="glean-set-row__desc glean-settings__error">{t(i18n, "settings.aiSiyuanOnlyNotice")}</div>
+                    {/if}
+                </div>
+            </div>
             {#if aiChannel === "custom"}
                 <div class="glean-set-row">
                     <div class="glean-set-row__lb">{t(i18n, "settings.customBaseUrl")}</div>
@@ -1082,6 +1148,20 @@ async function doMountBoard() {
     {#if dataVisited}
     <div class="glean-settings__section glean-settings__section--maintenance glean-settings__section--data" style:display={activeSection === "data" ? "" : "none"}>
         <div class="glean-set-group">
+            <div class="glean-set-row glean-settings__vault-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "vault.title")}
+                    <div class="glean-set-row__desc">{t(i18n, "vault.desc")}</div>
+                </div>
+                <div class="glean-set-row__actions" style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button type="button" class="glean-btn glean-btn--pri glean-action-btn" aria-busy={vaultBusy} disabled={vaultBusy} onclick={() => void runVaultBackupNow()}>
+                        {vaultBusy ? t(i18n, "vault.backupRunning") : t(i18n, "vault.backupNow")}
+                    </button>
+                    <button type="button" class="glean-btn glean-action-btn" disabled={vaultBusy} onclick={() => void openVaultRestoreWizard()}>
+                        {t(i18n, "vault.openWizard")}
+                    </button>
+                </div>
+            </div>
             <div class="glean-settings__extension-card">
                 <BackupPanel {facade} settingsDirty={draftDirty} settingsBusy={saveBusy} onPreferencesRestored={() => { originalSettings = cloneSettings(facade.settings); loadDraft(originalSettings); }} />
             </div>

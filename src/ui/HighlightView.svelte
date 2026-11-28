@@ -104,17 +104,21 @@ let relatedAbort = $state.raw<AbortController | null>(null);
 let relatedCancelled = $state(false);
 let loadedContext = "";
 let tagAliasGeneration = 0;
-let allGroupsOpen = $state(true);
+const LARGE_ARTICLE_GROUP_THRESHOLD = 40;
+const DEFAULT_EXPANDED_GROUP_LIMIT = 5;
+let allGroupsOpen = $state<boolean | null>(null);
 let groupOpenMap = $state<Record<string, boolean>>({});
 const enrolledFlashcardIds = new SvelteSet<string>();
 let cardingPipelineId = $state("");
 
-function isGroupOpen(rootId: string): boolean {
-    return groupOpenMap[rootId] ?? allGroupsOpen;
+function isGroupOpen(rootId: string, index = 0): boolean {
+    if (Object.prototype.hasOwnProperty.call(groupOpenMap, rootId)) return Boolean(groupOpenMap[rootId]);
+    if (allGroupsOpen !== null) return allGroupsOpen;
+    return articleGroups.length <= LARGE_ARTICLE_GROUP_THRESHOLD || index < DEFAULT_EXPANDED_GROUP_LIMIT;
 }
 
-function toggleGroupOpen(rootId: string): void {
-    groupOpenMap = { ...groupOpenMap, [rootId]: !isGroupOpen(rootId) };
+function toggleGroupOpen(rootId: string, index = 0): void {
+    groupOpenMap = { ...groupOpenMap, [rootId]: !isGroupOpen(rootId, index) };
 }
 
 const facets = $derived(highlightFacets(items));
@@ -129,12 +133,15 @@ const filtered = $derived.by(() => {
 const cardedCount = $derived(items.filter((it) => enrolledFlashcardIds.has(it.id) || Boolean(it.carded)).length);
 const pendingCardCount = $derived(Math.max(0, items.length - cardedCount));
 const articleGroups = $derived(groupHighlightsByArticle(filtered));
+const effectiveAllGroupsOpen = $derived(
+    allGroupsOpen !== null ? allGroupsOpen : articleGroups.length <= LARGE_ARTICLE_GROUP_THRESHOLD
+);
 const highlightPageSize = 20;
 const visible = $derived(pageHighlights(filtered, page, highlightPageSize));
 const visibleIds = $derived(
     viewMode === "timeline"
         ? visible.items.map((item) => item.id)
-        : articleGroups.filter((group) => groupOpenMap[group.rootId] ?? allGroupsOpen).flatMap((group) => group.items.map((item) => item.id))
+        : articleGroups.filter((group, idx) => isGroupOpen(group.rootId, idx)).flatMap((group) => group.items.map((item) => item.id))
 );
 
 // 翻页、筛选或作用域变化后，光标只在仍可见时保留。
@@ -1119,8 +1126,8 @@ function focusHighlightRow(id: string): void {
                 <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={viewMode === "timeline"} onclick={() => (viewMode = "timeline")}>{t(i18n, "highlight.viewTimeline")}{viewMode === "timeline" ? " ✓" : ""}</button>
                 <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={viewMode === "article"} onclick={() => (viewMode = "article")}>{t(i18n, "highlight.viewArticle")}{viewMode === "article" ? " ✓" : ""}</button>
                 {#if viewMode === "article" && articleGroups.length > 0}
-                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { allGroupsOpen = !allGroupsOpen; groupOpenMap = {}; }}>
-                        {t(i18n, allGroupsOpen ? "highlight.collapseAll" : "highlight.expandAll")}
+                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { allGroupsOpen = !effectiveAllGroupsOpen; groupOpenMap = {}; }}>
+                        {t(i18n, effectiveAllGroupsOpen ? "highlight.collapseAll" : "highlight.expandAll")}
                     </button>
                 {/if}
                 <div class="glean-gm-popover-sep"></div>
@@ -1465,15 +1472,15 @@ function focusHighlightRow(id: string): void {
             {/if}
         {:else}
             <div class="glean-highlights__article-groups">
-                {#each articleGroups as group (group.rootId)}
+                {#each articleGroups as group, groupIdx (group.rootId)}
                     {@const groupSourceMissing = group.items.some((entry) => entry.sourceMissing)}
                     <div class="glean-highlights__article-group">
                         <div class="glean-highlights__article-header">
                             <button
                                 type="button"
                                 class="glean-highlights__article-toggle"
-                                aria-expanded={isGroupOpen(group.rootId)}
-                                onclick={() => toggleGroupOpen(group.rootId)}
+                                aria-expanded={isGroupOpen(group.rootId, groupIdx)}
+                                onclick={() => toggleGroupOpen(group.rootId, groupIdx)}
                             >
                                 <span class="glean-highlights__article-title" title={groupSourceMissing ? t(i18n, "highlight.sourceDeleted") : (group.title || t(i18n, "panel.untitled"))}>
                                     {groupSourceMissing ? (group.title ? `${group.title}（${t(i18n, "highlight.sourceDeleted")}）` : t(i18n, "highlight.sourceDeleted")) : (group.title || t(i18n, "panel.untitled"))}
@@ -1499,7 +1506,7 @@ function focusHighlightRow(id: string): void {
                                 </button>
                             </div>
                         </div>
-                        {#if isGroupOpen(group.rootId)}
+                        {#if isGroupOpen(group.rootId, groupIdx)}
                         <div class="glean-highlights__items glean-highlights__items--grouped">
                             {#each group.items as item, itemIndex (item.id)}
                                 {@const tagInfo = resolveAnnotationTagDisplay(item.annotationTag, whaleCustomTags)}

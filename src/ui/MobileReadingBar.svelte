@@ -186,6 +186,54 @@
         }, 300);
     }
 
+    const isDefaultAppearance = $derived(
+        appearance.fontSize === DEFAULT_MOBILE_READER_APPEARANCE.fontSize
+        && appearance.lineHeight === DEFAULT_MOBILE_READER_APPEARANCE.lineHeight
+    );
+
+    function resetAppearance(): void {
+        lvLaunchpad.haptic(10);
+        updateAppearance({ ...DEFAULT_MOBILE_READER_APPEARANCE });
+    }
+
+    function persistLocalReadingPosition(): void {
+        if (!docId || typeof window === "undefined") return;
+        const target = resolveTargetProtyle();
+        if (!target) return;
+        try {
+            const currentPos = captureReadingPosition(target, new Date(), docId);
+            if (currentPos) {
+                localStorage.setItem(`glean_pos_${docId}`, JSON.stringify(currentPos));
+            }
+        } catch {}
+    }
+
+    $effect(() => {
+        const targetDocId = docId;
+        const target = resolveTargetProtyle();
+        if (!targetDocId || !target || typeof window === "undefined") return;
+        let posTimer: number | null = null;
+        const onScroll = () => {
+            if (posTimer !== null) clearTimeout(posTimer);
+            posTimer = window.setTimeout(() => {
+                posTimer = null;
+                persistLocalReadingPosition();
+            }, 1200);
+        };
+        const onVisChange = () => {
+            if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+                persistLocalReadingPosition();
+            }
+        };
+        target.addEventListener("scroll", onScroll, { passive: true, capture: true });
+        document.addEventListener("visibilitychange", onVisChange);
+        return () => {
+            target.removeEventListener("scroll", onScroll, true);
+            document.removeEventListener("visibilitychange", onVisChange);
+            if (posTimer !== null) clearTimeout(posTimer);
+        };
+    });
+
     function startLongPress(item: { key: ClipStatus; labelKey: string }, e: PointerEvent) {
         longPressed = false;
         if (longPressTimer !== null) clearTimeout(longPressTimer);
@@ -369,14 +417,24 @@
             <div class="glean-mobile-typography-sheet__handle" aria-hidden="true"></div>
             <div class="glean-mobile-typography-sheet__header">
                 <span class="glean-mobile-typography-sheet__title">{t(i18n, "mobile.readingBar.typography")}</span>
-                <button
-                    type="button"
-                    class="glean-mobile-typography-sheet__close"
-                    aria-label={t(i18n, "action.close")}
-                    onclick={() => (typographyOpen = false)}
-                >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
-                </button>
+                <div class="glean-mobile-typography-sheet__header-actions">
+                    <button
+                        type="button"
+                        class="glean-mobile-typography-sheet__reset"
+                        disabled={isDefaultAppearance}
+                        onclick={resetAppearance}
+                    >
+                        {t(i18n, "mobile.readingBar.resetDefault")}
+                    </button>
+                    <button
+                        type="button"
+                        class="glean-mobile-typography-sheet__close"
+                        aria-label={t(i18n, "action.close")}
+                        onclick={() => (typographyOpen = false)}
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
+                    </button>
+                </div>
             </div>
 
             <!-- 字号拖动条 -->

@@ -54,6 +54,7 @@ import {
     type GleanIndex,
 } from "./index-store";
 import { loadSettings, normalizeSettings, type GleanSettings } from "./settings";
+import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 export interface DocMeta {
     id: string;
@@ -108,6 +109,7 @@ export async function writeHighlightColor(blockId: string, color: string): Promi
             ? { [ATTR.highlightColor]: value, [ATTR.gleanHighlight]: "true" }
             : { [ATTR.highlightColor]: null, [ATTR.gleanHighlight]: null }
     );
+    scheduleVaultAutoBackup();
 }
 
 /** 标记引述金句块属性（符合 Issue #17 联动官方多维数据库建议） */
@@ -120,18 +122,21 @@ export async function markGleanHighlight(blockId: string, color?: string): Promi
         patch[ATTR.highlightColor] = color;
     }
     await setBlockAttrs(blockId, patch);
+    scheduleVaultAutoBackup();
 }
 
 /** 标记高亮/引述块已通过生态桥真实创建闪卡（custom-lv-glean-carded="true"），严禁修改前台编辑器 DOM。 */
 export async function markHighlightCarded(blockId: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
     await setBlockAttrs(blockId, { [ATTR.gleanCarded]: "true" });
+    scheduleVaultAutoBackup();
 }
 
 /** 统一封装批注块扩展属性写入（tags / memo / replies / whale 双向写回），遵守 clip-store 单点属性写边界。 */
 export async function writeAnnotationAttrs(blockId: string, attrs: Record<string, string | null>): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
     await setBlockAttrs(blockId, attrs);
+    scheduleVaultAutoBackup();
 }
 
 /** 为指定块写入思源原生 memo 属性（备注一等公民） */
