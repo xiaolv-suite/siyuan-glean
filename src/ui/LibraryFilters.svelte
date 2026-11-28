@@ -59,6 +59,7 @@
         <option value="priority">{t(i18n, "action.sortPriority")}</option>
         <option value="rating">{t(i18n, "library.sortRating")}</option>
         <option value="title">{t(i18n, "library.sortTitle")}</option>
+        <option value="session">{t(i18n, "library.sortSession")}</option>
     </select>
     <button type="button" class="glean-filter-dir" class:glean-filter-dir--active={direction === "asc"} aria-label={`${t(i18n, "library.toggleDirection")}: ${t(i18n, direction === "asc" ? "library.directionAscending" : "library.directionDescending")}`} aria-pressed={direction === "asc"} title={`${t(i18n, "library.toggleDirection")}: ${t(i18n, direction === "asc" ? "library.directionAscending" : "library.directionDescending")}`} onclick={() => direction = direction === "desc" ? "asc" : "desc"}><span class="glean-filter-dir__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href={direction === "desc" ? "#iconGleanArrowDown" : "#iconGleanArrowUp"} /></svg></span><span class="glean-filter-dir__label">{t(i18n, "library.toggleDirection")}</span></button>
     <ActionPopover label={popoverLabel}>

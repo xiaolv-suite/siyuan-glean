@@ -7,7 +7,7 @@ import { t } from "../libs/i18n.ts";
 import type { GleanFacade } from "../types.ts";
 import { showMessage, showNotice } from "../libs/notice.ts";
 import { batchSetStatusDetailed, readClip, readClipContext } from "../services/clip-store.ts";
-import { recordReadingDone } from "../services/checkin-bridge.ts";
+import { postCompleteClipSideEffects } from "../services/checkin-bridge.ts";
 import { sourceUrlForCarrier } from "../domain/carrier.ts";
 import { excerptFromSelection, insertQuoteExcerpt } from "../services/excerpt-service.ts";
 import { pickNextUnread } from "../services/resurface-service.ts";
@@ -42,9 +42,12 @@ export class ReaderActionsCoordinator {
                 showMessage(t(this.plugin.i18n, "msg.statusFailed"), 3000);
                 return;
             }
-            if (status === "done" && this.plugin.settings.integration.checkinEnabled && this.plugin.settings.integration.checkinItemId) {
-                const context = await readClipContext(id);
-                void recordReadingDone(this.plugin.settings.integration.checkinItemId, id, context?.title ?? "");
+            if (status === "done") {
+                const context = await readClipContext(id).catch(() => null);
+                postCompleteClipSideEffects(this.plugin, id, {
+                    title: context?.title ?? "",
+                    readMinutes: context?.readMinutes,
+                });
             }
             this.plugin.notifyDataChanged();
             showMessage(t(this.plugin.i18n, result.indexSyncFailed.length ? "msg.statusIndexPending" : "msg.statusChanged"), 3500);

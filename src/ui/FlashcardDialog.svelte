@@ -11,6 +11,9 @@
     import {
         cancelFlashcardSession, confirmFlashcard, createFlashcardSession, draftQuestionCard, questionCardEnabled,
     } from "../services/flashcard-service";
+    import { markHighlightCarded } from "../services/clip-store";
+    import { getBlockAttrs } from "../api/client";
+    import { ATTR } from "../domain/schema";
     import type { GleanFacade } from "../types";
     import AiThinkingCard from "./AiThinkingCard.svelte";
 
@@ -40,6 +43,13 @@
     onMount(() => {
         const refreshSettings = () => { settings = facade.settings; };
         document.addEventListener("glean:data-changed", refreshSettings);
+        if (source.blockId) {
+            void getBlockAttrs(source.blockId).then((attrs) => {
+                if (!disposed && attrs?.[ATTR.gleanCarded] === "true" && !message) {
+                    message = t(i18n, "flashcard.alreadyCardedHint");
+                }
+            }).catch(() => undefined);
+        }
         return () => {
             disposed = true;
             aiAbort?.abort();
@@ -96,7 +106,12 @@
             const result = outcome.ok
                 ? t(i18n, "flashcard.done")
                 : t(i18n, `flashcard.save.${outcome.reason ?? "setupFailed"}`, { id: outcome.cardBlockId ?? outcome.hostDocId ?? "" });
-            if (outcome.ok) facade.notifyDataChanged();
+            if (outcome.ok) {
+                if (source.blockId) {
+                    await markHighlightCarded(source.blockId).catch(() => undefined);
+                }
+                facade.notifyDataChanged();
+            }
             if (disposed) {
                 showMessage(outcome.ok ? t(i18n, "flashcard.backgroundSaved", { id: outcome.cardBlockId ?? "" }) : result, 10000);
                 return;

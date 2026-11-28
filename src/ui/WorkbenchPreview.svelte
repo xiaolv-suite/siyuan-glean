@@ -75,9 +75,9 @@
             return t(i18n, "clip.openSource");
         }
     }
-    // 预览里的状态动作应覆盖读库五态，避免“阅读中”的文章只能回到收件箱/稍后。
+    // 预览里的状态动作应覆盖读库六态（含参考备查），避免“阅读中”的文章只能回到收件箱/稍后。
     // 与 ClipStatusActions、LibraryBatchBar 保持同一套状态入口。
-    const statuses: ClipStatus[] = ["inbox", "later", "reading", "done", "archived"];
+    const statuses: ClipStatus[] = ["inbox", "later", "reading", "reference", "done", "archived"];
 
     async function load(): Promise<void> {
         const id = entry.id;
@@ -216,10 +216,20 @@
     function statusAction(status: ClipStatus): void {
         const id = entry.id;
         const title = entry.title;
+        const readMins = attrs?.readMinutes || attrs?.minutes || (entry.kind === "clip" ? entry.minutes : undefined);
         void process(async () => {
             const result = await setPreviewStatus(facade.pluginInstance, id, status);
-            if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-                void recordReadingDone(facade.settings.integration.checkinItemId, id, title);
+            if (status === "done") {
+                if (facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
+                    void recordReadingDone(facade.settings.integration.checkinItemId, id, title, readMins);
+                }
+                if (facade.settings.integration.dailyNoteEnabled) {
+                    const notebookId = facade.settings.anchorNotebooks?.[0] || "";
+                    void (async () => {
+                        const { recordDailyNoteReading } = await import("../services/daily-note-service");
+                        await recordDailyNoteReading(notebookId, id);
+                    })().catch(() => undefined);
+                }
             }
             return result;
         }, "msg.statusChanged");

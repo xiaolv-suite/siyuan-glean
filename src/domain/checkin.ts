@@ -11,12 +11,15 @@ export function localDate(now: Date = new Date()): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** 幂等引用：同一文档同一天永远相同（重复写入会被宿主去重）。 */
-export function readingEventRef(docId: string, now: Date = new Date()): string {
-    return `glean:${docId}:${localDate(now)}`;
+/** 幂等引用：同一文档同一天永远相同（重复写入会被宿主去重）；可选 sessionSuffix 用于同文档同日多次独立时段时长累计。 */
+export function readingEventRef(docId: string, now: Date = new Date(), sessionSuffix?: string): string {
+    const base = `glean:${docId}:${localDate(now)}`;
+    const suffix = sessionSuffix ? sessionSuffix.trim() : "";
+    return suffix ? `${base}:${suffix}` : base;
 }
 
 /** 打卡事件备注（可诊断、可读）。 */
-export function readingEventNote(docTitle: string): string {
-    return docTitle ? `小驴拾遗：读完《${docTitle}》` : "小驴拾遗：读完一篇重浮文章";
+export function readingEventNote(docTitle: string, readMinutes?: number): string {
+    const mins = readMinutes && readMinutes > 0 ? ` (${Math.round(readMinutes)} min)` : "";
+    return docTitle ? `小驴拾遗：读完《${docTitle}》${mins}` : `小驴拾遗：读完一篇重浮文章${mins}`;
 }

@@ -122,6 +122,8 @@ export function pickDaily(pool: SurfaceItem[], recentTagSets: Set<string>[], opt
     const now = options.now ?? new Date();
     const today = todayStamp(now);
     const eligible = pool.filter((item) => {
+        // 参考备查与已归档文章严守零债务隔离，绝不进入每日重浮队列
+        if (item.status === "reference" || item.status === "archived") return false;
         // T-1797：钉住当日是用户强意图，覆盖"改天"（lastSurfaced）过滤
         if (item.pinned === todayStamp(now).slice(0, 8)) return true;
         if (item.lastSurfaced === today) return false;

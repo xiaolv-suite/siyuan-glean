@@ -17,6 +17,7 @@ export type LibraryKeyboardAction =
     | { type: "startReading" }
     | { type: "markDone" }
     | { type: "later" }
+    | { type: "reference" }
     | { type: "archive" }
     | { type: "toggleSelect" }
     | { type: "selectDisplayed" }
@@ -60,7 +61,7 @@ export interface LibraryKeyboardContext {
 
 /** 长按重复时不重复执行的破坏性动作。 */
 const REPEAT_SENSITIVE = new Set<LibraryKeyboardAction["type"]>([
-    "activate", "openDocument", "startReading", "markDone", "later", "archive", "toggleSelect",
+    "activate", "openDocument", "startReading", "markDone", "later", "reference", "archive", "toggleSelect",
     "selectDisplayed", "keepFiltered", "clearSelection",
     "cyclePriority", "setPriority", "cycleRating", "togglePin", "copyBlockRef", "roaming",
     "toggleFavorite", "copyCitation", "copyBibTeX", "focusSearch",
@@ -81,8 +82,11 @@ export function resolveLibraryShortcut(
     if (event.ctrlKey || event.metaKey || event.altKey) return null;
     if (context.overlay || context.textEntry) return null;
     // 大写字母通常是 Shift+字母，不作为命令；避免 Shift+E 被当成归档。
-    // 特例：Shift+C 在激活光标且无勾选时触发 copyBibTeX 导出（与 C 复制 GB/T 著录对应）
+    // 特例：Shift+C 在激活光标且无勾选时触发 copyBibTeX 导出；Shift+B 随时呼出漫游盲盒
     if (event.shiftKey) {
+        if (event.key === "B" || event.key === "b") {
+            return repeatOrNull(event, { type: "roaming" });
+        }
         if (context.cursorActive && !context.hasSelection && (event.key === "C" || event.key === "c")) {
             return repeatOrNull(event, { type: "copyBibTeX" });
         }
@@ -114,8 +118,8 @@ export function resolveLibraryShortcut(
     // 选择类动作：F/C 只要存在勾选即可用，便于关掉光标后仍能整批收尾。
     if (lower === "f" && context.hasSelection) return repeatOrNull(event, { type: "keepFiltered" });
     if (lower === "c" && context.hasSelection) return repeatOrNull(event, { type: "clearSelection" });
-    // 漫游盲盒：B 键全局快速呼出，无需前置选中光标
-    if (lower === "b") return repeatOrNull(event, { type: "roaming" });
+    // B 键语义仲裁：选中行光标时设为「参考备查」，未选中光标时全局呼出漫游盲盒
+    if (lower === "b" && !cursorActive) return repeatOrNull(event, { type: "roaming" });
     // 检索：/ 键全局聚焦检索输入框，无需前置选中光标
     if (key === "/") return repeatOrNull(event, { type: "focusSearch" });
     if (!cursorActive) return null;
@@ -125,6 +129,7 @@ export function resolveLibraryShortcut(
     if (lower === "r") return repeatOrNull(event, { type: "startReading" });
     if (lower === "d") return repeatOrNull(event, { type: "markDone" });
     if (lower === "a" || lower === "l") return repeatOrNull(event, { type: "later" });
+    if (lower === "b") return repeatOrNull(event, { type: "reference" });
     if (lower === "e") return repeatOrNull(event, { type: "archive" });
     if (lower === "x") return repeatOrNull(event, { type: "toggleSelect" });
     if (lower === "p") return repeatOrNull(event, { type: "cyclePriority" });

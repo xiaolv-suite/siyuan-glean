@@ -189,7 +189,10 @@ for (const change of ["off", "cap"]) {
             enrichClip(fixture.plugin, docId, fixture.settings),
             planAiFormatting(fixture.plugin, session, fixture.settings),
         ];
-        if (change === "off") fixture.settings.ai.enrichMode = "off";
+        if (change === "off") {
+            fixture.settings.ai.enrichMode = "off";
+            fixture.settings.ai.readerAiEnabled = false;
+        }
         else fixture.settings.ai.enrichDailyCap = 1;
         gate.resolve();
         await within(blocker);
@@ -204,13 +207,15 @@ for (const change of ["off", "cap"]) {
     });
 }
 
-test("off 模式立即禁止总结与翻译，不读取正文、不请求模型", async () => {
+test("readerAiEnabled=false 立即禁止总结与翻译，enrichMode=off 不锁死伴读", async () => {
     const fixture = harness();
     fixture.settings.ai.enrichMode = "off";
+    assert.equal((await readerSummarize(fixture.plugin, docId, fixture.settings)).ok, true);
+    fixture.settings.ai.readerAiEnabled = false;
     assert.deepEqual(await readerSummarize(fixture.plugin, docId, fixture.settings), { ok: false, skipped: "off" });
     assert.deepEqual(await readerTranslate(fixture.plugin, docId, "选区", fixture.settings), { ok: false, skipped: "off" });
-    assert.equal(fixture.calls.length, 0);
-    assert.equal(await usageToday(fixture.plugin), 0);
+    assert.equal(fixture.modelCalls(), 1);
+    assert.equal(await usageToday(fixture.plugin), 1);
 });
 
 for (const change of ["off", "cap"]) {
@@ -231,7 +236,10 @@ for (const change of ["off", "cap"]) {
             planAiFormatting(fixture.plugin, session, fixture.settings),
         ];
         const saved = structuredClone(fixture.settings);
-        if (change === "off") saved.ai.enrichMode = "off";
+        if (change === "off") {
+            saved.ai.enrichMode = "off";
+            saved.ai.readerAiEnabled = false;
+        }
         else saved.ai.enrichDailyCap = 1;
         fixture.plugin.settings = saved;
         gate.resolve();
@@ -254,7 +262,7 @@ test("正文读取中替换保存设置为关闭，不调用模型且旧引用�
     const pending = readerSummarize(fixture.plugin, docId, fixture.settings);
     try {
         await within(fixture.exportStarted.promise);
-        fixture.plugin.settings = { ...fixture.settings, ai: { ...fixture.settings.ai, enrichMode: "off" } };
+        fixture.plugin.settings = { ...fixture.settings, ai: { ...fixture.settings.ai, enrichMode: "off", readerAiEnabled: false } };
     } finally { gate.resolve(); }
     assert.deepEqual(await within(pending), { ok: false, skipped: "off" });
     assert.equal(fixture.modelCalls(), 0);
@@ -293,7 +301,7 @@ for (const action of ["enrich", "summarize", "formatting"]) {
             : readerSummarize(fixture.plugin, docId, fixture.settings);
         try {
             await within(fixture.modelStarted.promise);
-            fixture.plugin.settings = { ...fixture.settings, ai: { ...fixture.settings.ai, enrichMode: "off" } };
+            fixture.plugin.settings = { ...fixture.settings, ai: { ...fixture.settings.ai, enrichMode: "off", readerAiEnabled: false } };
         } finally { gate.resolve(); }
         const result = await within(pending);
         assert.equal(result.ok, false);
@@ -312,7 +320,7 @@ test("读取正文期间关闭 AI，执行中的总结也不调用模型", async
     const pending = readerSummarize(fixture.plugin, docId, fixture.settings);
     try {
         await within(fixture.exportStarted.promise);
-        fixture.settings.ai.enrichMode = "off";
+        fixture.settings.ai.readerAiEnabled = false;
     } finally {
         gate.resolve();
     }

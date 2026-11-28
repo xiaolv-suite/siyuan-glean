@@ -162,6 +162,7 @@
         </div>
         <div class="glean-batchbar__ops" role="group" aria-label={t(i18n, "library.batchActions")}>
             <button type="button" class="glean-bb" disabled={busy} onclick={() => void onApply("reading")}>{t(i18n, "status.reading")}</button>
+            <button type="button" class="glean-bb" disabled={busy} onclick={() => void onApply("reference")}>{t(i18n, "action.moveToReference")}</button>
             <button type="button" class="glean-bb" disabled={busy} onclick={() => void onApply("done")}>{t(i18n, "status.done")}</button>
             <button type="button" class="glean-bb glean-bb--pri" disabled={busy} onclick={() => void onApply("archived")}>{t(i18n, "action.batchArchive")}</button>
             {#if onAddTag}

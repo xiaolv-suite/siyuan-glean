@@ -106,9 +106,9 @@ export function clearReaderMarkdownCache(plugin: Plugin, docId?: string): void {
 
 const NODE_ID_PATTERN = /^\d{14}-[0-9a-z]{7}$/;
 
-/** AI 伴读总开关与富化模式一致（D-0013）：off 即整段禁用。 */
+/** 阅读页签 AI 伴读（总结/翻译/划词伴读）独立开关：不再被自动/批量富化总开关 enrichMode=off 锁死，仍严格受 lv-ai-gate 与每日额度约束。 */
 export function readerAiEnabled(settings: GleanSettings): boolean {
-    return settings.ai.enrichMode !== "off";
+    return settings.ai.readerAiEnabled !== false;
 }
 
 export async function readerSummarize(plugin: Plugin, docId: string, settings: GleanSettings, options: { signal?: AbortSignal } = {}): Promise<ReaderAiOutcome> {
@@ -125,7 +125,7 @@ export async function readerTranslate(plugin: Plugin, docId: string, text: strin
 }
 
 export function articleQuestionEnabled(settings: GleanSettings): boolean {
-    return settings.ai.enrichMode !== "off" && settings.ai.articleQuestionEnabled === true;
+    return settings.ai.articleQuestionEnabled === true;
 }
 
 export async function readerArticleQuestion(

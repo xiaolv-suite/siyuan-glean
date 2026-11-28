@@ -138,17 +138,18 @@ test("Shift+C 键位解析为 copyBibTeX 导出（T-3520）", () => {
     assert.equal(resolveLibraryShortcut(key("C", { shiftKey: true, repeat: true }), active), null);
 });
 
-test("漫游盲盒键位：B/b 无需激活光标即可全局呼出，长按与输入框保护（T-3494）", () => {
+test("漫游盲盒与参考备查键位仲裁：未选中光标或 Shift+B 呼出漫游，光标激活按 B 设为参考备查（T-3494 / v3）", () => {
     assert.deepEqual(resolveLibraryShortcut(key("b"), {}), { type: "roaming" });
-    assert.deepEqual(resolveLibraryShortcut(key("b"), active), { type: "roaming" });
+    assert.deepEqual(resolveLibraryShortcut(key("b"), active), { type: "reference" });
     assert.deepEqual(resolveLibraryShortcut(key("B"), {}), { type: "roaming" });
-    assert.deepEqual(resolveLibraryShortcut(key("B"), active), { type: "roaming" });
+    assert.deepEqual(resolveLibraryShortcut(key("B"), active), { type: "reference" });
+    assert.deepEqual(resolveLibraryShortcut(key("B", { shiftKey: true }), active), { type: "roaming" });
 
     // 输入框与浮层中让出原生行为
     assert.equal(resolveLibraryShortcut(key("b"), { textEntry: true }), null);
     assert.equal(resolveLibraryShortcut(key("b"), { overlay: true }), null);
 
-    // 长按防抖不重复弹窗
+    // 长按防抖不重复弹窗/不重复写入
     assert.equal(resolveLibraryShortcut(key("b", { repeat: true }), {}), null);
     assert.equal(resolveLibraryShortcut(key("b", { repeat: true }), active), null);
 });
@@ -219,7 +220,8 @@ test("DockPanel 接线：键盘光标样式、提示条与动作路由存在", (
     assert.match(dock, /case "cycleRating":[\s\S]*?cycleRatingValue\(entry\.rating\)/);
     assert.match(dock, /case "toggleFavorite":[\s\S]*?await reload\(\);/);
     assert.match(dock, /if \(action\.type === "roaming"\) \{[\s\S]*?triggerRoamingRead\(\);/);
-    assert.match(dock, /<kbd>B<\/kbd> \{t\(i18n, "roaming\.button"\)\}/);
+    assert.match(dock, /<kbd>B<\/kbd> \{t\(i18n, "status\.reference"\)\}/);
+    assert.match(dock, /<kbd>Shift\+B<\/kbd> \{t\(i18n, "roaming\.button"\)\}/);
     assert.match(dock, /<kbd>P<\/kbd><kbd>1-5<\/kbd> \{t\(i18n, "library\.keyboardPriority"\)\}/);
     assert.match(dock, /<kbd>M<\/kbd> \{t\(i18n, "library\.keyboardRating"\)\}/);
     assert.match(dock, /hasSelection: selection\.size > 0/);

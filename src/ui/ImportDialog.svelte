@@ -427,6 +427,7 @@ $effect(() => {
                     <option value="pocket-csv">Pocket CSV</option>
                     <option value="omnivore-json">Omnivore JSON</option>
                     <option value="wallabag-json">wallabag JSON</option>
+                    <option value="weread-notes">{t(i18n, "import.formatWeread")}</option>
                 </select>
             </div>
             <div class="glean-set-row glean-import__field">
@@ -490,7 +491,7 @@ $effect(() => {
             <div class="glean-import-confirm__statuses">
                 {#each statusSummary as item (item.status)}
                     <span class="glean-import-confirm__status">
-                        <span>{item.status === "inbox" ? t(i18n, "import.sourceUnread") : item.status === "done" ? t(i18n, "import.sourceRead") : t(i18n, "import.sourceArchived")}</span>
+                        <span>{item.status === "inbox" ? t(i18n, "import.sourceUnread") : item.status === "done" ? t(i18n, "import.sourceRead") : item.status === "reference" ? t(i18n, "import.sourceReference") : t(i18n, "import.sourceArchived")}</span>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowRight" /></svg>
                         <strong>{t(i18n, `status.${item.status}`)} × {item.count}</strong>
                     </span>

@@ -144,7 +144,7 @@ export function cancelFlashcardSession(session: FlashcardSession): void {
 }
 
 export function questionCardEnabled(settings: GleanSettings): boolean {
-    return settings.ai.enrichMode !== "off" && settings.ai.questionCardEnabled === true;
+    return settings.ai.questionCardEnabled === true;
 }
 
 async function verifySource(source: FlashcardSource): Promise<"sourceChanged" | "readFailed" | null> {

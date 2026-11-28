@@ -5,18 +5,19 @@
  */
 import { normalizeUrl } from "./url.ts";
 
-export type ImportFormat = "pocket-html" | "pocket-csv" | "omnivore-json" | "wallabag-json";
+export type ImportFormat = "pocket-html" | "pocket-csv" | "omnivore-json" | "wallabag-json" | "weread-notes";
 
 export interface ImportedItem {
     title: string;
     url: string;
     site: string;
+    author?: string;
     /** 原服务收藏时间（思源格式 YYYYMMDDHHmmss）；解析不出为空串 */
     time: string;
     /** 原服务标记已读时间（仅 Pocket time_read 提供）；空串 = 未知（D-0028） */
     doneTime: string;
     tags: string[];
-    status: "inbox" | "done" | "archived";
+    status: "inbox" | "done" | "archived" | "reference";
     /** 外部导入高亮/划线引述列表（BL-42） */
     highlights?: string[];
 }
@@ -42,15 +43,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+function isWereadJsonRecord(row: Record<string, unknown>): boolean {
+    if ("markText" in row || "bookTitle" in row || "bookmarks" in row || "reviewContent" in row) return true;
+    if ("bookId" in row && ("title" in row || "highlights" in row || "notes" in row || "updated" in row)) return true;
+    if (isRecord(row.book) && ("title" in row.book || "bookId" in row.book) && ("highlights" in row || "notes" in row || "bookmarks" in row || "updated" in row)) return true;
+    return false;
+}
+
 function detectJsonFormat(parsed: unknown): ImportFormat | null {
     if (Array.isArray(parsed)) {
+        if (parsed.some((row) => isRecord(row) && isWereadJsonRecord(row))) return "weread-notes";
         if (parsed.some((row) => isRecord(row) && ("originalArticleUrl" in row || ("url" in row && "state" in row)))) return "omnivore-json";
     }
-    if (isRecord(parsed) && Array.isArray(parsed.entries)) {
-        // entries 是 wallabag 的明确容器；空数组仍可诊断为未找到有效链接。
-        if (parsed.entries.length === 0 || parsed.entries.some((row) => isRecord(row) && ("url" in row || "is_archived" in row))) return "wallabag-json";
+    if (isRecord(parsed)) {
+        if (isWereadJsonRecord(parsed)) return "weread-notes";
+        if (Array.isArray(parsed.entries)) {
+            // entries 是 wallabag 的明确容器；空数组仍可诊断为未找到有效链接。
+            if (parsed.entries.length === 0 || parsed.entries.some((row) => isRecord(row) && ("url" in row || "is_archived" in row))) return "wallabag-json";
+        }
     }
     return null;
+}
+
+function looksLikeWereadMarkdown(text: string): boolean {
+    if (/weread\.qq\.com|微信读书/i.test(text)) return true;
+    const hasHeading = /^#\s+\S+/m.test(text) || /^《[^》\r\n]+》/m.test(text);
+    if (!hasHeading) return false;
+    return /^(?:>\s*\S+|◆\s*\S+|📌\s*\S+|💭\s*\S+|-\s+\S+)/m.test(text);
 }
 
 export function detectFormat(raw: string): ImportFormat | null {
@@ -72,6 +91,7 @@ export function detectFormat(raw: string): ImportFormat | null {
     // CSV：首行含 time_added 即 Pocket CSV
     const firstLine = text.split(/\r?\n/)[0]?.toLowerCase() ?? "";
     if (firstLine.includes("time_added") && firstLine.includes("url")) return "pocket-csv";
+    if (looksLikeWereadMarkdown(text)) return "weread-notes";
     return null;
 }
 
@@ -436,6 +456,214 @@ export function parseWallabagJson(raw: string): ParseResult {
     return { format: "wallabag-json", items: deduped.items, dropped: deduped.dropped };
 }
 
+/* ---------- 微信读书笔记（Markdown / JSON） ---------- */
+
+function buildWereadBookUrl(bookId: string, title: string, explicitUrl?: string): string {
+    const cleanExplicit = String(explicitUrl ?? "").trim();
+    if (/^https?:\/\//i.test(cleanExplicit)) return cleanExplicit;
+    const cleanId = String(bookId ?? "").trim();
+    if (cleanId) return `https://weread.qq.com/web/bookDetail/${encodeURIComponent(cleanId)}`;
+    return `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(title || "微信读书笔记")}`;
+}
+
+function formatWereadHighlight(quote: string, note?: string): string {
+    const q = quote.trim();
+    const n = note?.trim();
+    if (!q) return n ? `💡 ${n}` : "";
+    return n ? `${q}\n💡 ${n}` : q;
+}
+
+export function parseWereadNotes(raw: string): ParseResult {
+    const text = raw.trim();
+    if (!text) return { format: "weread-notes", items: [], dropped: 0 };
+
+    if (text.startsWith("{") || text.startsWith("[")) {
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            return { format: "weread-notes", items: [], dropped: 0 };
+        }
+        const rawList = Array.isArray(parsed) ? parsed : [parsed];
+        const byBook = new Map<string, { title: string; author: string; bookId: string; url: string; time: string; tags: string[]; status: ImportedItem["status"]; highlights: string[] }>();
+
+        const pushHighlight = (
+            bookTitle: string,
+            author: string,
+            bookId: string,
+            url: string,
+            time: string,
+            tags: string[],
+            finished: boolean,
+            highlightText: string,
+        ) => {
+            const cleanTitle = capText(bookTitle || "微信读书笔记");
+            const key = (bookId || cleanTitle).toLowerCase();
+            let entry = byBook.get(key);
+            if (!entry) {
+                entry = {
+                    title: cleanTitle,
+                    author: capText(author, 120),
+                    bookId,
+                    url: capText(buildWereadBookUrl(bookId, cleanTitle, url), MAX_IMPORT_FIELD),
+                    time,
+                    tags: capTags(["微信读书", ...tags]),
+                    status: finished ? "done" : "reference",
+                    highlights: [],
+                };
+                byBook.set(key, entry);
+            }
+            if (highlightText && !entry.highlights.includes(highlightText)) {
+                entry.highlights.push(highlightText);
+            }
+        };
+
+        for (const row of rawList) {
+            if (!isRecord(row)) continue;
+            const bookObj = isRecord(row.book) ? row.book : null;
+            const title = String(bookObj?.title ?? row.bookTitle ?? row.title ?? "").trim();
+            const author = String(bookObj?.author ?? row.author ?? "").trim();
+            const bookId = String(bookObj?.bookId ?? row.bookId ?? "").trim();
+            const explicitUrl = String(bookObj?.url ?? row.url ?? "").trim();
+            const time = toSiyuanTime(row.createTime ?? row.updatedAt ?? row.savedAt ?? bookObj?.finishTime);
+            const finished = row.isFinished === true || row.finishReading === 1 || row.status === "done";
+            const rawTags = Array.isArray(row.tags) ? row.tags.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+            const noteList = [
+                ...(Array.isArray(row.highlights) ? row.highlights : []),
+                ...(Array.isArray(row.bookmarks) ? row.bookmarks : []),
+                ...(Array.isArray(row.notes) ? row.notes : []),
+                ...(Array.isArray(row.updated) ? row.updated : []),
+            ];
+            if (noteList.length > 0) {
+                for (const hl of noteList) {
+                    if (typeof hl === "string") {
+                        const formatted = formatWereadHighlight(hl);
+                        if (formatted) pushHighlight(title, author, bookId, explicitUrl, time, rawTags, finished, formatted);
+                    } else if (isRecord(hl)) {
+                        const quote = String(hl.markText ?? hl.quote ?? hl.content ?? hl.abstract ?? hl.text ?? "").trim();
+                        const note = String(hl.noteText ?? hl.note ?? hl.reviewContent ?? hl.annotation ?? "").trim();
+                        const formatted = formatWereadHighlight(quote, note);
+                        const hlTime = time || toSiyuanTime(hl.createTime ?? hl.createdAt);
+                        if (formatted) pushHighlight(title, author, bookId, explicitUrl, hlTime, rawTags, finished, formatted);
+                    }
+                }
+            } else {
+                const quote = String(row.markText ?? row.quote ?? row.content ?? row.abstract ?? "").trim();
+                const note = String(row.noteText ?? row.note ?? row.reviewContent ?? "").trim();
+                const formatted = formatWereadHighlight(quote, note);
+                if (title || formatted) {
+                    pushHighlight(title || "微信读书笔记", author, bookId, explicitUrl, time, rawTags, finished, formatted);
+                }
+            }
+        }
+
+        const items: ImportedItem[] = [...byBook.values()]
+            .filter((item) => item.highlights.length > 0 || item.bookId || item.title)
+            .map((item) => ({
+                title: item.title,
+                url: item.url,
+                site: "weread.qq.com",
+                ...(item.author ? { author: item.author } : {}),
+                time: item.time,
+                doneTime: "",
+                tags: item.tags,
+                status: item.status,
+                ...(item.highlights.length > 0 ? { highlights: item.highlights } : {}),
+            }));
+        const deduped = dedupe(items);
+        return { format: "weread-notes", items: deduped.items, dropped: deduped.dropped };
+    }
+
+    // Markdown 格式解析：按一级标题切分多本书籍，抽取划线、引述与想法批注
+    const lines = text.split(/\r?\n/);
+    interface BookAcc {
+        title: string;
+        author: string;
+        url: string;
+        highlights: string[];
+    }
+    const books: BookAcc[] = [];
+    let current: BookAcc | null = null;
+    const ensureBook = (defaultTitle = "微信读书笔记"): BookAcc => {
+        if (!current) {
+            current = { title: defaultTitle, author: "", url: "", highlights: [] };
+            books.push(current);
+        }
+        return current;
+    };
+
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || /^---+$/.test(line)) continue;
+        const h1Match = /^#\s+(.+)$/.exec(line);
+        if (h1Match) {
+            const heading = h1Match[1].replace(/^《|》$/g, "").trim();
+            if (heading && !/^(微信读书|笔记|划线|书摘|目录)$/i.test(heading)) {
+                current = { title: heading, author: "", url: "", highlights: [] };
+                books.push(current);
+                continue;
+            }
+        }
+        const bookTitleMatch = /^《([^》\r\n]+)》$/.exec(line);
+        if (bookTitleMatch && !current) {
+            current = { title: bookTitleMatch[1].trim(), author: "", url: "", highlights: [] };
+            books.push(current);
+            continue;
+        }
+        if (/^#{2,6}\s+/.test(line)) continue;
+
+        const book = ensureBook();
+        const authorMatch = /^(?:>\s*)?(?:◆\s*)?(?:作者|Author)[：:]\s*(.+)$/i.exec(line);
+        if (authorMatch) {
+            if (!book.author) book.author = authorMatch[1].trim();
+            continue;
+        }
+        const urlMatch = /(https?:\/\/[^\s)>\]]+)/i.exec(line);
+        if (urlMatch && /^(?:>\s*)?(?:来源|链接|URL|原文)[：:]/i.test(line)) {
+            if (!book.url) book.url = urlMatch[1];
+            continue;
+        }
+        if (/^(?:出版社|ISBN|分类|字数|出版时间|阅读进度|来自微信读书)[：:]/i.test(line)) continue;
+        if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.test(line)) continue;
+
+        const noteMatch = /^(?:>\s*)?(?:(?:💭|💡)\s*(?:(?:批注|想法|笔记|注)[：:])?|(?:批注|想法|笔记|注)[：:])\s*(.+)$/.exec(line);
+        if (noteMatch) {
+            const noteText = noteMatch[1].trim();
+            if (noteText && book.highlights.length > 0) {
+                const prevIdx = book.highlights.length - 1;
+                book.highlights[prevIdx] = `${book.highlights[prevIdx]}\n💡 ${noteText}`;
+            } else if (noteText) {
+                book.highlights.push(`💡 ${noteText}`);
+            }
+            continue;
+        }
+
+        const quoteMatch = /^(?:>\s*|◆\s*|📌\s*|[-*]\s+)(.+)$/.exec(line);
+        if (quoteMatch) {
+            const q = quoteMatch[1].trim();
+            if (q && !/^(?:来自微信读书|微信读书)$/.test(q)) {
+                book.highlights.push(q);
+            }
+        }
+    }
+
+    const items: ImportedItem[] = books
+        .filter((book) => book.highlights.length > 0)
+        .map((book) => ({
+            title: capText(book.title),
+            url: capText(buildWereadBookUrl("", book.title, book.url), MAX_IMPORT_FIELD),
+            site: "weread.qq.com",
+            ...(book.author ? { author: capText(book.author, 120) } : {}),
+            time: "",
+            doneTime: "",
+            tags: ["微信读书"],
+            status: "reference",
+            highlights: book.highlights,
+        }));
+    const deduped = dedupe(items);
+    return { format: "weread-notes", items: deduped.items, dropped: deduped.dropped };
+}
+
 /* ---------- 统一入口 ---------- */
 
 function importCsvHeader(raw: string): string[] {
@@ -456,7 +684,7 @@ export function parseImport(raw: string, format: ImportFormat | "auto"): ImportS
     const text = raw.trim();
     if (!text) return { format: format === "auto" ? null : format, items: [], dropped: 0, issue: "empty" };
     // 自动探测与结构检查共用一次 JSON 解码，避免在大导出文件上额外解码一遍。
-    const needsJson = format === "omnivore-json" || format === "wallabag-json" || (format === "auto" && (text.startsWith("[") || text.startsWith("{")));
+    const needsJson = format === "omnivore-json" || format === "wallabag-json" || ((format === "auto" || format === "weread-notes") && (text.startsWith("[") || text.startsWith("{")));
     let jsonValue: unknown;
     let jsonValid = false;
     if (needsJson) {
@@ -468,6 +696,7 @@ export function parseImport(raw: string, format: ImportFormat | "auto"): ImportS
     let validStructure = true;
     if (resolved === "omnivore-json") validStructure = jsonValid && Array.isArray(jsonValue);
     else if (resolved === "wallabag-json") validStructure = jsonValid && (Array.isArray(jsonValue) || (isRecord(jsonValue) && Array.isArray(jsonValue.entries)));
+    else if (resolved === "weread-notes") validStructure = needsJson ? (jsonValid && (Array.isArray(jsonValue) || isRecord(jsonValue))) : text.length > 0;
     else if (resolved === "pocket-csv") {
         const header = importCsvHeader(text).map((cell) => cell.trim().toLowerCase());
         validStructure = header.includes("url");
@@ -482,6 +711,7 @@ export function parseImport(raw: string, format: ImportFormat | "auto"): ImportS
         case "pocket-csv": parsed = parsePocketCsv(text); break;
         case "omnivore-json": parsed = parseOmnivoreJson(text); break;
         case "wallabag-json": parsed = parseWallabagJson(text); break;
+        case "weread-notes": parsed = parseWereadNotes(text); break;
     }
     return { ...parsed, issue: parsed.items.length === 0 ? "no-items" : null };
 }

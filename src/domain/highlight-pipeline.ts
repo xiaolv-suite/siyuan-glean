@@ -3,19 +3,25 @@
  * 纯函数层：严禁 import svelte/siyuan/api/services。
  */
 
+export const DEFAULT_FLASHCARD_DECK_NAME = "拾遗卡片";
+
 export interface HighlightFlashcardPayload {
     front: string;
     back: string;
     tags: string[];
     sourceBlockId: string;
+    sourceDocId?: string;
     sourceTitle: string;
+    deckName: string;
 }
 
 export interface BuildFlashcardInput {
     highlightText: string;
     contextText?: string;
     sourceBlockId: string;
+    sourceDocId?: string;
     sourceTitle?: string;
+    deckName?: string;
     docTags?: readonly string[];
 }
 
@@ -56,6 +62,8 @@ export function buildHighlightFlashcardPayload(input: BuildFlashcardInput): High
     const front = stripHtmlTags(input.highlightText);
     const cleanTitle = (input.sourceTitle || "未命名文章").trim() || "未命名文章";
     const cleanBlockId = input.sourceBlockId.trim();
+    const cleanDocId = input.sourceDocId?.trim() || undefined;
+    const deckName = (input.deckName || DEFAULT_FLASHCARD_DECK_NAME).trim() || DEFAULT_FLASHCARD_DECK_NAME;
 
     // 背面上部：所在自然段上下文（若无额外上下文则使用高亮本身）
     const rawContext = input.contextText ? stripHtmlTags(input.contextText) : front;
@@ -75,7 +83,9 @@ export function buildHighlightFlashcardPayload(input: BuildFlashcardInput): High
         back,
         tags,
         sourceBlockId: cleanBlockId,
+        ...(cleanDocId ? { sourceDocId: cleanDocId } : {}),
         sourceTitle: cleanTitle,
+        deckName,
     };
 }
 

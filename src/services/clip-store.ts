@@ -36,6 +36,7 @@ import {
     type ClipStatus,
 } from "../domain/schema";
 import { inspectClipMarkdown } from "../domain/content";
+import { evaluateAutoTriage } from "../domain/auto-triage";
 import { canonicalUrlKey, normalizeUrl } from "../domain/url";
 import { normalizeAuthor } from "../domain/author";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "../domain/reading-position";
@@ -728,6 +729,7 @@ export async function captureClip(
         url?: string;
         site?: string;
         author?: string;
+        title?: string;
         src?: ClipAttrs["src"];
         time?: string;
         timeSource?: ClipAttrs["timeSource"];
@@ -739,6 +741,8 @@ export async function captureClip(
         clearExcluded?: boolean;
         /** 用户明确选择保留一篇同来源的第二份副本。 */
         allowDuplicate?: boolean;
+        /** 是否启用自动分拣规则（默认遵循设置 autoTriageEnabled，且仅在未显式指定 status 时生效）。 */
+        autoTriage?: boolean;
         /** 导入时导出文件提供的可靠已读时间（Pocket time_read）；仅首次收录写入。 */
         doneTime?: string;
         expectedAttrs?: WriteClipOptions["expectedAttrs"];
@@ -767,23 +771,42 @@ export async function captureClip(
         if (conflict) return { captured: false, attrs: current, conflict };
     }
     // 显式收录可修复无效状态；其余已有属性均保留，尤其是来源 URL 和原时间。
-    patch.status = options.status ?? defaults.status;
+    const effectiveSite = options.site || metadata.site || (effectiveUrl ? siteFromUrl(effectiveUrl) : "") || undefined;
+    const autoTriageEnabled = options.autoTriage !== false
+        && (plugin as { settings?: { autoTriageEnabled?: boolean } } | null)?.settings?.autoTriageEnabled !== false;
+    let triaged: ReturnType<typeof evaluateAutoTriage> | null = null;
+    if (!options.status && autoTriageEnabled) {
+        const userTags = parseUserTags(ial.tags);
+        triaged = evaluateAutoTriage({
+            url: effectiveUrl || undefined,
+            title: options.title || undefined,
+            site: effectiveSite,
+            words: metadata.words > 0 ? metadata.words : undefined,
+            estimatedMinutes: metadata.minutes > 0 ? metadata.minutes : undefined,
+            currentTags: userTags,
+        });
+    }
+    patch.status = options.status ?? triaged?.status ?? defaults.status;
     if (!ial[ATTR.time]) {
         const documentTime = documentTimeFromId(docId);
         const sourceTime = options.time ?? metadata.time;
         patch.time = sourceTime ?? documentTime ?? defaults.time;
         patch.timeSource = options.timeSource ?? metadata.timeSource ?? (sourceTime ? "source" : (documentTime ? "document" : "capture"));
     }
-    if (!ial[ATTR.priority]) patch.priority = defaults.priority;
+    if (!ial[ATTR.priority]) patch.priority = triaged?.appliedPriority ?? defaults.priority;
     if (!ial[ATTR.src]) patch.src = options.src ?? defaults.src;
     if (!ial[ATTR.url] && (options.url || metadata.url)) patch.url = options.url || metadata.url;
-    const url = effectiveUrl;
-    if (!ial[ATTR.site]) patch.site = options.site || metadata.site || (url ? siteFromUrl(url) : "") || undefined;
+    if (!ial[ATTR.site] && effectiveSite) patch.site = effectiveSite;
     if (!ial[ATTR.author] && (options.author || metadata.author)) patch.author = options.author || metadata.author;
     if (!ial[ATTR.summary] && metadata.summary) patch.summary = metadata.summary;
     if (!ial[ATTR.contentType]) patch.contentType = options.contentType ?? metadata.contentType;
     if (!ial[ATTR.words] && metadata.words > 0) patch.words = metadata.words;
     if (!ial[ATTR.minutes] && metadata.minutes > 0) patch.minutes = metadata.minutes;
+    if (!ial[ATTR.aiTags] && triaged && triaged.matchedRuleIds.length > 0 && triaged.tags.length > 0) {
+        const userTagSet = new Set(parseUserTags(ial.tags).map((t) => t.toLowerCase()));
+        const autoTags = triaged.tags.filter((t) => !userTagSet.has(t.toLowerCase()));
+        if (autoTags.length > 0) patch.aiTags = autoTags;
+    }
     if (options.doneTime && !ial[ATTR.doneTime]) patch.doneTime = options.doneTime;
     if (options.clearExcluded && current.excluded) patch.excluded = false;
     if (current.unregistered) patch.unregistered = null;
@@ -813,10 +836,12 @@ export async function captureClip(
 export async function captureDocument(
     plugin: Plugin,
     docId: string,
-    options: Omit<Parameters<typeof captureClip>[2], "markdown"> = {},
+    options: Omit<NonNullable<Parameters<typeof captureClip>[2]>, "markdown"> = {},
 ): Promise<{ captured: boolean; attrs: ClipAttrs; conflict?: DocMeta; indexSyncFailed?: boolean }> {
-    const markdown = (await exportMdContent(docId))?.content ?? "";
-    return captureClip(plugin, docId, { ...options, clearExcluded: true, markdown });
+    const exported = await exportMdContent(docId);
+    const markdown = exported?.content ?? "";
+    const inferredTitle = options.title || (exported?.hPath ? safeDocTitleFromHPath(exported.hPath) : "") || undefined;
+    return captureClip(plugin, docId, { ...options, title: inferredTitle, clearExcluded: true, markdown });
 }
 
 const knownUnregisteredDocIds = new Set<string>();
@@ -1458,7 +1483,7 @@ export async function captureUrlToTriage(
     const captured = await captureDocument(plugin, docId, {
         src: "manual",
         url: normalized,
-        status: "inbox",
+        title,
         contentType: "link",
     });
     if (captured.conflict) {

@@ -144,6 +144,7 @@ function mapWhaleColorToChipColor(styleColor: string, customColor: string): stri
 function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOptions = {}): HighlightItem | null {
     const rawIal = row.ial ?? "";
     const ial = typeof rawIal === "string" ? rawIal : (rawIal && typeof rawIal === "object" ? JSON.stringify(rawIal) : String(rawIal));
+    if (parseIalAttr(ial, "custom-clip-unmarked").toLowerCase() === "true") return null;
     const highlight = highlightMarker(ial);
     const isSiyuanComment = ial.includes('custom-siyuan-comment="true"') || ial.includes("custom-siyuan-comment=true");
     const ialMemo = parseIalAttr(ial, "memo");
@@ -767,6 +768,7 @@ function isMissingBlockError(error: unknown): boolean {
 export async function deleteAnnotation(
     item: HighlightItem,
     mode: "delete-block" | "unmark" = "delete-block",
+    options: { clearNativeMemo?: boolean } = {},
 ): Promise<void> {
     const targetId = item.commentBlockId || item.id;
     if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
@@ -821,7 +823,10 @@ export async function deleteAnnotation(
 
     if (!canDeleteBlock) {
         const markUnmarked = mode === "unmark" || item.source?.type === "b";
-        const clearNativeMemo = item.annotationKind === "native-memo" || liveHasNativeMemo;
+        // 保护思源原生 memo：unmark（取消高亮 / 移出拾遗标记）仅剥离拾遗自有标记并置 custom-clip-unmarked="true"，绝不误删文档原本的原生 memo
+        const clearNativeMemo = Boolean(
+            options.clearNativeMemo || (mode !== "unmark" && (item.annotationKind === "native-memo" || liveHasNativeMemo)),
+        );
         try {
             await writeAnnotationAttrs(targetId, {
                 "custom-clip-highlight": null,

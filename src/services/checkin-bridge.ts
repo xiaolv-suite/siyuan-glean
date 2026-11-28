@@ -12,7 +12,7 @@ interface CheckinApi {
     isReady?: () => boolean;
     whenReady?: () => Promise<void> | void;
     hasCapability?: (name: string) => boolean;
-    queryItems?: (options?: { kinds?: string[]; limit?: number }) => Promise<Array<{ id: string; name: string; kind?: string; archived?: boolean }>> | Array<{ id: string; name: string; kind?: string; archived?: boolean }>;
+    queryItems?: (options?: { kinds?: string[]; limit?: number }) => Promise<Array<{ id: string; name: string; kind?: string; unit?: string; archived?: boolean }>> | Array<{ id: string; name: string; kind?: string; unit?: string; archived?: boolean }>;
     recordEvent?: (input: {
         itemId: string;
         value?: number;
@@ -53,6 +53,7 @@ export interface CheckinItemOption {
     id: string;
     name: string;
     kind: string;
+    unit?: string;
 }
 
 /** 列出可作"阅读"打卡目标的项目（duration/binary/quantity；排除归档由宿主默认处理）。 */
@@ -63,7 +64,7 @@ export async function listCheckinItems(): Promise<CheckinItemOption[]> {
         const items = await checkin.queryItems({ limit: 200 });
         return (items ?? [])
             .filter((item) => Boolean(item?.id))
-            .map((item) => ({ id: item.id, name: item.name, kind: item.kind ?? "" }));
+            .map((item) => ({ id: item.id, name: item.name, kind: item.kind ?? "", ...(item.unit ? { unit: item.unit } : {}) }));
     } catch {
         return [];
     }
@@ -71,27 +72,61 @@ export async function listCheckinItems(): Promise<CheckinItemOption[]> {
 
 export type ReadingRecordResult = "recorded" | "duplicate" | "blocked" | "rejected" | "discarded" | "unavailable";
 
+const TIME_UNIT_PATTERN = /^(?:min|mins|minute|minutes|m|分钟|分)$/i;
+
 /**
- * 记录"读完一篇"事件（fire-and-forget 友好）。
- * 失败一律返回 "unavailable"/"rejected" 并 console 留痕，绝不抛裸异常进入宿主。
+ * 记录"读完一篇"或阅读时长事件（fire-and-forget 友好）。
+ * - 若未传入 readMinutes，自动尝试从文章根属性回读 readMinutes/minutes；
+ * - 对齐打卡项的真实 kind/unit（如 duration + "分钟" 传真实分钟数，避免单位不匹配被拦截）；
+ * - 同日多篇不同文章按 docId 独立 externalRef 累计，互不覆盖。
  */
 export async function recordReadingDone(
     itemId: string,
     docId: string,
     docTitle: string,
-    readMinutes?: number
+    readMinutes?: number,
+    options: { sessionSuffix?: string; now?: Date } = {},
 ): Promise<ReadingRecordResult> {
     if (!itemId) return "unavailable";
-    const externalRef = readingEventRef(docId);
-    const value = readMinutes && readMinutes > 0 ? readMinutes : 1;
-    const unit = readMinutes && readMinutes > 0 ? "min" : undefined;
+    let resolvedMinutes = typeof readMinutes === "number" && Number.isFinite(readMinutes) && readMinutes > 0
+        ? Math.round(readMinutes)
+        : 0;
+    if (resolvedMinutes <= 0 && docId) {
+        try {
+            const { readClip } = await import("./clip-store");
+            const attrs = await readClip(docId);
+            const attrMinutes = attrs?.readMinutes && attrs.readMinutes > 0
+                ? attrs.readMinutes
+                : (attrs?.minutes && attrs.minutes > 0 ? attrs.minutes : 0);
+            if (attrMinutes > 0) resolvedMinutes = Math.round(attrMinutes);
+        } catch {
+            // 降级为默认计量
+        }
+    }
+
+    let targetItem: CheckinItemOption | undefined;
+    try {
+        const items = await listCheckinItems();
+        targetItem = items.find((it) => it.id === itemId);
+    } catch {
+        targetItem = undefined;
+    }
+
+    const isDurationTarget = targetItem
+        ? (targetItem.kind === "duration" || TIME_UNIT_PATTERN.test(targetItem.unit || ""))
+        : resolvedMinutes > 0;
+    const value = isDurationTarget ? Math.max(1, resolvedMinutes || 1) : 1;
+    const unit = targetItem?.unit?.trim() || undefined;
+    const externalRef = readingEventRef(docId, options.now, options.sessionSuffix);
+    const note = readingEventNote(docTitle, isDurationTarget ? value : undefined);
+
     try {
         const logged = await logCheckinEventSafely({
             itemId,
             value,
             unit,
             externalRef,
-            note: readingEventNote(docTitle),
+            note,
         });
         if (logged) return "recorded";
     } catch (e) {
@@ -109,7 +144,7 @@ export async function recordReadingDone(
             unit,
             source: "api",
             externalRef,
-            note: readingEventNote(docTitle),
+            note,
         });
         if (result && typeof result === "object" && "kind" in (result as Record<string, unknown>)) {
             return (result as { kind: ReadingRecordResult }).kind;
@@ -119,6 +154,55 @@ export async function recordReadingDone(
     } catch (error) {
         console.warn(`[glean-checkin] recordEvent 失败（保留 externalRef 待重试: ${externalRef}）`, error);
         return "unavailable";
+    }
+}
+
+export interface CompleteClipSideEffectOptions {
+    title?: string;
+    readMinutes?: number;
+    fallbackMinutes?: number;
+    sessionSuffix?: string;
+    now?: Date;
+}
+
+/**
+ * 文章标为「已读完 (done)」后的统一生态联动：
+ * 1. 若开启小驴打卡联动，按真实阅读分钟数向对应打卡项记录事件；
+ * 2. 若开启日记联动，幂等写入/更新今日日记「#### 🐴 小驴记录」折叠区（内部走底座全局日记单飞锁）。
+ */
+export function postCompleteClipSideEffects(
+    facade: {
+        settings: {
+            anchorNotebooks?: string[];
+            integration?: {
+                checkinEnabled?: boolean;
+                checkinItemId?: string;
+                dailyNoteEnabled?: boolean;
+            };
+        };
+    },
+    docId: string,
+    options: CompleteClipSideEffectOptions = {},
+): void {
+    const integration = facade.settings?.integration;
+    if (integration?.checkinEnabled && integration?.checkinItemId) {
+        const mins = options.readMinutes && options.readMinutes > 0
+            ? options.readMinutes
+            : options.fallbackMinutes;
+        void recordReadingDone(
+            integration.checkinItemId,
+            docId,
+            options.title ?? "",
+            mins,
+            { sessionSuffix: options.sessionSuffix, now: options.now },
+        ).catch(() => undefined);
+    }
+    if (integration?.dailyNoteEnabled) {
+        const notebookId = facade.settings?.anchorNotebooks?.[0] || "";
+        void (async () => {
+            const { recordDailyNoteReading } = await import("./daily-note-service");
+            await recordDailyNoteReading(notebookId, docId);
+        })().catch(() => undefined);
     }
 }
 

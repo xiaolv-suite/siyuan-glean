@@ -376,7 +376,7 @@ test("开启后只接受五态并通过真实 clip-store 显式写入、同步�
             assert.equal(current["custom-clip-done-time"], doneTime);
         }
     }
-    assert.equal(context.notifications(), 5);
+    assert.equal(context.notifications(), CLIP_STATUSES.length);
     assert.ok(attributeWrites(context).every((call) => Object.keys(call.body.attrs).every((key) => ["custom-clip-status", "custom-clip-done-time"].includes(key))));
 });
 

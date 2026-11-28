@@ -42,6 +42,7 @@
     const flowStates: Array<{ key: ClipStatus; labelKey: string; icon: string }> = [
         { key: "later", labelKey: "status.later", icon: "iconGleanClock" },
         { key: "reading", labelKey: "status.reading", icon: "iconGleanFlame" },
+        { key: "reference", labelKey: "status.reference", icon: "iconGleanPin" },
         { key: "done", labelKey: "status.done", icon: "iconGleanCheck" },
     ];
 
@@ -137,11 +138,15 @@
     let appearance = $state<MobileReaderAppearance>({ ...DEFAULT_MOBILE_READER_APPEARANCE });
     let saveTimer: number | null = null;
 
-    // 应用排版样式到思源正文容器
+    // 应用排版样式到思源正文容器（严格优先绑定传入 protyleElement，防止多实例串扰）
     function resolveTargetProtyle(): HTMLElement | null {
+        if (protyleElement && protyleElement.isConnected) return protyleElement;
         if (protyleElement) return protyleElement;
         if (typeof document === "undefined") return null;
-        return document.querySelector(".protyle:not(.glean-protyle-host)") as HTMLElement | null;
+        return (
+            document.querySelector(".protyle:not(.fn__none):not(.glean-protyle-host)")
+            ?? document.querySelector(".protyle:not(.glean-protyle-host)")
+        ) as HTMLElement | null;
     }
 
     function applyAppearanceToDom(app: MobileReaderAppearance) {
@@ -196,7 +201,9 @@
         updateAppearance({ ...DEFAULT_MOBILE_READER_APPEARANCE });
     }
 
-    function persistLocalReadingPosition(): void {
+    let lastRemotePosSyncAt = 0;
+
+    function persistLocalReadingPosition(syncRemote = false): void {
         if (!docId || typeof window === "undefined") return;
         const target = resolveTargetProtyle();
         if (!target) return;
@@ -204,6 +211,11 @@
             const currentPos = captureReadingPosition(target, new Date(), docId);
             if (currentPos) {
                 localStorage.setItem(`glean_pos_${docId}`, JSON.stringify(currentPos));
+                const now = Date.now();
+                if (syncRemote || now - lastRemotePosSyncAt >= 5000) {
+                    lastRemotePosSyncAt = now;
+                    void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos }).catch(() => undefined);
+                }
             }
         } catch {}
     }
@@ -217,12 +229,12 @@
             if (posTimer !== null) clearTimeout(posTimer);
             posTimer = window.setTimeout(() => {
                 posTimer = null;
-                persistLocalReadingPosition();
+                persistLocalReadingPosition(true);
             }, 1200);
         };
         const onVisChange = () => {
             if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-                persistLocalReadingPosition();
+                persistLocalReadingPosition(true);
             }
         };
         target.addEventListener("scroll", onScroll, { passive: true, capture: true });

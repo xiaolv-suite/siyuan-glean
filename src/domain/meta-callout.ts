@@ -76,6 +76,7 @@ export function formatStatusLabel(status?: ClipStatus): string {
         case "inbox": return "收集箱 (inbox)";
         case "later": return "稍后读 (later)";
         case "reading": return "阅读中 (reading)";
+        case "reference": return "参考备查 (reference)";
         case "done": return "已读完 (done)";
         case "archived": return "已归档 (archived)";
         default: return "未设状态";

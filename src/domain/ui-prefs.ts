@@ -139,7 +139,7 @@ export function normalizeReaderAppearance(raw: unknown): ReaderAppearance {
 }
 
 function normalizeStatus(value: unknown): ClipStatus | "all" | undefined {
-    return ["inbox", "later", "reading", "done", "archived", "all"].includes(String(value)) ? value as ClipStatus | "all" : undefined;
+    return ["inbox", "later", "reading", "reference", "done", "archived", "all"].includes(String(value)) ? value as ClipStatus | "all" : undefined;
 }
 
 function normalizeFilter(raw: unknown): SavedViewFilter {
@@ -157,7 +157,7 @@ function normalizeFilter(raw: unknown): SavedViewFilter {
     if (value.favoriteOnly === true) {
         filter.favoriteOnly = true;
     }
-    if (isOneOf(["time", "updated", "words", "priority", "rating", "title"] as const, value.sortBy)) filter.sortBy = value.sortBy as LibrarySortKey;
+    if (isOneOf(["time", "updated", "words", "priority", "rating", "title", "session"] as const, value.sortBy)) filter.sortBy = value.sortBy as LibrarySortKey;
     if (isOneOf(["asc", "desc"] as const, value.direction)) filter.direction = value.direction as LibrarySortDirection;
     return filter;
 }

@@ -24,6 +24,9 @@ let available = $state(false);
 let checked = $state(false);
 let expanded = $state(false);
 let items = $state<Shorthand[]>([]);
+let currentPage = $state(1);
+let hasMore = $state(false);
+let loadingMore = $state(false);
 let busyId = $state("");
 let duplicate = $state<{ item: Shorthand; existingId: string } | null>(null);
 let pendingRemoval = $state<Record<string, string>>({});
@@ -73,9 +76,11 @@ async function refresh() {
         return;
     }
     try {
-        const status = await checkInbox();
+        const status = await checkInbox(1);
         available = status.available;
         items = status.page?.shorthands ?? [];
+        currentPage = 1;
+        hasMore = Boolean(status.page?.hasMore);
         try {
             applyRecovery(await loadInboxRecovery(facade.pluginInstance));
         } catch (error) {
@@ -86,6 +91,28 @@ async function refresh() {
         available = false;
     } finally {
         checked = true;
+    }
+}
+
+async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    loadingMore = true;
+    try {
+        const nextPage = currentPage + 1;
+        const status = await checkInbox(nextPage);
+        if (!status.available || !status.page) {
+            hasMore = false;
+            return;
+        }
+        const seen = new Set(items.map((it) => it.oId));
+        const fresh = status.page.shorthands.filter((it) => !seen.has(it.oId));
+        items = [...items, ...fresh];
+        currentPage = nextPage;
+        hasMore = Boolean(status.page.hasMore);
+    } catch {
+        showMessage(t(i18n, "msg.actionFailed"), 3000);
+    } finally {
+        loadingMore = false;
     }
 }
 
@@ -207,6 +234,13 @@ async function dismiss(item: Shorthand) {
                             </div>
                         {/if}
                     {/each}
+                    {#if hasMore}
+                        <div class="glean-inbox__more" style="margin-top: 8px; text-align: center;">
+                            <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" aria-busy={loadingMore} disabled={loadingMore} onclick={() => void loadMore()}>
+                                {loadingMore ? t(i18n, "panel.loading") : t(i18n, "inbox.loadMore")}
+                            </button>
+                        </div>
+                    {/if}
                 {/if}
             </div>
         {/if}

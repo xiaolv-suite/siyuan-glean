@@ -26,6 +26,8 @@ export interface GleanSettings {
         authorSuggestionEnabled: boolean;
         questionCardEnabled: boolean;
         articleQuestionEnabled: boolean;
+        /** 阅读页签按需 AI 伴读/总结/翻译独立开关（与自动/批量富化解耦，默认开启） */
+        readerAiEnabled: boolean;
         /** 预置 AI 动作（总结/要点/反方观点，不自动消耗 token） */
         presetActions: boolean;
         /** LLM 通道：siyuan=思源内置（默认）；custom=拾遗专用 OpenAI 兼容 API（D-0015） */
@@ -51,12 +53,16 @@ export interface GleanSettings {
     migrateBatchSize: number;
     /** 是否开启云端收集箱/剪藏同步探测（默认关闭；需思源会员权限） */
     cloudInboxEnabled: boolean;
+    /** 是否在日常剪藏/收录时启用自动分拣规则（auto-triage，默认开启） */
+    autoTriageEnabled: boolean;
     /** 小驴协同（T-1505）：读完重浮文章时向打卡记录事件（写能力，用户显式开启） */
     integration: {
         checkinEnabled: boolean;
         checkinItemId: string;
         bridgeWriteEnabled: boolean;
+        bridgeReadEnabled: boolean;
         dailyNoteEnabled: boolean;
+        flashcardDeck: string;
     };
     /** 阅读页签（D-0029/T-1730）：内嵌 Protyle 的插件内阅读视图 */
     reader: {
@@ -80,6 +86,7 @@ export const DEFAULT_SETTINGS: GleanSettings = {
         authorSuggestionEnabled: false,
         questionCardEnabled: false,
         articleQuestionEnabled: false,
+        readerAiEnabled: true,
         presetActions: false,
         channel: "siyuan",
         customBaseUrl: "",
@@ -91,7 +98,8 @@ export const DEFAULT_SETTINGS: GleanSettings = {
     staleDays: 90,
     migrateBatchSize: DEFAULT_MIGRATE_BATCH_SIZE,
     cloudInboxEnabled: false,
-    integration: { checkinEnabled: false, checkinItemId: "", bridgeWriteEnabled: false, dailyNoteEnabled: false },
+    autoTriageEnabled: true,
+    integration: { checkinEnabled: false, checkinItemId: "", bridgeWriteEnabled: false, bridgeReadEnabled: true, dailyNoteEnabled: false, flashcardDeck: "拾遗卡片" },
     reader: { openInTab: false, defaultMode: "read" },
 };
 
@@ -139,6 +147,7 @@ export function normalizeSettings(raw: unknown): GleanSettings {
             authorSuggestionEnabled: typeof ai.authorSuggestionEnabled === "boolean" ? ai.authorSuggestionEnabled : DEFAULT_SETTINGS.ai.authorSuggestionEnabled,
             questionCardEnabled: typeof ai.questionCardEnabled === "boolean" ? ai.questionCardEnabled : DEFAULT_SETTINGS.ai.questionCardEnabled,
             articleQuestionEnabled: typeof ai.articleQuestionEnabled === "boolean" ? ai.articleQuestionEnabled : DEFAULT_SETTINGS.ai.articleQuestionEnabled,
+            readerAiEnabled: typeof ai.readerAiEnabled === "boolean" ? ai.readerAiEnabled : DEFAULT_SETTINGS.ai.readerAiEnabled,
             presetActions: typeof ai.presetActions === "boolean" ? ai.presetActions : DEFAULT_SETTINGS.ai.presetActions,
             channel: ai.channel === "custom" ? "custom" : "siyuan",
             customBaseUrl: typeof ai.customBaseUrl === "string" ? ai.customBaseUrl : "",
@@ -155,12 +164,15 @@ export function normalizeSettings(raw: unknown): GleanSettings {
         staleDays: clampInt(input.staleDays, 7, 3650, DEFAULT_SETTINGS.staleDays),
         migrateBatchSize: clampInt(input.migrateBatchSize, 1, MAX_MIGRATE_BATCH_SIZE, DEFAULT_MIGRATE_BATCH_SIZE),
         cloudInboxEnabled: typeof input.cloudInboxEnabled === "boolean" ? input.cloudInboxEnabled : false,
+        autoTriageEnabled: typeof input.autoTriageEnabled === "boolean" ? input.autoTriageEnabled : DEFAULT_SETTINGS.autoTriageEnabled,
         // 写能力（events.record）：必须用户显式开启（打卡契约准入第 4 条）
         integration: {
             checkinEnabled: typeof integration.checkinEnabled === "boolean" ? integration.checkinEnabled : DEFAULT_SETTINGS.integration.checkinEnabled,
             checkinItemId: typeof integration.checkinItemId === "string" ? integration.checkinItemId : "",
             bridgeWriteEnabled: typeof integration.bridgeWriteEnabled === "boolean" ? integration.bridgeWriteEnabled : false,
+            bridgeReadEnabled: typeof integration.bridgeReadEnabled === "boolean" ? integration.bridgeReadEnabled : DEFAULT_SETTINGS.integration.bridgeReadEnabled,
             dailyNoteEnabled: typeof integration.dailyNoteEnabled === "boolean" ? integration.dailyNoteEnabled : false,
+            flashcardDeck: typeof integration.flashcardDeck === "string" && integration.flashcardDeck.trim() ? integration.flashcardDeck.trim() : DEFAULT_SETTINGS.integration.flashcardDeck,
         },
         reader: normalizeReader(input.reader),
     };
@@ -195,6 +207,7 @@ export function mergeSettingsDraft(current: GleanSettings, draft: GleanSettings)
         inboxQuota: edited.inboxQuota,
         staleDays: edited.staleDays,
         cloudInboxEnabled: edited.cloudInboxEnabled,
+        autoTriageEnabled: edited.autoTriageEnabled,
         integration: { ...saved.integration, ...edited.integration },
         reader: { ...saved.reader, ...edited.reader },
     });

@@ -60,6 +60,7 @@ let notebookFilter = $state("");
 let anchorNotebooks = $state<string[]>([...DEFAULT_SETTINGS.anchorNotebooks]);
 let snapshotOnCapture = $state(DEFAULT_SETTINGS.snapshotOnCapture);
 let cloudInboxEnabled = $state(DEFAULT_SETTINGS.cloudInboxEnabled);
+let autoTriageEnabled = $state(DEFAULT_SETTINGS.autoTriageEnabled);
 let aiEnrichMode = $state<"off" | "manual" | "auto">(DEFAULT_SETTINGS.ai.enrichMode);
 let aiDailyCap = $state(DEFAULT_SETTINGS.ai.enrichDailyCap);
 let aiDedup = $state(DEFAULT_SETTINGS.ai.dedupOnEnrich);
@@ -68,6 +69,7 @@ let aiFormatting = $state(DEFAULT_SETTINGS.ai.formattingEnabled);
 let aiAuthorSuggestion = $state(DEFAULT_SETTINGS.ai.authorSuggestionEnabled);
 let aiQuestionCard = $state(DEFAULT_SETTINGS.ai.questionCardEnabled);
 let aiArticleQuestion = $state(DEFAULT_SETTINGS.ai.articleQuestionEnabled);
+let aiReaderAi = $state(DEFAULT_SETTINGS.ai.readerAiEnabled);
 let aiActions = $state(DEFAULT_SETTINGS.ai.presetActions);
 let usageCount = $state<number | null>(null);
 let dailyCount = $state(DEFAULT_SETTINGS.resurface.dailyCount);
@@ -86,7 +88,9 @@ let testAbort = $state.raw<AbortController | null>(null);
 let checkinEnabled = $state(DEFAULT_SETTINGS.integration.checkinEnabled);
 let checkinItemId = $state(DEFAULT_SETTINGS.integration.checkinItemId);
 let bridgeWriteEnabled = $state(DEFAULT_SETTINGS.integration.bridgeWriteEnabled);
+let bridgeReadEnabled = $state(DEFAULT_SETTINGS.integration.bridgeReadEnabled);
 let dailyNoteEnabled = $state(DEFAULT_SETTINGS.integration.dailyNoteEnabled);
+let flashcardDeck = $state(DEFAULT_SETTINGS.integration.flashcardDeck);
 let checkinItems = $state<CheckinItemOption[]>([]);
 let checkinLoadError = $state(false);
 let checkinLoading = $state(false);
@@ -377,6 +381,7 @@ function loadDraft(settings: GleanSettings) {
     anchorNotebooks = [...settings.anchorNotebooks];
     snapshotOnCapture = settings.snapshotOnCapture;
     cloudInboxEnabled = settings.cloudInboxEnabled;
+    autoTriageEnabled = settings.autoTriageEnabled;
     aiEnrichMode = settings.ai.enrichMode;
     aiDailyCap = settings.ai.enrichDailyCap;
     aiDedup = settings.ai.dedupOnEnrich;
@@ -385,6 +390,7 @@ function loadDraft(settings: GleanSettings) {
     aiAuthorSuggestion = settings.ai.authorSuggestionEnabled;
     aiQuestionCard = settings.ai.questionCardEnabled;
     aiArticleQuestion = settings.ai.articleQuestionEnabled;
+    aiReaderAi = settings.ai.readerAiEnabled;
     aiActions = settings.ai.presetActions;
     dailyCount = settings.resurface.dailyCount;
     includeDone = settings.resurface.includeDoneHighlights;
@@ -397,7 +403,9 @@ function loadDraft(settings: GleanSettings) {
     checkinEnabled = settings.integration.checkinEnabled;
     checkinItemId = settings.integration.checkinItemId;
     bridgeWriteEnabled = settings.integration.bridgeWriteEnabled;
+    bridgeReadEnabled = settings.integration.bridgeReadEnabled;
     dailyNoteEnabled = settings.integration.dailyNoteEnabled;
+    flashcardDeck = settings.integration.flashcardDeck;
     readerOpenInTab = settings.reader.openInTab;
     readerMode = settings.reader.defaultMode;
 }
@@ -434,6 +442,7 @@ function buildDraftSettings(): GleanSettings {
         anchorNotebooks: [...anchorNotebooks],
         snapshotOnCapture,
         cloudInboxEnabled,
+        autoTriageEnabled,
         ai: {
             ...originalSettings.ai,
             enrichMode: aiEnrichMode,
@@ -444,6 +453,7 @@ function buildDraftSettings(): GleanSettings {
             authorSuggestionEnabled: aiAuthorSuggestion,
             questionCardEnabled: aiQuestionCard,
             articleQuestionEnabled: aiArticleQuestion,
+            readerAiEnabled: aiReaderAi,
             presetActions: aiActions,
             channel: aiChannel,
             customBaseUrl,
@@ -454,7 +464,7 @@ function buildDraftSettings(): GleanSettings {
         inboxQuota,
         staleDays,
         // migrateBatchSize 改在迁移器内调整（UX 审计 #7），不经设置草稿编辑。
-        integration: { checkinEnabled, checkinItemId, bridgeWriteEnabled, dailyNoteEnabled },
+        integration: { checkinEnabled, checkinItemId, bridgeWriteEnabled, bridgeReadEnabled, dailyNoteEnabled, flashcardDeck },
         reader: { openInTab: readerOpenInTab, defaultMode: readerMode },
     });
 }
@@ -894,6 +904,13 @@ async function openVaultRestoreWizard() {
                 </div>
                 <button class="glean-sw" class:glean-sw--on={cloudInboxEnabled} aria-label={t(i18n, "settings.cloudInboxEnabled")} aria-pressed={cloudInboxEnabled} onclick={() => { cloudInboxEnabled = !cloudInboxEnabled; }}></button>
             </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.autoTriageEnabled")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.autoTriageEnabledDesc")}</div>
+                </div>
+                <button type="button" role="switch" class="glean-sw" class:glean-sw--on={autoTriageEnabled} aria-label={t(i18n, "settings.autoTriageEnabled")} aria-checked={autoTriageEnabled} onclick={() => { autoTriageEnabled = !autoTriageEnabled; }}></button>
+            </div>
         </div>
     </div>
 
@@ -981,6 +998,13 @@ async function openVaultRestoreWizard() {
             </div>
             <div class="glean-set-row">
                 <div class="glean-set-row__lb">
+                    {t(i18n, "settings.aiReaderAi")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.aiReaderAiDesc")}</div>
+                </div>
+                <button type="button" role="switch" class="glean-sw" class:glean-sw--on={aiReaderAi} aria-label={t(i18n, "settings.aiReaderAi")} aria-checked={aiReaderAi} onclick={() => { aiReaderAi = !aiReaderAi; }}></button>
+            </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
                     {t(i18n, "reader.articleQuestion.enable")}
                     <div class="glean-set-row__desc">{t(i18n, "reader.articleQuestion.enableHint")}</div>
                 </div>
@@ -1026,7 +1050,7 @@ async function openVaultRestoreWizard() {
             {#if aiChannel === "custom"}
                 <div class="glean-set-row">
                     <div class="glean-set-row__lb">{t(i18n, "settings.customBaseUrl")}</div>
-                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customBaseUrl")} aria-invalid={validationField === "customBaseUrl"} placeholder="https://…/v1" bind:value={customBaseUrl} />
+                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customBaseUrl")} aria-invalid={validationField === "customBaseUrl"} disabled={ecosystemToggles.aiSiyuanOnly} placeholder="https://…/v1" bind:value={customBaseUrl} />
                 </div>
                 {#if customEndpointSecurity.isPlaintextHttp}
                     <div class="glean-set-row" role="alert">
@@ -1035,18 +1059,18 @@ async function openVaultRestoreWizard() {
                 {/if}
                 <div class="glean-set-row">
                     <div class="glean-set-row__lb">{t(i18n, "settings.customModel")}</div>
-                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customModel")} aria-invalid={validationField === "customModel"} placeholder="free-model" bind:value={customModel} />
+                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customModel")} aria-invalid={validationField === "customModel"} disabled={ecosystemToggles.aiSiyuanOnly} placeholder="free-model" bind:value={customModel} />
                 </div>
                 <div class="glean-set-row">
                     <div class="glean-set-row__lb">
                         {t(i18n, "settings.customSecretName")}
                         <div class="glean-set-row__desc">{t(i18n, "settings.customSecretDesc")}</div>
                     </div>
-                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customSecretName")} aria-invalid={validationField === "customSecretName"} bind:value={customSecretName} />
+                    <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customSecretName")} aria-invalid={validationField === "customSecretName"} disabled={ecosystemToggles.aiSiyuanOnly} bind:value={customSecretName} />
                 </div>
                 <div class="glean-set-row">
                     <div class="glean-set-row__lb">{t(i18n, "settings.testConnection")}</div>
-                    <button class="glean-btn glean-action-btn" aria-busy={testBusy} disabled={testBusy} onclick={() => void testChannel()}>
+                    <button class="glean-btn glean-action-btn" aria-busy={testBusy} disabled={testBusy || ecosystemToggles.aiSiyuanOnly} onclick={() => void testChannel()}>
                         {testBusy ? t(i18n, "panel.loading") : t(i18n, "settings.testConnection")}
                     </button>
                 </div>
@@ -1225,10 +1249,24 @@ async function openVaultRestoreWizard() {
             {/if}
             <div class="glean-set-row">
                 <div class="glean-set-row__lb">
+                    {t(i18n, "settings.bridgeReadEnabled")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.bridgeReadEnabledDesc")}</div>
+                </div>
+                <button type="button" role="switch" class="glean-sw" class:glean-sw--on={bridgeReadEnabled} aria-label={t(i18n, "settings.bridgeReadEnabled")} aria-checked={bridgeReadEnabled} onclick={() => { bridgeReadEnabled = !bridgeReadEnabled; }}></button>
+            </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
                     {t(i18n, "settings.bridgeWriteEnable")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.bridgeWriteEnableDesc")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={bridgeWriteEnabled} aria-label={t(i18n, "settings.bridgeWriteEnable")} aria-pressed={bridgeWriteEnabled} onclick={() => { bridgeWriteEnabled = !bridgeWriteEnabled; }}></button>
+            </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.flashcardDeck")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.flashcardDeckDesc")}</div>
+                </div>
+                <input class="glean-mini-input" type="text" maxlength="60" aria-label={t(i18n, "settings.flashcardDeck")} bind:value={flashcardDeck} />
             </div>
             <div class="glean-set-row">
                 <div class="glean-set-row__lb">

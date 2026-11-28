@@ -47,6 +47,7 @@
 
     function labelForStart(): string {
         if (openTargetForCarrier(contentType, url) === "source") return t(i18n, "action.openSourceLink");
+        if (status === "reference") return t(i18n, "action.openReference");
         if (status === "reading") return t(i18n, "action.continueReading");
         if (status === "done") return t(i18n, "action.readAgain");
         return t(i18n, "action.startReading");
@@ -61,6 +62,27 @@
             title={t(i18n, "action.restore")}
             onclick={(event) => { stop(event); void invoke(() => onRestore ? onRestore() : onSetStatus("later")); }}
         ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanArrowUp" /></svg><span>{t(i18n, "action.restore")}</span></button>
+    {:else if status === "reference"}
+        <button
+            class="glean-status-actions__btn glean-status-actions__btn--primary"
+            disabled={disabled || pending}
+            title={t(i18n, "action.openReference")}
+            onclick={(event) => { stop(event); void invoke(onStartReading); }}
+        ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanNews" /></svg><span>{t(i18n, "action.openReference")}</span></button>
+
+        <button
+            class="glean-status-actions__btn"
+            disabled={disabled || pending}
+            title={t(i18n, "library.moveToReadingList")}
+            onclick={(event) => { stop(event); void invoke(() => onSetStatus("later")); }}
+        ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanArrowRight" /></svg><span>{t(i18n, "library.moveToReadingList")}</span></button>
+
+        <button
+            class="glean-status-actions__btn glean-status-actions__btn--archive"
+            disabled={disabled || pending}
+            title={t(i18n, "action.archive")}
+            onclick={(event) => { stop(event); void invoke(() => onArchive ? onArchive() : onSetStatus("archived")); }}
+        ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanArchive" /></svg><span>{t(i18n, "action.archive")}</span></button>
     {:else}
         <button
             class="glean-status-actions__btn glean-status-actions__btn--primary"
@@ -75,6 +97,13 @@
             title={t(i18n, "action.moveToLater")}
             onclick={(event) => { stop(event); void invoke(() => onSetStatus("later")); }}
         ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanArrowRight" /></svg><span>{t(i18n, "action.moveToLater")}</span></button>
+
+        <button
+            class="glean-status-actions__btn"
+            disabled={disabled || pending}
+            title={t(i18n, "action.moveToReference")}
+            onclick={(event) => { stop(event); void invoke(() => onSetStatus("reference")); }}
+        ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanPin" /></svg><span>{t(i18n, "status.reference")}</span></button>
 
         {#if showDone}
             <button

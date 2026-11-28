@@ -74,7 +74,7 @@ export function parseImportProgress(value: unknown): ImportProgress {
     if (!record(value)) throw new ImportProgressError("invalid");
     requireKeys(value, ["version", "taskId", "fingerprint", "format", "notebookId", "folder", "state", "createdAt", "updatedAt", "rows"]);
     if (value.version !== 1 || !isImportId(value.taskId) || !isImportId(value.notebookId) || !isImportFingerprint(value.fingerprint)) throw new ImportProgressError("invalid");
-    if (typeof value.format !== "string" || typeof value.state !== "string" || !["pocket-html", "pocket-csv", "omnivore-json", "wallabag-json"].includes(value.format) || !["running", "paused", "finished"].includes(value.state)) throw new ImportProgressError("invalid");
+    if (typeof value.format !== "string" || typeof value.state !== "string" || !["pocket-html", "pocket-csv", "omnivore-json", "wallabag-json", "weread-notes"].includes(value.format) || !["running", "paused", "finished"].includes(value.state)) throw new ImportProgressError("invalid");
     if (typeof value.folder !== "string" || normalizeImportFolder(value.folder) !== value.folder || !Array.isArray(value.rows) || !value.rows.length || value.rows.length > 50000) throw new ImportProgressError("invalid");
     const keys = new Set<string>();
     const docIds = new Set<string>();

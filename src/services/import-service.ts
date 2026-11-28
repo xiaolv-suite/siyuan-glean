@@ -21,6 +21,7 @@ export interface ImportPreviewRow {
     title: string;
     url: string;
     site: string;
+    author?: string;
     time: string;
     /** 导出文件里的可靠已读时间；空串 = 未知，导入后完成时间待用户显式标记（D-0028） */
     doneTime: string;
@@ -64,6 +65,7 @@ export async function previewImport(content: string, format: ImportFormat | "aut
             title: item.title,
             url: item.url,
             site: item.site,
+            ...(item.author ? { author: item.author } : {}),
             time: item.time,
             doneTime: item.doneTime,
             tags: triaged.tags,
@@ -88,7 +90,7 @@ export function summarizeImportStatuses(rows: ImportPreviewRow[]): ImportStatusS
         if (row.duplicate) continue;
         counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
     }
-    return (["inbox", "done", "archived"] as const)
+    return (["inbox", "reference", "done", "archived"] as const)
         .filter((status) => (counts.get(status) ?? 0) > 0)
         .map((status) => ({ status, count: counts.get(status) ?? 0 }));
 }
@@ -241,7 +243,7 @@ export async function runImport(
                         const repaired = await writeClip(plugin, entry.docId, {}, { expectedLocation, expectedAttrs });
                         if (repaired.indexSyncFailed) throw new ImportRowError("capture");
                     } else {
-                        const captured = await captureClip(plugin, entry.docId, { url: row.url, site: row.site || siteFromUrl(row.url), src: formatToSrc(options.format), time: row.time || siyuanTimestamp(), timeSource: row.time ? "source" : "capture", status: row.status, doneTime: row.status === "done" ? row.doneTime : "", contentType: "link", markdown: buildImportMarkdown(row.title || row.url, row.url, row.site, row.time, row.tags, row.doneTime), expectedLocation, expectedAttrs });
+                        const captured = await captureClip(plugin, entry.docId, { url: row.url, site: row.site || siteFromUrl(row.url), author: row.author, src: formatToSrc(options.format), time: row.time || siyuanTimestamp(), timeSource: row.time ? "source" : "capture", status: row.status, doneTime: row.status === "done" ? row.doneTime : "", contentType: "link", markdown: buildImportMarkdown(row.title || row.url, row.url, row.site, row.time, row.tags, row.doneTime, row.highlights), expectedLocation, expectedAttrs });
                         if (captured.conflict) throw new ImportRowError("conflict");
                         if (!captured.captured) throw new ImportRowError("changed");
                         if (captured.indexSyncFailed) throw new ImportRowError("capture");
@@ -299,9 +301,10 @@ async function requireImportDocument(docId: string, progress: ImportProgress, hp
 }
 
 
-function formatToSrc(format: ImportFormat): "import-pocket" | "import-omnivore" | "import-wallabag" {
+function formatToSrc(format: ImportFormat): "import-pocket" | "import-omnivore" | "import-wallabag" | "import-weread" {
     if (format === "omnivore-json") return "import-omnivore";
     if (format === "wallabag-json") return "import-wallabag";
+    if (format === "weread-notes") return "import-weread";
     return "import-pocket";
 }
 

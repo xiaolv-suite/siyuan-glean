@@ -728,6 +728,11 @@ function handleResurfaceShortcut(event: KeyboardEvent): void {
             event.stopPropagation();
             void act(pick, "later");
             break;
+        case "reference":
+            event.preventDefault();
+            event.stopPropagation();
+            void act(pick, "reference");
+            break;
         case "archive":
             event.preventDefault();
             event.stopPropagation();
@@ -1280,6 +1285,9 @@ async function exportPicksToDailyNote(): Promise<void> {
                         </button>
                         <button class="glean-surf-act" aria-busy={actingId === pick.item.id} aria-disabled={!!actingId || !!undoingId} onclick={() => void act(pick, "later")}>
                             {t(i18n, "resurface.later")}
+                        </button>
+                        <button class="glean-surf-act" aria-busy={actingId === pick.item.id} aria-disabled={!!actingId || !!undoingId} onclick={() => void act(pick, "reference")}>
+                            {t(i18n, "action.moveToReference")}
                         </button>
                         <button class="glean-surf-act" aria-busy={actingId === pick.item.id} aria-disabled={!!actingId || !!undoingId} onclick={() => void act(pick, "archive")}>
                             {t(i18n, "resurface.archive")}

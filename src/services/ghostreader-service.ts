@@ -22,6 +22,7 @@ import {
 } from "../domain/ghostreader";
 import { dispatchUnifiedAiChat, formatPolicyBlockedMessage, GLEAN_PLUGIN_ID, GLEAN_SOURCE_LABEL } from "./ai-gateway";
 import { activeAiSettings, aiQuotaAvailable, logAiEvent, recordAiUsage } from "./enrich-service";
+import { readerAiEnabled } from "./reader-ai";
 import { DEFAULT_SETTINGS, type GleanSettings } from "./settings";
 
 export interface ExecuteGhostreaderContext {
@@ -56,7 +57,7 @@ export async function executeGhostreader(
         ? activeAiSettings(plugin, context?.settings ?? DEFAULT_SETTINGS)
         : context?.settings;
 
-    if (currentSettings && currentSettings.ai.enrichMode === "off") {
+    if (currentSettings && !readerAiEnabled(currentSettings)) {
         return {
             action,
             actionLabel: meta.label,
@@ -66,7 +67,7 @@ export async function executeGhostreader(
             timestamp,
             status: "failed",
             skipped: "off",
-            error: "AI 已关闭：可在设置 → AI 富化模式开启",
+            error: "AI 伴读已关闭：可在设置 → AI 伴读开关开启",
         };
     }
 

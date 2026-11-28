@@ -44,6 +44,20 @@ export const DEFAULT_AUTO_TRIAGE_RULES: readonly AutoTriageRule[] = [
         },
     },
     {
+        id: "rule-reference",
+        name: "参考手册与文档备查",
+        enabled: true,
+        priority: 15,
+        matchers: {
+            domains: ["docs.", "developer.mozilla.org", "github.com", "npmjs.com", "crates.io", "pkg.go.dev"],
+            titleKeywords: ["手册", "指南", "cheatsheet", "cheat sheet", "清单", "faq", "api文档", "reference", "specification"],
+        },
+        actions: {
+            targetStatus: "reference",
+            appendTags: ["参考备查"],
+        },
+    },
+    {
         id: "rule-academic",
         name: "学术长文与论文",
         enabled: true,

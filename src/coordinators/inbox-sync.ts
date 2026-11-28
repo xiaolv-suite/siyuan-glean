@@ -11,6 +11,7 @@ import { captureDocument, readClipContext } from "../services/clip-store.ts";
 import { autoEnrich, enrichClip } from "../services/enrich-service.ts";
 import { getShorthand } from "../api/inbox.ts";
 import { migrateShorthand } from "../services/inbox-service.ts";
+import { loadInboxRecovery } from "../services/inbox-recovery.ts";
 import { isKernelRequestError, kernelErrorKind } from "../api/client.ts";
 
 export interface InboxSyncHost {
@@ -109,6 +110,16 @@ export class InboxSyncCoordinator {
         }
         this.inboxMigrating = true;
         try {
+            // 前置拦截遗留 unknown 检查点，避免批量迁入循环撞错
+            try {
+                const pendingRecovery = await loadInboxRecovery(this.plugin.pluginInstance);
+                if (pendingRecovery && pendingRecovery.phase === "unknown") {
+                    showNotice(t(this.plugin.i18n, "inbox.recoveryCreateUnknown"), 4500, "warn");
+                    return;
+                }
+            } catch {
+                // 检查点读取异常时由 migrateShorthand 内部 fail-closed 拦截
+            }
             let ok = 0;
             let duplicates = 0;
             let lastDocId = "";

@@ -785,17 +785,28 @@ export async function listCrossDocSiyuanComments(
         }
     }
 
-    // 2. 扫描全库中跨文档放置的 custom-siyuan-comment 块（按时间倒序优先获取近期批注，容量放宽至 2000 条）
+    // 2. 扫描全库中跨文档放置的 custom-siyuan-comment 块（按块 ID 游标分页拉取，避免 2000 条硬截断）
     let allWhaleRows: BlockRow[] = [];
     try {
-        allWhaleRows = await highlightQuery<BlockRow>(
-            `SELECT id, content, markdown, type, root_id, box, ial FROM blocks
-             WHERE instr(ial, 'custom-siyuan-comment=') > 0
-               AND instr(ial, 'custom-siyuan-comment-zone') = 0
-             ORDER BY id DESC LIMIT 2000`,
-        );
+        let cursorId = "";
+        const pageSize = 500;
+        for (let page = 0; page < 20; page += 1) {
+            const pageRows = await highlightQuery<BlockRow>(
+                `SELECT id, content, markdown, type, root_id, box, ial FROM blocks
+                 WHERE instr(ial, 'custom-siyuan-comment=') > 0
+                   AND instr(ial, 'custom-siyuan-comment-zone') = 0
+                   ${cursorId ? `AND id < '${cursorId}'` : ""}
+                 ORDER BY id DESC LIMIT ${pageSize}`,
+            );
+            if (!pageRows.length) break;
+            allWhaleRows.push(...pageRows);
+            if (pageRows.length < pageSize) break;
+            const lastId = pageRows[pageRows.length - 1]?.id ?? "";
+            if (!/^\d{14}-[0-9a-z]{7}$/.test(lastId) || lastId === cursorId) break;
+            cursorId = lastId;
+        }
     } catch {
-        allWhaleRows = [];
+        // 保留已分页取得的记录
     }
 
     const rowMap = new Map<string, BlockRow>();

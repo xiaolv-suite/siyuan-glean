@@ -285,7 +285,7 @@ test("确认还在核对来源时取消，不准备牌组、不创建卡片", as
     assert.equal(fixture.count(inserts), 0);
 });
 
-test("AI 问句默认严格关闭，总开关关闭也不读来源或调用模型", async () => {
+test("AI 问句默认严格关闭，且与自动富化 enrichMode 解耦（enrichMode=off 时开启问句仍可用）", async () => {
     assert.equal(questionCardEnabled(DEFAULT_SETTINGS), false);
     const fixture = harness();
     const session = createFlashcardSession(source);
@@ -293,10 +293,10 @@ test("AI 问句默认严格关闭，总开关关闭也不读来源或调用模�
         fixture.plugin.settings.ai.questionCardEnabled = value;
         assert.deepEqual(await draftQuestionCard(fixture.plugin, session, fixture.settings), { ok: false, reason: "off" });
     }
+    assert.equal(fixture.calls.length, 0);
     fixture.plugin.settings.ai.questionCardEnabled = true;
     fixture.plugin.settings.ai.enrichMode = "off";
-    assert.deepEqual(await draftQuestionCard(fixture.plugin, session, fixture.settings), { ok: false, reason: "off" });
-    assert.equal(fixture.calls.length, 0);
+    assert.deepEqual(await draftQuestionCard(fixture.plugin, session, fixture.settings), { ok: true });
 });
 
 test("AI 成功只填可编辑草稿并附已知来源，不写正文属性或制卡", async () => {
@@ -369,7 +369,7 @@ test("共享队列串行执行，问答先用最后额度时后续阅读动作�
 });
 
 for (const phase of ["beforeStart", "queued", "sourceRead", "quotaRead", "modelReturn", "usageSaved"]) {
-    for (const setting of ["questionCardEnabled", "enrichMode"]) {
+    for (const setting of ["questionCardEnabled"]) {
         test(`设置对象在 ${phase} 被替换关闭 ${setting}，不返回可采纳草稿`, async () => {
             const fixture = harness();
             const session = createFlashcardSession(source);

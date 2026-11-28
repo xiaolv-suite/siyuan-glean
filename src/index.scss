@@ -1798,6 +1798,7 @@
     &.glean-dot--inbox { background: var(--glean-st-inbox); color: var(--glean-st-inbox); }
     &.glean-dot--later { background: var(--glean-st-later); color: var(--glean-st-later); }
     &.glean-dot--reading { background: var(--glean-st-reading); color: var(--glean-st-reading); }
+    &.glean-dot--reference { background: var(--glean-color-action); color: var(--glean-color-action); }
     &.glean-dot--done { background: var(--glean-st-done); color: var(--glean-st-done); }
     &.glean-dot--archived { background: var(--glean-st-arch); color: var(--glean-st-arch); }
 }
@@ -15001,13 +15002,21 @@ body.b3-theme-dark .glean-panel--mobile,
 /* ============ 手机端原生查看器字号与行距生效 ============ */
 
 .protyle.glean-protyle--reader-context .protyle-wysiwyg,
+.protyle.glean-protyle--reader-context .protyle-preview,
+.protyle.glean-protyle--reader-context .protyle-preview > .b3-typography,
 .protyle.glean-protyle--has-context .protyle-wysiwyg,
-.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg {
+.protyle.glean-protyle--has-context .protyle-preview,
+.protyle.glean-protyle--has-context .protyle-preview > .b3-typography,
+.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg,
+.protyle.glean-protyle--has-mobile-bar .protyle-preview,
+.protyle.glean-protyle--has-mobile-bar .protyle-preview > .b3-typography {
     font-size: var(--glean-reader-font-size, inherit) !important;
     line-height: var(--glean-reader-line-height, inherit) !important;
 }
 
-.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg {
+.protyle.glean-protyle--has-mobile-bar .protyle-wysiwyg,
+.protyle.glean-protyle--has-mobile-bar .protyle-preview,
+.protyle.glean-protyle--has-mobile-bar .protyle-preview > .b3-typography {
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 12px)) !important;
 }
 

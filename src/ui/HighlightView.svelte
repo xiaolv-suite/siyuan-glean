@@ -866,7 +866,9 @@ async function batchMakeFlashcards(): Promise<void> {
                 highlightText: item.text,
                 contextText: item.source?.content || item.source?.markdown || item.text,
                 sourceBlockId: item.sourceBlockId || item.id,
+                sourceDocId: item.rootId || undefined,
                 sourceTitle: item.title || "",
+                deckName: facade.settings?.integration?.flashcardDeck,
                 docTags: item.tags || [],
             });
             const res = await dispatchHighlightToFlashcard(facade, payload);
@@ -910,7 +912,9 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
             highlightText: item.text,
             contextText: item.source?.content || item.source?.markdown || item.text,
             sourceBlockId: item.sourceBlockId || item.id,
+            sourceDocId: item.rootId || undefined,
             sourceTitle: item.title || "",
+            deckName: facade.settings?.integration?.flashcardDeck,
             docTags: item.tags || [],
         });
         const res = await dispatchHighlightToFlashcard(facade, payload);

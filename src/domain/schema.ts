@@ -9,7 +9,7 @@ import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } 
 
 export const PLUGIN_VERSION = "1.4.14" as const;
 
-export const CLIP_STATUSES = ["inbox", "later", "reading", "done", "archived"] as const;
+export const CLIP_STATUSES = ["inbox", "later", "reading", "reference", "done", "archived"] as const;
 export type ClipStatus = (typeof CLIP_STATUSES)[number];
 
 export const CLIP_SOURCES = [
@@ -21,6 +21,7 @@ export const CLIP_SOURCES = [
     "import-pocket",
     "import-omnivore",
     "import-wallabag",
+    "import-weread",
 ] as const;
 export type ClipSource = (typeof CLIP_SOURCES)[number];
 
@@ -386,11 +387,12 @@ export function daysSince(time: string | undefined, now: Date = new Date()): num
 
 /** 允许的单步流转（批量操作可任意设置，这里约束的是"逐篇点击"的常规路径）。 */
 const ALLOWED_TRANSITIONS: Record<ClipStatus, ClipStatus[]> = {
-    inbox: ["later", "reading", "done", "archived"],
-    later: ["reading", "done", "archived", "inbox"],
-    reading: ["done", "later", "archived"],
-    done: ["reading", "archived"],
-    archived: ["later", "inbox", "reading"],
+    inbox: ["later", "reading", "reference", "done", "archived"],
+    later: ["reading", "reference", "done", "archived", "inbox"],
+    reading: ["done", "later", "reference", "archived"],
+    reference: ["later", "reading", "done", "archived", "inbox"],
+    done: ["reading", "reference", "archived"],
+    archived: ["later", "inbox", "reading", "reference"],
 };
 
 export function canTransition(from: ClipStatus, to: ClipStatus): boolean {

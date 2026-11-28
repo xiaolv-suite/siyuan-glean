@@ -22,8 +22,9 @@ export interface InboxStatus {
     error?: InboxErrorReason;
 }
 
-export async function checkInbox(): Promise<InboxStatus> {
-    const result = await getShorthands(1);
+export async function checkInbox(page = 1): Promise<InboxStatus> {
+    const pageNum = Number.isSafeInteger(page) && page >= 1 ? page : 1;
+    const result = await getShorthands(pageNum);
     if (!result.page) return { available: false, page: null, error: result.error || "unavailable" };
     return { available: true, page: result.page };
 }

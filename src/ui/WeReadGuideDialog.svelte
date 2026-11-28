@@ -43,6 +43,11 @@
         }
     }
 
+    function openWeReadNotesImport(): void {
+        onClose?.();
+        facade.openImport();
+    }
+
     function onKeyDown(e: KeyboardEvent): void {
         if (e.repeat) return;
         const target = e.target instanceof Element ? e.target : null;
@@ -130,10 +135,16 @@
                 <p>{t(i18n, "wechat.localReaderDesc")}</p>
             </div>
         </div>
-        <button type="button" class="glean-btn glean-btn--ghost glean-weread-local-btn" onclick={openLocalReader}>
-            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanLocal" /></svg>
-            <span>{t(i18n, "wechat.openLocalReader")}</span>
-        </button>
+        <div class="glean-weread-local-card__actions" style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="glean-btn glean-btn--ghost glean-weread-local-btn" onclick={openLocalReader}>
+                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanLocal" /></svg>
+                <span>{t(i18n, "wechat.openLocalReader")}</span>
+            </button>
+            <button type="button" class="glean-btn glean-btn--ghost glean-weread-import-btn" onclick={openWeReadNotesImport}>
+                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanDownload" /></svg>
+                <span>{t(i18n, "wechat.importNotesBtn")}</span>
+            </button>
+        </div>
     </div>
 
     <div class="glean-kbdhint glean-weread-guide__kbdhint">

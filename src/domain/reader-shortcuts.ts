@@ -1,4 +1,4 @@
-export type ReaderShortcut = "scrollDown" | "scrollUp" | "edit" | "done" | "later" | "openSource" | "excerpt" | "help" | "nextHighlight" | "prevHighlight" | "toggleImmersive" | "copyBlockRef";
+export type ReaderShortcut = "scrollDown" | "scrollUp" | "edit" | "done" | "later" | "reference" | "openSource" | "excerpt" | "help" | "nextHighlight" | "prevHighlight" | "toggleImmersive" | "copyBlockRef";
 
 export interface ReaderKeyInput {
     key: string;
@@ -24,6 +24,7 @@ export function readerShortcut(input: ReaderKeyInput): ReaderShortcut | null {
         : input.key === "e" ? "edit"
         : input.key === "m" ? "done"
         : (input.key === "a" || input.key === "l") ? "later"
+        : input.key === "b" ? "reference"
         : input.key === "o" ? "openSource"
         : input.key === "x" ? "excerpt"
         : input.key === "h" ? "nextHighlight"

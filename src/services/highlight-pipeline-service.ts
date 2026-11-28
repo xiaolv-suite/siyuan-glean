@@ -9,7 +9,7 @@ import { t } from "../libs/i18n.ts";
 import { lvLaunchpad, lvActivity } from "../libs/notice.ts";
 import { createCardSafely } from "../libs/ecosystem-bridge-kit.ts";
 import { extractDeliveryKey } from "../domain/extract-delivery.ts";
-import { formatFlashcardMarkdown, type HighlightFlashcardPayload } from "../domain/highlight-pipeline.ts";
+import { DEFAULT_FLASHCARD_DECK_NAME, formatFlashcardMarkdown, type HighlightFlashcardPayload } from "../domain/highlight-pipeline.ts";
 import { markHighlightCarded } from "./clip-store.ts";
 
 export interface PipelineDispatchResult {
@@ -23,8 +23,16 @@ export async function dispatchHighlightToFlashcard(
 ): Promise<PipelineDispatchResult> {
     const i18n = facade.i18n;
 
+    const targetDeckName = (
+        payload.deckName
+        || facade.settings?.integration?.flashcardDeck
+        || DEFAULT_FLASHCARD_DECK_NAME
+    ).trim() || DEFAULT_FLASHCARD_DECK_NAME;
+
     const receipt = await createCardSafely({ front: payload.front, back: payload.back,
-        tags: payload.tags, sourceBlockId: payload.sourceBlockId, deckName: payload.sourceTitle,
+        tags: payload.tags, sourceBlockId: payload.sourceBlockId,
+        ...(payload.sourceDocId ? { sourceDocId: payload.sourceDocId } : {}),
+        deckName: targetDeckName,
         requestId: extractDeliveryKey("", payload.sourceBlockId, payload.front + "\n" + payload.back) });
     if (receipt.ok && receipt.createdBlockID) {
         try {

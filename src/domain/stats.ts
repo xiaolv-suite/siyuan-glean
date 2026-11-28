@@ -111,7 +111,7 @@ export function currentCompletionStreak(items: CompletionFact[], now: Date = new
     const todayOrdinal = calendarOrdinal(today);
     const completedDays = new Set<number>();
     for (const item of items) {
-        if (item.internal || !VALID_REVIEW_STATUSES.has(item.status) || !trustedTimestamp(item.doneTime, now)) continue;
+        if (item.internal || item.status === "reference" || !VALID_REVIEW_STATUSES.has(item.status) || !trustedTimestamp(item.doneTime, now)) continue;
         completedDays.add(calendarOrdinal(item.doneTime.slice(0, 8)));
     }
 
@@ -329,7 +329,7 @@ function reviewNameCounts(items: StatsInput[], select: (item: StatsInput) => str
 }
 
 export function completedReviewItems(items: StatsInput[], period: ReviewPeriod, now: Date = new Date()): StatsInput[] {
-    return items.filter((item) => !item.internal && VALID_REVIEW_STATUSES.has(item.status) && trustedTimestamp(item.doneTime, now) && withinPeriod(item.doneTime, period))
+    return items.filter((item) => !item.internal && item.status !== "reference" && VALID_REVIEW_STATUSES.has(item.status) && trustedTimestamp(item.doneTime, now) && withinPeriod(item.doneTime, period))
         .sort((first, second) => second.doneTime.localeCompare(first.doneTime) || first.id.localeCompare(second.id));
 }
 
@@ -370,7 +370,7 @@ export function aggregateReadingReview(items: StatsInput[], now: Date = new Date
     const period = reviewPeriod(kind, reference);
     const periodItems = completedReviewItems(confirmed, period, now);
     const authors = reviewAuthorCounts(periodItems);
-    const completions = confirmed.filter((item) => trustedTimestamp(item.doneTime, now));
+    const completions = confirmed.filter((item) => item.status !== "reference" && trustedTimestamp(item.doneTime, now));
     const referenceKey = calendarKey(calendarDate(reference.getFullYear(), reference.getMonth(), reference.getDate()));
     const completionCounts = new Map<string, number>();
     for (const item of completions) {
@@ -519,16 +519,19 @@ export function computeConversionFunnel(
     let inProgressCount = 0;
     let doneCount = 0;
     let archivedCount = 0;
+    let referenceCount = 0;
 
     for (const clip of validClips) {
         if (clip.status === "done") doneCount += 1;
         else if (clip.status === "archived") archivedCount += 1;
+        else if (clip.status === "reference") referenceCount += 1;
         else inProgressCount += 1;
     }
 
+    const queueBase = Math.max(0, capturedCount - referenceCount);
     const captureRate = totalArticles > 0 ? Number((capturedCount / totalArticles).toFixed(3)) : 0;
-    const completionRate = capturedCount > 0 ? Number((doneCount / capturedCount).toFixed(3)) : 0;
-    const archiveRate = capturedCount > 0 ? Number((archivedCount / capturedCount).toFixed(3)) : 0;
+    const completionRate = queueBase > 0 ? Number((doneCount / queueBase).toFixed(3)) : 0;
+    const archiveRate = queueBase > 0 ? Number((archivedCount / queueBase).toFixed(3)) : 0;
 
     return {
         totalArticles,

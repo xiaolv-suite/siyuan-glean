@@ -39,7 +39,7 @@ import { archiveStaleCandidates, setSurfacePinned } from "../services/resurface-
 import { computeDailyFromIndex } from "../services/resurface-service";
 import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref, saveUiPrefs, setDefaultSavedViewPref, TagAliasConflictError, upsertSavedViewPref, upsertTagAliasPref } from "../services/prefs";
 import { ageDays, todayStamp } from "../domain/resurface.ts";
-import { recordReadingDone } from "../services/checkin-bridge";
+import { postCompleteClipSideEffects } from "../services/checkin-bridge";
 import { hasSourceAction, openTargetForCarrier, resolveCarrier, sourceUrlForCarrier } from "../domain/carrier";
 import { isWechatUrl, displayWechatAuthor } from "../domain/wechat";
 import { calculateSnapshotHealth } from "../domain/snapshot-health";
@@ -110,6 +110,7 @@ function syncDayClock(): void {
 type PanelView = "resurface" | "library" | "stats" | "highlights";
 type NavBucket = "triage" | "list" | "archived";
 type ListSubFilter = "active" | "reading" | "later" | "done";
+type ArchivedSubFilter = "reference" | "archived";
 
 function resolveInitialPanelView(raw?: string): PanelView | null {
     if (raw === "resurface" || raw === "library" || raw === "stats" || raw === "highlights") return raw;
@@ -127,6 +128,7 @@ const explicitInitialBucket = untrack<NavBucket>(() => {
 let view = $state<PanelView>(explicitInitialView ?? "library");
 let navBucket = $state<NavBucket>(explicitInitialBucket);
 let listSubFilter = $state<ListSubFilter>("active");
+let archivedSubFilter = $state<ArchivedSubFilter>("reference");
 let filterDrawerOpen = $state(false);
 let facetRailOpen = $state(false);
 let fullPreviewMode = $state(false);
@@ -146,7 +148,7 @@ let loadError = $state(false);
 let offline = $state(false);
 let index = $state<GleanIndex>({ version: 1, updatedAt: "", clips: {}, candidates: {} });
 let unregisteredCount = $state(0);
-let activeQueue = $state<ClipStatus>(explicitInitialBucket === "triage" ? "inbox" : explicitInitialBucket === "archived" ? "archived" : "later");
+let activeQueue = $state<ClipStatus>(explicitInitialBucket === "triage" ? "inbox" : explicitInitialBucket === "archived" ? "reference" : "later");
 let keyword = $state("");
 let wechatScanning = $state(false);
 let wechatScanProgressText = $state("");
@@ -481,7 +483,7 @@ async function submitCaptureUrl(): Promise<void> {
     }
 }
 
-function openBucket(bucket: NavBucket, sub?: ListSubFilter): void {
+function openBucket(bucket: NavBucket, sub?: ListSubFilter | ArchivedSubFilter): void {
     markPrefsInteraction();
     view = "library";
     navBucket = bucket;
@@ -489,9 +491,11 @@ function openBucket(bucket: NavBucket, sub?: ListSubFilter): void {
     if (bucket === "triage") {
         activeQueue = "inbox";
     } else if (bucket === "archived") {
-        activeQueue = "archived";
+        const nextArch = sub === "reference" || sub === "archived" ? sub : archivedSubFilter;
+        archivedSubFilter = nextArch;
+        activeQueue = nextArch;
     } else {
-        const nextSub = sub ?? listSubFilter;
+        const nextSub: ListSubFilter = sub === "active" || sub === "reading" || sub === "later" || sub === "done" ? sub : listSubFilter;
         listSubFilter = nextSub;
         activeQueue = nextSub === "reading" ? "reading" : nextSub === "done" ? "done" : "later";
     }
@@ -512,6 +516,13 @@ function selectReadingListSub(sub: ListSubFilter): void {
     markPrefsInteraction();
     listSubFilter = sub;
     activeQueue = sub === "reading" ? "reading" : sub === "done" ? "done" : "later";
+    authorTimeline = false;
+}
+
+function selectArchivedSub(sub: ArchivedSubFilter): void {
+    markPrefsInteraction();
+    archivedSubFilter = sub;
+    activeQueue = sub;
     authorTimeline = false;
 }
 
@@ -555,7 +566,7 @@ let candidateUrlInput = $state("");
 let candidateBusyId = $state("");
 
 type QueueKey = ClipStatus;
-const queues: QueueKey[] = ["inbox", "later", "reading", "done", "archived"];
+const queues: QueueKey[] = ["inbox", "later", "reading", "reference", "done", "archived"];
 const views: { key: PanelView; labelKey: string }[] = [
     { key: "resurface", labelKey: "view.resurface" },
     { key: "library", labelKey: "view.library" },
@@ -699,7 +710,7 @@ const effectiveStatusFilter = $derived<ClipStatus | readonly ClipStatus[] | "all
         : navBucket === "triage"
           ? "inbox"
           : navBucket === "archived"
-            ? "archived"
+            ? (archivedSubFilter === "archived" ? "archived" : "reference")
             : listSubFilter === "reading"
               ? "reading"
               : listSubFilter === "later"
@@ -806,6 +817,7 @@ $effect(() => {
             inbox: KANBAN_INITIAL_LIMIT,
             later: KANBAN_INITIAL_LIMIT,
             reading: KANBAN_INITIAL_LIMIT,
+            reference: KANBAN_INITIAL_LIMIT,
             done: KANBAN_INITIAL_LIMIT,
             archived: KANBAN_INITIAL_LIMIT,
         };
@@ -843,6 +855,7 @@ const queueStats = $derived.by<{
         inbox: 0,
         later: 0,
         reading: 0,
+        reference: 0,
         done: 0,
         archived: 0,
     };
@@ -930,7 +943,7 @@ async function doArchiveStale() {
 const railStats = $derived(facets);
 
 function queueCount(key: QueueKey): number {
-    return queueStats.counts[key];
+    return key === "inbox" ? queueStats.counts.inbox + candidateCount : queueStats.counts[key];
 }
 
 function queueLabel(key: QueueKey | ""): string {
@@ -952,8 +965,8 @@ function facetLabel(value: string, kind: "timeSource" | "contentType"): string {
 function selectQueue(queue: QueueKey): void {
     if (queue === "inbox") {
         openBucket("triage");
-    } else if (queue === "archived") {
-        openBucket("archived");
+    } else if (queue === "archived" || queue === "reference") {
+        openBucket("archived", queue);
     } else if (queue === "reading" || queue === "later" || queue === "done") {
         openBucket("list", queue);
     }
@@ -1239,6 +1252,7 @@ const kanbanCols = $derived.by(() => {
         inbox: [],
         later: [],
         reading: [],
+        reference: [],
         done: [],
         archived: [],
     };
@@ -1258,6 +1272,7 @@ let kanbanColLimits = $state<Record<string, number>>({
     inbox: KANBAN_INITIAL_LIMIT,
     later: KANBAN_INITIAL_LIMIT,
     reading: KANBAN_INITIAL_LIMIT,
+    reference: KANBAN_INITIAL_LIMIT,
     done: KANBAN_INITIAL_LIMIT,
     archived: KANBAN_INITIAL_LIMIT,
 });
@@ -1744,7 +1759,7 @@ async function batchPurifyWechat(): Promise<void> {
             count += results.filter((r) => r.ok).length;
         }
         selection = new Set();
-        showMessage(t(i18n, "wechat.batchPurifyDone", { count }), 3000);
+        showMessage(t(i18n, "wechat.batchPurifyMetadataDone", { count }), 3500);
     } catch (err) {
         console.warn("[glean] 批量提纯失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
@@ -1951,8 +1966,9 @@ function applySavedViewState(id: string, source = savedViews): void {
         activeQueue = singleStatus;
         if (singleStatus === "inbox") {
             navBucket = "triage";
-        } else if (singleStatus === "archived") {
+        } else if (singleStatus === "archived" || singleStatus === "reference") {
             navBucket = "archived";
+            archivedSubFilter = singleStatus;
         } else {
             navBucket = "list";
             listSubFilter = singleStatus === "reading" ? "reading" : singleStatus === "done" ? "done" : "later";
@@ -2594,8 +2610,11 @@ async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
     try {
         const result = await batchSetStatusDetailed(facade.pluginInstance, [entry.id], status);
         ok = result.ok;
-        if (ok === 1 && status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-            void recordReadingDone(facade.settings.integration.checkinItemId, entry.id, entry.title);
+        if (ok === 1 && status === "done") {
+            postCompleteClipSideEffects(facade, entry.id, {
+                title: entry.title,
+                fallbackMinutes: entry.minutes,
+            });
         }
         const failure = result.failures[0];
         const message = failure
@@ -2688,15 +2707,16 @@ async function applySelectedStatus(status: ClipStatus) {
     } catch (error) {
         console.warn("[glean] 批量状态变更后刷新失败:", error);
     }
-    if (status === "done" && result.ok > 0 && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
+    if (status === "done" && result.ok > 0) {
         const completed = result.succeeded
             .map((id) => index.clips[id])
             .filter((entry): entry is ClipIndexEntry => Boolean(entry && entry.status === "done"));
-        await Promise.allSettled(completed.map((entry) => recordReadingDone(
-            facade.settings.integration.checkinItemId,
-            entry.id,
-            entry.title,
-        )));
+        for (const entry of completed) {
+            postCompleteClipSideEffects(facade, entry.id, {
+                title: entry.title,
+                fallbackMinutes: entry.minutes,
+            });
+        }
     }
     const details = [
         ...(result.failures.length ? [t(i18n, statusFailureKey(result.failures[0].kind))] : []),
@@ -3167,6 +3187,39 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
             }
             break;
         }
+        case "reference": {
+            if (entry.status === "reference") break;
+            const prevStatus = entry.status;
+            const next = cursorAfterRemoval(entry.id);
+            if (await setStatus(entry, "reference")) {
+                setKeyboardCursor(next);
+                if (prevStatus && typeof lvNotify?.undo === "function") {
+                    const targetId = entry.id;
+                    const title = entry.title || t(i18n, "panel.untitled");
+                    lvNotify.undo({
+                        source: t(i18n, "pluginName"),
+                        message: t(i18n, "library.triageUndoPrompt", { title, status: t(i18n, "status.reference") }),
+                        undoLabel: t(i18n, "resurface.undo"),
+                        duration: 5000,
+                        onUndo: async () => {
+                            try {
+                                await writeClip(
+                                    facade.pluginInstance,
+                                    targetId,
+                                    { status: prevStatus },
+                                    { force: true, expectedAttrs: { "custom-clip-status": "reference" } },
+                                );
+                                facade.notifyDataChanged();
+                                await reload();
+                            } catch {
+                                showMessage(t(i18n, "resurface.undoUnavailable"), 3000);
+                            }
+                        },
+                    });
+                }
+            }
+            break;
+        }
         case "markDone": {
             if (entry.status === "done") break;
             const prevStatus = entry.status;
@@ -3277,7 +3330,9 @@ $effect(() => {
 
 const triageCount = $derived(queueStats.counts.inbox + candidateCount);
 const readingListCount = $derived(queueStats.counts.later + queueStats.counts.reading);
+const referenceCount = $derived(queueStats.counts.reference);
 const archivedCount = $derived(queueStats.counts.archived);
+const refArchiveCount = $derived(referenceCount + archivedCount);
 const doneCount = $derived(queueStats.counts.done);
 
 function entryProgressPct(entry: ClipIndexEntry): number {
@@ -3299,8 +3354,9 @@ $effect(() => {
     if (!focusRequested) return;
     if (activeQueue === "inbox") {
         navBucket = "triage";
-    } else if (activeQueue === "archived") {
+    } else if (activeQueue === "archived" || activeQueue === "reference") {
         navBucket = "archived";
+        archivedSubFilter = activeQueue;
     } else {
         navBucket = "list";
         listSubFilter = activeQueue === "reading" ? "reading" : activeQueue === "done" ? "done" : "later";
@@ -3505,6 +3561,7 @@ function primaryActionLabel(entry: ClipIndexEntry): string {
     if (openTargetForCarrier(entry.contentType, entry.url) === "source") {
         return t(i18n, "action.openSourceLink");
     }
+    if (entry.status === "reference") return t(i18n, "action.openReference");
     if (entry.status === "reading") return t(i18n, "action.continueReading");
     if (entry.status === "done") return t(i18n, "action.readAgain");
     return t(i18n, "action.startReading");
@@ -3742,7 +3799,7 @@ $effect(() => {
                         <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
                         <span>{t(i18n, "nav.archived")}</span>
                     </span>
-                    <span class="glean-gm-rail-count">{archivedCount}</span>
+                    <span class="glean-gm-rail-count">{refArchiveCount}</span>
                 </button>
             </nav>
             <div class="glean-workbench-rail__spacer"></div>
@@ -4042,7 +4099,7 @@ $effect(() => {
                         {navBucket === "triage" ? t(i18n, "nav.triage") : navBucket === "archived" ? t(i18n, "nav.archived") : t(i18n, "nav.readingList")}
                     </h2>
                     <p class="glean-gm-subheading">
-                        {navBucket === "triage" ? t(i18n, "library.triageDesc") : navBucket === "archived" ? t(i18n, "library.archivedDesc") : t(i18n, "library.readingListDesc")}
+                        {navBucket === "triage" ? t(i18n, "library.triageDesc") : navBucket === "archived" ? (archivedSubFilter === "reference" ? t(i18n, "library.referenceDesc") : t(i18n, "library.archivedDesc")) : t(i18n, "library.readingListDesc")}
                     </p>
                 </div>
                 <div class="glean-gm-header-right">
@@ -4052,6 +4109,11 @@ $effect(() => {
                             <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} aria-pressed={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
                             <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "later"} aria-pressed={!authorTimeline && listSubFilter === "later"} onclick={() => selectReadingListSub("later")}>{t(i18n, "library.bucketLater")} ({queueStats.counts.later})</button>
                             <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} aria-pressed={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
+                        </div>
+                    {:else if navBucket === "archived"}
+                        <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.archived")}>
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "reference"} aria-pressed={!authorTimeline && archivedSubFilter === "reference"} onclick={() => selectArchivedSub("reference")}>{t(i18n, "library.bucketReference")} ({referenceCount})</button>
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "archived"} aria-pressed={!authorTimeline && archivedSubFilter === "archived"} onclick={() => selectArchivedSub("archived")}>{t(i18n, "library.bucketArchived")} ({archivedCount})</button>
                         </div>
                     {/if}
                     <ActionPopover label={t(i18n, "library.moreActions")} compact>
@@ -4133,6 +4195,7 @@ $effect(() => {
                         <option value="priority">{t(i18n, "action.sortPriority")}</option>
                         <option value="rating">{t(i18n, "library.sortRating")}</option>
                         <option value="title">{t(i18n, "library.sortTitle")}</option>
+                        <option value="session">{t(i18n, "library.sortSession")}</option>
                     </select>
                     <button
                         type="button"
@@ -4189,6 +4252,13 @@ $effect(() => {
                         <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
                     </div>
                 </div>
+            {:else if navBucket === "archived"}
+                <div class="glean-gm-mobile-subbar">
+                    <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.archived")}>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "reference"} onclick={() => selectArchivedSub("reference")}>{t(i18n, "library.bucketReference")} ({referenceCount})</button>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "archived"} onclick={() => selectArchivedSub("archived")}>{t(i18n, "library.bucketArchived")} ({archivedCount})</button>
+                    </div>
+                </div>
             {/if}
             <div class="glean-mobile-filter-summary">
                 <button
@@ -4208,7 +4278,7 @@ $effect(() => {
                 <span class="glean-mobile-filter-results" role="status" aria-live="polite">{t(i18n, "library.resultCount", { n: rows.length })}</span>
             </div>
         {:else}
-            <!-- Dock 窄侧栏模式：补齐待读子状态切换条与简洁筛选折叠条 -->
+            <!-- Dock 窄侧栏模式：补齐待读与参考归档子状态切换条与简洁筛选折叠条 -->
             {#if navBucket === "list"}
                 <div class="glean-gm-dock-subbar">
                     <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.readingList")}>
@@ -4216,6 +4286,13 @@ $effect(() => {
                         <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} aria-pressed={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
                         <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "later"} aria-pressed={!authorTimeline && listSubFilter === "later"} onclick={() => selectReadingListSub("later")}>{t(i18n, "library.bucketLater")} ({queueStats.counts.later})</button>
                         <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} aria-pressed={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
+                    </div>
+                </div>
+            {:else if navBucket === "archived"}
+                <div class="glean-gm-dock-subbar">
+                    <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.archived")}>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "reference"} aria-pressed={!authorTimeline && archivedSubFilter === "reference"} onclick={() => selectArchivedSub("reference")}>{t(i18n, "library.bucketReference")} ({referenceCount})</button>
+                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "archived"} aria-pressed={!authorTimeline && archivedSubFilter === "archived"} onclick={() => selectArchivedSub("archived")}>{t(i18n, "library.bucketArchived")} ({archivedCount})</button>
                     </div>
                 </div>
             {/if}
@@ -4373,7 +4450,8 @@ $effect(() => {
                         <kbd>P</kbd><kbd>1-5</kbd> {t(i18n, "library.keyboardPriority")}
                         <kbd>M</kbd> {t(i18n, "library.keyboardRating")}
                         <kbd>Y</kbd> {t(i18n, "action.copyBlockRef")}
-                        <kbd>B</kbd> {t(i18n, "roaming.button")}
+                        <kbd>B</kbd> {t(i18n, "status.reference")}
+                        <kbd>Shift+B</kbd> {t(i18n, "roaming.button")}
                         <kbd>/</kbd> {t(i18n, "action.search")}
                         <kbd>Esc</kbd> {t(i18n, "library.keyboardExit")}
                     </span>
@@ -4706,26 +4784,41 @@ $effect(() => {
                                                 <span class="glean-drow__site" title={entry.site || sourceFallback(entry)}>
                                                     <button type="button" class="glean-source-site" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>{#if displayWechatAuthor(entry.author)}<button class="glean-source-author" onclick={(event) => { event.stopPropagation(); selectAuthor(entry.author!); }}>· {displayWechatAuthor(entry.author)}</button>{/if}
                                                 </span>
-                                                {#if entry.minutes > 0}
+                                                {#if entry.minutes > 0 && entry.status !== "reference"}
                                                     <span>· {t(i18n, "panel.minutes", { n: entry.minutes })}</span>
                                                 {/if}
-                                                {#if pct > 0 && entry.status !== "archived"}
+                                                {#if pct > 0 && entry.status !== "archived" && entry.status !== "reference"}
                                                     <span class="glean-gm-mini-progress" title={`${pct}%`}>
                                                         <span class="glean-gm-mini-track"><span class="glean-gm-mini-fill" style="width:{pct}%;"></span></span>
                                                         <span>{pct}%</span>
                                                     </span>
                                                 {:else if entry.status === "inbox"}
                                                     <span class="glean-gm-pill glean-gm-pill--accent">{t(i18n, "status.inbox")}</span>
+                                                {:else if entry.status === "reference"}
+                                                    <span class="glean-gm-pill">{t(i18n, "status.reference")}</span>
                                                 {:else if entry.status === "done"}
                                                     <span class="glean-gm-pill glean-gm-pill--fresh">{t(i18n, "status.done")}</span>
                                                 {/if}
                                                 {#if dateStr}<span>· {dateStr}</span>{/if}
+                                                {#if entry.status === "reference" && (entry.tags?.length || entry.aiTags?.length)}
+                                                    {#each [...(entry.tags ?? []), ...(entry.aiTags ?? [])].slice(0, 3) as tagName (`${entry.id}-${tagName}`)}
+                                                        <span class="glean-badge">#{aliasForTag(tagName)}</span>
+                                                    {/each}
+                                                {/if}
                                             </div>
+                                            {#if entry.status === "reference" && entry.summary}
+                                                <div class="glean-drow__summary" title={entry.summary}>{entry.summary}</div>
+                                            {/if}
                                         </div>
                                         <div class="glean-drow__ops">
                                             {#if navBucket === "triage"}
                                                 <button type="button" class="glean-btn glean-gm-btn glean-gm-btn--primary" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "later"); }}>{t(i18n, "library.moveToReadingList")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "reference"); }}>{t(i18n, "action.moveToReference")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openUnregisterDialog?.(entry.id); }}>{t(i18n, "action.unregister")}</button>
+                                            {:else if entry.status === "reference"}
+                                                <button type="button" class="glean-btn glean-gm-btn glean-gm-btn--primary" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); openDoc(entry.id); }}>{t(i18n, "action.openReference")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "later"); }}>{t(i18n, "library.moveToReadingList")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openArchiveDialog(entry.id); }}>{t(i18n, "action.archive")}</button>
                                             {:else if entry.status === "archived"}
                                                 <button type="button" class="glean-btn glean-gm-btn" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{t(i18n, "action.readAgain")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openRestoreDialog(entry.id); }}>{t(i18n, "library.restoreToReadingList")}</button>
@@ -4742,6 +4835,7 @@ $effect(() => {
                                                 <div class="glean-gm-popover-sep"></div>
                                                 {#if entry.status !== "archived"}
                                                     <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "later"} onclick={() => void setStatus(entry, "later")}>{t(i18n, "action.moveToLater")}</button>
+                                                    <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "reference"} onclick={() => void setStatus(entry, "reference")}>{t(i18n, "action.moveToReference")}</button>
                                                     <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openArchiveDialog(entry.id)}>{t(i18n, "action.archive")}</button>
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>
@@ -4991,6 +5085,10 @@ $effect(() => {
                                     <div class="glean-card__foot-right">
                                         {#if navBucket === "triage"}
                                             <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "later"); }}>{t(i18n, "library.moveToReadingList")}</button>
+                                            <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "reference"); }}>{t(i18n, "action.moveToReference")}</button>
+                                        {:else if entry.status === "reference"}
+                                            <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); openDoc(entry.id); }}>{t(i18n, "action.openReference")}</button>
+                                            <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "later"); }}>{t(i18n, "library.moveToReadingList")}</button>
                                         {:else if entry.status === "archived"}
                                             <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); facade.openRestoreDialog(entry.id); }}>{t(i18n, "library.restoreToReadingList")}</button>
                                         {:else}
@@ -4999,6 +5097,7 @@ $effect(() => {
                                         <ActionPopover label={t(i18n, "library.moreActions")} compact>
                                             {#if entry.status !== "archived"}
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "done"} onclick={() => void setStatus(entry, "done")}>{t(i18n, "action.markDone")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId) || entry.status === "reference"} onclick={() => void setStatus(entry, "reference")}>{t(i18n, "action.moveToReference")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openArchiveDialog(entry.id)}>{t(i18n, "action.archive")}</button>
                                             {/if}
                                             <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>

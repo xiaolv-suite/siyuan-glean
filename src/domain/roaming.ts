@@ -42,6 +42,8 @@ export interface RoamingPickOptions {
     tag?: string;
     favoriteOnly?: boolean;
     highRatingPriority?: boolean;
+    /** 可选包含参考备查（reference）文章，默认关闭。 */
+    includeReference?: boolean;
     random?: () => number;
 }
 
@@ -108,10 +110,11 @@ export function pickRoamingArticle(
     let targetTag = "";
     let favoriteOnly = false;
     let highRatingPriority = false;
+    let includeReference = false;
     let random = Math.random;
 
     if (options) {
-        if (typeof (options as any)[Symbol.iterator] === "function" && !(options as RoamingPickOptions).timeBudget && !(options as RoamingPickOptions).excludedIds && !(options as RoamingPickOptions).tag && !(options as RoamingPickOptions).favoriteOnly) {
+        if (typeof (options as any)[Symbol.iterator] === "function" && !(options as RoamingPickOptions).timeBudget && !(options as RoamingPickOptions).excludedIds && !(options as RoamingPickOptions).tag && !(options as RoamingPickOptions).favoriteOnly && !(options as RoamingPickOptions).includeReference) {
             excludedIds = options as Iterable<string>;
             if (legacyRandom) random = legacyRandom;
         } else {
@@ -121,14 +124,16 @@ export function pickRoamingArticle(
             if (opts.tag) targetTag = opts.tag;
             if (opts.favoriteOnly) favoriteOnly = Boolean(opts.favoriteOnly);
             if (opts.highRatingPriority) highRatingPriority = Boolean(opts.highRatingPriority);
+            if (opts.includeReference) includeReference = Boolean(opts.includeReference);
             if (opts.random) random = opts.random;
         }
     }
 
     const excludeSet = new Set(excludedIds);
-    // 仅从待读/稍后读/阅读中且未排除的候选池挑选，并应用可用时间预算与主题约束
+    // 仅从待读/稍后读/阅读中（或显式勾选参考备查）且未排除的候选池挑选，并应用可用时间预算与主题约束
     const pool = candidates.filter((c) => {
-        if (c.status !== "inbox" && c.status !== "later" && c.status !== "reading") return false;
+        const isRefAllowed = includeReference && c.status === "reference";
+        if (c.status !== "inbox" && c.status !== "later" && c.status !== "reading" && !isRefAllowed) return false;
         if (excludeSet.has(c.id)) return false;
         if (favoriteOnly && !c.favorite) return false;
         const m = c.minutes ?? 0;

@@ -83,6 +83,7 @@
 
 .glean-stats__heatmap-scroll {
     margin-bottom: var(--glean-space-2);
+    padding-top: 28px;
     overflow-x: auto;
 }
 
@@ -96,10 +97,10 @@
 }
 
 .glean-stats__day {
-    border: none;
+    border: 1px solid color-mix(in srgb, var(--glean-border-strong, var(--glean-line)) 65%, transparent);
     border-radius: 3px;
     cursor: pointer;
-    background: color-mix(in srgb, var(--glean-card-surface) 75%, var(--glean-app-background));
+    background: var(--glean-card-surface);
     transition: transform var(--glean-duration-micro) ease, outline var(--glean-duration-micro) ease;
     position: relative;
 
@@ -125,11 +126,29 @@
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
 
+    &:nth-child(-n + 28)::after {
+        left: 0;
+        transform: translateX(0) translateY(4px);
+    }
+
+    &:nth-last-child(-n + 21)::after {
+        left: auto;
+        right: 0;
+        transform: translateX(0) translateY(4px);
+    }
+
     &:hover::after,
     &.glean-stats__day--selected::after {
         opacity: 1;
         visibility: visible;
         transform: translateX(-50%) translateY(0);
+    }
+
+    &:nth-child(-n + 28):hover::after,
+    &:nth-child(-n + 28).glean-stats__day--selected::after,
+    &:nth-last-child(-n + 21):hover::after,
+    &:nth-last-child(-n + 21).glean-stats__day--selected::after {
+        transform: translateX(0) translateY(0);
     }
 
     &:hover {
@@ -516,18 +535,18 @@
     display: block;
     width: 12px;
     height: 12px;
-    border: 1px solid color-mix(in srgb, var(--glean-line) 70%, transparent);
+    border: 1px solid color-mix(in srgb, var(--glean-border-strong, var(--glean-line)) 75%, transparent);
     border-radius: var(--glean-radius-3);
-    background: var(--glean-color-action);
+    background: var(--glean-card-surface);
 }
 
-.glean-stats__legend-swatch--0 { opacity: 0.2; }
-.glean-stats__legend-swatch--1 { opacity: 0.4; }
-.glean-stats__legend-swatch--2 { opacity: 0.65; }
-.glean-stats__legend-swatch--3 { opacity: 0.95; }
+.glean-stats__legend-swatch--0 { background: var(--glean-card-surface); }
+.glean-stats__legend-swatch--1 { background: color-mix(in srgb, var(--glean-color-data, var(--glean-color-action)) 40%, var(--glean-card-surface)); }
+.glean-stats__legend-swatch--2 { background: color-mix(in srgb, var(--glean-color-data, var(--glean-color-action)) 68%, var(--glean-card-surface)); }
+.glean-stats__legend-swatch--3 { background: var(--glean-color-data, var(--glean-color-action)); }
 
 .glean-stats__activity .glean-stats__day {
-    border-color: color-mix(in srgb, var(--glean-line) 70%, transparent);
+    border-color: color-mix(in srgb, var(--glean-border-strong, var(--glean-line)) 70%, transparent);
     border-radius: var(--glean-radius-4);
     transition: transform var(--glean-duration-micro) var(--glean-ease-out), filter var(--glean-duration-micro) ease;
 }

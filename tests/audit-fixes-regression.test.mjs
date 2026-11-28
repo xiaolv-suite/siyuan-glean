@@ -97,9 +97,9 @@ function createAiHarness(overrides = {}) {
     return { plugin, settings, files, calls };
 }
 
-test("Ghostreader 严格遵守 AI 总开关 off 与每日额度上限，不绕过计量与自定义通道", async () => {
-    // 1. enrichMode = "off" 直接阻断
-    const offFixture = createAiHarness({ enrichMode: "off" });
+test("Ghostreader 严格遵守 AI 伴读开关 off 与每日额度上限，不绕过计量与自定义通道（与 enrichMode 解耦）", async () => {
+    // 1. readerAiEnabled = false 直接阻断；enrichMode = "off" 不锁死伴读
+    const offFixture = createAiHarness({ enrichMode: "off", readerAiEnabled: false });
     const offRes = await executeGhostreader(
         "explain",
         "一段待解释的原文",

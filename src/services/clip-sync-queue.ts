@@ -21,7 +21,46 @@ export interface PendingClipItem {
 }
 
 const STORAGE_KEY = "glean_pending_clip_queue";
+const PLUGIN_QUEUE_FILE = "clip-sync-queue.json";
 const unpersistedDrafts: PendingClipItem[] = [];
+
+type PluginQueueStorage = {
+    loadData?: (name: string) => Promise<unknown>;
+    saveData?: (name: string, data: unknown) => Promise<unknown>;
+};
+
+let boundPlugin: PluginQueueStorage | null = null;
+let memoryQueueMirror: PendingClipItem[] | null = null;
+
+export function bindPendingClipPlugin(plugin: PluginQueueStorage | null): void {
+    boundPlugin = plugin;
+}
+
+export async function hydratePendingClips(plugin: PluginQueueStorage): Promise<PendingClipItem[]> {
+    boundPlugin = plugin;
+    let diskItems: PendingClipItem[] = [];
+    try {
+        const raw = await plugin.loadData?.(PLUGIN_QUEUE_FILE);
+        if (Array.isArray(raw)) diskItems = raw.filter((item): item is PendingClipItem => Boolean(item && typeof item === "object" && typeof (item as PendingClipItem).id === "string"));
+    } catch {
+        diskItems = [];
+    }
+    const localItems = getPendingClips();
+    const mergedMap = new Map<string, PendingClipItem>();
+    for (const item of diskItems) mergedMap.set(item.id, item);
+    for (const item of localItems) mergedMap.set(item.id, item);
+    const merged = Array.from(mergedMap.values());
+    if (merged.length > 0 || diskItems.length > 0 || localItems.length > 0) {
+        memoryQueueMirror = merged.map((item) => ({ ...item }));
+        if (typeof localStorage !== "undefined") {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+        }
+        if (merged.length !== diskItems.length) {
+            void plugin.saveData?.(PLUGIN_QUEUE_FILE, merged).catch(() => undefined);
+        }
+    }
+    return merged;
+}
 
 export function getUnpersistedClipDrafts(): PendingClipItem[] {
     return unpersistedDrafts.map((item) => ({ ...item }));
@@ -33,22 +72,34 @@ export function clearUnpersistedClipDraft(id: string): void {
 }
 
 export function getPendingClips(): PendingClipItem[] {
-    if (typeof localStorage === "undefined") return [];
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
+    if (typeof localStorage !== "undefined") {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
     }
+    return memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : [];
 }
 
 function savePendingClips(items: PendingClipItem[]): void {
-    if (typeof localStorage === "undefined") {
+    const hasLocal = typeof localStorage !== "undefined";
+    const hasPluginSave = typeof boundPlugin?.saveData === "function";
+    if (!hasLocal && !hasPluginSave) {
         throw new Error("当前环境不支持本地持久化存储");
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    if (hasLocal) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+    memoryQueueMirror = items.map((item) => ({ ...item }));
+    if (hasPluginSave) {
+        void boundPlugin!.saveData!(PLUGIN_QUEUE_FILE, items).catch((err) => {
+            console.warn("[glean] 离线剪藏持久化写入插件存储失败:", err);
+        });
+    }
 }
 
 function copyDraftToClipboard(text: string): void {
@@ -158,6 +209,7 @@ async function cleanupUnmarkedConflictDoc(docId: string): Promise<void> {
 
 /** 静默刷新并重试离线队列 */
 export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean } = {}): Promise<number> {
+    if (facade?.pluginInstance) bindPendingClipPlugin(facade.pluginInstance);
     if (isFlushing) {
         hasPendingReflush = true;
         if (options.force) pendingReflushForce = true;
@@ -325,6 +377,10 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
 
 /** 安装网络恢复与切回前台的自动同步监听器 */
 export function installClipSyncQueue(facade: GleanFacade): () => void {
+    if (facade?.pluginInstance) {
+        bindPendingClipPlugin(facade.pluginInstance);
+        void hydratePendingClips(facade.pluginInstance).catch(() => undefined);
+    }
     if (typeof window === "undefined") return () => {};
 
     const tryFlush = () => {

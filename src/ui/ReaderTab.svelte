@@ -43,7 +43,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         type ReadingClipContext,
     } from "../services/clip-store";
     import { snapshotClip } from "../services/snapshot-service";
-    import { recordReadingDone } from "../services/checkin-bridge";
+    import { postCompleteClipSideEffects } from "../services/checkin-bridge";
     import { excerptFromSelection, extractSelectionSearchContext, insertQuoteExcerpt, selectionBelongsToHost } from "../services/excerpt-service";
     import { makeQuoteCardPreview } from "./flashcard-dialog";
     import { openQuoteCardDialog } from "./quote-card-dialog";
@@ -268,6 +268,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
     }
     let readingPercentage = $state<number | null>(null);
+    let restoreWriteFrozen = $state(false);
     let memoInputOpen = $state(false);
     let memoDraft = $state("");
     let outline = $state<OutlineItem[]>([]);
@@ -685,7 +686,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function speechBodyText(): string {
-        const root = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg") ?? protyleHost;
+        const preview = protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography, .protyle-preview:not(.fn__none)");
+        const wysiwyg = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg:not(.fn__none)");
+        const root = (mode === "read" ? (preview ?? wysiwyg) : (wysiwyg ?? preview))
+            ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview, .protyle-wysiwyg")
+            ?? protyleHost;
         return root?.innerText ?? "";
     }
 
@@ -1279,7 +1284,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function scrollToTop(): void {
-        const scroller = protyleHost?.querySelector<HTMLElement>(".protyle-content, .protyle-wysiwyg") ?? protyleHost;
+        const scroller = protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)")
+            ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview, .protyle-content, .protyle-wysiwyg")
+            ?? protyleHost;
         scroller?.scrollTo({ top: 0, behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
     }
 
@@ -1354,7 +1361,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 highlightText: hl.text,
                 contextText: hl.text,
                 sourceBlockId,
+                sourceDocId,
                 sourceTitle: context?.title || docTitle || t(i18n, "panel.untitled"),
+                deckName: facade.settings?.integration?.flashcardDeck,
                 docTags: context?.tags || [],
             });
             const res = await dispatchHighlightToFlashcard(facade, payload);
@@ -1946,6 +1955,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
             void writeStatus("later");
             return;
         }
+        if (action === "reference") {
+            if (!context || context.id !== docId || statusBusy || context.status === "reference") return;
+            event.preventDefault();
+            event.stopPropagation();
+            void writeStatus("reference");
+            return;
+        }
         if (action === "done" && (!context || context.id !== docId || statusBusy || context.status === "done")) return;
         if (action === "excerpt") {
             excerpt = excerptFromSelection(protyleHost, window.getSelection(), docId);
@@ -1992,7 +2008,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const flushScrollPercentage = () => {
             scrollRafId = null;
             const scroller = resolveScroller(lastScrollTarget);
-            readingPercentage = estimateReadingPercentage(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
+            const nextPct = estimateReadingPercentage(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight);
+            // 模式切换/断点恢复冻结期间，若滚动条尚未归位（scrollTop===0），保持已有百分比不闪归零
+            if ((untrack(() => restoreWriteFrozen) || untrack(() => modeSwitchAnchorId) !== null) && scroller.scrollTop === 0 && (untrack(() => readingPercentage) ?? 0) > 0) {
+                return;
+            }
+            readingPercentage = nextPct;
         };
         const handleScroll = (event?: Event) => {
             if (event) lastScrollTarget = event.target;
@@ -2279,6 +2300,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const needsRestore = Boolean(initialReadPoint && (switchAnchor !== null || readPointRestoredDocId !== currentDocId));
         // 在断点恢复完成（或用户真实主动滚动）前，严格冻结写入，防止首屏或切模式 scrollTop=0 反向覆写 custom-lv-read-point
         let writeFrozen = needsRestore;
+        restoreWriteFrozen = needsRestore;
 
         const clearRestoreWatchers = () => {
             if (restoreTimer !== null) {
@@ -2298,6 +2320,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const unfreezeOnUserScroll = () => {
             if (disposed || !writeFrozen) return;
             writeFrozen = false;
+            restoreWriteFrozen = false;
             modeSwitchAnchorId = null;
             readPointRestoredDocId = currentDocId;
             clearRestoreWatchers();
@@ -2356,7 +2379,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     currentBookmarkBlockId = targetBlockId;
                     clearRestoreWatchers();
                     settleTimer = window.setTimeout(() => {
-                        if (!disposed) writeFrozen = false;
+                        if (!disposed) {
+                            writeFrozen = false;
+                            restoreWriteFrozen = false;
+                        }
                     }, 900);
                     return true;
                 }
@@ -2366,6 +2392,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         readPointRestoredDocId = currentDocId;
                         modeSwitchAnchorId = null;
                         writeFrozen = false;
+                        restoreWriteFrozen = false;
                     }
                     return true;
                 }
@@ -2393,6 +2420,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
         return () => {
             disposed = true;
+            restoreWriteFrozen = false;
             clearRestoreWatchers();
             if (settleTimer !== null) {
                 window.clearTimeout(settleTimer);
@@ -2709,7 +2737,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 highlightText: excerpt.text,
                 contextText: excerpt.text,
                 sourceBlockId: blockId,
+                sourceDocId: context?.id || docId || undefined,
                 sourceTitle: context?.title || "文章",
+                deckName: facade.settings?.integration?.flashcardDeck,
                 docTags: context?.tags || [],
             });
             const res = await dispatchHighlightToFlashcard(facade, payload);
@@ -3266,14 +3296,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(t(i18n, "msg.statusFailed"), 3000);
                 return;
             }
-            if (status === "done") await flushReadingMinutes(current.id, generation);
-            if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-                void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title, displayedReadMinutes || estReadingMinutes || 1);
-            }
-            if (status === "done" && facade.settings.integration.dailyNoteEnabled) {
-                const notebookId = facade.settings.anchorNotebooks?.[0] || "";
-                const targetDocId = current.id;
-                void recordDailyNoteReading(notebookId, targetDocId).catch(() => undefined);
+            if (status === "done") {
+                await flushReadingMinutes(current.id, generation);
+                postCompleteClipSideEffects(facade, current.id, {
+                    title: current.title,
+                    readMinutes: displayedReadMinutes,
+                    fallbackMinutes: estReadingMinutes || 1,
+                });
             }
             if (currentSession(current.id, generation)) {
                 contextRequests.invalidate();
@@ -3311,9 +3340,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 return;
             }
             await flushReadingMinutes(current.id, generation);
-            if (facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-                void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title, displayedReadMinutes || estReadingMinutes || 1);
-            }
+            postCompleteClipSideEffects(facade, current.id, {
+                title: current.title,
+                readMinutes: displayedReadMinutes,
+                fallbackMinutes: estReadingMinutes || 1,
+            });
             facade.notifyDataChanged();
             const next = await pickNextUnread(facade.pluginInstance, current.id);
             if (!currentSession(current.id, generation)) return;
@@ -3575,6 +3606,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     {#if context}
                         <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-primary" aria-busy={statusBusy} disabled={statusBusy} title={t(i18n, "reader.doneNextHint")} onclick={() => void doneAndNext()}>
                             ✓→ {t(i18n, "reader.doneNext")}
+                        </button>
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-reference" aria-busy={statusBusy} disabled={statusBusy || context.status === "reference"} onclick={() => void writeStatus("reference")}>
+                            {t(i18n, "action.moveToReference")}{facade.isMobile ? "" : " (B)"}
                         </button>
                     {/if}
                     <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-appearance" aria-expanded={appearanceOpen} aria-controls={appearancePanelId} onclick={toggleAppearance}>

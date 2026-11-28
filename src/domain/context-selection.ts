@@ -12,7 +12,7 @@ export interface ContextSelectionItem {
     kind?: "clip" | "candidate";
     id: string;
     title: string;
-    status?: "inbox" | "later" | "reading" | "done" | "archived" | string;
+    status?: "inbox" | "later" | "reading" | "reference" | "done" | "archived" | string;
     contentType?: "fulltext" | "link" | "local" | string;
     minutes?: number;
     priority?: number;

@@ -413,7 +413,7 @@ test("异步拾遗动作使用可聚焦忙态语义，避免原生 disabled 导�
     const source = readFileSync(new URL("../src/ui/ResurfaceView.svelte", import.meta.url), "utf8");
     const buttons = source.split(/\r?\n/).filter((line) => line.includes("<button")
         && /onclick=\{\(\) => void (?:undoLastAction|togglePin|replacePick|act)\(/.test(line));
-    assert.equal(buttons.length, 6, "撤销、置顶、换文和三个状态动作都遵守焦点协议");
+    assert.equal(buttons.length, 7, "撤销、置顶、换文和四个状态动作都遵守焦点协议");
     for (const button of buttons) {
         assert.match(button, /\saria-disabled=\{/);
         assert.match(button, /\saria-busy=\{/);

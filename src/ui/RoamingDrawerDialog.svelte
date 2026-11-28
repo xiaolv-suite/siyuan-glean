@@ -29,6 +29,7 @@
     let selectedTag = $state("");
     let favoriteOnly = $state(false);
     let highRatingPriority = $state(false);
+    let includeReference = $state(false);
     let availableTags = $state<string[]>([]);
     let loading = $state(false);
     let cachedIndex = $state<GleanIndex | null>(null);
@@ -77,7 +78,7 @@
         try {
             const index = await getIndex();
             const candidates = Object.values(index.clips);
-            const next = pickRoamingArticle(candidates, { timeBudget: budget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority });
+            const next = pickRoamingArticle(candidates, { timeBudget: budget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority, includeReference });
             if (next) {
                 history = [next];
                 historyIndex = 0;
@@ -105,7 +106,7 @@
         try {
             const index = await getIndex();
             const candidates = Object.values(index.clips);
-            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority });
+            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority, includeReference });
             if (next) {
                 history = [next];
                 historyIndex = 0;
@@ -133,7 +134,7 @@
         try {
             const index = await getIndex();
             const candidates = Object.values(index.clips);
-            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly: nextFav, highRatingPriority });
+            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly: nextFav, highRatingPriority, includeReference });
             if (next) {
                 history = [next];
                 historyIndex = 0;
@@ -148,6 +149,49 @@
             favoriteOnly = !nextFav;
             console.warn("[glean] 切换收藏过滤漫游异常:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
+        } finally {
+            loading = false;
+        }
+    }
+
+    async function toggleIncludeReference(): Promise<void> {
+        if (loading) return;
+        const nextInc = !includeReference;
+        includeReference = nextInc;
+        loading = true;
+        try {
+            const index = await getIndex();
+            const candidates = Object.values(index.clips);
+            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority, includeReference: nextInc });
+            if (next) {
+                history = [next];
+                historyIndex = 0;
+            } else {
+                includeReference = !nextInc;
+                showMessage(t(i18n, "roaming.emptyTopicPool"), 2500);
+            }
+        } catch (error) {
+            includeReference = !nextInc;
+            console.warn("[glean] 切换参考备查漫游异常:", error);
+            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        } finally {
+            loading = false;
+        }
+    }
+
+    async function markCurrentReference(): Promise<void> {
+        if (loading) return;
+        loading = true;
+        try {
+            const id = currentPick.item.id;
+            await writeClip(facade.pluginInstance, id, { status: "reference" }, { force: true });
+            showMessage(t(i18n, "msg.statusChanged"), 2000);
+            facade.notifyDataChanged();
+            cachedIndex = null;
+            await nextPick(true);
+        } catch (error) {
+            console.warn("[glean] 盲盒参考备查写入失败:", error);
+            showMessage(t(i18n, "msg.statusFailed"), 2500);
         } finally {
             loading = false;
         }
@@ -555,6 +599,15 @@
             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanStar" /></svg>
             <span>{t(i18n, "roaming.highRatingPriority")}</span>
         </button>
+
+        <button
+            type="button"
+            class="glean-roaming-budget-btn glean-roaming-ref-filter-btn"
+            class:glean-roaming-budget-btn--active={includeReference}
+            onclick={() => void toggleIncludeReference()}
+        >
+            <span>{t(i18n, "roaming.includeReference")}</span>
+        </button>
     </div>
 
     <article
@@ -624,6 +677,15 @@
                 title={t(i18n, "roaming.favoriteAction") + " (F)"}
             >
                 <svg class="glean-icon glean-icon--xs" class:glean-icon--fav={currentPick.item.favorite} aria-hidden="true"><use href={currentPick.item.favorite ? "#iconGleanHeart" : "#iconGleanHeartOutline"} /></svg> <span>{t(i18n, "roaming.favoriteAction")}</span>
+            </button>
+            <button
+                type="button"
+                class="glean-btn glean-btn--ghost glean-roaming-triage-btn"
+                disabled={loading}
+                onclick={() => void markCurrentReference()}
+                title={t(i18n, "action.moveToReference")}
+            >
+                <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanPin" /></svg> <span>{t(i18n, "status.reference")}</span>
             </button>
             <button
                 type="button"

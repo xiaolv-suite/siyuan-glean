@@ -3,8 +3,7 @@ import { querySql } from "../api/client";
 import { matchesLibraryFilter } from "../domain/library-view";
 import { normalizeUrl } from "../domain/url";
 import { CLIP_STATUSES, parseClipAttrs, parseUserTags, siyuanTimestamp, type ClipAttrs, type ClipStatus } from "../domain/schema";
-import { readingEventRef, readingEventNote } from "../domain/checkin";
-import { logCheckinEventSafely } from "../libs/ecosystem-bridge-kit";
+import { postCompleteClipSideEffects } from "./checkin-bridge";
 import type { GleanFacade } from "../types";
 import { batchReadClipAttrs, captureDocument, reconcileIndex, writeClip } from "./clip-store";
 
@@ -172,6 +171,13 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
         if (!active) throw new Error("Glean bridge has been unloaded");
     }
 
+    function assertReadable(): void {
+        assertActive();
+        if (facade.settings?.integration?.bridgeReadEnabled === false) {
+            throw new Error("Glean bridge reads are disabled");
+        }
+    }
+
     function assertWritable(): void {
         assertActive();
         if (facade.settings.integration.bridgeWriteEnabled !== true) throw new Error("Glean bridge writes are disabled");
@@ -228,7 +234,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             };
         },
         async listClips(filter: GleanBridgeFilter = {}): Promise<GleanBridgeClip[]> {
-            assertActive();
+            assertReadable();
             const normalized = normalizeFilter(filter);
             return run(async () => {
                 const index = await reconcileIndex(facade.pluginInstance, facade.settings);
@@ -252,7 +258,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             });
         },
         async getClip(id: string): Promise<GleanBridgeClip | null> {
-            assertActive();
+            assertReadable();
             validateDocumentId(id);
             return run(() => readDocument(id));
         },
@@ -269,12 +275,10 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
                 if (status === "done") patch.doneTime = siyuanTimestamp();
                 const written = await writeClip(facade.pluginInstance, id, patch, { forceStatus: true });
                 assertActive();
-                if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-                    void logCheckinEventSafely({
-                        itemId: facade.settings.integration.checkinItemId,
-                        value: 1,
-                        externalRef: readingEventRef(clip.id),
-                        note: readingEventNote(clip.title),
+                if (status === "done") {
+                    postCompleteClipSideEffects(facade, clip.id, {
+                        title: clip.title,
+                        readMinutes: clip.readMinutes || clip.minutes,
                     });
                 }
                 // The document attribute is the source of truth. A failed
@@ -337,7 +341,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
                 assertWritable();
                 try {
                     await captureDocument(facade.pluginInstance, docId, {
-                        src: "plugin",
+                        src: "manual",
                         url: safeUrl,
                     });
                     assertWritable();

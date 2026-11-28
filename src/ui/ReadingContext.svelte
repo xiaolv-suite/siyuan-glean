@@ -220,7 +220,7 @@
                 return false;
             }
             if (status === "done" && facade.settings.integration.checkinEnabled && facade.settings.integration.checkinItemId) {
-                void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title);
+                void recordReadingDone(facade.settings.integration.checkinItemId, current.id, current.title, current.readMinutes || undefined);
             }
             if (status === "done" && facade.settings.integration.dailyNoteEnabled) {
                 const notebookId = facade.settings.anchorNotebooks?.[0] || "";
@@ -277,6 +277,23 @@
 
     async function handleSyncMetaCallout(): Promise<void> {
         if (!context || syncingCallout || busy) return;
+        const protyleEl = rootEl?.closest(".protyle");
+        if (
+            context.readonly
+            || protyleEl?.querySelector(".protyle-wysiwyg[contenteditable='false'], [custom-sy-readonly='true'], [custom-siyuan-readonly='true']")
+        ) {
+            showMessage(t(i18n, "reader.readonlyBlocked"), 3000);
+            return;
+        }
+        try {
+            const clipStoreMod = await import("../services/clip-store");
+            if (typeof clipStoreMod.isDocumentReadonly === "function" && await clipStoreMod.isDocumentReadonly(context.id)) {
+                showMessage(t(i18n, "reader.readonlyBlocked"), 3000);
+                return;
+            }
+        } catch {
+            // 若探测失败则交由写服务保护
+        }
         syncingCallout = true;
         try {
             const labels = {

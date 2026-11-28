@@ -89,7 +89,7 @@ export async function computeDaily(plugin: Plugin, settings: GleanSettings): Pro
     return computeDailyFromIndex(await loadIndex(plugin), settings);
 }
 
-export type SurfaceAction = "read" | "later" | "archive";
+export type SurfaceAction = "read" | "later" | "reference" | "archive";
 
 export interface SurfaceStateSnapshot {
     status: ClipStatus;
@@ -118,7 +118,7 @@ export async function actOnSurface(plugin: Plugin, docId: string, action: Surfac
             lastSurfaced: current.lastSurfaced ?? "",
         };
         const after: SurfaceStateSnapshot = {
-            status: action === "read" ? "reading" : action === "archive" ? "archived" : before.status,
+            status: action === "read" ? "reading" : action === "archive" ? "archived" : action === "reference" ? "reference" : before.status,
             lastSurfaced: todayStamp(),
         };
         const patch = { status: after.status, lastSurfaced: after.lastSurfaced };

@@ -12,10 +12,10 @@ import { parseEnrichResponse } from "../src/domain/enrich.ts";
 import { resolveLibraryShortcut } from "../src/domain/library-keyboard.ts";
 import { readerShortcut } from "../src/domain/reader-shortcuts.ts";
 
-test("DEFAULT_AUTO_TRIAGE_RULES：包含微信、学术论文、深度长文与碎片速读分拣规则", () => {
-    assert.equal(DEFAULT_AUTO_TRIAGE_RULES.length, 4);
+test("DEFAULT_AUTO_TRIAGE_RULES：包含微信、参考备查、学术论文、深度长文与碎片速读分拣规则", () => {
+    assert.equal(DEFAULT_AUTO_TRIAGE_RULES.length, 5);
     const ids = DEFAULT_AUTO_TRIAGE_RULES.map((r) => r.id);
-    assert.deepEqual(ids, ["rule-wechat", "rule-academic", "rule-deep-read", "rule-quick-read"]);
+    assert.deepEqual(ids, ["rule-wechat", "rule-reference", "rule-academic", "rule-deep-read", "rule-quick-read"]);
 });
 
 test("matchesAutoTriageRule：按域名、关键词、时长与字数精准匹配", () => {

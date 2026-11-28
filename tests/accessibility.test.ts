@@ -398,7 +398,7 @@ test("library card actions use native title buttons without nested button roles"
 test("preview and today's gleaning keep the full state path and actionable candidate empty state", () => {
     const preview = read("src/ui/WorkbenchPreview.svelte");
     const resurface = read("src/ui/ResurfaceView.svelte");
-    assert.match(preview, /const statuses: ClipStatus\[\] = \["inbox", "later", "reading", "done", "archived"\]/);
+    assert.match(preview, /const statuses: ClipStatus\[\] = \["inbox", "later", "reading", "reference", "done", "archived"\]/);
     assert.match(resurface, /candidateCount = \$derived\(Object\.keys\(index\.candidates\)\.length\)/);
     assert.match(resurface, /panel\.candidatesDetected/);
     assert.match(resurface, /panel\.viewCandidates/);
