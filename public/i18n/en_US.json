@@ -1521,6 +1521,7 @@
   "highlight.expandAll": "Expand all",
   "reader.examMake": "AI Quiz",
   "reader.examStarted": "Sent to Lv Exam to generate quiz question",
+  "reader.examDraftQueued": "Silently added to Lv Exam draft pool",
   "reader.cardGhostHint": "💡 Install Lv Cards to create flashcards",
   "reader.extractToCards": "Extract to Cards",
   "reader.extractToCardsHint": "Extract to Lv Cards (Alt+X)",

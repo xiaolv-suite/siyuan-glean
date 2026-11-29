@@ -139,9 +139,9 @@ test("formatHighlightTime：从思源块 ID 解析时间线索（T-1753）", () 
 
 test("HighlightView 接线：全库制卡贯通与导出预览 Escape 退出交互（T-3394）", () => {
     const view = readFileSync(new URL("../src/ui/HighlightView.svelte", import.meta.url), "utf8");
-    // 全库与当前文档均支持制卡（不再用 {#if scope === "current"} 人为屏蔽）
+    // 全库与当前文档均支持制卡（不再用 {#if scope === "current"} 人为屏蔽，收敛为唯一主路径 makeFlashcardFromHighlight）
     assert.doesNotMatch(view, /\{#if scope === "current"\}<button[^>]*flashcard\.make/);
-    assert.match(view, /onclick=\{\(\) => void card\(item\)\}/);
+    assert.match(view, /onclick=\{\(\) => void makeFlashcardFromHighlight\(item\)\}/);
     // 导出预览支持 <svelte:window> Escape 关闭
     assert.match(view, /<svelte:window onkeydown=\{onWindowKeyDown\} \/>/);
     assert.match(view, /if \(event\.key === "Escape"\) \{/);

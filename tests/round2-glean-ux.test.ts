@@ -27,8 +27,7 @@ test("20261126-01: HighlightView 与 ReaderTab 制卡集合使用 SvelteSet 响�
     assert.match(highlightViewSrc, /const enrolledFlashcardIds = new SvelteSet<string>\(\);/);
     assert.doesNotMatch(highlightViewSrc, /\$state\s*\(\s*new Set/);
 
-    // 制卡与推入闪卡均写入 enrolledFlashcardIds，时间线视图与按文章分组视图均读取 enrolledFlashcardIds.has(item.id)
-    assert.match(highlightViewSrc, /if\s*\(res\.ok\)\s*\{\s*enrolledFlashcardIds\.add\(item\.id\);/);
+    // 唯一主路径制卡写入 enrolledFlashcardIds，时间线视图与按文章分组视图均读取 enrolledFlashcardIds.has(item.id)
     assert.match(highlightViewSrc, /if\s*\(res\.success\s*&&\s*res\.mode\s*===\s*"automated"\)\s*\{\s*enrolledFlashcardIds\.add\(item\.id\);/);
     const badgeMatches = highlightViewSrc.match(/enrolledFlashcardIds\.has\(item\.id\)/g) ?? [];
     assert.ok(badgeMatches.length >= 10, `Timeline + grouped view should both read enrolledFlashcardIds.has(item.id), got ${badgeMatches.length}`);

@@ -100,6 +100,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { pickRoamingArticle } from "../domain/roaming";
     import { openRoamingDialog } from "./roaming-dialog";
     import { formatCitation, citationSuccessKey, type CitationFormat } from "../domain/citation";
+    import { sendQuoteToExamDraftSafely } from "../services/exam-bridge";
     import FoldedReaderView from "./FoldedReaderView.svelte";
     import { loadDocumentFoldNodes, enrichFoldNodesWithAi } from "../services/folded-reader-service";
     import { applyGlobalFoldLevel, toggleNodeFold, type FoldLevel, type FoldNode } from "../domain/folded-reader";
@@ -1325,22 +1326,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
         scroller?.scrollTo({ top: 0, behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
     }
 
-    async function cardFromHighlight(item: HighlightItem): Promise<void> {
-        const targetDocId = context?.id || item.rootId || docId;
-        if (!item.text || !item.id || !targetDocId || flashcardPipelineBusy) return;
-        try {
-            makeQuoteCardPreview(facade, {
-                title: context?.title || docTitle || t(i18n, "panel.untitled"),
-                quote: item.text,
-                docId: targetDocId,
-                blockId: item.id,
-            });
-        } catch (error) {
-            console.warn("[glean] 摘录制卡失败:", error);
-            showMessage(t(i18n, "reader.actionFailed"), 3000);
-        }
-    }
-
     function quoteCardFromHighlight(item: HighlightItem): void {
         if (!item.text || !context) return;
         openQuoteCardDialog(facade, {
@@ -1400,6 +1385,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const sourceDocId = context?.id || hl.rootId || docId;
         const sourceBlockId = hl.sourceBlockId || hl.id;
         if (!hl.text || !sourceBlockId || !sourceDocId || flashcardPipelineBusy) return;
+        if (!hasCardsInstalled) {
+            makeQuoteCardPreview(facade, {
+                title: context?.title || docTitle || t(i18n, "panel.untitled"),
+                quote: hl.text,
+                docId: sourceDocId,
+                blockId: hl.id,
+            });
+            return;
+        }
         flashcardPipelineBusy = true;
         try {
             const payload = buildHighlightFlashcardPayload({
@@ -1468,22 +1462,18 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function examFromHighlight(item: HighlightItem): Promise<void> {
         if (!item.text || !item.id || !context) return;
-        const examBridge = getBridgeSafely<Record<string, unknown>>("exam");
-        if (examBridge && typeof examBridge.quickGenerateQuestion === "function") {
-            try {
-                await (examBridge.quickGenerateQuestion as (options: unknown) => Promise<unknown>)({
-                    title: context.title,
-                    text: item.text,
-                    docId: context.id,
-                    blockId: item.id,
-                });
-                showMessage(t(i18n, "reader.examStarted"), 2500);
-            } catch (error) {
-                console.warn("[LvGlean] 批注考试出题失败:", error);
-                showMessage(t(i18n, "reader.actionFailed"), 3000);
-            }
-        } else {
+        const res = await sendQuoteToExamDraftSafely({
+            title: context.title,
+            text: item.text,
+            docId: context.id,
+            blockId: item.id,
+        });
+        if (res.ok) {
+            showMessage(t(i18n, "reader.examDraftQueued"), 2500);
+        } else if (res.mode === "unavailable") {
             showMessage(t(i18n, "reader.examGhostHint"), 3000);
+        } else {
+            showMessage(t(i18n, "reader.actionFailed"), 3000);
         }
     }
 
@@ -2761,34 +2751,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
     }
 
-    async function cardFromExcerpt(): Promise<void> {
-        if (!excerpt?.text || !excerpt.blockId || !context || context.id !== docId) return;
-        try {
-            makeQuoteCardPreview(facade, { title: context.title, quote: excerpt.text, docId: context.id, blockId: excerpt.blockId });
-        } catch (error) {
-            console.warn("[glean] 摘录制卡失败:", error);
-            showMessage(t(i18n, "reader.actionFailed"), 3000);
-        }
-    }
-
     async function examFromExcerpt(): Promise<void> {
         if (!excerpt?.text || !context || context.id !== docId) return;
-        const examBridge = getBridgeSafely<Record<string, unknown>>("exam");
-        if (examBridge && typeof examBridge.quickGenerateQuestion === "function") {
-            try {
-                await (examBridge.quickGenerateQuestion as (options: unknown) => Promise<unknown>)({
-                    title: context.title,
-                    text: excerpt.text,
-                    docId: context.id,
-                    blockId: excerpt.blockId,
-                });
-                showMessage(t(i18n, "reader.examStarted"), 2500);
-            } catch (error) {
-                console.warn("[LvGlean] 考试出题失败:", error);
-                showMessage(t(i18n, "reader.actionFailed"), 3000);
-            }
-        } else {
+        const res = await sendQuoteToExamDraftSafely({
+            title: context.title,
+            text: excerpt.text,
+            docId: context.id,
+            blockId: excerpt.blockId,
+        });
+        if (res.ok) {
+            showMessage(t(i18n, "reader.examDraftQueued"), 2500);
+        } else if (res.mode === "unavailable") {
             showMessage(t(i18n, "reader.examGhostHint"), 3000);
+        } else {
+            showMessage(t(i18n, "reader.actionFailed"), 3000);
         }
     }
 
@@ -2809,6 +2785,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function makeFlashcardFromExcerpt(): Promise<void> {
         if (!excerpt?.text || !excerpt.blockId || flashcardPipelineBusy) return;
+        if (!hasCardsInstalled) {
+            makeQuoteCardPreview(facade, {
+                title: context?.title || docTitle || t(i18n, "panel.untitled"),
+                quote: excerpt.text,
+                docId: context?.id || docId || "",
+                blockId: excerpt.blockId,
+            });
+            return;
+        }
         flashcardPipelineBusy = true;
         const blockId = excerpt.blockId;
         const key = extractDeliveryKey(context?.id || docId || "", blockId, excerpt.text);
@@ -3919,23 +3904,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             class:glean-reader__selection-btn--enrolled={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text))}
                             disabled={excerptBusy || flashcardPipelineBusy}
                             onclick={() => void makeFlashcardFromExcerpt()}
-                            title={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
-                            aria-label={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
+                            title={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : (hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make"))}
+                            aria-label={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : (hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make"))}
                         >
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true">
                                 <use href={excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? "#iconGleanCheck" : "#iconGleanCard"} />
                             </svg>
-                            <span>{excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="glean-btn glean-btn--ghost"
-                            class:glean-ghost-btn={!hasCardsInstalled}
-                            onclick={() => void incrementalExtractToCards()}
-                            title={hasCardsInstalled ? t(i18n, "reader.extractToCardsHint") : t(i18n, "reader.cardGhostHint")}
-                        >
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
-                            <span>{t(i18n, "reader.extractToCards")}</span>
+                            <span>{excerpt?.blockId && enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId, excerpt.blockId, excerpt.text)) ? t(i18n, "pipeline.cardCreatedBadge") : (hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make"))}</span>
                         </button>
                         <button
                             type="button"
@@ -5111,35 +5086,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                             </ActionPopover>
                                         </div>
                                         <div class="glean-reader__highlight-footer-right">
-                                            {#if hasCardsInstalled}
-                                                <button
-                                                    class="glean-btn glean-btn--xs glean-reader__push-cards-btn glean-reader__pipeline-btn glean-gm-btn--accent"
-                                                    class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
-                                                    class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
-                                                    type="button"
-                                                    aria-busy={flashcardPipelineBusy}
-                                                    disabled={enrolledFlashcardKeys.has(hl.id) || flashcardPipelineBusy}
-                                                    title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
-                                                    aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "pipeline.makeFlashcard")}
-                                                    onclick={(e) => { e.stopPropagation(); void pushHighlightToCards(hl); }}
-                                                >
-                                                    <span>{enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : `+ ${t(i18n, "pipeline.makeFlashcard")}`}</span>
-                                                </button>
-                                            {:else}
-                                                <button
-                                                    class="glean-btn glean-btn--xs glean-reader__pipeline-btn glean-gm-btn--accent"
-                                                    class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
-                                                    class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
-                                                    type="button"
-                                                    aria-busy={flashcardPipelineBusy}
-                                                    disabled={enrolledFlashcardKeys.has(hl.id) || flashcardPipelineBusy}
-                                                    title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
-                                                    aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.make")}
-                                                    onclick={(e) => { e.stopPropagation(); void cardFromHighlight(hl); }}
-                                                >
-                                                    <span>{enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : `+ ${t(i18n, "flashcard.make")}`}</span>
-                                                </button>
-                                            {/if}
+                                            <button
+                                                class="glean-btn glean-btn--xs glean-reader__push-cards-btn glean-reader__pipeline-btn glean-gm-btn--accent"
+                                                class:glean-reader__pipeline-btn--enrolled={enrolledFlashcardKeys.has(hl.id)}
+                                                class:glean-gm-btn--fresh={enrolledFlashcardKeys.has(hl.id)}
+                                                type="button"
+                                                aria-busy={flashcardPipelineBusy}
+                                                disabled={enrolledFlashcardKeys.has(hl.id) || flashcardPipelineBusy}
+                                                title={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : (hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make"))}
+                                                aria-label={enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : (hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make"))}
+                                                onclick={(e) => { e.stopPropagation(); void pushHighlightToCards(hl); }}
+                                            >
+                                                <span>{enrolledFlashcardKeys.has(hl.id) ? t(i18n, "pipeline.cardCreatedBadge") : `+ ${hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make")}`}</span>
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -5294,8 +5253,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")}
                                 onclick={() => void quoteExcerpt()}
                             >{t(i18n, "reader.excerptQuote")}</button>
-                            <button class="glean-btn glean-btn--ghost" disabled={!excerpt.blockId} title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")} onclick={() => void cardFromExcerpt()}>
-                                {t(i18n, "flashcard.make")}
+                            <button class="glean-btn glean-btn--ghost" disabled={!excerpt.blockId || flashcardPipelineBusy} title={excerpt.blockId ? "" : t(i18n, "reader.excerptNoBlock")} onclick={() => void makeFlashcardFromExcerpt()}>
+                                {hasCardsInstalled ? t(i18n, "pipeline.makeFlashcard") : t(i18n, "flashcard.make")}
                             </button>
                             <button class="glean-btn glean-btn--ghost" onclick={() => void copyExcerpt()}>
                                 {t(i18n, "reader.copy")}

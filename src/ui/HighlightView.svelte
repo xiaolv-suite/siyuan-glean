@@ -26,7 +26,8 @@ import { openQuoteCardDialog } from "./quote-card-dialog";
 import AnnotationEditorDialog from "./AnnotationEditorDialog.svelte";
 import type { GleanSettings } from "../services/settings";
 import { loadUiPrefs } from "../services/prefs";
-import { captureQuoteToCommonSafely, getBridgeSafely, sendExtractToCardsSafely } from "../libs/ecosystem-bridge-kit";
+import { captureQuoteToCommonSafely, getBridgeSafely } from "../libs/ecosystem-bridge-kit";
+import { sendQuoteToExamDraftSafely } from "../services/exam-bridge";
 import { displayTagAlias, type TagAlias } from "../domain/ui-prefs";
 import { moveLibraryCursor, resolveLibraryShortcut } from "../domain/library-keyboard";
 import { loadIndex } from "../services/index-store";
@@ -63,7 +64,6 @@ let related = $state<Array<{ id: string; title: string }>>([]);
 let relatedLoading = $state(false);
 let relatedReason = $state<RelatedReason | null>("disabled");
 let docTitle = $state("");
-let cardingKey = $state("");
 let search = $state("");
 let searchInputEl = $state<HTMLInputElement | null>(null);
 let site = $state("");
@@ -572,47 +572,6 @@ function retryExport() {
     else void runExport(retryAction);
 }
 
-async function card(item: HighlightItem) {
-    if (cardingKey) return;
-    cardingKey = item.id;
-    try {
-        makeQuoteCardPreview(facade, { title: item.title || docTitle, quote: item.text, docId: item.rootId, blockId: item.id });
-    } catch (error) {
-        console.warn("[glean] 分享卡生成失败:", error);
-        showMessage(t(i18n, "msg.actionFailed"), 3000);
-    } finally {
-        cardingKey = "";
-    }
-}
-
-async function pushToCards(item: HighlightItem): Promise<void> {
-    if (cardingKey) return;
-    cardingKey = item.id;
-    try {
-        const res = await sendExtractToCardsSafely({
-            content: item.text,
-            sourceBlockId: item.sourceBlockId || item.id,
-            sourceDocId: item.rootId,
-            sourceTitle: item.title || docTitle,
-            tags: item.tags,
-        });
-        if (res.ok) {
-            enrolledFlashcardIds.add(item.id);
-            void markHighlightCarded(item.id).catch(() => undefined);
-            if (item.sourceBlockId && item.sourceBlockId !== item.id) {
-                void markHighlightCarded(item.sourceBlockId).catch(() => undefined);
-            }
-            showMessage(t(i18n, "reader.extractedToCards"), 2500);
-        } else {
-            void card(item);
-        }
-    } catch {
-        void card(item);
-    } finally {
-        cardingKey = "";
-    }
-}
-
 async function saveToCommon(item: HighlightItem): Promise<void> {
     if (savingCommonId) return;
     savingCommonId = item.id;
@@ -654,22 +613,18 @@ function quoteCard(item: HighlightItem): void {
 }
 
 async function exam(item: HighlightItem): Promise<void> {
-    const examBridge = getBridgeSafely<Record<string, unknown>>("exam");
-    if (examBridge && typeof examBridge.quickGenerateQuestion === "function") {
-        try {
-            await (examBridge.quickGenerateQuestion as (options: unknown) => Promise<unknown>)({
-                title: item.title || docTitle,
-                text: item.text,
-                docId: item.rootId,
-                blockId: item.id,
-            });
-            showMessage(t(i18n, "reader.examStarted"), 2500);
-        } catch (error) {
-            console.warn("[LvGlean] 摘录考试出题失败:", error);
-            showMessage(t(i18n, "msg.actionFailed"), 3000);
-        }
-    } else {
+    const res = await sendQuoteToExamDraftSafely({
+        title: item.title || docTitle,
+        text: item.text,
+        docId: item.rootId,
+        blockId: item.id,
+    });
+    if (res.ok) {
+        showMessage(t(i18n, "reader.examDraftQueued"), 2500);
+    } else if (res.mode === "unavailable") {
         showMessage(t(i18n, "reader.examGhostHint"), 3000);
+    } else {
+        showMessage(t(i18n, "msg.actionFailed"), 3000);
     }
 }
 
@@ -863,6 +818,10 @@ async function createDocFromArticleQuotes(group: ArticleHighlightGroup): Promise
 
 async function batchMakeFlashcards(): Promise<void> {
     if (batchCarding || exportBusy) return;
+    if (!hasCardsInstalled) {
+        showMessage(t(i18n, "reader.cardGhostHint"), 2800);
+        return;
+    }
     const uncarded = filtered.filter((it) => !enrolledFlashcardIds.has(it.id) && !it.carded);
     if (uncarded.length === 0) {
         showMessage(t(i18n, "highlight.batchCardedEmpty"), 2400);
@@ -916,6 +875,10 @@ async function copyFilteredHighlights(): Promise<void> {
 
 async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
     if (batchCarding || cardingPipelineId || exportBusy) return;
+    if (!hasCardsInstalled) {
+        makeQuoteCardPreview(facade, { title: item.title || docTitle, quote: item.text, docId: item.rootId, blockId: item.id });
+        return;
+    }
     cardingPipelineId = item.id;
     try {
         const payload = buildHighlightFlashcardPayload({
@@ -1309,7 +1272,7 @@ function focusHighlightRow(id: string): void {
             <div class="glean-highlights__items">
                 {#each visible.items as item (item.id)}
                     {@const tagInfo = resolveAnnotationTagDisplay(item.annotationTag, whaleCustomTags)}
-                    <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
+                    <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingPipelineId === item.id}>
                         <div class="glean-highlights__item-head">
                             <span class="glean-reader__highlight-dot glean-reader__highlight-dot--{item.color || 'yellow'}" style={item.customColor ? `background:${item.customColor}` : undefined} aria-hidden="true"></span>
                             <span class="glean-highlights__item-label">{t(i18n, "highlight.quoteTag")}</span>
@@ -1449,13 +1412,9 @@ function focusHighlightRow(id: string): void {
                                     <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "bibtex")}><span>BibTeX</span></button>
                                     <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "apa")}><span>APA</span></button>
                                     <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "mla")}><span>MLA</span></button>
-                                    {#if hasCardsInstalled}
-                                        <button type="button" class="glean-btn glean-btn--ghost" aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void pushToCards(item)}><span>{t(i18n, "quoteCard.pushToCards")}</span></button>
-                                    {/if}
                                     {#if hasCommonInstalled}
                                         <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(savingCommonId)} aria-busy={savingCommonId === item.id} onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
                                     {/if}
-                                    <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                     <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
                                     <div class="glean-gm-popover-sep"></div>
                                     <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
@@ -1524,7 +1483,7 @@ function focusHighlightRow(id: string): void {
                         <div class="glean-highlights__items glean-highlights__items--grouped">
                             {#each group.items as item, itemIndex (item.id)}
                                 {@const tagInfo = resolveAnnotationTagDisplay(item.annotationTag, whaleCustomTags)}
-                                <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingKey === item.id}>
+                                <article class="glean-highlights__item glean-highlights__item--color-{item.color || 'yellow'}" data-glean-highlight-id={item.id} class:glean-highlights__item--cursor={cursorId === item.id} class:glean-highlights__item--checked={selected.includes(item.id)} aria-current={cursorId === item.id ? "true" : undefined} aria-busy={cardingPipelineId === item.id}>
                                     <div class="glean-highlights__item-head">
                                         <span class="glean-reader__highlight-dot glean-reader__highlight-dot--{item.color || 'yellow'}" style={item.customColor ? `background:${item.customColor}` : undefined} aria-hidden="true"></span>
                                         <span class="glean-highlights__item-label">{t(i18n, "highlight.quoteTag")}</span>
@@ -1646,13 +1605,9 @@ function focusHighlightRow(id: string): void {
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "bibtex")}><span>BibTeX</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "apa")}><span>APA</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void copyQuoteCitation(item, "mla")}><span>MLA</span></button>
-                                                {#if hasCardsInstalled}
-                                                    <button type="button" class="glean-btn glean-btn--ghost" aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void pushToCards(item)}><span>{t(i18n, "quoteCard.pushToCards")}</span></button>
-                                                {/if}
                                                 {#if hasCommonInstalled}
                                                     <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(savingCommonId)} aria-busy={savingCommonId === item.id} onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
                                                 {/if}
-                                                <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
                                             </ActionPopover>

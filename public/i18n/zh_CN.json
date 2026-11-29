@@ -1521,6 +1521,7 @@
   "highlight.expandAll": "全部展开",
   "reader.examMake": "AI 出题",
   "reader.examStarted": "已发送至小驴考试生成题目",
+  "reader.examDraftQueued": "已静默加入小驴考试待出题草稿池",
   "reader.cardGhostHint": "💡 安装小驴闪卡后可一键制卡",
   "reader.extractToCards": "摘录到闪卡",
   "reader.extractToCardsHint": "摘录到小驴闪卡 (Alt+X)",
