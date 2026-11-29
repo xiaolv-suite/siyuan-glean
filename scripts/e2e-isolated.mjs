@@ -76,6 +76,38 @@ registerHooks({
     },
 });
 
+
+function resolveSharedE2EInjection(expectedPluginId) {
+    const names = ["XIAOLV_E2E_WORKSPACE", "XIAOLV_E2E_PORT", "XIAOLV_E2E_RUN_ID", "XIAOLV_E2E_PLUGIN_ID"];
+    const supplied = names.some((name) => process.env[name]);
+    if (process.env.XIAOLV_E2E_EXTERNAL !== "1") {
+        if (supplied) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Partial shared E2E injection is not allowed");
+        return null;
+    }
+    const workspace = process.env.XIAOLV_E2E_WORKSPACE;
+    const port = Number(process.env.XIAOLV_E2E_PORT);
+    const runId = process.env.XIAOLV_E2E_RUN_ID;
+    const pluginId = process.env.XIAOLV_E2E_PLUGIN_ID;
+    if (!workspace || !path.isAbsolute(workspace) || !Number.isInteger(port) || port < 1024 || port > 65535 ||
+        !runId || !/^[A-Za-z0-9._-]+$/.test(runId) || pluginId !== expectedPluginId ||
+        new Set([2727, 3727, 6806, 6807, 6808, 14680]).has(port)) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Invalid shared workspace/port/run identity");
+    }
+    const markerPath = path.join(workspace, ".xiaolv-sandbox.json");
+    if (!fs.existsSync(workspace) || fs.lstatSync(workspace).isSymbolicLink() ||
+        !fs.existsSync(markerPath) || fs.lstatSync(markerPath).isSymbolicLink()) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Shared workspace or safety marker is missing/redirected");
+    }
+    const canonical = fs.realpathSync(workspace);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    if (marker?.marker !== "xiaolv-wave0-sandbox" || marker?.pluginId !== expectedPluginId ||
+        marker?.runId !== runId || Number(marker?.port) !== port ||
+        path.resolve(marker?.canonicalRealpath || "").toLowerCase() !== canonical.toLowerCase()) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Shared workspace marker identity mismatch");
+    }
+    return { workspace: canonical, port, runId, runsRoot: path.join(canonical, ".subruns") };
+}
+
 async function choosePort() {
     for (let attempt = 0; attempt < 40; attempt += 1) {
         const port = 31000 + Math.floor(Math.random() * 20000);
@@ -1010,6 +1042,8 @@ function recordStep(step, ok, detail = "") {
 async function main() {
     assertSelfStartedSandboxOnly();
     const shared = await loadSharedSandbox();
+    const injection = resolveSharedE2EInjection(PLUGIN_ID);
+    if (injection) shared.assertValidPort(injection.port);
     const hostSnapshotBefore = shared.captureHostConfigHashes();
     console.log("🔒 [Isolation] 宿主配置基线 SHA-256:", {
         workspaceSha: hostSnapshotBefore.workspaceJson,
@@ -1018,7 +1052,8 @@ async function main() {
 
     const { hostAfter } = await runInVerifiedHermeticSandbox(
         {
-            runId: `glean-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            ...(injection ? { workspacePath: injection.workspace, port: injection.port, runId: injection.runId } : {}),
+            runId: injection?.runId || `glean-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             timeoutMs: 90000,
             prepareWorkspace: prepareGleanWorkspace,
             shared,
