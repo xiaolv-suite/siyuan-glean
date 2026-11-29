@@ -1,5 +1,6 @@
 <script lang="ts">
     import { showMessage } from "../libs/notice";
+    import { formatKernelErrorForUser } from "../api/client.ts";
     import type { GleanFacade } from "../types.ts";
     import { t } from "../libs/i18n.ts";
     import { planDocSlices, type DocSlice, type DocSlicePlan } from "../domain/doc-slicing.ts";
@@ -51,12 +52,12 @@
             const result = await createSliceSubDocuments(facade.pluginInstance, context, plan);
             if (result.ok) {
                 const msg = t(i18n, "docSlicing.createdSuccess", { count: result.createdCount });
-                showMessage(result.failedCount > 0 ? `${msg} (${result.errors[0]})` : msg, 3500);
+                showMessage(result.failedCount > 0 ? `${msg} (${formatKernelErrorForUser(result.errors[0])})` : msg, 3500);
                 facade.notifyDataChanged();
                 creating = false;
                 onClose?.();
             } else {
-                showMessage(result.errors[0] || t(i18n, "msg.actionFailed"), 3500);
+                showMessage(result.errors[0] ? formatKernelErrorForUser(result.errors[0], t(i18n, "msg.actionFailed")) : t(i18n, "msg.actionFailed"), 3500);
             }
         } catch (error) {
             console.warn("[glean] 生成切片子文档失败:", error);

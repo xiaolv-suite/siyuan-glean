@@ -14,8 +14,8 @@
  */
 
 import type { Plugin } from "siyuan";
-import { chatGPT } from "../api/ai.ts";
 import { chatCompletionDirect } from "../api/ai-direct.ts";
+import { getSharedAiRouter } from "../libs/lv-ai-router.ts";
 import type { GleanSettings } from "./settings.ts";
 import { classifyAiFailure, type AiCallFailure } from "../domain/enrich.ts";
 import { formatLvAiPolicyBlockMessage } from "../libs/ai-feedback.ts";
@@ -292,7 +292,7 @@ export async function dispatchUnifiedAiChat(
         }
     }
 
-    // 4. 思源官方统一内置通道（默认推荐：思源内置 AI，零 Key 依赖，共享思源本体配置）
+    // 4. 思源官方统一内置通道（经 lvAiRouter 主链调度，下线旧 chatGPT 直调）
     const siyuanDest = resolveLvAiDestinationLabel({ channel: "siyuan" });
     try {
         assertLvAiChannelAllowed({
@@ -300,8 +300,26 @@ export async function dispatchUnifiedAiChat(
             source: GLEAN_SOURCE_LABEL,
             channel: "siyuan",
         });
-        const text = await chatGPT(prompt, { signal: options.signal });
-        return { ok: true, text, destinationLabel: siyuanDest.label, source: "siyuan" };
+        const router = getSharedAiRouter();
+        const res = await router.chat({
+            source: GLEAN_PLUGIN_ID,
+            preferredProvider: "siyuan",
+            stream: true,
+            messages: [{ role: "user", content: prompt }],
+            ...(options.signal ? { signal: options.signal } : {}),
+        });
+        if (options.signal?.aborted || res.error === "aborted") {
+            return { ok: false, aborted: true, destinationLabel: siyuanDest.label, source: "siyuan" };
+        }
+        if (res.ok && !res.isFallback && res.provider !== "rule_fallback" && res.content) {
+            return { ok: true, text: res.content, destinationLabel: siyuanDest.label, source: "siyuan" };
+        }
+        const siyuanErr = res.fallbackHistory?.find((h) => h.provider === "siyuan")?.error || res.error || "";
+        if (siyuanErr === "思源 AI 返回内容为空") {
+            return { ok: true, text: "", destinationLabel: siyuanDest.label, source: "siyuan" };
+        }
+        const failure = classifyAiFailure(new Error(siyuanErr));
+        return { ok: false, ...(failure ? { failure } : {}), destinationLabel: siyuanDest.label, source: "siyuan" };
     } catch (error) {
         if (options.signal?.aborted) {
             return { ok: false, aborted: true, destinationLabel: siyuanDest.label, source: "siyuan" };

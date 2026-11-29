@@ -12,7 +12,7 @@
     import { openTab } from "siyuan";
     import { showMessage, withLvAiWait } from "../libs/notice";
     import { isNativeDockVisible, showDocTreeNativeMenu, toggleNativeDock } from "../libs/lv-notice-kit";
-    import { exportMdContent, querySql } from "../api/client";
+    import { exportMdContent, formatKernelErrorForUser, querySql } from "../api/client";
     import type { ProtyleController } from "../libs/protyle-controller";
     import ProtyleHost from "./ProtyleHost.svelte";
     import ReadingPositionControls from "./ReadingPositionControls.svelte";
@@ -330,7 +330,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         } catch (err) {
             if (!controller.signal.aborted) {
                 console.warn("[glean] runFoldAiEnrich failed:", err);
-                showMessage(t(i18n, "msg.foldAiFailed") + (err instanceof Error ? err.message : String(err)), 3500);
+                showMessage(t(i18n, "msg.foldAiFailed") + formatKernelErrorForUser(err), 3500);
             }
         } finally {
             if (foldAiAbort === controller) {
@@ -816,6 +816,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function isCurrentDocReadonly(): boolean {
+        if (typeof window !== "undefined") {
+            const sy = (window as unknown as { siyuan?: { isReadOnly?: boolean; isPublish?: boolean; config?: { readonly?: boolean } } }).siyuan;
+            if (sy?.isReadOnly === true || sy?.isPublish === true || sy?.config?.readonly === true) return true;
+        }
         if (docAttrReadonly || context?.readonly) return true;
         const inst = protyleInstance as { protyle?: { disabled?: boolean }; disabled?: boolean } | null;
         if (inst?.protyle?.disabled === true || inst?.disabled === true) return true;
@@ -1056,7 +1060,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void openTab({ app: facade.pluginInstance.app, doc: { id: res.docId } });
                 facade.notifyDataChanged();
             } else {
-                showMessage(res.error || t(i18n, "msg.actionFailed"), 3000);
+                showMessage(res.error ? formatKernelErrorForUser(res.error, t(i18n, "msg.actionFailed")) : t(i18n, "msg.actionFailed"), 3000);
             }
         } catch (error) {
             console.warn("[glean] 创建脑图失败:", error);
@@ -3703,7 +3707,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     {/if}
                     <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-zen" onclick={toggleZenMode}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                        <span>{t(i18n, zenMode ? "reader.zenExit" : "reader.zenEnter")} (F11)</span>
+                        <span>{t(i18n, zenMode ? "reader.zenExit" : "reader.zenEnter")}{facade.isMobile ? "" : " (F11)"}</span>
                     </button>
                     <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-native" onclick={openNativeTab}>
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanLocal" /></svg>
@@ -3724,12 +3728,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <span>{t(i18n, "reader.marginNotesToggle")}</span>
                         </button>
                     {/if}
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-focus" disabled={mode !== "read"} onclick={() => readerRoot?.focus({ preventScroll: true })}>
-                        <span>{t(i18n, "reader.keyboardFocus")}</span>
-                    </button>
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-shortcut" aria-expanded={shortcutHelp} aria-controls={shortcutsId} onclick={() => shortcutHelp = !shortcutHelp}>
-                        <span>{t(i18n, "reader.shortcuts")}</span>
-                    </button>
+                    {#if !facade.isMobile}
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-focus" disabled={mode !== "read"} onclick={() => readerRoot?.focus({ preventScroll: true })}>
+                            <span>{t(i18n, "reader.keyboardFocus")}</span>
+                        </button>
+                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-shortcut" aria-expanded={shortcutHelp} aria-controls={shortcutsId} onclick={() => shortcutHelp = !shortcutHelp}>
+                            <span>{t(i18n, "reader.shortcuts")}</span>
+                        </button>
+                    {/if}
                     {#if !immersive}
                         <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-immersive" disabled={mode !== "read" || !docId} onclick={enterImmersive}>
                             <span>{t(i18n, "reader.immersiveStart")}</span>
@@ -3749,7 +3755,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 </ActionPopover>
             </div>
         </div>
-        {#if shortcutHelp}
+        {#if !facade.isMobile && shortcutHelp}
             <div id={shortcutsId} class="glean-reader__shortcuts" role="region" aria-label={t(i18n, "reader.shortcuts")}>
                 <p>{t(i18n, "reader.shortcutsHint")}</p>
                 <dl>
@@ -4036,7 +4042,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </div>
                     <div class="glean-ghostreader-card__body">
                         {#if ghostreaderResult.status === "failed"}
-                            <div class="glean-ghostreader-card__error">{ghostreaderResult.error || "生成失败"}</div>
+                            <div class="glean-ghostreader-card__error">{formatKernelErrorForUser(ghostreaderResult.error, "生成失败")}</div>
                         {:else if ghostreaderBusy && !ghostreaderHasChunk}
                             <AiThinkingCard
                                 scenario="socratic"
@@ -4070,10 +4076,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </div>
                 </div>
             {/if}
-            {#if showBackToTop}
+            {#if showBackToTop && !(facade.isMobile && excerpt?.text && !searchOpen)}
                 <button
                     type="button"
                     class="glean-reader__back-to-top"
+                    class:glean-reader__back-to-top--lifted={Boolean(excerpt?.text && !searchOpen)}
                     onclick={scrollToTop}
                     title={t(i18n, "reader.backToTop")}
                     aria-label={t(i18n, "reader.backToTop")}

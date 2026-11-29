@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { showMessage } from "../libs/notice";
+    import { formatKernelErrorForUser } from "../api/client";
     import type { GleanFacade } from "../types";
     import { t } from "../libs/i18n";
     import { installEscapeHandler } from "../libs/modal-focus";
@@ -96,7 +97,7 @@
             const text = await file.text();
             if (mounted && isCurrent()) content = text;
         } catch (failure) {
-            if (mounted && isCurrent()) error = t(i18n, "backup.failed", { error: String(failure).slice(0, 200) });
+            if (mounted && isCurrent()) error = t(i18n, "backup.failed", { error: formatKernelErrorForUser(failure) });
         } finally { if (mounted && isCurrent()) busy = ""; }
     }
 
@@ -116,7 +117,7 @@
             anchor.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (failure) {
-            if (mounted) error = t(i18n, "backup.failed", { error: String(failure).slice(0, 200) });
+            if (mounted) error = t(i18n, "backup.failed", { error: formatKernelErrorForUser(failure) });
         } finally { if (mounted) busy = ""; }
     }
 
@@ -131,7 +132,7 @@
             if (mounted && isCurrent()) session = next;
         } catch (failure) {
             if (mounted && isCurrent() && !(failure instanceof Error && failure.message === BACKUP_PREVIEW_CANCELLED)) {
-                error = t(i18n, "backup.failed", { error: String(failure).slice(0, 200) });
+                error = t(i18n, "backup.failed", { error: formatKernelErrorForUser(failure) });
             }
         } finally { if (mounted && isCurrent()) { busy = ""; controller = null; } }
     }
@@ -170,7 +171,7 @@
             if (result.settings === "applied") onPreferencesRestored?.();
         } catch (failure) {
             facade.notifyDataChanged();
-            if (mounted) error = t(i18n, "backup.failed", { error: String(failure).slice(0, 200) });
+            if (mounted) error = t(i18n, "backup.failed", { error: formatKernelErrorForUser(failure) });
         } finally { if (mounted) { busy = ""; controller = null; } }
     }
 

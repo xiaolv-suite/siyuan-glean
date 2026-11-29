@@ -431,3 +431,33 @@ test("v3.1 安卓真机修复: 隐藏重复 ReadingContext 条、同步导读卡
     assert.match(styles, /\.glean-mobile-reading-bar\s*\{[\s\S]*padding-bottom:\s*max\(12px,\s*env\(safe-area-inset-bottom,\s*12px\)\);/);
     assert.match(styles, /scroll-padding-bottom:\s*calc\(var\(--glean-protyle-mobile-bottom-pad/);
 });
+
+test("v3.1 同类真机与电脑端镜像修复: back-to-top避让/移动端去键盘提示/下线chatGPT直调/全局只读/预览顶栏不透字", () => {
+    const readerTab = read("src/ui/ReaderTab.svelte");
+    const styles = read("src/index.scss");
+    const apiAi = read("src/api/ai.ts");
+    const aiGateway = read("src/services/ai-gateway.ts");
+
+    // 1. Mobile & narrow container back-to-top vs selection-bar + horizontal scroll
+    assert.match(readerTab, /\{#if showBackToTop && !\(facade\.isMobile && excerpt\?\.text && !searchOpen\)\}/);
+    assert.match(readerTab, /class:glean-reader__back-to-top--lifted=\{Boolean\(excerpt\?\.text && !searchOpen\)\}/);
+    assert.match(styles, /@container glean-reader-main \(max-width: 760px\)\s*\{\s*\.glean-reader__back-to-top--lifted\s*\{\s*display:\s*none\s*!important;/);
+    assert.match(styles, /\.glean-reader__selection-bar\s*\{[\s\S]*@container glean-reader-main \(max-width: 760px\)/);
+
+    // 2. Mobile hides (F11), keyboardFocus, shortcuts button & 27-item <kbd> panel
+    assert.match(readerTab, /\{facade\.isMobile \? "" : " \(F11\)"\}/);
+    assert.match(readerTab, /\{#if !facade\.isMobile\}[\s\S]*?glean-reader__toolbar-focus[\s\S]*?glean-reader__toolbar-shortcut[\s\S]*?\{\/if\}/);
+    assert.match(readerTab, /\{#if !facade\.isMobile && shortcutHelp\}/);
+
+    // 3. Decommission /api/ai/chatGPT direct calls -> lvAiRouter
+    assert.doesNotMatch(apiAi, /\/api\/ai\/chatGPT/);
+    assert.doesNotMatch(aiGateway, /\/api\/ai\/chatGPT/);
+    assert.match(apiAi, /getSharedAiRouter/);
+    assert.match(aiGateway, /getSharedAiRouter/);
+
+    // 4. Global readonly detection in isCurrentDocReadonly()
+    assert.match(readerTab, /sy\?\.isReadOnly === true \|\| sy\?\.isPublish === true \|\| sy\?\.config\?\.readonly === true/);
+
+    // 5. Desktop .glean-preview__header 100% opaque background
+    assert.match(styles, /\.glean-preview__header\s*\{[^}]*background:\s*var\(--glean-card-surface\);/);
+});

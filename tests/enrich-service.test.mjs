@@ -25,8 +25,16 @@ registerHooks({
 });
 
 const { autoEnrich, callLLM, enrichClip, findDuplicates, findRelated, findRelatedOutcome, usageToday } = await import("../src/services/enrich-service.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 
 function harness() {
+    getSharedAiRouter().clearCache();
     const attrs = new Map();
     const files = new Map();
     const calls = [];
@@ -38,6 +46,19 @@ function harness() {
     const plugin = {
         async loadData(name) { return structuredClone(files.get(name)); },
         async saveData(name, value) { files.set(name, structuredClone(value)); },
+    };
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        calls.push({ route: url, body: { msg: prompt } });
+        const idMatch = prompt.match(/(2026\d{10}-[a-z0-9]+)/);
+        const id = idMatch ? idMatch[1] : "";
+        const answer = answers.length ? answers.shift() : JSON.stringify({ summary: `摘要 ${id}`, tags: ["阅读"] });
+        getSharedAiRouter().clearCache();
+        if (answer instanceof Error) {
+            return { ok: true, status: 200, text: async () => JSON.stringify({ code: 1, msg: answer.message }) };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify({ code: 0, data: answer }) };
     };
     globalThis.__gleanTestFetchPost = (route, body, callback) => {
         calls.push({ route, body });
@@ -155,7 +176,7 @@ test("手动和自动共享每日上限，超过上限不再调用模型", async
     autoEnrich(h.plugin, "third", h.settings("auto", 1));
     // 队列屏障：排在自动任务后面的调用返回时，自动任务也已结束。
     assert.equal((await within(enrichClip(h.plugin, "fourth", settings))).skipped, "cap");
-    assert.equal(h.calls.filter((call) => call.route === "/api/ai/chatGPT").length, 1);
+    assert.equal(h.calls.filter((call) => call.route === "/api/ai/editor/chat").length, 1);
     assert.equal(h.attrs.has("third"), false);
     assert.equal(await usageToday(h.plugin), 1);
 });
@@ -220,7 +241,7 @@ for (const answer of ["无法解析 private model output", "", " \n ", undefined
         assert.equal(await usageToday(fixture.plugin), 1);
         assert.equal(fixture.attrs.has("bad"), false);
         assert.deepEqual(await within(enrichClip(fixture.plugin, "next", settings)), { ok: false, duplicates: [], skipped: "cap" });
-        assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/chatGPT").length, 1);
+        assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/editor/chat").length, 1);
         assert.doesNotMatch(JSON.stringify(fixture.files.get("ai-log.json")), /private model output|invalid transport shape/);
     });
 }
@@ -233,7 +254,7 @@ test("属性保存失败不退模型额度，队列继续按上限拒绝后续�
     assert.equal(await usageToday(fixture.plugin), 1);
     fixture.failures.write = false;
     assert.equal((await within(enrichClip(fixture.plugin, "next", settings))).skipped, "cap");
-    assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/chatGPT").length, 1);
+    assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/editor/chat").length, 1);
     assert.doesNotMatch(JSON.stringify(fixture.files.get("ai-log.json")), /private attribute details/);
 });
 

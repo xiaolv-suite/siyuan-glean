@@ -4,13 +4,25 @@
  * - editor 动作三件：lsActions（NoBody→{id,name,action}[]）/ saveAction {id?,name,action} / removeAction {id}
  * 无模型配置时内核返回非 0 code——调用方必须静默降级（D-0004），此处不吞错误。
  */
-import { kernelPost } from "./client";
+import { formatKernelErrorForUser, kernelPost } from "./client";
+import { getSharedAiRouter } from "../libs/lv-ai-router";
 
-/** 调用用户已配置的模型。msg 为完整 prompt；失败抛错由上层降级。 */
+/** 调用思源内置 AI 主链（经由全生态 lvAiRouter，下线旧 chatGPT 直调）。失败抛错由上层降级。 */
 export async function chatGPT(msg: string, options: { signal?: AbortSignal } = {}): Promise<string> {
-    return kernelPost<string>("/api/ai/chatGPT", { msg }, {
+    const router = getSharedAiRouter();
+    const res = await router.chat({
+        source: "siyuan-glean",
+        preferredProvider: "siyuan",
+        messages: [{ role: "user", content: msg }],
         ...(options.signal ? { signal: options.signal } : {}),
     });
+    if (options.signal?.aborted) {
+        throw new DOMException("The operation was aborted", "AbortError");
+    }
+    if (res.ok && !res.isFallback && res.provider !== "rule_fallback" && res.content) {
+        return res.content;
+    }
+    throw new Error(formatKernelErrorForUser(res.error || "思源内置 AI 通道暂不可用"));
 }
 
 export interface AIEditorAction {

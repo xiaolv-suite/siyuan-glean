@@ -1,5 +1,5 @@
 import type { Plugin } from "siyuan";
-import { createDocWithMd } from "../api/client.ts";
+import { createDocWithMd, formatKernelErrorForUser } from "../api/client.ts";
 import { formatSliceMarkdown, buildOutlineMindmapMarkdown, type DocSlicePlan } from "../domain/doc-slicing.ts";
 import type { OutlineItem } from "../domain/outline.ts";
 import { writeClip, type ReadingClipContext } from "./clip-store.ts";
@@ -102,9 +102,9 @@ export async function createSliceSubDocuments(
             } catch (error) {
                 console.warn("[glean] 创建切片子文档失败:", slice.title, error);
                 if (docNewlyCreated && /^\d{14}-[0-9a-z]{7}$/.test(docId)) {
-                    errors.push(`${slice.title} (文档已创建 ${docId}，属性写入待补齐): ${error instanceof Error ? error.message : "属性写入失败"}`);
+                    errors.push(`${slice.title} (文档已创建，属性写入待补齐): ${formatKernelErrorForUser(error, "属性写入失败")}`);
                 } else {
-                    errors.push(`${slice.title}: ${error instanceof Error ? error.message : "创建失败"}`);
+                    errors.push(`${slice.title}: ${formatKernelErrorForUser(error, "创建失败")}`);
                 }
             }
         }
@@ -152,7 +152,7 @@ export async function createOutlineMindmapDocument(
             return { ok: true, docId };
         } catch (error) {
             console.warn("[glean] 创建脑图文档失败:", error);
-            return { ok: false, error: String(error) };
+            return { ok: false, error: formatKernelErrorForUser(error, "创建脑图文档失败") };
         }
     });
 }

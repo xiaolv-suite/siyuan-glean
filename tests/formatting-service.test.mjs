@@ -18,6 +18,13 @@ const { loadFormattingSession, planAiFormatting, saveFormattingDraft } = await i
 const { DEFAULT_SETTINGS, normalizeSettings } = await import("../src/services/settings.ts");
 const { usageToday } = await import("../src/services/enrich-service.ts");
 const { renderFormatting } = await import("../src/domain/formatting.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 const originalId = "20261004120000-aaaaaaa";
 const draftId = "20261004120000-bbbbbbb";
 const labels = { suffix: "阅读整理", original: "原文", source: "来源" };
@@ -40,6 +47,16 @@ function harness(markdown = "小节标题\n\n正文原句。\n\n请关注我们�
             if (name === "glean-index.json" && failure.index || name === "ai-usage.json" && failure.usage) throw new Error("save failed");
             files.set(name, structuredClone(value));
         },
+    };
+    getSharedAiRouter().clearCache();
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        calls.push({ route: url, body: { msg: prompt } });
+        if (heldAi) await heldAi;
+        getSharedAiRouter().clearCache();
+        const payload = failure.ai ? { code: 1, msg: "model failed" } : { code: 0, data: answer };
+        return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
     };
     globalThis.__gleanFormattingPost = async (route, body) => {
         calls.push({ route, body: structuredClone(body) });
@@ -181,7 +198,7 @@ test("AI 功能默认关且非法布尔值回退关，总开关 off 不请求模
     assert.equal(normalizeSettings({ ai: { formattingEnabled: "true" } }).ai.formattingEnabled, false);
     assert.deepEqual(await planAiFormatting(fixture.plugin, session, DEFAULT_SETTINGS), { ok: false, reason: "off" });
     assert.deepEqual(await planAiFormatting(fixture.plugin, session, { ...fixture.settings, ai: { ...fixture.settings.ai, enrichMode: "off" } }), { ok: false, reason: "off" });
-    assert.equal(fixture.calls.some((call) => call.route === "/api/ai/chatGPT"), false);
+    assert.equal(fixture.calls.some((call) => call.route === "/api/ai/editor/chat"), false);
 });
 
 test("AI 成功只更新内存计划、计共享额度，不建稿不改正文", async () => {
@@ -224,7 +241,7 @@ test("超长文章不发模型且正文完整保留", async () => {
     const session = await loadFormattingSession(originalId);
     assert.deepEqual(await planAiFormatting(fixture.plugin, session, fixture.settings), { ok: false, reason: "tooLong" });
     assert.equal(renderFormatting(session.analysis).length, 24001);
-    assert.equal(fixture.calls.some((call) => call.route === "/api/ai/chatGPT"), false);
+    assert.equal(fixture.calls.some((call) => call.route === "/api/ai/editor/chat"), false);
 });
 
 test("多个排版弹窗共享串行 AI 队列，不能并发越过每日额度", async () => {
@@ -239,7 +256,7 @@ test("多个排版弹窗共享串行 AI 队列，不能并发越过每日额度"
     release();
     assert.deepEqual(await firstRequest, { ok: true });
     assert.deepEqual(await secondRequest, { ok: false, reason: "cap" });
-    assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/chatGPT").length, 1);
+    assert.equal(fixture.calls.filter((call) => call.route === "/api/ai/editor/chat").length, 1);
     assert.equal(await usageToday(fixture.plugin), 1);
 });
 

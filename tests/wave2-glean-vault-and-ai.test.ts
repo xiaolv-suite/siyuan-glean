@@ -25,6 +25,7 @@ export const insertBlockDomIds = async () => ["20261128000001-card001"];
 export const createDocWithMd = async () => "20261128000001-doc0002";
 export const newNodeId = () => "20261128000001-node001";
 export const kernelErrorKind = () => "kernel";
+export const formatKernelErrorForUser = (e, fb = "操作未完成") => String(e?.message ?? e ?? fb);
 `;
 
 const aiApiStub = `

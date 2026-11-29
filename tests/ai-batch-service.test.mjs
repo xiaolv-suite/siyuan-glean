@@ -19,6 +19,13 @@ const { normalizeSettings } = await import("../src/services/settings.ts");
 const { todayStamp } = await import("../src/domain/resurface.ts");
 const { ATTR } = await import("../src/domain/schema.ts");
 const { enqueueEnrich, recordAiUsage } = await import("../src/services/enrich-service.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 const firstId = "20261004000000-first01";
 const secondId = "20261004000000-second1";
 const thirdId = "20261004000000-third01";
@@ -74,6 +81,18 @@ function harness(ids = [firstId, secondId]) {
             return undefined;
         },
     };
+    getSharedAiRouter().clearCache();
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        const body = { msg: prompt };
+        events.push({ kind: "route", route: url, body });
+        const saved = files.get(AI_BATCH_FILE);
+        assert.equal(saved.rows.filter((row) => row.stage === "running").length, 1, "模型调用必须有且只有一个持久 running 检查点");
+        getSharedAiRouter().clearCache();
+        const res = controls.onAi ? await controls.onAi(body) : { code: 0, data: controls.answer };
+        return { ok: true, status: 200, text: async () => JSON.stringify(res) };
+    };
     globalThis.__gleanAiBatchPost = async (route, body) => {
         events.push({ kind: "route", route, body: structuredClone(body) });
         if (route === "/api/query/sql") {
@@ -102,7 +121,7 @@ function harness(ids = [firstId, secondId]) {
         }
         throw new Error(`Unexpected route ${route}`);
     };
-    return { plugin, files, docs, attrs, events, controls, aiCalls: () => events.filter((event) => event.route === "/api/ai/chatGPT"), writes: () => events.filter((event) => event.route === "/api/attr/setBlockAttrs"), saved: () => files.get(AI_BATCH_FILE) };
+    return { plugin, files, docs, attrs, events, controls, aiCalls: () => events.filter((event) => event.route === "/api/ai/editor/chat"), writes: () => events.filter((event) => event.route === "/api/attr/setBlockAttrs"), saved: () => files.get(AI_BATCH_FILE) };
 }
 
 test("多选预览只回读已收录资格，列已有摘要/标签覆盖、共享额度和当前通道，不写文件或调用模型", async () => {

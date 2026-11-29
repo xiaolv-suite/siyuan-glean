@@ -240,6 +240,10 @@ export function isDocReadonlyByAttrs(ial: Record<string, string | null | undefin
 }
 
 export async function isDocumentReadonly(docId: string): Promise<boolean> {
+    if (typeof window !== "undefined") {
+        const sy = (window as unknown as { siyuan?: { isReadOnly?: boolean; isPublish?: boolean; config?: { readonly?: boolean } } }).siyuan;
+        if (sy?.isReadOnly === true || sy?.isPublish === true || sy?.config?.readonly === true) return true;
+    }
     if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return false;
     try {
         const ial = await getBlockAttrs(docId);

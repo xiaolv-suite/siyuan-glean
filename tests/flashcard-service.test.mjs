@@ -22,6 +22,13 @@ const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
 const { enqueueEnrich, usageToday } = await import("../src/services/enrich-service.ts");
 const { readerTranslate } = await import("../src/services/reader-ai.ts");
 const { todayStamp } = await import("../src/domain/resurface.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 const docId = "20261004120000-aaaaaaa";
 const blockId = "20261004120000-bbbbbbb";
 const hostId = "20261004120000-ccccccc";
@@ -52,6 +59,18 @@ function harness() {
         async removeData(name) { await hooks.removeData?.(name); files.delete(name); },
         async loadData(name) { await hooks.loadData?.(name); return structuredClone(files.get(name)); },
         async saveData(name, value) { await hooks.saveData?.(name, value); files.set(name, structuredClone(value)); },
+    };
+    getSharedAiRouter().clearCache();
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        const body = { msg: prompt };
+        calls.push({ route: url, body });
+        await hooks[url]?.(body);
+        await hooks["/api/ai/chatGPT"]?.(body);
+        getSharedAiRouter().clearCache();
+        const payload = state.modelFailure ? { code: 1, msg: "private model error sk-secret" } : { code: 0, data: state.answer };
+        return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
     };
     globalThis.__gleanFlashcardPost = async (route, body) => {
         calls.push({ route, body: structuredClone(body) });
@@ -86,7 +105,7 @@ function harness() {
 
 const inserts = "/api/block/insertBlock";
 const registrations = "/api/riff/addRiffCards";
-const models = "/api/ai/chatGPT";
+const models = "/api/ai/editor/chat";
 
 test("预览创建与取消完全本地，源信息冻结且取消后不能写入", async () => {
     const fixture = harness();

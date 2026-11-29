@@ -101,12 +101,44 @@ function permissionCode(code: number, message: string): boolean {
         || /(?:401|403|unauthori[sz]ed|forbidden|permission|权限|未登录|登录过期|订阅)/i.test(message);
 }
 
+const SYNC_LOCK_ERROR_RE = /(?:Access is denied|document is locked|file is locked|locked|正在应用同步改动|同步过程中|同步中止|正在同步|database is locked|resource locked)/i;
+
+function isSyncLockMessage(message: string): boolean {
+    return SYNC_LOCK_ERROR_RE.test(message);
+}
+
+export function formatKernelErrorForUser(error: unknown, fallback = "操作未完成，请稍后重试"): string {
+    const raw = error instanceof Error ? error.message : String(error ?? "");
+    if (!raw.trim()) return fallback;
+    if (isSyncLockMessage(raw)) return "思源正在同步数据，请稍候再试";
+    if (isKernelRequestError(error)) {
+        if (error.kind === "aborted") return "操作已取消";
+        if (error.kind === "timeout") return "请求超时，请稍后重试";
+        if (error.kind === "network") return "网络连接异常，请检查后重试";
+        if (error.kind === "permission") return "当前权限不足或未授权，请检查设置";
+    }
+    const cleaned = raw
+        .replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "")
+        .replace(/\bkernel\s*error\b/gi, "")
+        .replace(/\(?\bcode\s*[:=：]\s*-?\d+\)?/gi, "")
+        .replace(/\bmsg\s*[:=：]/gi, "")
+        .replace(/\(\s*fatal\s*\)/gi, "")
+        .replace(/^[\s:：()\-.,]+|[\s:：()\-.,]+$/g, "")
+        .trim();
+    if (!cleaned || /^(TypeError|Error|AbortError|NetworkError|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
+        if (/abort/i.test(raw)) return "操作已取消";
+        if (/fetch|network|timeout/i.test(raw)) return "连接服务超时，请稍后重试";
+        return fallback;
+    }
+    return cleaned.length > 100 ? `${cleaned.slice(0, 97)}...` : cleaned;
+}
+
 function responseError<T>(route: string, response: KernelResponse<T>): KernelRequestError {
     const message = `${route} code=${response.code} msg=${response.msg || ""}`;
     if (permissionCode(response.code, response.msg || "")) {
         return decorateError(message, route, "permission", { code: response.code, retryable: false });
     }
-    const isLockError = /(?:Access is denied|document is locked|file is locked|locked)/i.test(response.msg || "");
+    const isLockError = isSyncLockMessage(response.msg || "");
     return decorateError(message, route, "kernel", { code: response.code, retryable: isLockError });
 }
 
@@ -391,7 +423,8 @@ function kernelPost<T>(
     const execute = async (): Promise<T> => {
         let attempt = 0;
         let lastError: unknown;
-        while (attempt < (retry?.attempts ?? 1)) {
+        const maxAttempts = retry ? retry.attempts : 3;
+        while (attempt < maxAttempts) {
             attempt += 1;
             if (!isLatest()) throw supersededError(route);
             try {
@@ -403,8 +436,13 @@ function kernelPost<T>(
                 lastError = error;
                 if (!isLatest()) throw supersededError(route);
                 const typed = isKernelRequestError(error) ? error : decorateError(error, route, "network");
-                if (!retry || attempt >= retry.attempts || !typed.retryable) throw typed;
-                const delay = Math.min(retry.maxDelayMs, retry.delayMs * retry.backoffFactor ** (attempt - 1));
+                const isSyncLock = isSyncLockMessage(typed.message);
+                const canRetry = retry ? (attempt < retry.attempts && typed.retryable) : (isSyncLock && attempt < 3);
+                if (!canRetry) throw typed;
+                const baseDelay = retry ? retry.delayMs : 250;
+                const factor = retry ? retry.backoffFactor : 2;
+                const maxD = retry ? retry.maxDelayMs : 1000;
+                const delay = Math.min(maxD, baseDelay * factor ** (attempt - 1));
                 await waitBeforeRetry(route, delay, options.signal);
             }
         }

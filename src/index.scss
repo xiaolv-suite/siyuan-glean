@@ -2735,6 +2735,16 @@ mark.glean-search-highlight {
     &:active {
         transform: scale(0.92);
     }
+
+    &--lifted {
+        bottom: 78px;
+    }
+}
+
+@container glean-reader-main (max-width: 760px) {
+    .glean-reader__back-to-top--lifted {
+        display: none !important;
+    }
 }
 
 .glean-reader__floating-progress {
@@ -3030,6 +3040,18 @@ mark.glean-search-highlight {
         .glean-btn, .glean-reader__selection-btn {
             min-height: 38px !important;
             min-width: 38px !important;
+            flex-shrink: 0 !important;
+        }
+    }
+
+    @container glean-reader-main (max-width: 760px) {
+        max-width: calc(100% - 16px) !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        scrollbar-width: none !important;
+        padding: 6px 10px !important;
+        justify-content: flex-start !important;
+        .glean-btn, .glean-reader__selection-btn {
             flex-shrink: 0 !important;
         }
     }
@@ -7036,7 +7058,7 @@ mark.glean-search-highlight {
 .glean-drow--preview { outline: none; box-shadow: inset 3px 0 0 var(--glean-color-action); background: var(--glean-selection-surface); }
 .glean-preview { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; background: transparent; color: var(--glean-ink); }
 .glean-preview__header, .glean-preview__actions, .glean-preview__url, .glean-preview__excerpt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--glean-space-1-5); padding: var(--glean-space-2); border-bottom: 1px solid var(--glean-border-soft); }
-.glean-preview__header { position: sticky; top: 0; z-index: var(--glean-z-sticky); padding: 6px 12px; min-height: 38px; background: color-mix(in srgb, var(--glean-card-surface) 90%, transparent); backdrop-filter: blur(12px); }
+.glean-preview__header { position: sticky; top: 0; z-index: var(--glean-z-sticky); padding: 6px 12px; min-height: 38px; background: var(--glean-card-surface); }
 .glean-preview__toolbar {
     display: flex !important;
     flex-direction: row !important;

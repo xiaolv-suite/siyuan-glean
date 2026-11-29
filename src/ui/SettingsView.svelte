@@ -3,7 +3,7 @@
 import { onMount, tick } from "svelte";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
-import { listNotebooks, type NotebookMeta } from "../api/client";
+import { formatKernelErrorForUser, listNotebooks, type NotebookMeta } from "../api/client";
 import { rebuildIndex } from "../services/clip-store";
 import { bindAllClipsToLibrary } from "../services/library-db";
 import { usageToday, loadAiLog, type AiLogEntry } from "../services/enrich-service";
@@ -504,7 +504,7 @@ async function save() {
                 showMessage(t(i18n, "settings.saveFailed"), 5000);
             }
         } else {
-            showMessage(`${t(i18n, "settings.saveFailed")}: ${String(error).slice(0, 120)}`, 5000);
+            showMessage(`${t(i18n, "settings.saveFailed")}: ${formatKernelErrorForUser(error)}`, 5000);
         }
     } finally {
         saveBusy = false;
@@ -518,7 +518,7 @@ async function dismissNewbieHint() {
         await saveUiPrefs(facade.pluginInstance, { onboardingHintDismissed: true });
         showNewbieHint = false;
     } catch (error) {
-        showMessage(`${t(i18n, "settings.saveFailed")}: ${String(error).slice(0, 120)}`, 5000);
+        showMessage(`${t(i18n, "settings.saveFailed")}: ${formatKernelErrorForUser(error)}`, 5000);
     } finally {
         dismissHintBusy = false;
     }

@@ -29,7 +29,7 @@ registerHooks({
     },
 });
 
-const { kernelPost, isKernelRequestError, getBlockAttrs, setBlockAttrs, querySql, createDocWithMd } = await import("../src/api/client.ts");
+const { kernelPost, isKernelRequestError, formatKernelErrorForUser, getBlockAttrs, setBlockAttrs, querySql, createDocWithMd } = await import("../src/api/client.ts");
 const { exportDocHtml } = await import("../src/api/assets.ts");
 
 function hang() { /* 永不回调 */ }
@@ -205,4 +205,27 @@ test("文档创建成功后淘汰旧 SQL 读取，避免新列表复用旧响应
     assert.deepEqual(await freshRead, [{ id: "new-doc" }]);
     sqlCallbacks[0]({ code: 0, data: [] });
     await assert.rejects(staleRead, (error) => isKernelRequestError(error) && error.kind === "superseded");
+});
+
+test("同步锁瞬态报错自动退避重试，且 formatKernelErrorForUser 剥离路由与 code=-1", async () => {
+    let attempts = 0;
+    globalThis.__gleanTimeoutFetchPost = (_route, _body, callback) => {
+        attempts += 1;
+        if (attempts === 1) {
+            callback({ code: -1, msg: "正在应用同步改动，请稍后重试" });
+        } else {
+            callback({ code: 0, data: null });
+        }
+    };
+    await setBlockAttrs("20261014120000-abcdefg", { "custom-clip-status": "reading" });
+    assert.equal(attempts, 2, "setBlockAttrs encountering sync lock must auto-retry and succeed");
+
+    assert.equal(
+        formatKernelErrorForUser(new Error("/api/attr/setBlockAttrs code=-1 msg=正在应用同步改动...")),
+        "思源正在同步数据，请稍候再试"
+    );
+    assert.equal(
+        formatKernelErrorForUser("kernel error (code=-1): [/api/ai/chatGPT] 当前不可用 (fatal)"),
+        "当前不可用"
+    );
 });

@@ -19,6 +19,13 @@ const { enrichClip, enqueueEnrich, usageToday } = await import("../src/services/
 const { loadFormattingSession, planAiFormatting } = await import("../src/services/formatting-service.ts");
 const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
 const { todayStamp } = await import("../src/domain/resurface.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 const docId = "20261004120000-aaaaaaa";
 const selectionBlockId = "20261004120001-bbbbbbb";
 
@@ -61,6 +68,25 @@ function harness(markdown = "# 测试文章\n\n正文的核心观点。") {
             files.set(name, structuredClone(value));
             if (name === "ai-usage.json" && failures.usageResponseLost) throw new Error("private usage response lost");
         },
+    };
+    getSharedAiRouter().clearCache();
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        calls.push({ route: url, body: { msg: prompt } });
+        activeCalls += 1;
+        peakCalls = Math.max(peakCalls, activeCalls);
+        modelStarted.resolve();
+        const answer = answers.length ? answers.shift() : "测试结果";
+        try {
+            await aiHold;
+            getSharedAiRouter().clearCache();
+            if (failures.model) return { ok: true, status: 200, text: async () => JSON.stringify({ code: 1, msg: "private model details sk-secret" }) };
+            if (answer instanceof Error) return { ok: true, status: 200, text: async () => JSON.stringify({ code: 1, msg: answer.message }) };
+            return { ok: true, status: 200, text: async () => JSON.stringify({ code: 0, data: answer }) };
+        } finally {
+            activeCalls -= 1;
+        }
     };
     globalThis.__gleanReaderPost = async (route, body) => {
         calls.push({ route, body: structuredClone(body) });
@@ -105,7 +131,7 @@ function harness(markdown = "# 测试文章\n\n正文的核心观点。") {
         setSelectionBlockRoot(root) { selectionBlockRoot = root; },
         setSelectionBlockExists(exists) { selectionBlockExists = exists; },
         peakCalls() { return peakCalls; },
-        modelCalls() { return calls.filter((call) => call.route === "/api/ai/chatGPT").length; },
+        modelCalls() { return calls.filter((call) => call.route === "/api/ai/editor/chat").length; },
     };
 }
 

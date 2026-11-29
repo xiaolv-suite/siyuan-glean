@@ -168,7 +168,7 @@ test("semanticSearchBlock 与 chatGPT 在浏览器环境中绕过 fetchSyncPost 
         const reply = await chatGPT("hello", { signal: ac2.signal });
         assert.equal(reply, "模型回复");
         assert.equal(fetchSyncCalls, 0, "chatGPT 不得调用 fetchSyncPost");
-        assert.equal(fetchCalls[1].route, "/api/ai/chatGPT");
+        assert.equal(fetchCalls[1].route, "/api/ai/editor/chat");
         assert.ok(fetchCalls[1].init.signal instanceof AbortSignal);
 
         // 验证主动 AbortSignal 能真实取消挂起的 semanticSearchBlock 请求

@@ -19,6 +19,13 @@ const { enqueueEnrich, usageToday } = await import("../src/services/enrich-servi
 const { readerTranslate } = await import("../src/services/reader-ai.ts");
 const { DEFAULT_SETTINGS, normalizeSettings } = await import("../src/services/settings.ts");
 const { todayStamp } = await import("../src/domain/resurface.ts");
+const { getSharedAiRouter } = await import("../src/libs/lv-ai-router.ts");
+let currentAiFetch = null;
+const origGlobalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+    if (currentAiFetch && (url === "/api/ai/editor/chat" || url === "/api/ai/chat")) return await currentAiFetch(url, init);
+    return origGlobalFetch ? origGlobalFetch(url, init) : { ok: false, status: 404, text: async () => "" };
+};
 const docId = "20261004120000-aaaaaaa";
 const suggestion = { author: "小驴频道", evidence: "作者：小驴频道" };
 
@@ -58,6 +65,23 @@ function harness(markdown = "作者：小驴频道\n\n正文。") {
             files.set(name, structuredClone(value));
         },
     };
+    getSharedAiRouter().clearCache();
+    currentAiFetch = async (url, init) => {
+        const parsed = JSON.parse(init?.body || "{}");
+        const prompt = parsed.input || parsed.prompt || "";
+        calls.push({ route: url, body: { msg: prompt } });
+        activeModels += 1;
+        peakModels = Math.max(peakModels, activeModels);
+        modelStarted.resolve();
+        try {
+            await holds.model;
+            getSharedAiRouter().clearCache();
+            const payload = failure.model
+                ? { code: 1, msg: "private model sk-secret" }
+                : { code: 0, data: answers.length ? answers.shift() : JSON.stringify(suggestion) };
+            return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
+        } finally { activeModels -= 1; }
+    };
     globalThis.__gleanAuthorPost = async (route, body) => {
         calls.push({ route, body: structuredClone(body) });
         switch (route) {
@@ -79,7 +103,7 @@ function harness(markdown = "作者：小驴频道\n\n正文。") {
             default: throw new Error(`Unexpected endpoint: ${route}`);
         }
     };
-    return { calls, files, attributes, source, settings, plugin, failure, holds, answers, modelStarted, exportStarted, quotaStarted, quotaSaved, peakModels: () => peakModels, modelCalls: () => calls.filter((call) => call.route === "/api/ai/chatGPT").length };
+    return { calls, files, attributes, source, settings, plugin, failure, holds, answers, modelStarted, exportStarted, quotaStarted, quotaSaved, peakModels: () => peakModels, modelCalls: () => calls.filter((call) => call.route === "/api/ai/editor/chat").length };
 }
 
 function request(fixture, options = {}, settings = fixture.settings) {
@@ -101,9 +125,9 @@ test("作者建议只读当前文章，不修改任何原属性或派生索引�
     assert.deepEqual(fixture.attributes, initial);
     assert.equal(await usageToday(fixture.plugin), 1);
     assert.deepEqual([...fixture.files.keys()], ["ai-usage.json"]);
-    assert.ok(fixture.calls.every((call) => ["/api/query/sql", "/api/attr/getBlockAttrs", "/api/export/exportMdContent", "/api/ai/chatGPT"].includes(call.route)));
+    assert.ok(fixture.calls.every((call) => ["/api/query/sql", "/api/attr/getBlockAttrs", "/api/export/exportMdContent", "/api/ai/editor/chat"].includes(call.route)));
     assert.deepEqual(fixture.calls.find((call) => call.route === "/api/export/exportMdContent").body, { id: docId, yfm: false, addTitle: false, refMode: 2 });
-    const prompt = fixture.calls.find((call) => call.route === "/api/ai/chatGPT").body.msg;
+    const prompt = fixture.calls.find((call) => call.route === "/api/ai/editor/chat").body.msg;
     assert.doesNotMatch(prompt, /private|assets|现有手填署名|用户标签|https?:/);
     assert.match(prompt, /作者：小驴频道/);
 });

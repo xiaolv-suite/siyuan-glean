@@ -10,7 +10,7 @@
 
 import type { Plugin } from "siyuan";
 import { getSharedAiRouter } from "../libs/lv-ai-router";
-import { insertBlockMarkdownAfter, appendBlock } from "../api/client";
+import { insertBlockMarkdownAfter, appendBlock, formatKernelErrorForUser } from "../api/client";
 import { assertLvAiChannelAllowed, LvAiPolicyBlockedError, resolveLvAiDestinationLabel, withDocLock } from "../libs/notice";
 import type { AiCallFailure } from "../domain/enrich";
 import {
@@ -250,7 +250,7 @@ export async function executeGhostreader(
             answer,
             timestamp,
             status: aiResponse.ok ? "ready" : "failed",
-            ...(!aiResponse.ok && policyBlockedEntry ? { skipped: "permission" as const, error: policyBlockedEntry.error } : (aiResponse.error ? { error: aiResponse.error } : {})),
+            ...(!aiResponse.ok && policyBlockedEntry ? { skipped: "permission" as const, error: policyBlockedEntry.error } : (aiResponse.error ? { error: formatKernelErrorForUser(aiResponse.error, "AI 伴读请求失败") } : {})),
         };
     } catch (error) {
         if (error instanceof LvAiPolicyBlockedError) {
@@ -274,7 +274,7 @@ export async function executeGhostreader(
             answer: "",
             timestamp,
             status: "failed",
-            error: error instanceof Error ? error.message : "AI 伴读请求失败",
+            error: formatKernelErrorForUser(error, "AI 伴读请求失败"),
         };
     }
 }
