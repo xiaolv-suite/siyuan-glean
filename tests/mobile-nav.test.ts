@@ -410,3 +410,24 @@ test("Mobile Spec v1 深化: 弱网剪藏暂存与静默重试队列 (clip-sync-
     assert.match(queueSource, /flushPendingClips/);
     assert.match(queueSource, /window\.addEventListener\("online"/);
 });
+
+test("v3.1 安卓真机修复: 隐藏重复 ReadingContext 条、同步导读卡/移出拾遗库收进更多操作、全不透明底栏与安全区留白", () => {
+    const readingContext = read("src/ui/ReadingContext.svelte");
+    const mobileBar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+
+    assert.match(readingContext, /\{#if !facade\.isMobile\}[\s\S]*?<aside bind:this=\{rootEl\} class="glean-reading-context"/);
+    assert.match(readingContext, /onSyncMetaCallout=\{\(\) => void handleSyncMetaCallout\(\)\}/);
+    assert.match(readingContext, /onUnregister=\{\(\) => \{ if \(context\) facade\.openUnregisterDialog\?\.\(context\.id\); \}\}/);
+
+    assert.match(mobileBar, /moreOpen/);
+    assert.match(mobileBar, /glean-mobile-more-sheet/);
+    assert.match(mobileBar, /reading\.syncMetaCallout/);
+    assert.match(mobileBar, /action\.unregister/);
+    assert.match(mobileBar, /shrunkVsBase/);
+
+    assert.match(styles, /\.glean-protyle--has-mobile-bar \.glean-reading-context\s*\{\s*display:\s*none\s*!important;\s*\}/);
+    assert.match(styles, /\.glean-mobile-reading-bar\s*\{[\s\S]*background:\s*var\(--b3-theme-background,\s*var\(--glean-card-surface\)\);/);
+    assert.match(styles, /\.glean-mobile-reading-bar\s*\{[\s\S]*padding-bottom:\s*max\(12px,\s*env\(safe-area-inset-bottom,\s*12px\)\);/);
+    assert.match(styles, /scroll-padding-bottom:\s*calc\(var\(--glean-protyle-mobile-bottom-pad/);
+});

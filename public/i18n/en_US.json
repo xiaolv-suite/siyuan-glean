@@ -524,6 +524,7 @@
   "mobile.readingBar.reference": "Ref",
   "mobile.readingBar.done": "Done",
   "mobile.readingBar.archived": "Arch",
+  "mobile.readingBar.more": "More",
   "mobile.readingBar.archiveConfirm": "Article archived",
   "reading.syncedProgress": "Synced to ${pct}",
   "status.desc.later": "Want to read · In queue",

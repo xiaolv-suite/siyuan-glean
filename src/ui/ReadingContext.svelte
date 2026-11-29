@@ -48,6 +48,7 @@
     let reloadToken = 0;
     let mounted = true;
     let rootEl = $state<HTMLElement | null>(null);
+    let hostAnchorEl = $state<HTMLElement | null>(null);
     // 包括“普通文档，无阅读栏”的已判定结果；后台重读不重放骨架屏。
     let settled = false;
     const isWechat = $derived(Boolean((context?.url && isWechatUrl(context.url)) || (context?.site && isWechatUrl(context.site))));
@@ -282,7 +283,7 @@
 
     async function handleSyncMetaCallout(): Promise<void> {
         if (!context || syncingCallout || busy) return;
-        const protyleEl = rootEl?.closest(".protyle");
+        const protyleEl = (hostAnchorEl ?? rootEl)?.closest(".protyle");
         if (
             context.readonly
             || protyleEl?.querySelector(".protyle-wysiwyg[contenteditable='false'], [custom-sy-readonly='true'], [custom-siyuan-readonly='true']")
@@ -374,6 +375,8 @@
         <button type="button" class="glean-reading-context__source-btn" disabled={refreshing} onclick={() => void reload()}>{t(i18n, "action.retry")}</button>
     </aside>
 {:else if context}
+    <span bind:this={hostAnchorEl} class="fn__none" aria-hidden="true"></span>
+    {#if !facade.isMobile}
     <aside bind:this={rootEl} class="glean-reading-context" class:glean-reading-context--pill={pillMode} class:glean-reading-context--pill-expanded={pillMode && pillExpanded} class:glean-reading-context--mobile={facade.isMobile} aria-labelledby={titleId} aria-busy={busy || measuring || refreshing}>
         <div class="glean-reading-context__main">
             <div class="glean-reading-context__headline">
@@ -499,6 +502,7 @@
             </button>
         </div>
     </aside>
+    {/if}
 {/if}
 
 {#if facade.isMobile && context}
@@ -507,8 +511,11 @@
         docId={context.id}
         status={context.status}
         disabled={busy}
+        {syncingCallout}
         onSetStatus={setStatus}
         onArchive={() => { if (context) facade.openArchiveDialog(context.id); }}
-        protyleElement={rootEl?.closest(".protyle")}
+        onSyncMetaCallout={() => void handleSyncMetaCallout()}
+        onUnregister={() => { if (context) facade.openUnregisterDialog?.(context.id); }}
+        protyleElement={hostAnchorEl?.closest(".protyle") ?? rootEl?.closest(".protyle")}
     />
 {/if}

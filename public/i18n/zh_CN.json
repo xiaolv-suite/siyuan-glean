@@ -524,6 +524,7 @@
   "mobile.readingBar.reference": "参考",
   "mobile.readingBar.done": "已读",
   "mobile.readingBar.archived": "归档",
+  "mobile.readingBar.more": "更多",
   "mobile.readingBar.archiveConfirm": "文章已归档",
   "reading.syncedProgress": "已同步至 ${pct}",
   "status.desc.later": "想读未读 · 进入沉淀待读池",
