@@ -4709,15 +4709,15 @@ mark.glean-search-highlight {
 }
 
 @media (max-width: 720px) {
-    .glean-reader__toolbar-appearance,
-    .glean-reader__toolbar-source {
+    .glean-reader__toolbar-right > .glean-reader__toolbar-appearance,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-source {
         display: none;
     }
 }
 
 @container glean-workbench (max-width: 720px) {
-    .glean-reader__toolbar-appearance,
-    .glean-reader__toolbar-source {
+    .glean-reader__toolbar-right > .glean-reader__toolbar-appearance,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-source {
         display: none;
     }
 }
@@ -8613,6 +8613,7 @@ mark.glean-search-highlight {
 .glean-reading-context__source-btn,
 .glean-reading-context__back,
 .glean-reading-context__actions .glean-status-actions__btn,
+.glean-reading-context__maintenance-trigger,
 .glean-reading-context__maintenance > summary {
     flex: 0 0 auto !important;
     white-space: nowrap !important;
@@ -8822,6 +8823,7 @@ mark.glean-search-highlight {
     .glean-reading-context__source-btn,
     .glean-reading-context__back,
     .glean-status-actions__btn,
+    .glean-reading-context__maintenance-trigger,
     .glean-reading-context__maintenance > summary {
         height: 24px !important;
         min-height: 24px !important;
@@ -8846,11 +8848,14 @@ mark.glean-search-highlight {
 @media (max-width: 560px) {
     .glean-reading-context__source-btn,
     .glean-reading-context__back,
+    .glean-status-actions__btn,
+    .glean-reading-context__maintenance-trigger,
     .glean-reading-context__maintenance > summary,
     .glean-libbar__fav-btn,
     .glean-preview__fav-btn,
-    .glean-reader__toolbar-fav {
-        min-height: 44px;
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fav {
+        min-height: 44px !important;
+        height: auto !important;
         padding: var(--glean-space-2) var(--glean-space-2-5);
     }
 
@@ -9100,9 +9105,9 @@ mark.glean-search-highlight {
     .glean-chip,
     .glean-pill,
     .glean-btn,
-    .b3-button,
-    .b3-text-field,
-    .b3-select {
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-button,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-text-field,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-select {
         border: 1px solid var(--glean-ink);
     }
 
@@ -9114,13 +9119,12 @@ mark.glean-search-highlight {
         font-weight: 700;
     }
 
-    :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
         outline: 3px solid var(--glean-color-action);
         outline-offset: 2px;
     }
 
-    .b3-dialog.glean-dialog-host,
-    .b3-dialog {
+    .b3-dialog.glean-dialog-host {
         .b3-dialog__container {
             border: 2px solid var(--glean-ink);
             box-shadow: none;
@@ -9829,9 +9833,9 @@ mark.glean-search-highlight {
     .glean-tag,
     .glean-sw,
     .glean-switch,
-    input[type="checkbox"].b3-switch,
-    input[type="checkbox"].b3-switch::after,
-    svg {
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) input[type="checkbox"].b3-switch,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) input[type="checkbox"].b3-switch::after,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) svg {
         background: currentColor;
         box-shadow: var(--glean-elevation-none, none);
         forced-color-adjust: none;
@@ -9858,9 +9862,9 @@ mark.glean-search-highlight {
     .glean-dialog-root .glean-status-actions__btn,
     .glean-dialog-root .glean-load-error,
     .glean-dialog-root .glean-offline-notice,
-    .b3-button,
-    .b3-text-field,
-    .b3-select {
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-button,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-text-field,
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) .b3-select {
         background: Canvas;
         border: 1px solid CanvasText;
         color: CanvasText;
@@ -9872,14 +9876,14 @@ mark.glean-search-highlight {
     .glean-sheet,
     .glean-popover,
     .glean-dialog-root .glean-dialog__panel,
-    .b3-dialog__container {
+    .b3-dialog.glean-dialog-host .b3-dialog__container {
         border: 2px solid CanvasText !important;
         background: Canvas !important;
     }
 
     .glean-btn--primary,
     .glean-btn--pri,
-    .b3-button--primary {
+    .b3-dialog.glean-dialog-host .b3-button--primary {
         background: Highlight !important;
         color: HighlightText !important;
         border: 1px solid Highlight !important;
@@ -9889,7 +9893,7 @@ mark.glean-search-highlight {
     .glean-tabs__item[aria-selected="true"],
     .glean-pill--active,
     .glean-seg-btn--active,
-    [aria-selected="true"] {
+    :where(.glean-panel, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host) [aria-selected="true"] {
         outline: 2px solid Highlight !important;
         outline-offset: 1px;
         background: Highlight !important;
@@ -9899,16 +9903,14 @@ mark.glean-search-highlight {
     .glean-panel :where(button, a, input, select, textarea, [tabindex]):focus-visible,
     .glean-tab-root :where(button, a, input, select, textarea, [tabindex]):focus-visible,
     .glean-dialog-root :where(button, a, input, select, textarea, [tabindex]):focus-visible,
-    :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible,
-    :focus-visible {
+    .b3-dialog.glean-dialog-host :focus-visible {
         outline: 2px solid Highlight !important;
         outline-color: Highlight !important;
         outline-offset: 2px;
     }
 
     /* Body-level dialog isolation */
-    .b3-dialog.glean-dialog-host,
-    .b3-dialog {
+    .b3-dialog.glean-dialog-host {
         .b3-dialog__container {
             border: 2px solid CanvasText !important;
             background: Canvas !important;
@@ -9939,7 +9941,7 @@ mark.glean-search-highlight {
             border: 1px solid CanvasText;
         }
         :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible,
-        :focus-visible {
+        &:focus-visible {
             outline: 2px solid Highlight !important;
             outline-color: Highlight !important;
             outline-offset: 2px;
@@ -14341,8 +14343,8 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 @media (max-width: 960px) {
-    .glean-reader__toolbar-zen,
-    .glean-reader__toolbar-fav {
+    .glean-reader__toolbar-right > .glean-reader__toolbar-zen,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fav {
         display: none !important;
     }
 }
@@ -14451,10 +14453,10 @@ body.b3-theme-dark .glean-panel--mobile,
 
     .glean-reader__toolbar-meta,
     .glean-reader__toolbar-center,
-    .glean-reader__toolbar-search,
-    .glean-reader__toolbar-fold,
-    .glean-reader__toolbar-zen,
-    .glean-reader__toolbar-fav {
+    .glean-reader__toolbar-right > .glean-reader__toolbar-search,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fold,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-zen,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fav {
         display: none !important;
     }
 
@@ -14479,7 +14481,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
     .glean-reader__appearance-popover {
         position: fixed;
-        top: 50px;
+        top: calc(50px + env(safe-area-inset-top, 0px));
         left: 8px;
         right: 8px;
         width: auto;
@@ -14559,10 +14561,10 @@ body.b3-theme-dark .glean-panel--mobile,
 
     .glean-reader__toolbar-meta,
     .glean-reader__toolbar-center,
-    .glean-reader__toolbar-search,
-    .glean-reader__toolbar-fold,
-    .glean-reader__toolbar-zen,
-    .glean-reader__toolbar-fav {
+    .glean-reader__toolbar-right > .glean-reader__toolbar-search,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fold,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-zen,
+    .glean-reader__toolbar-right > .glean-reader__toolbar-fav {
         display: none !important;
     }
 
@@ -14587,7 +14589,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
     .glean-reader__appearance-popover {
         position: fixed;
-        top: 50px;
+        top: calc(50px + env(safe-area-inset-top, 0px));
         left: 8px;
         right: 8px;
         width: auto;
@@ -14785,7 +14787,7 @@ body.b3-theme-dark .glean-panel--mobile,
         min-height: 44px;
         padding: var(--glean-space-0) var(--glean-space-1-5);
         background: var(--glean-app-background, #ffffff);
-        border: 1px solid rgba(15, 23, 42, 0.075);
+        border: 1px solid var(--glean-border-soft);
         box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
     }
 
@@ -15426,7 +15428,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 /* ============ 代码块横向滚动防撑爆守门 (Code Block Overflow) ============ */
 
-.protyle-wysiwyg [data-type="NodeCodeBlock"],
+.glean-reader__host .protyle-wysiwyg [data-type="NodeCodeBlock"],
 .glean-reader pre,
 .glean-panel pre,
 .glean-preview pre,
@@ -15515,6 +15517,13 @@ body.b3-theme-dark .glean-panel--mobile,
         flex-direction: column;
         background: transparent !important;
         color: inherit;
+    }
+
+    &.glean-dialog--inner-scroll {
+        .b3-dialog__body,
+        .b3-dialog__content {
+            overflow: hidden;
+        }
     }
 
     .b3-dialog__action {
@@ -16246,6 +16255,7 @@ body.b3-theme-dark .glean-panel--mobile,
     .glean-reading-context__source-btn,
     .glean-reading-context__back,
     .glean-status-actions__btn,
+    .glean-reading-context__maintenance-trigger,
     .glean-reading-context__maintenance > summary {
         display: inline-flex !important;
         align-items: center !important;
@@ -16259,6 +16269,19 @@ body.b3-theme-dark .glean-panel--mobile,
         font-size: 11.5px !important;
         font-weight: 500;
         white-space: nowrap !important;
+    }
+
+    .glean-reading-context__maintenance-trigger {
+        flex: 0 0 auto !important;
+        border: 1px solid var(--glean-border-soft);
+        background: var(--glean-inset-surface);
+        color: var(--glean-ink-2);
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid var(--glean-color-action);
+            outline-offset: 2px;
+        }
     }
 
     .glean-reading-context__source-btn--primary {
@@ -16326,6 +16349,8 @@ body.b3-theme-dark .glean-panel--mobile,
     -webkit-backdrop-filter: blur(12px);
     gap: 8px !important;
     border-radius: var(--glean-radius-pill) !important;
+    opacity: 0.45;
+    transition: opacity 0.2s ease, transform var(--glean-trans-fast);
 
     .glean-reading-context__main,
     .glean-reading-context__actions > :not(.glean-reading-context__pill-toggle) {
@@ -16338,7 +16363,9 @@ body.b3-theme-dark .glean-panel--mobile,
     }
 
     &:hover,
-    &:focus-within {
+    &:focus-within,
+    &.glean-reading-context--pill-expanded {
+        opacity: 1;
         max-width: min(calc(100vw - 24px), 760px) !important;
         height: auto !important;
         min-height: 36px !important;
@@ -16356,6 +16383,19 @@ body.b3-theme-dark .glean-panel--mobile,
 
         .glean-reading-context__actions > :not(.glean-reading-context__pill-toggle) {
             display: inline-flex !important;
+        }
+    }
+}
+
+@media (max-width: 560px), (max-width: 640px) and (pointer: coarse) {
+    .glean-reading-context:not(.glean-reading-context--pill) {
+        .glean-reading-context__source-btn,
+        .glean-reading-context__back,
+        .glean-status-actions__btn,
+        .glean-reading-context__maintenance-trigger {
+            min-height: 44px !important;
+            height: auto !important;
+            padding: var(--glean-space-2) var(--glean-space-2-5) !important;
         }
     }
 }
@@ -17988,6 +18028,11 @@ body.b3-theme-dark .glean-panel--mobile,
         box-shadow: none !important;
     }
 
+    .glean-drow__body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
     .glean-drow__ti {
         font-size: 14px;
         font-weight: 600;
@@ -18012,6 +18057,60 @@ body.b3-theme-dark .glean-panel--mobile,
             flex-shrink: 0 !important;
             min-height: 30px;
             border-radius: 8px !important;
+        }
+    }
+}
+
+@container glean-workbench (max-width: 679px) {
+    .glean-panel .glean-drow.glean-gm-row {
+        flex-wrap: wrap;
+
+        .glean-drow__body {
+            flex: 1 1 220px;
+            min-width: 0;
+        }
+
+        .glean-drow__ops {
+            flex: 1 1 100%;
+            flex-wrap: wrap !important;
+            white-space: normal !important;
+            justify-content: flex-start !important;
+        }
+    }
+}
+
+@container glean-shell (max-width: 679px) {
+    .glean-panel .glean-drow.glean-gm-row {
+        flex-wrap: wrap;
+
+        .glean-drow__body {
+            flex: 1 1 220px;
+            min-width: 0;
+        }
+
+        .glean-drow__ops {
+            flex: 1 1 100%;
+            flex-wrap: wrap !important;
+            white-space: normal !important;
+            justify-content: flex-start !important;
+        }
+    }
+}
+
+@media (max-width: 679px) {
+    .glean-panel .glean-drow.glean-gm-row {
+        flex-wrap: wrap;
+
+        .glean-drow__body {
+            flex: 1 1 220px;
+            min-width: 0;
+        }
+
+        .glean-drow__ops {
+            flex: 1 1 100%;
+            flex-wrap: wrap !important;
+            white-space: normal !important;
+            justify-content: flex-start !important;
         }
     }
 }
@@ -18344,6 +18443,9 @@ body.b3-theme-dark .glean-panel--mobile,
 .glean-gm-modal {
     width: 100%;
     max-width: 460px;
+    max-height: min(88dvh, 640px);
+    display: flex;
+    flex-direction: column;
     background: var(--glean-gm-surface);
     border: 1px solid var(--glean-gm-line2);
     border-radius: 12px;
@@ -18352,6 +18454,7 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-gm-modal__head {
+    flex: 0 0 auto;
     padding: 13px 16px;
     border-bottom: 1px solid var(--glean-gm-line);
     display: flex;
@@ -18367,6 +18470,10 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-gm-modal__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 14px 16px 16px;
     display: grid;
     gap: 10px;

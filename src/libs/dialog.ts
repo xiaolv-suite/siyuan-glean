@@ -115,17 +115,29 @@ export const simpleDialog = (args: {
             args.callback?.();
         }
     });
-    // 点击遮罩背景快速关闭
+    // 点击遮罩背景快速关闭（仅起止均命中遮罩才关闭，防止弹窗内拖选误关）
+    let downOnScrim = false;
+    dialog.element.addEventListener("pointerdown", (event) => {
+        const target = event.target as HTMLElement | null;
+        downOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+    });
     dialog.element.addEventListener("click", (event) => {
         const target = event.target as HTMLElement | null;
-        if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+        const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        const startedOnScrim = downOnScrim;
+        downOnScrim = false;
+        if (startedOnScrim && upOnScrim) {
             requestClose();
         }
     });
     const isMobileFullscreenDialog = Boolean(args.containerClass?.split(/\s+/).includes("glean-mobile-fullscreen-dialog"));
+    const isInnerScrollDialog = Boolean(args.containerClass?.split(/\s+/).includes("glean-dialog--inner-scroll"));
     const isFullscreen = isMobileFullscreenDialog || args.width === "100vw" || args.height === "100dvh" || (isMobileFrontend() && (args.width === "100%" || !args.width));
     const modalRoot = dialog.element.querySelector<HTMLElement>(".b3-dialog__container") ?? dialog.element;
     dialog.element.classList?.add("glean-dialog-host");
+    if (isInnerScrollDialog) {
+        dialog.element.classList?.add("glean-dialog--inner-scroll");
+    }
     modalRoot.classList?.add("glean-dialog-container");
     if (isMobileFullscreenDialog) {
         modalRoot.classList.add("glean-dialog--fullscreen");

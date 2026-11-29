@@ -1,28 +1,82 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { lvSurfaceStack } from "../libs/notice";
-    interface Props { label: string; children: Snippet; compact?: boolean; }
-    let { label, children, compact = false }: Props = $props();
-    const id = $props.id();
+    interface Props {
+        label: string;
+        children: Snippet;
+        compact?: boolean;
+        id?: string;
+        open?: boolean;
+        triggerClass?: string;
+        bodyClass?: string;
+    }
+    let {
+        label,
+        children,
+        compact = false,
+        id: customId,
+        open = $bindable(false),
+        triggerClass = "",
+        bodyClass = "",
+    }: Props = $props();
+    const generatedId = $props.id();
+    const id = $derived(customId || generatedId);
     let root = $state<HTMLDivElement | null>(null);
     let trigger = $state<HTMLButtonElement | null>(null);
-    let open = $state(false);
     let left = $state(8);
     let top = $state(8);
+    let maxHeight = $state<number | null>(null);
 
     function position(): void {
         if (!root || !trigger) return;
         const rect = trigger.getBoundingClientRect();
         const width = Math.min(280, window.innerWidth - 16);
-        const height = root.getBoundingClientRect().height;
+        const spaceBelow = Math.max(120, window.innerHeight - rect.bottom - 12);
+        const spaceAbove = Math.max(120, rect.top - 12);
+        const naturalHeight = root.scrollHeight || root.getBoundingClientRect().height || 0;
+        const placeBelow = spaceBelow >= spaceAbove || rect.bottom + Math.min(naturalHeight || 240, 280) + 8 <= window.innerHeight;
+        const available = placeBelow ? spaceBelow : spaceAbove;
+        maxHeight = Math.max(120, Math.min(available, window.innerHeight - 16));
+        const renderedHeight = Math.min(naturalHeight, maxHeight);
         left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
-        top = rect.bottom + height + 8 <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - height - 4);
+        if (placeBelow) {
+            top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - renderedHeight - 8));
+        } else {
+            top = Math.max(8, rect.top - renderedHeight - 4);
+        }
     }
 
     function close(restore = false): void {
-        root?.hidePopover();
+        try {
+            root?.hidePopover?.();
+        } catch {
+            // ignore when popover is already closed or unsupported
+        }
+        open = false;
         if (restore) trigger?.focus({ preventScroll: true });
     }
+
+    $effect(() => {
+        if (!root) return;
+        if (open) {
+            try {
+                if (!root.matches(":popover-open")) {
+                    root.showPopover?.();
+                }
+            } catch {
+                // ignore when unsupported in test env
+            }
+            position();
+        } else {
+            try {
+                if (root.matches(":popover-open")) {
+                    root.hidePopover?.();
+                }
+            } catch {
+                // ignore
+            }
+        }
+    });
 
     $effect(() => {
         if (!open) return;
@@ -86,9 +140,9 @@
     });
 </script>
 
-<button type="button" class="glean-btn glean-btn--ghost glean-action-popover__trigger" class:glean-action-popover__trigger--compact={compact} bind:this={trigger} aria-label={label} aria-controls={id} aria-expanded={open} aria-haspopup="dialog" popovertarget={id} onclick={(event) => { event.stopPropagation(); position(); }}>
+<button type="button" class={`glean-btn glean-btn--ghost glean-action-popover__trigger ${triggerClass}`.trim()} class:glean-action-popover__trigger--compact={compact} bind:this={trigger} aria-label={label} aria-controls={id} aria-expanded={open} aria-haspopup="dialog" popovertarget={id} onclick={(event) => { event.stopPropagation(); position(); }}>
     {#if compact}<span class="glean-action-popover__trigger-icon" aria-hidden="true">⋯</span><span class="glean-action-popover__trigger-label">{label}</span>{:else}{label}{/if}
 </button>
-<div {id} class="glean-action-popover__body" bind:this={root} popover="auto" role="dialog" aria-label={label} aria-modal="false" tabindex="-1" style:left={`${left}px`} style:top={`${top}px`} ontoggle={(event) => { open = event.newState === "open"; if (open) position(); }}>
+<div {id} class={`glean-action-popover__body ${bodyClass}`.trim()} bind:this={root} popover="auto" role="dialog" aria-label={label} aria-modal="false" tabindex="-1" style:left={`${left}px`} style:top={`${top}px`} style:max-height={maxHeight !== null ? `${maxHeight}px` : undefined} style:overflow-y={maxHeight !== null ? "auto" : undefined} ontoggle={(event) => { open = event.newState === "open"; if (open) position(); }}>
     {@render children()}
 </div>

@@ -289,6 +289,13 @@ let batchAddedDuringRun = new Set<string>();
 let batchBusy = $state(false);
 let aiBatchOpen = $state(false);
 let aiBatchIds = $state<string[]>([]);
+const aiBatchDocTitles = $derived(
+    Object.fromEntries(
+        Object.values(index.clips).map((item) => [item.id, item.title || ""]),
+    ),
+);
+let captureBackdropDown = false;
+let tagAliasBackdropDown = false;
 let rootEl = $state<HTMLElement | null>(null);
 let previewId = $state("");
 let previewRevision = $state(0);
@@ -4090,7 +4097,7 @@ $effect(() => {
     {/if}
 
     {#if view === "library"}
-        <AiBatchPanel {facade} bind:open={aiBatchOpen} docIds={aiBatchIds} />
+        <AiBatchPanel {facade} bind:open={aiBatchOpen} docIds={aiBatchIds} docTitles={aiBatchDocTitles} />
 
         {#if !facade.isMobile && isTabCanvas}
             <header class="glean-gm-lib-header">
@@ -5231,7 +5238,17 @@ $effect(() => {
         </nav>
     {/if}
     {#if captureModalOpen}
-        <div class="glean-gm-modal-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && closeCaptureModal()}>
+        <div
+            class="glean-gm-modal-backdrop"
+            role="presentation"
+            onpointerdown={(event) => { captureBackdropDown = event.target === event.currentTarget; }}
+            onclick={(event) => {
+                const upOnBackdrop = event.target === event.currentTarget;
+                const startedOnBackdrop = captureBackdropDown;
+                captureBackdropDown = false;
+                if (startedOnBackdrop && upOnBackdrop) closeCaptureModal();
+            }}
+        >
             <div class="glean-gm-modal" bind:this={captureModalEl} role="dialog" aria-modal="true" aria-labelledby="glean-gm-capture-title" tabindex="-1">
                 <header class="glean-gm-modal__head">
                     <b id="glean-gm-capture-title">{t(i18n, "capture.modalTitle")}</b>
@@ -5270,7 +5287,17 @@ $effect(() => {
         </div>
     {/if}
     {#if tagAliasManagerOpen}
-        <div class="glean-tag-alias-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && closeTagAliasManager()}>
+        <div
+            class="glean-tag-alias-backdrop"
+            role="presentation"
+            onpointerdown={(event) => { tagAliasBackdropDown = event.target === event.currentTarget; }}
+            onclick={(event) => {
+                const upOnBackdrop = event.target === event.currentTarget;
+                const startedOnBackdrop = tagAliasBackdropDown;
+                tagAliasBackdropDown = false;
+                if (startedOnBackdrop && upOnBackdrop) closeTagAliasManager();
+            }}
+        >
             <dialog open class="glean-tag-alias-dialog" bind:this={tagAliasDialog} aria-modal="true" aria-labelledby="glean-tag-alias-title" aria-describedby="glean-tag-alias-help" tabindex="-1">
                 <header class="glean-tag-alias-dialog__head">
                     <h2 id="glean-tag-alias-title">{t(i18n, "library.tagAliasManage")}</h2>

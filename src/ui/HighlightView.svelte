@@ -84,6 +84,8 @@ let replyDraft = $state("");
 let replyBusy = $state(false);
 let tagPickerId = $state("");
 let confirmDeleteId = $state("");
+let deletingId = $state("");
+let savingCommonId = $state("");
 let editingAnnotation = $state<HighlightItem | null>(null);
 let page = $state(1);
 let selected = $state<string[]>([]);
@@ -407,12 +409,14 @@ async function submitReply(item: HighlightItem): Promise<void> {
 }
 
 async function handleDelete(item: HighlightItem, immediate = false): Promise<void> {
+    if (deletingId) return;
     if (!immediate && !item.sourceMissing && confirmDeleteId !== item.id) {
         confirmDeleteId = item.id;
         window.setTimeout(() => { if (confirmDeleteId === item.id) confirmDeleteId = ""; }, 3200);
         return;
     }
     confirmDeleteId = "";
+    deletingId = item.id;
     try {
         await deleteAnnotation(item, item.source?.type === "b" && item.annotationKind !== "native-memo" ? "delete-block" : "unmark");
         items = items.filter((entry) => entry.id !== item.id);
@@ -422,6 +426,8 @@ async function handleDelete(item: HighlightItem, immediate = false): Promise<voi
     } catch (error) {
         console.warn("[glean] 摘录墙删除批注失败:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
+    } finally {
+        deletingId = "";
     }
 }
 
@@ -608,6 +614,8 @@ async function pushToCards(item: HighlightItem): Promise<void> {
 }
 
 async function saveToCommon(item: HighlightItem): Promise<void> {
+    if (savingCommonId) return;
+    savingCommonId = item.id;
     try {
         const res = await captureQuoteToCommonSafely({
             quote: item.text,
@@ -628,6 +636,8 @@ async function saveToCommon(item: HighlightItem): Promise<void> {
         }
     } catch {
         showMessage(t(i18n, "msg.actionFailed"), 2500);
+    } finally {
+        savingCommonId = "";
     }
 }
 
@@ -1397,7 +1407,7 @@ function focusHighlightRow(id: string): void {
                         <div class="glean-highlights__tools glean-highlights__tools--card glean-gm-hl-foot">
                             <div class="glean-gm-hl-foot-left">
                                 {#if item.sourceMissing}
-                                    <button type="button" class="glean-btn--danger-soft" onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
+                                    <button type="button" class="glean-btn--danger-soft" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
                                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
                                         <span>{t(i18n, "highlight.cleanDeadCard")}</span>
                                     </button>
@@ -1443,12 +1453,12 @@ function focusHighlightRow(id: string): void {
                                         <button type="button" class="glean-btn glean-btn--ghost" aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void pushToCards(item)}><span>{t(i18n, "quoteCard.pushToCards")}</span></button>
                                     {/if}
                                     {#if hasCommonInstalled}
-                                        <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
+                                        <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(savingCommonId)} aria-busy={savingCommonId === item.id} onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
                                     {/if}
                                     <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                     <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
                                     <div class="glean-gm-popover-sep"></div>
-                                    <button type="button" class="glean-btn glean-btn--ghost" data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
+                                    <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
                                 </ActionPopover>
                             </div>
                             <button
@@ -1607,7 +1617,7 @@ function focusHighlightRow(id: string): void {
                                     <div class="glean-highlights__tools glean-highlights__tools--card glean-gm-hl-foot">
                                         <div class="glean-gm-hl-foot-left">
                                             {#if item.sourceMissing}
-                                                <button type="button" class="glean-btn--danger-soft" onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
+                                                <button type="button" class="glean-btn--danger-soft" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} onclick={() => void handleDelete(item, true)} title={t(i18n, "highlight.cleanDeadCard")}>
                                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
                                                     <span>{t(i18n, "highlight.cleanDeadCard")}</span>
                                                 </button>
@@ -1640,11 +1650,11 @@ function focusHighlightRow(id: string): void {
                                                     <button type="button" class="glean-btn glean-btn--ghost" aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void pushToCards(item)}><span>{t(i18n, "quoteCard.pushToCards")}</span></button>
                                                 {/if}
                                                 {#if hasCommonInstalled}
-                                                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
+                                                    <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(savingCommonId)} aria-busy={savingCommonId === item.id} onclick={() => void saveToCommon(item)}><span>{t(i18n, "quoteCard.saveToCommon")}</span></button>
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasCardsInstalled} aria-busy={cardingKey === item.id} disabled={Boolean(cardingKey)} onclick={() => void card(item)}><span>{t(i18n, "flashcard.make")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" class:glean-ghost-btn={!hasExamInstalled} disabled={exportBusy} onclick={() => void exam(item)}><span>{t(i18n, "reader.examMake")}</span></button>
-                                                <button type="button" class="glean-btn glean-btn--ghost" data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
+                                                <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(deletingId)} aria-busy={deletingId === item.id} data-keep-popover-open={confirmDeleteId !== item.id && !item.sourceMissing ? "true" : undefined} onclick={() => void handleDelete(item)}>{t(i18n, confirmDeleteId === item.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</button>
                                             </ActionPopover>
                                         </div>
                                         <button

@@ -196,8 +196,6 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-height: 56vh;
-        overflow-y: auto;
     }
 
     .glean-unregistered-list__row {

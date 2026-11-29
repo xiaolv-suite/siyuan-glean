@@ -20,6 +20,7 @@
     let contactPerson = $state<ContactsPerson | null>(null);
     let editing = $state(false);
     let busy = $state(false);
+    let enrolling = $state(false);
     let draft = $state("");
     let snapshot = $state<AuthorEditSnapshot | null>(null);
     let errorKey = $state("");
@@ -247,14 +248,19 @@
     async function enrollContact(): Promise<void> {
         const raw = snapshot?.raw;
         const targetDocId = docId;
-        if (!raw) return;
-        const res = await ensurePersonSafely(raw, { docId: targetDocId });
-        if (!mounted || docId !== targetDocId) return;
-        if (res.ok && res.person) {
-            contactPerson = res.person;
-            showMessage(t(i18n, res.created ? "author.enrolledToContacts" : "author.linkedToContacts"), 2500);
-        } else {
-            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (!raw || enrolling || busy) return;
+        enrolling = true;
+        try {
+            const res = await ensurePersonSafely(raw, { docId: targetDocId });
+            if (!mounted || docId !== targetDocId) return;
+            if (res.ok && res.person) {
+                contactPerson = res.person;
+                showMessage(t(i18n, res.created ? "author.enrolledToContacts" : "author.linkedToContacts"), 2500);
+            } else {
+                showMessage(t(i18n, "msg.actionFailed"), 2500);
+            }
+        } finally {
+            enrolling = false;
         }
     }
 </script>
@@ -283,7 +289,7 @@
                                 <span>{t(i18n, "author.linkedContact")}</span>
                             </button>
                         {:else}
-                            <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" title={t(i18n, "author.enrollHint")} onclick={() => void enrollContact()}>
+                            <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" disabled={busy || enrolling} aria-busy={enrolling} title={t(i18n, "author.enrollHint")} onclick={() => void enrollContact()}>
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg>
                                 <span>{t(i18n, "author.enrollToContacts")}</span>
                             </button>

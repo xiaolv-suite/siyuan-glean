@@ -63,8 +63,8 @@ test("forced-colors preserves status dots, badges, switches, and SVGs with force
 
 test("forced-colors handles body-level .b3-dialog isolation without leaking into host elements", () => {
     const forcedBlock = styles.slice(styles.indexOf("@media (forced-colors: active)"));
-    assert.match(forcedBlock, /\.b3-dialog\.glean-dialog-host,/);
-    assert.match(forcedBlock, /\.b3-dialog\s*\{/);
+    assert.match(forcedBlock, /\.b3-dialog\.glean-dialog-host\s*\{/);
+    assert.doesNotMatch(forcedBlock, /(^|\n)\s*\.b3-dialog\s*\{/);
     assert.doesNotMatch(forcedBlock, /:has\(/);
     assert.match(forcedBlock, /\.b3-dialog__header\s*\{[\s\S]*?border-bottom:\s*1px solid CanvasText !important;/);
     assert.match(forcedBlock, /\.b3-dialog__action\s*\{[\s\S]*?border-top:\s*1px solid CanvasText !important;/);
@@ -75,7 +75,8 @@ test("prefers-contrast: more enhances borders, tabs, and body dialogs", () => {
     const contrastBlock = styles.slice(styles.indexOf("@media (prefers-contrast: more)"));
     assert.match(contrastBlock, /--glean-border-soft:\s*var\(--glean-ink\);/);
     assert.match(contrastBlock, /\.glean-tabs__item\.is-active[\s\S]*?font-weight:\s*700;/);
-    assert.match(contrastBlock, /\.b3-dialog\.glean-dialog-host,/);
+    assert.match(contrastBlock, /\.b3-dialog\.glean-dialog-host\s*\{/);
+    assert.doesNotMatch(contrastBlock, /(^|\n)\s*\.b3-dialog\s*\{/);
     assert.doesNotMatch(contrastBlock, /:has\(/);
     assert.match(contrastBlock, /\.b3-dialog__container\s*\{[\s\S]*?border:\s*2px solid var\(--glean-ink\);/);
 });

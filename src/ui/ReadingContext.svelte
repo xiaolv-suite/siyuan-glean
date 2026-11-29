@@ -17,6 +17,7 @@
     import { isWechatUrl, displayWechatAuthor } from "../domain/wechat";
     import ClipStatusActions from "./ClipStatusActions.svelte";
     import MobileReadingBar from "./MobileReadingBar.svelte";
+    import ActionPopover from "./ActionPopover.svelte";
     import { openFormattingDialog } from "./formatting-dialog";
     import { syncMetaCalloutToDocument } from "../services/meta-callout-service";
     import { installMobileViewportVars } from "../libs/mobile-viewport";
@@ -31,7 +32,6 @@
     const instanceId = $props.id();
     const titleId = `glean-reading-context-title-${instanceId}`;
     const maintenanceId = `glean-reading-context-maintenance-${instanceId}`;
-    const maintenanceTitleId = `glean-reading-context-maintenance-title-${instanceId}`;
     let context = $state<ReadingClipContext | null>(null);
     let loading = $state(true);
     let refreshing = $state(false);
@@ -39,8 +39,10 @@
     let busy = $state(false);
     let maintenanceOpen = $state(false);
     let pillMode = $state(untrack(() => Boolean(facade.isMobile)));
+    let pillExpanded = $state(false);
 
     function togglePillMode(): void {
+        pillExpanded = false;
         pillMode = !pillMode;
     }
     let reloadToken = 0;
@@ -117,21 +119,24 @@
     });
 
     $effect(() => {
-        if (!maintenanceOpen || typeof document === "undefined") return;
+        if (!pillMode || typeof document === "undefined") {
+            pillExpanded = false;
+            return;
+        }
         const onDocPointerDown = (event: PointerEvent) => {
-            const target = event.target instanceof Element ? event.target : null;
-            if (target?.closest(".glean-reading-context__maintenance")) return;
-            maintenanceOpen = false;
-        };
-        const onDocKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") maintenanceOpen = false;
+            const target = event.target instanceof Node ? event.target : null;
+            if (rootEl && target && rootEl.contains(target)) {
+                pillExpanded = true;
+                return;
+            }
+            pillExpanded = false;
+            const active = document.activeElement;
+            if (rootEl && active instanceof HTMLElement && rootEl.contains(active)) {
+                active.blur();
+            }
         };
         document.addEventListener("pointerdown", onDocPointerDown, true);
-        document.addEventListener("keydown", onDocKeyDown, true);
-        return () => {
-            document.removeEventListener("pointerdown", onDocPointerDown, true);
-            document.removeEventListener("keydown", onDocKeyDown, true);
-        };
+        return () => document.removeEventListener("pointerdown", onDocPointerDown, true);
     });
 
     function carrierLabel(value: string | undefined): string {
@@ -369,7 +374,7 @@
         <button type="button" class="glean-reading-context__source-btn" disabled={refreshing} onclick={() => void reload()}>{t(i18n, "action.retry")}</button>
     </aside>
 {:else if context}
-    <aside bind:this={rootEl} class="glean-reading-context" class:glean-reading-context--pill={pillMode} class:glean-reading-context--mobile={facade.isMobile} aria-labelledby={titleId} aria-busy={busy || measuring || refreshing}>
+    <aside bind:this={rootEl} class="glean-reading-context" class:glean-reading-context--pill={pillMode} class:glean-reading-context--pill-expanded={pillMode && pillExpanded} class:glean-reading-context--mobile={facade.isMobile} aria-labelledby={titleId} aria-busy={busy || measuring || refreshing}>
         <div class="glean-reading-context__main">
             <div class="glean-reading-context__headline">
                 <span class={`glean-dot glean-dot--${context.status}`} aria-hidden="true"></span>
@@ -438,46 +443,51 @@
             <button type="button" class="glean-reading-context__back" onclick={backToLibrary}>
                 {t(i18n, "reading.backToLibrary")}
             </button>
-            <details id={maintenanceId} class="glean-reading-context__maintenance" aria-labelledby={maintenanceTitleId} bind:open={maintenanceOpen}>
-                <summary id={maintenanceTitleId}>{t(i18n, "reading.maintenance")}</summary>
-                <div class="glean-reading-context__maintenance-panel">
-                    {#if bodyState === "unmeasured"}
-                        <button
-                            type="button"
-                            class="glean-reading-context__source-btn"
-                            disabled={measuring}
-                            title={t(i18n, "clip.bodyCheckHint")}
-                            aria-label={t(i18n, "clip.bodyCheckHint")}
-                            aria-busy={measuring}
-                            onclick={checkBody}
-                        ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanSearch" /></svg><span>{t(i18n, "clip.bodyCheck")}</span></button>
-                    {/if}
+            <ActionPopover
+                id={maintenanceId}
+                bind:open={maintenanceOpen}
+                label={t(i18n, "reading.maintenance")}
+                triggerClass="glean-reading-context__maintenance-trigger"
+                bodyClass="glean-reading-context__maintenance-popover"
+            >
+                {#if bodyState === "unmeasured"}
                     <button
                         type="button"
-                        class="glean-reading-context__source-btn"
-                        title={t(i18n, "reading.syncMetaCalloutHint")}
-                        disabled={syncingCallout || busy}
-                        onclick={() => void handleSyncMetaCallout()}
-                    >
-                        <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanPin" /></svg>
-                        <span>{syncingCallout ? t(i18n, "reading.syncingMetaCallout") : t(i18n, "reading.syncMetaCallout")}</span>
-                    </button>
-                    <button type="button" class="glean-reading-context__source-btn" onclick={() => openFormattingDialog(facade, context!.id)}>
-                        <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
-                        <span>{t(i18n, "formatting.open")}</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="glean-reading-context__source-btn"
-                        disabled={recordingDailyNote || busy}
-                        title={t(i18n, "dailyNote.recordAction")}
-                        onclick={() => void handleRecordDailyNote()}
-                    >
-                        <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                        <span>{recordingDailyNote ? t(i18n, "dailyNote.recording") : t(i18n, "dailyNote.recordAction")}</span>
-                    </button>
-                </div>
-            </details>
+                        class="glean-btn glean-btn--ghost glean-reading-context__source-btn"
+                        disabled={measuring}
+                        title={t(i18n, "clip.bodyCheckHint")}
+                        aria-label={t(i18n, "clip.bodyCheckHint")}
+                        aria-busy={measuring}
+                        onclick={checkBody}
+                    ><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanSearch" /></svg><span>{t(i18n, "clip.bodyCheck")}</span></button>
+                {/if}
+                <button
+                    type="button"
+                    class="glean-btn glean-btn--ghost glean-reading-context__source-btn"
+                    title={t(i18n, "reading.syncMetaCalloutHint")}
+                    disabled={syncingCallout || busy}
+                    aria-busy={syncingCallout}
+                    onclick={() => void handleSyncMetaCallout()}
+                >
+                    <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanPin" /></svg>
+                    <span>{syncingCallout ? t(i18n, "reading.syncingMetaCallout") : t(i18n, "reading.syncMetaCallout")}</span>
+                </button>
+                <button type="button" class="glean-btn glean-btn--ghost glean-reading-context__source-btn" onclick={() => openFormattingDialog(facade, context!.id)}>
+                    <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
+                    <span>{t(i18n, "formatting.open")}</span>
+                </button>
+                <button
+                    type="button"
+                    class="glean-btn glean-btn--ghost glean-reading-context__source-btn"
+                    disabled={recordingDailyNote || busy}
+                    aria-busy={recordingDailyNote}
+                    title={t(i18n, "dailyNote.recordAction")}
+                    onclick={() => void handleRecordDailyNote()}
+                >
+                    <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanNews" /></svg>
+                    <span>{recordingDailyNote ? t(i18n, "dailyNote.recording") : t(i18n, "dailyNote.recordAction")}</span>
+                </button>
+            </ActionPopover>
             <button
                 type="button"
                 class="glean-reading-context__source-btn glean-reading-context__pill-toggle"

@@ -32,6 +32,8 @@
     let signature = $state("");
     let copying = $state(false);
     let downloading = $state(false);
+    let pushingCards = $state(false);
+    let savingCommon = $state(false);
 
     const activeFont = $derived(resolveQuoteCardFont(activeFontSize));
 
@@ -320,36 +322,48 @@
     }
 
     async function pushToCards(): Promise<void> {
-        const res = await sendExtractToCardsSafely({
-            content: source.quote,
-            sourceBlockId: source.blockId || source.docId || "",
-            sourceDocId: source.docId,
-            sourceTitle: source.title,
-        });
-        if (res.ok) {
-            showMessage(t(i18n, "reader.extractedToCards"), 2500);
-        } else {
-            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (pushingCards) return;
+        pushingCards = true;
+        try {
+            const res = await sendExtractToCardsSafely({
+                content: source.quote,
+                sourceBlockId: source.blockId || source.docId || "",
+                sourceDocId: source.docId,
+                sourceTitle: source.title,
+            });
+            if (res.ok) {
+                showMessage(t(i18n, "reader.extractedToCards"), 2500);
+            } else {
+                showMessage(t(i18n, "msg.actionFailed"), 2500);
+            }
+        } finally {
+            pushingCards = false;
         }
     }
 
     async function saveToCommon(): Promise<void> {
-        const res = await captureQuoteToCommonSafely({
-            quote: source.quote,
-            author: source.author,
-            sourceDocId: source.docId,
-            sourceBlockId: source.blockId,
-            sourceTitle: source.title,
-        });
-        if (res.ok) {
-            showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
-        } else {
-            try {
-                await navigator.clipboard.writeText(source.quote);
-                showMessage(t(i18n, "quoteCard.commonMissingFallbackCopied"), 3000);
-            } catch {
-                showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (savingCommon) return;
+        savingCommon = true;
+        try {
+            const res = await captureQuoteToCommonSafely({
+                quote: source.quote,
+                author: source.author,
+                sourceDocId: source.docId,
+                sourceBlockId: source.blockId,
+                sourceTitle: source.title,
+            });
+            if (res.ok) {
+                showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
+            } else {
+                try {
+                    await navigator.clipboard.writeText(source.quote);
+                    showMessage(t(i18n, "quoteCard.commonMissingFallbackCopied"), 3000);
+                } catch {
+                    showMessage(t(i18n, "msg.actionFailed"), 2500);
+                }
             }
+        } finally {
+            savingCommon = false;
         }
     }
 
@@ -653,6 +667,8 @@
             <button
                 type="button"
                 class="glean-btn glean-btn--ghost glean-quote-card-btn"
+                disabled={pushingCards}
+                aria-busy={pushingCards}
                 onclick={() => void pushToCards()}
                 title={t(i18n, "quoteCard.pushToCards")}
             >
@@ -664,6 +680,8 @@
             <button
                 type="button"
                 class="glean-btn glean-btn--ghost glean-quote-card-btn"
+                disabled={savingCommon}
+                aria-busy={savingCommon}
                 onclick={() => void saveToCommon()}
                 title={t(i18n, "quoteCard.saveToCommon")}
             >

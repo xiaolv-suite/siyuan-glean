@@ -468,11 +468,18 @@
 >
 <!-- Aa 排版调节浮层（毛玻璃底部弹层） -->
 {#if typographyOpen}
+    {@const typographyBackdrop = { down: false }}
     <div
         class="glean-mobile-sheet-backdrop"
         role="presentation"
         use:domEvents={{
-            click: (e: MouseEvent) => { if (e.target === e.currentTarget) typographyOpen = false; },
+            pointerdown: (e: PointerEvent) => { typographyBackdrop.down = e.target === e.currentTarget; },
+            click: (e: MouseEvent) => {
+                const upOnBackdrop = e.target === e.currentTarget;
+                const startedOnBackdrop = typographyBackdrop.down;
+                typographyBackdrop.down = false;
+                if (startedOnBackdrop && upOnBackdrop) typographyOpen = false;
+            },
             keydown: (e: KeyboardEvent) => {
                 if (e.isComposing || e.keyCode === 229) return;
                 if (e.key === "Escape") typographyOpen = false;

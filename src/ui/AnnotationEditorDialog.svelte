@@ -277,6 +277,7 @@
         }
     }
 
+    let backdropDown = false;
     const activeTagDef = $derived(resolveAnnotationTagDisplay(tagDraft, whaleTags));
 </script>
 
@@ -285,7 +286,13 @@
     <div
         class="glean-ann-editor-backdrop"
         role="presentation"
-        onclick={(e) => { if (e.target === e.currentTarget && !saving && !deleting) onClose(); }}
+        onpointerdown={(e) => { backdropDown = e.target === e.currentTarget; }}
+        onclick={(e) => {
+            const upOnBackdrop = e.target === e.currentTarget;
+            const startedOnBackdrop = backdropDown;
+            backdropDown = false;
+            if (startedOnBackdrop && upOnBackdrop && !saving && !deleting) onClose();
+        }}
     >
         <div
             bind:this={dialogEl}
@@ -1055,6 +1062,15 @@
         }
         .glean-ann-editor__foot {
             padding-bottom: max(12px, env(safe-area-inset-bottom));
+        }
+        .glean-ann-editor__pager-btn {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            min-height: 36px;
+        }
+        .glean-ann-editor__tpl-chip {
+            min-height: 36px;
         }
     }
 </style>

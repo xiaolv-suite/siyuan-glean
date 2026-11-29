@@ -244,6 +244,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let protyle = $state<ProtyleController | null>(null);
     let readerAppearance = $state<ReaderAppearance>(normalizeReaderAppearance(undefined));
     let appearanceBusy = $state(false);
+    let toolbarEl = $state<HTMLDivElement | null>(null);
+    let appearanceTop = $state<number | null>(null);
+    let appearanceMaxHeight = $state<number | null>(null);
+    let exportingHighlightsDoc = $state(false);
+    let authorContactsBusy = $state(false);
+    let savingToCommonId = $state("");
+    let deletingHighlightId = $state("");
     let searchOpen = $state(false);
     let docHighlights = $state<HighlightItem[]>([]);
     let highlightsLoading = $state(false);
@@ -1223,6 +1230,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function handleDeleteHighlight(hl: HighlightItem): Promise<void> {
+        if (deletingHighlightId) return;
         if ((!hl.commentDocId || hl.commentDocId === docId) && !(await ensureWritableDoc())) return;
         if (confirmDeleteId !== hl.id) {
             confirmDeleteId = hl.id;
@@ -1230,6 +1238,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             return;
         }
         confirmDeleteId = "";
+        deletingHighlightId = hl.id;
         try {
             await deleteAnnotation(hl, hl.source?.type === "b" && hl.annotationKind !== "native-memo" ? "delete-block" : "unmark");
             docHighlights = docHighlights.filter((item) => item.id !== hl.id);
@@ -1239,6 +1248,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
         } catch (error) {
             console.warn("[glean] 删除批注失败:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
+        } finally {
+            deletingHighlightId = "";
         }
     }
 
@@ -1351,27 +1362,37 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function enrollAuthorToContacts(): Promise<void> {
-        if (!context?.author) return;
-        const res = await ensurePersonSafely(context.author, { docId: context.id });
-        if (res.ok && res.person) {
-            authorPerson = res.person;
-            showMessage(t(i18n, res.created ? "author.enrolledToContacts" : "author.linkedToContacts"), 2500);
-        } else {
-            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (!context?.author || authorContactsBusy) return;
+        authorContactsBusy = true;
+        try {
+            const res = await ensurePersonSafely(context.author, { docId: context.id });
+            if (res.ok && res.person) {
+                authorPerson = res.person;
+                showMessage(t(i18n, res.created ? "author.enrolledToContacts" : "author.linkedToContacts"), 2500);
+            } else {
+                showMessage(t(i18n, "msg.actionFailed"), 2500);
+            }
+        } finally {
+            authorContactsBusy = false;
         }
     }
 
     async function logAuthorFact(): Promise<void> {
-        if (!authorPerson?.docId || !context) return;
-        const ok = await appendPersonFactSafely(authorPerson.docId, {
-            text: `精读了文章《${context.title}》`,
-            category: "other",
-            sourceRef: context.id,
-        });
-        if (ok) {
-            showMessage(t(i18n, "author.factLogged"), 2500);
-        } else {
-            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (!authorPerson?.docId || !context || authorContactsBusy) return;
+        authorContactsBusy = true;
+        try {
+            const ok = await appendPersonFactSafely(authorPerson.docId, {
+                text: `精读了文章《${context.title}》`,
+                category: "other",
+                sourceRef: context.id,
+            });
+            if (ok) {
+                showMessage(t(i18n, "author.factLogged"), 2500);
+            } else {
+                showMessage(t(i18n, "msg.actionFailed"), 2500);
+            }
+        } finally {
+            authorContactsBusy = false;
         }
     }
 
@@ -1405,24 +1426,29 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function saveHighlightToCommon(hl: HighlightItem): Promise<void> {
-        if (!hl.text || !context) return;
-        const res = await captureQuoteToCommonSafely({
-            quote: hl.text,
-            author: context.author,
-            sourceDocId: context.id,
-            sourceBlockId: hl.id,
-            sourceTitle: context.title,
-            tags: context.tags,
-        });
-        if (res.ok) {
-            showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
-        } else {
-            try {
-                await navigator.clipboard.writeText(hl.text);
-                showMessage(t(i18n, "quoteCard.commonMissingFallbackCopied"), 3000);
-            } catch {
-                showMessage(t(i18n, "msg.actionFailed"), 2500);
+        if (!hl.text || !context || savingToCommonId) return;
+        savingToCommonId = hl.id;
+        try {
+            const res = await captureQuoteToCommonSafely({
+                quote: hl.text,
+                author: context.author,
+                sourceDocId: context.id,
+                sourceBlockId: hl.id,
+                sourceTitle: context.title,
+                tags: context.tags,
+            });
+            if (res.ok) {
+                showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
+            } else {
+                try {
+                    await navigator.clipboard.writeText(hl.text);
+                    showMessage(t(i18n, "quoteCard.commonMissingFallbackCopied"), 3000);
+                } catch {
+                    showMessage(t(i18n, "msg.actionFailed"), 2500);
+                }
             }
+        } finally {
+            savingToCommonId = "";
         }
     }
 
@@ -1516,7 +1542,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function createDocFromDocHighlights(): Promise<void> {
-        if (!docHighlights.length || !context) return;
+        if (!docHighlights.length || !context || exportingHighlightsDoc) return;
+        exportingHighlightsDoc = true;
         const current = context;
         try {
             const group = {
@@ -1548,6 +1575,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
         } catch (error) {
             console.warn("[LvGlean] 创建读书笔记失败:", error);
             showMessage(t(i18n, "msg.actionFailed"), 3000);
+        } finally {
+            exportingHighlightsDoc = false;
         }
     }
 
@@ -1772,19 +1801,46 @@ import { aiFailureKey } from "../libs/ai-feedback";
         void toggleSidebar();
     }
 
+    function updateAppearancePosition(): void {
+        if (!toolbarEl || typeof window === "undefined") {
+            appearanceTop = null;
+            appearanceMaxHeight = null;
+            return;
+        }
+        const isNarrow = window.innerWidth <= 680 || (readerRoot?.clientWidth ?? 9999) <= 680;
+        if (!isNarrow) {
+            appearanceTop = null;
+            appearanceMaxHeight = null;
+            return;
+        }
+        const rect = toolbarEl.getBoundingClientRect();
+        const nextTop = Math.max(8, Math.round(rect.bottom + 6));
+        appearanceTop = nextTop;
+        appearanceMaxHeight = Math.max(160, Math.round(window.innerHeight - nextTop - 12));
+    }
+
     function toggleAppearance(): void {
         appearanceOpen = !appearanceOpen;
+        if (appearanceOpen) updateAppearancePosition();
     }
 
     $effect(() => {
         if (!appearanceOpen || typeof document === "undefined") return;
+        updateAppearancePosition();
         const onDocPointerDown = (event: PointerEvent) => {
             const target = event.target instanceof Element ? event.target : null;
             if (target?.closest(".glean-reader__appearance-wrap")) return;
             appearanceOpen = false;
         };
+        const onReposition = () => updateAppearancePosition();
         document.addEventListener("pointerdown", onDocPointerDown, true);
-        return () => document.removeEventListener("pointerdown", onDocPointerDown, true);
+        window.addEventListener("resize", onReposition);
+        window.addEventListener("scroll", onReposition, true);
+        return () => {
+            document.removeEventListener("pointerdown", onDocPointerDown, true);
+            window.removeEventListener("resize", onReposition);
+            window.removeEventListener("scroll", onReposition, true);
+        };
     });
 
     function currentSession(id: string, generation: number): boolean {
@@ -3492,7 +3548,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     data-reader-zen={zenMode}
 >
     {#if docId}
-        <div class="glean-reader__toolbar" role="group" aria-label={t(i18n, "reader.title")}>
+        <div class="glean-reader__toolbar" bind:this={toolbarEl} role="group" aria-label={t(i18n, "reader.title")}>
             <div class="glean-reader__toolbar-left">
                 <button
                     type="button"
@@ -3590,6 +3646,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         class="glean-reader__appearance-popover"
                         aria-labelledby={appearanceTitleId}
                         bind:open={appearanceOpen}
+                        style:top={appearanceTop !== null ? `${appearanceTop}px` : undefined}
+                        style:max-height={appearanceMaxHeight !== null ? `${appearanceMaxHeight}px` : undefined}
+                        style:overflow-y={appearanceMaxHeight !== null ? "auto" : undefined}
                     >
                         <summary id={appearanceTitleId} style="display: none;">{t(i18n, "reader.appearanceTitle")}</summary>
                         <div class="glean-reader__appearance-row">
@@ -4472,6 +4531,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <button
                                     type="button"
                                     class="glean-reader__sync-pill"
+                                    disabled={authorContactsBusy}
+                                    aria-busy={authorContactsBusy}
                                     title={t(i18n, "author.factLoggedHint")}
                                     onclick={() => void logAuthorFact()}
                                 >
@@ -4482,6 +4543,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <button
                                     type="button"
                                     class="glean-reader__sync-pill"
+                                    disabled={authorContactsBusy}
+                                    aria-busy={authorContactsBusy}
                                     title={t(i18n, "author.enrollHint")}
                                     onclick={() => void enrollAuthorToContacts()}
                                 >
@@ -4798,6 +4861,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <button
                                     type="button"
                                     class="glean-btn glean-btn--ghost glean-reader__highlights-doc-btn"
+                                    disabled={exportingHighlightsDoc}
+                                    aria-busy={exportingHighlightsDoc}
                                     onclick={() => void createDocFromDocHighlights()}
                                     title={t(i18n, "highlight.createArticleDoc")}
                                 >
@@ -5030,7 +5095,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     <span>{t(i18n, "quoteCard.action")}</span>
                                                 </button>
                                                 {#if hasCommonInstalled}
-                                                    <button class="glean-btn glean-btn--ghost glean-reader__push-common-btn" type="button" onclick={() => void saveHighlightToCommon(hl)}>
+                                                    <button class="glean-btn glean-btn--ghost glean-reader__push-common-btn" type="button" disabled={Boolean(savingToCommonId)} aria-busy={savingToCommonId === hl.id} onclick={() => void saveHighlightToCommon(hl)}>
                                                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBookmark" /></svg>
                                                         <span>{t(i18n, "quoteCard.saveToCommon")}</span>
                                                     </button>
@@ -5039,7 +5104,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanBolt" /></svg>
                                                     <span>{t(i18n, "reader.examMake")}</span>
                                                 </button>
-                                                <button class="glean-btn glean-btn--ghost" type="button" onclick={() => void handleDeleteHighlight(hl)}>
+                                                <button class="glean-btn glean-btn--ghost" type="button" disabled={Boolean(deletingHighlightId)} aria-busy={deletingHighlightId === hl.id} data-keep-popover-open={confirmDeleteId !== hl.id ? "true" : undefined} onclick={() => void handleDeleteHighlight(hl)}>
                                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
                                                     <span>{t(i18n, confirmDeleteId === hl.id ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</span>
                                                 </button>

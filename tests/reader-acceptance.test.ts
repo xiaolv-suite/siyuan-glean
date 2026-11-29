@@ -119,10 +119,10 @@ test("原生阅读上下文把维护动作降级到按需展开，正文缺失�
     assert.match(context, /context = null;\s*loading = true;\s*refreshing = false;\s*loadError = false;\s*maintenanceOpen = false;\s*untrack\(\(\) => void reload\(\)\);/);
     assert.match(context, /bind:open=\{maintenanceOpen\}/);
     assert.match(context, /if \(bodyState === "missing"\) maintenanceOpen = true/);
-    assert.match(context, /<details id=\{maintenanceId\}/);
-    assert.match(styles, /\.glean-reading-context__maintenance > summary:focus-visible/);
-    assert.ok(context.indexOf("<ClipStatusActions") < context.indexOf("<details id={maintenanceId}"));
-    assert.ok(context.indexOf("formatting.open") > context.indexOf("<details id={maintenanceId}"));
+    assert.match(context, /<ActionPopover[\s\S]*?id=\{maintenanceId\}/);
+    assert.match(styles, /\.glean-reading-context__maintenance-trigger[\s\S]*?&:focus-visible/);
+    assert.ok(context.indexOf("<ClipStatusActions") < context.indexOf("id={maintenanceId}"));
+    assert.ok(context.indexOf("formatting.open") > context.indexOf("id={maintenanceId}"));
 });
 
 test("原生阅读上下文读取失败保留可重试错误态", () => {

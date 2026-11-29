@@ -5,10 +5,12 @@
     import { installEscapeHandler } from "../libs/modal-focus";
     import { aiBatchCounts, aiBatchHasUnresolved, type AiBatchRow } from "../domain/ai-batch.ts";
     import { AiBatchError, discardAiBatch, loadAiBatch, previewAiBatchResume, previewNewAiBatch, runAiBatch, stopAiBatchAfterCurrent, subscribeAiBatch, type AiBatchPreview, type AiBatchState } from "../services/ai-batch-service";
+    import { querySql } from "../api/client";
     import AiThinkingCard from "./AiThinkingCard.svelte";
 
-    interface Props { facade: GleanFacade; open?: boolean; docIds?: string[] }
-    let { facade, open = $bindable(false), docIds = [] }: Props = $props();
+    interface Props { facade: GleanFacade; open?: boolean; docIds?: string[]; docTitles?: Record<string, string> }
+    let { facade, open = $bindable(false), docIds = [], docTitles = {} }: Props = $props();
+    let resolvedTitles = $state<Record<string, string>>({});
     let rootEl = $state<HTMLElement | null>(null);
     const i18n = $derived(facade.i18n);
     let task = $state.raw<AiBatchState>({ journal: null, busy: "", stopRequested: false, error: null, journalSignature: null });
@@ -34,6 +36,42 @@
     const pageRows = $derived(task.journal?.rows.slice(page * 25, page * 25 + 25) ?? []);
     const previewPageCount = $derived(Math.max(1, Math.ceil((preview?.rows.length ?? 0) / 25)));
     const previewRows = $derived(preview?.rows.slice(previewPage * 25, previewPage * 25 + 25) ?? []);
+    const previewTitles = $derived(
+        Object.fromEntries(
+            (preview?.rows ?? [])
+                .filter((row) => Boolean(row.document?.title))
+                .map((row) => [row.docId, row.document!.title]),
+        ),
+    );
+    function displayDocLabel(id: string, indexOffset = 0): string {
+        return previewTitles[id] || docTitles[id] || resolvedTitles[id] || `${t(i18n, "panel.untitled")} #${indexOffset + 1}`;
+    }
+
+    $effect(() => {
+        if (!open || typeof window === "undefined") return;
+        const missingIds = pageRows
+            .map((row) => row.docId)
+            .filter((id) => !previewTitles[id] && !docTitles[id] && !resolvedTitles[id] && /^[0-9a-zA-Z-]+$/.test(id));
+        if (missingIds.length === 0) return;
+        let active = true;
+        const quoted = missingIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+        void querySql<{ id: string; content?: string; hpath?: string }>(`SELECT id, content, hpath FROM blocks WHERE id IN (${quoted}) LIMIT ${missingIds.length}`)
+            .then((rows) => {
+                if (!active || !Array.isArray(rows) || rows.length === 0) return;
+                const next = { ...resolvedTitles };
+                let changed = false;
+                for (const row of rows) {
+                    const label = (row.content || row.hpath?.split("/").filter(Boolean).pop() || "").trim();
+                    if (row.id && label && next[row.id] !== label) {
+                        next[row.id] = label;
+                        changed = true;
+                    }
+                }
+                if (changed) resolvedTitles = next;
+            })
+            .catch(() => undefined);
+        return () => { active = false; };
+    });
     const batchTotal = $derived(task.journal?.rows.length ?? 0);
     const batchDone = $derived(counts.succeeded + counts.failed + counts.skipped + counts.unknown);
     const batchProgressSubtitle = $derived(
@@ -239,12 +277,12 @@
                 <button class="glean-btn glean-btn--ghost" disabled={busy} onclick={selectPending}>{t(i18n, "aiBatch.selectPending")}</button>
                 <button class="glean-btn" disabled={busy || selected.size === 0} onclick={() => void prepare("resume")}>{t(i18n, "aiBatch.previewResume")}</button>
             </div>
-            {#each pageRows as row (row.docId)}
+            {#each pageRows as row, idx (row.docId)}
                 <div class="glean-ai-batch__row glean-ai-batch__row--{row.stage}">
                     <div class="glean-ai-batch__actions">
                         {#if row.stage === "pending" || row.stage === "failed"}
-                            <label><input type="checkbox" checked={selected.has(row.docId)} disabled={busy} onchange={(event) => toggle(row.docId, event.currentTarget.checked)} />{row.docId}</label>
-                        {:else}<span>{row.docId}</span>{/if}
+                            <label><input type="checkbox" checked={selected.has(row.docId)} disabled={busy} onchange={(event) => toggle(row.docId, event.currentTarget.checked)} />{displayDocLabel(row.docId, page * 25 + idx)}</label>
+                        {:else}<span>{displayDocLabel(row.docId, page * 25 + idx)}</span>{/if}
                         <span class="glean-ai-batch__stage"><i aria-hidden="true"></i>{t(i18n, `aiBatch.stage.${row.stage}`)}</span>
                         <button class="glean-btn glean-btn--ghost" disabled={busy} onclick={() => review(row)}>{t(i18n, "action.openDoc")}</button>
                     </div>
@@ -269,11 +307,11 @@
                     {#if !preview.enabled}<p class="glean-ai-batch__preview-disabled">{t(i18n, "ai.disabled")}</p>{/if}
                 </div>
                 <div class="glean-ai-batch__preview-list">
-                    {#each previewRows as row (row.docId)}
+                    {#each previewRows as row, idx (row.docId)}
                         <div class="glean-ai-batch__row glean-ai-batch__row--{row.stage}">
-                            <span class="glean-ai-batch__preview-title">{row.document?.title || row.docId}</span>
+                            <span class="glean-ai-batch__preview-title">{row.document?.title || displayDocLabel(row.docId, previewPage * 25 + idx)}</span>
                             {#if row.document}
-                                <p>{row.docId} · {row.document.expectedLocation.hpath}</p>
+                                <p>{row.document.expectedLocation.hpath}</p>
                                 <p>{t(i18n, "aiBatch.aiTags", { n: row.document.aiTagCount })}</p>
                                 <details><summary>{t(i18n, "aiBatch.summary")}</summary><pre>{row.document.summary.slice(0, 2000) || t(i18n, "aiBatch.noSummary")}</pre>{#if row.document.summary.length > 2000}<p>{t(i18n, "aiBatch.summaryTruncated")}</p>{/if}</details>
                             {/if}
