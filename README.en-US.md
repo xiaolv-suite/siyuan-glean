@@ -185,14 +185,16 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.14 (2026-11-28 V2 Release)**:
+**v1.4.15 (2026-11-29 V3 Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
-- **Cross-Device Vault, AI Privacy Gate & R9 Deep Fixes**: Integrated `lvSnapshotVault` disaster recovery with fail-closed pointer checks, enforced `lvAiGate` privacy confirmation across AI enrichment/Ghostreader flows, and landed R9 deep fixes with zero `:has(` and zero heavy blur.
+- **V3 Zero-Debt Reference Model & Reader/Inbox Loop**: Shipped zero-debt reference archiving, fixed readonly TTS & scroll-to-top, mobile reading bar portal & safe-area clearance, native `memo` preservation, heatmap legend alignment, inbox pagination, and cross-plugin bridges;
+- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant zero-occlusion/trigger-button anchor/`.protyle-wysiwyg`-only scope, 3-tier Esc stack), fixed narrow topbar overflow, `ActionPopover` clamping, modal `pointerdown` scrim safety, and dual-scroll cleanup with zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v1.4.13 and earlier)</summary>
+<summary>View Historical Releases (v1.4.14 and earlier)</summary>
+
+**v1.4.14 (2026-11-28 V2 Release)**:
 
 **v1.4.13 (2026-11-27 Maintenance Release)**:
 

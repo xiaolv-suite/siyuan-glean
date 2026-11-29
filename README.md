@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v1.4.14** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v1.4.15** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,14 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v1.4.14）
+## 🚀 本次更新要点（v1.4.15）
 
-- **全生态底座 v200 瘦身与原生罗盘图标**：接入 5 件根平铺确定性分包按需加载与唯一块助手收编（默认关闭、原生菜单融合、400ms 点选防抖），恢复小驴罗盘思源 3.8+ `litheness` 24×24 线性四宫格图标并全量加固内联线性 SVG；
-- **跨机容灾与 AI 隐私统一闸门**：接入 `lvSnapshotVault` 跨机联合灾备向导，全链路 AI 富化与伴读问答强制经由 `lvAiGate` 隐私闸门放行；
-- **R9 深度修复与极速体验**：合入 R9 深度盲区修复（9/9 通过），严格保持零 `:has(` 与 60fps 流畅阅读体验。
+- **第三版参考归档模型与阅读/收集箱闭环**：落地参考资料零负债模型，修复只读阅读态 TTS 与回顶、移动端阅读底栏安全避让、原生 `memo` 保护、热力图图例色标、收集箱翻页与跨插件联动；
+- **全生态底座 v210 与三轮 UI/块助手根治**：同步 `lv-kit` v210（原生 `block_skill` 语义、块助手外部留白槽零遮挡+锚定按钮+排除非正文区、三层 Esc 焦栈），修复窄屏顶栏、`ActionPopover` 防裁剪、全遮罩 `pointerdown` 防误关与去双滚；
+- **性能与质量门禁**：全量自动化测试通过，严格保持零 `:has(` 与 60fps 流畅阅读体验。
 
 <details>
-<summary>展开查看历史版本更新记录（v1.4.13 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v1.4.14 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v1.4.14**：全生态底座 v200 瘦身与原生罗盘图标恢复、`lvSnapshotVault` 跨机容灾、`lvAiGate` 隐私闸门与 R9 深度修复。
 
 - **v1.4.13**：石墨雾灰极简 4 入口导航与阅读/摘录重塑、安全移出读库（不删正文）、走查盲区清零与 `lv-kit` 零 Protyle DOM 残留治理。
 
