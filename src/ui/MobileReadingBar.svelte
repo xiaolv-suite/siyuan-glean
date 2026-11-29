@@ -39,17 +39,19 @@
     const i18n = $derived(facade.i18n);
 
     // 核心单手流转状态列表
-    const flowStates: Array<{ key: ClipStatus; labelKey: string; icon: string }> = [
-        { key: "later", labelKey: "status.later", icon: "iconGleanClock" },
-        { key: "reading", labelKey: "status.reading", icon: "iconGleanFlame" },
-        { key: "reference", labelKey: "status.reference", icon: "iconGleanPin" },
-        { key: "done", labelKey: "status.done", icon: "iconGleanCheck" },
+    const flowStates: Array<{ key: ClipStatus; labelKey: string; shortLabelKey: string; icon: string }> = [
+        { key: "later", labelKey: "status.later", shortLabelKey: "mobile.readingBar.later", icon: "iconGleanClock" },
+        { key: "reading", labelKey: "status.reading", shortLabelKey: "mobile.readingBar.reading", icon: "iconGleanFlame" },
+        { key: "reference", labelKey: "status.reference", shortLabelKey: "mobile.readingBar.reference", icon: "iconGleanPin" },
+        { key: "done", labelKey: "status.done", shortLabelKey: "mobile.readingBar.done", icon: "iconGleanCheck" },
     ];
 
     let busyKey = $state<string | null>(null);
     let typographyOpen = $state(false);
     let typographySheetEl = $state<HTMLElement | null>(null);
     let keyboardHidden = $state(false);
+    let nativeBarOffset = $state(0);
+    let pointerActive = false;
     let syncNotice = $state("");
     let syncNoticeTimer: number | null = null;
     let activeBubble = $state<{ state: string; label: string; desc: string; x: number; y: number } | null>(null);
@@ -157,13 +159,62 @@
         }
     }
 
+    // 脱离 .protyle 层叠上下文，挂载至 document.body，确保不被思源原生 #mobileBottomBar 拦截点击或遮挡 Aa 浮层
+    function portalToBody(node: HTMLElement) {
+        if (typeof document === "undefined" || !document.body) return {};
+        document.body.appendChild(node);
+        return {
+            destroy() {
+                node.remove();
+            },
+        };
+    }
+
+    // Svelte 5 事件委托绑定在组件挂载根节点上；节点随 portalToBody 移入 document.body 后需直接绑定原生 DOM 监听器
+    function domEvents(node: HTMLElement, handlers: Record<string, (e: any) => void>) {
+        const listeners = new Map<string, (e: Event) => void>();
+        const sync = (next: Record<string, (e: any) => void>) => {
+            for (const [ev, fn] of listeners) {
+                node.removeEventListener(ev, fn);
+            }
+            listeners.clear();
+            for (const [ev, fn] of Object.entries(next)) {
+                const wrapped = (e: Event) => fn(e);
+                listeners.set(ev, wrapped);
+                node.addEventListener(ev, wrapped);
+            }
+        };
+        sync(handlers);
+        return {
+            update: sync,
+            destroy() {
+                for (const [ev, fn] of listeners) {
+                    node.removeEventListener(ev, fn);
+                }
+                listeners.clear();
+            },
+        };
+    }
+
+    function computeNativeBottomBarOffset(): number {
+        if (typeof document === "undefined" || typeof window === "undefined") return 0;
+        const bar = document.getElementById("mobileBottomBar") ?? document.querySelector<HTMLElement>(".mobile-bottom-bar");
+        if (!bar || bar.classList.contains("fn__none") || bar.getClientRects().length === 0) return 0;
+        const rect = bar.getBoundingClientRect();
+        if (rect.height <= 0 || rect.top >= window.innerHeight) return 0;
+        return Math.max(0, Math.ceil(window.innerHeight - rect.top) + 6);
+    }
+
     // 显式在所属 .protyle 切换状态类，替代 CSS :has(.glean-mobile-reading-bar)
     $effect(() => {
         const target = resolveTargetProtyle();
         if (!target) return;
         target.classList.add("glean-protyle--has-mobile-bar");
+        const bottomPad = nativeBarOffset > 0 ? nativeBarOffset + 76 : 84;
+        target.style.setProperty("--glean-protyle-mobile-bottom-pad", `${bottomPad}px`);
         return () => {
             target.classList.remove("glean-protyle--has-mobile-bar");
+            target.style.removeProperty("--glean-protyle-mobile-bottom-pad");
         };
     });
 
@@ -358,6 +409,9 @@
 
         const shouldHide = viewportKeyboardOpen || hasInputFocus;
         keyboardHidden = shouldHide;
+        if (!pointerActive) {
+            nativeBarOffset = shouldHide ? 0 : computeNativeBottomBarOffset();
+        }
     }
 
     // 键盘检测与输入框聚焦避让（visualViewport + focusin / focusout 轻量监听，无全局 DOM 观察器）
@@ -407,15 +461,22 @@
     });
 </script>
 
+<div
+    class="glean-mobile-bar-portal glean-reading-context-host"
+    style:--glean-mobile-bar-bottom={`${nativeBarOffset}px`}
+    use:portalToBody
+>
 <!-- Aa 排版调节浮层（毛玻璃底部弹层） -->
 {#if typographyOpen}
     <div
         class="glean-mobile-sheet-backdrop"
         role="presentation"
-        onclick={(e) => { if (e.target === e.currentTarget) typographyOpen = false; }}
-        onkeydown={(e) => {
-            if (e.isComposing || e.keyCode === 229) return;
-            if (e.key === "Escape") typographyOpen = false;
+        use:domEvents={{
+            click: (e: MouseEvent) => { if (e.target === e.currentTarget) typographyOpen = false; },
+            keydown: (e: KeyboardEvent) => {
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.key === "Escape") typographyOpen = false;
+            },
         }}
     >
         <div
@@ -434,7 +495,7 @@
                         type="button"
                         class="glean-mobile-typography-sheet__reset"
                         disabled={isDefaultAppearance}
-                        onclick={resetAppearance}
+                        use:domEvents={{ click: () => resetAppearance() }}
                     >
                         {t(i18n, "mobile.readingBar.resetDefault")}
                     </button>
@@ -442,7 +503,7 @@
                         type="button"
                         class="glean-mobile-typography-sheet__close"
                         aria-label={t(i18n, "action.close")}
-                        onclick={() => (typographyOpen = false)}
+                        use:domEvents={{ click: () => { typographyOpen = false; } }}
                     >
                         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
                     </button>
@@ -464,7 +525,7 @@
                         max="26"
                         step="1"
                         value={appearance.fontSize}
-                        oninput={(e) => updateAppearance({ fontSize: parseInt((e.target as HTMLInputElement).value, 10) })}
+                        use:domEvents={{ input: (e: Event) => updateAppearance({ fontSize: parseInt((e.target as HTMLInputElement).value, 10) }) }}
                     />
                     <span class="glean-mobile-slider__tag">大</span>
                 </div>
@@ -485,7 +546,7 @@
                         max="2.3"
                         step="0.1"
                         value={appearance.lineHeight}
-                        oninput={(e) => updateAppearance({ lineHeight: parseFloat((e.target as HTMLInputElement).value) })}
+                        use:domEvents={{ input: (e: Event) => updateAppearance({ lineHeight: parseFloat((e.target as HTMLInputElement).value) }) }}
                     />
                     <span class="glean-mobile-slider__tag">宽松</span>
                 </div>
@@ -520,6 +581,13 @@
     class="glean-mobile-reading-bar"
     class:glean-mobile-reading-bar--hidden={keyboardHidden}
     aria-label={t(i18n, "mobile.readingBar.title")}
+    use:domEvents={{
+        pointerdown: (e: Event) => { pointerActive = true; e.stopPropagation(); },
+        pointerup: () => { pointerActive = false; },
+        pointercancel: () => { pointerActive = false; },
+        touchstart: (e: Event) => { e.stopPropagation(); },
+        click: (e: Event) => { e.stopPropagation(); },
+    }}
 >
     <!-- 左侧返回读库入口 -->
     <button
@@ -527,14 +595,14 @@
         class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--home"
         title={t(i18n, "reading.backToLibrary")}
         aria-label={t(i18n, "reading.backToLibrary")}
-        onclick={handleBackToLibrary}
+        use:domEvents={{ click: () => handleBackToLibrary() }}
     >
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanWheat" /></svg>
     </button>
 
     <div class="glean-mobile-reading-bar__divider" aria-hidden="true"></div>
 
-    <!-- 稍后 / 进行 / 读完 核心单手流转按钮 -->
+    <!-- 稍后 / 在读 / 参考 / 已读 / 归档 核心单手流转按钮 -->
     <div class="glean-mobile-reading-bar__states">
         {#each flowStates as item (item.key)}
             <button
@@ -544,13 +612,17 @@
                 class:glean-mobile-reading-bar__btn--busy={busyKey === item.key}
                 disabled={disabled || busyKey !== null}
                 aria-pressed={status === item.key}
-                onpointerdown={(e) => startLongPress(item, e)}
-                onpointerup={cancelLongPress}
-                onpointercancel={cancelLongPress}
-                onclick={() => handleStateClick(item.key)}
+                aria-label={t(i18n, item.labelKey)}
+                title={t(i18n, item.labelKey)}
+                use:domEvents={{
+                    pointerdown: (e: PointerEvent) => startLongPress(item, e),
+                    pointerup: () => cancelLongPress(),
+                    pointercancel: () => cancelLongPress(),
+                    click: () => void handleStateClick(item.key),
+                }}
             >
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#${item.icon}`} /></svg>
-                <span>{t(i18n, item.labelKey)}</span>
+                <span>{t(i18n, item.shortLabelKey)}</span>
             </button>
         {/each}
 
@@ -562,13 +634,17 @@
             class:glean-mobile-reading-bar__btn--busy={busyKey === "archived"}
             disabled={disabled || busyKey !== null}
             aria-pressed={status === "archived"}
-            onpointerdown={(e) => startLongPress({ key: "archived", labelKey: "status.archived" }, e)}
-            onpointerup={cancelLongPress}
-            onpointercancel={cancelLongPress}
-            onclick={handleArchiveClick}
+            aria-label={t(i18n, "status.archived")}
+            title={t(i18n, "status.archived")}
+            use:domEvents={{
+                pointerdown: (e: PointerEvent) => startLongPress({ key: "archived", labelKey: "status.archived" }, e),
+                pointerup: () => cancelLongPress(),
+                pointercancel: () => cancelLongPress(),
+                click: () => handleArchiveClick(),
+            }}
         >
             <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanArchive" /></svg>
-            <span>{t(i18n, "status.archived")}</span>
+            <span>{t(i18n, "mobile.readingBar.archived")}</span>
         </button>
     </div>
 
@@ -581,8 +657,9 @@
         class:glean-mobile-reading-bar__btn--active={typographyOpen}
         title={t(i18n, "mobile.readingBar.typography")}
         aria-label={t(i18n, "mobile.readingBar.typography")}
-        onclick={toggleTypography}
+        use:domEvents={{ click: () => toggleTypography() }}
     >
         <span class="glean-mobile-reading-bar__aa-text" aria-hidden="true">Aa</span>
     </button>
 </aside>
+</div>

@@ -251,7 +251,7 @@ test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与
     assert.match(mobileBar, /writeClip\(facade\.pluginInstance,\s*docId,\s*\{\s*readingPosition:\s*currentPos\s*\}/);
 
     const indexScss = read("src/index.scss");
-    assert.match(indexScss, /\.protyle\.glean-protyle--has-mobile-bar \.protyle-preview[\s\S]*?padding-bottom:\s*calc\(84px \+ env\(safe-area-inset-bottom, 12px\)\)/);
+    assert.match(indexScss, /\.protyle\.glean-protyle--has-mobile-bar \.protyle-preview[\s\S]*?padding-bottom:\s*calc\(var\(--glean-protyle-mobile-bottom-pad,\s*84px\) \+ env\(safe-area-inset-bottom, 12px\)\)/);
 
     const statsScss = read("src/styles/components/stats.scss");
     assert.doesNotMatch(statsScss, /\.glean-stats__legend-swatch\s*\{[^}]*var\(--glean-color-action\)/);
@@ -534,4 +534,29 @@ test("7. 拾遗→小驴闪卡透传目标牌组名 & 拾遗→小驴打卡真�
     const readerSrc = read("src/ui/ReaderTab.svelte");
     const doneNextBlock = readerSrc.slice(readerSrc.indexOf("async function doneAndNext"), readerSrc.indexOf("async function setPriority"));
     assert.match(doneNextBlock, /postCompleteClipSideEffects/);
+});
+
+test("8. Neon P0/P1/P2 回归：MobileReadingBar body Portal 避让 #mobileBottomBar、只读回顶防隐藏祖先误命中与 UI 打磨", () => {
+    const mobileBar = read("src/ui/MobileReadingBar.svelte");
+    assert.match(mobileBar, /function portalToBody/);
+    assert.match(mobileBar, /use:portalToBody/);
+    assert.match(mobileBar, /computeNativeBottomBarOffset/);
+    assert.match(mobileBar, /mobileBottomBar/);
+    assert.match(mobileBar, /--glean-mobile-bar-bottom/);
+    assert.match(mobileBar, /--glean-protyle-mobile-bottom-pad/);
+    assert.match(mobileBar, /shortLabelKey/);
+
+    const readerSrc = read("src/ui/ReaderTab.svelte");
+    assert.match(readerSrc, /function isVisibleProtylePane/);
+    assert.match(readerSrc, /el\.closest\("\.fn__none"\)/);
+    assert.match(readerSrc, /function resolveActiveScrollContainer/);
+    assert.match(readerSrc, /scrollToTop\(\)[\s\S]*?resolveActiveScrollContainer/);
+
+    const indexScss = read("src/index.scss");
+    assert.match(indexScss, /\.glean-mobile-sheet-backdrop\s*\{[^}]*z-index:\s*1000/);
+    assert.match(indexScss, /\.glean-action-popover__body \.glean-btn\s*\{[^}]*justify-content:\s*flex-start/);
+
+    const dockSrc = read("src/ui/DockPanel.svelte");
+    assert.doesNotMatch(dockSrc, /<span>· \{t\(i18n, "panel\.minutes"/);
+    assert.doesNotMatch(dockSrc, /<span>· \{dateStr\}<\/span>/);
 });

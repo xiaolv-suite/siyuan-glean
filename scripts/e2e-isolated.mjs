@@ -92,9 +92,11 @@ async function choosePort() {
 function copyDistToWorkspace(workspace) {
     const dst = path.join(workspace, "data", "plugins", PLUGIN_ID);
     fs.mkdirSync(dst, { recursive: true });
-    for (const file of ["index.js", "index.css", "plugin.json", "icon.png"]) {
-        const srcFile = path.join(DIST, file);
-        if (fs.existsSync(srcFile)) fs.copyFileSync(srcFile, path.join(dst, file));
+    for (const entry of fs.readdirSync(DIST, { withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        if (/\.(js|css|json|png)$/i.test(entry.name)) {
+            fs.copyFileSync(path.join(DIST, entry.name), path.join(dst, entry.name));
+        }
     }
     const i18nSrc = path.join(DIST, "i18n");
     if (fs.existsSync(i18nSrc)) {
@@ -576,6 +578,25 @@ async function runNativeSiYuanBrowserSuite({
             const afterOpenAttr = await readClip(fulltextDocId);
             assert.equal(afterOpenAttr.readPoint, resumeTargetBlock, "重开文章 1.4s 后 custom-lv-read-point 不得被首屏 scrollTop=0 反向覆写");
         }
+        // 只读态滚动长文并点击回顶按钮（.glean-reader__back-to-top），验证真实回顶至 0
+        await page.evaluate(() => {
+            const preview = document.querySelector('.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-preview');
+            if (preview) {
+                preview.scrollTop = Math.max(200, preview.scrollHeight - preview.clientHeight);
+                preview.dispatchEvent(new Event("scroll", { bubbles: true }));
+            }
+        });
+        await page.waitForTimeout(250);
+        const backTopBtn = page.locator(".glean-reader__back-to-top").first();
+        if (await backTopBtn.isVisible().catch(() => false)) {
+            await backTopBtn.click();
+            await page.waitForTimeout(450);
+            const afterTop = await page.evaluate(() => {
+                const preview = document.querySelector('.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-preview');
+                return preview ? Math.round(preview.scrollTop) : -1;
+            });
+            assert.ok(afterTop <= 5, `只读态点击回顶按钮后 .protyle-preview.scrollTop 必须回到顶部 (<=5)，实测 ${afterTop}`);
+        }
         await page.screenshot({ path: path.join(outDir, "11-reader-read-mode.png") });
         await page.screenshot({ path: path.join(flatUiDir, "desktop-light-reader.png") });
 
@@ -806,6 +827,68 @@ async function runNativeSiYuanBrowserSuite({
             const sw = await mobilePage.evaluate(() => document.documentElement.scrollWidth);
             assert.ok(sw <= 390, `390×844 移动端第 ${i} 个标签页 scrollWidth 必须 <= 390，实测 ${sw}`);
         }
+
+        // 关闭工作台全屏弹窗后，在原生移动前端打开文章，验证 MobileReadingBar 与 Aa 浮层避开 #mobileBottomBar 且真实可点击
+        const mobileCloseBtn = mobilePage.locator('.glean-mobile-fullscreen-dialog .b3-dialog__close, .glean-panel--mobile button[aria-label*="关闭"], .glean-panel--mobile .glean-mobile-topbar__close').first();
+        if (await mobileCloseBtn.isVisible().catch(() => false)) {
+            await mobileCloseBtn.click();
+            await mobilePage.waitForTimeout(250);
+        }
+        await mobilePage.evaluate((id) => {
+            const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
+            p?.openReadingDocument?.(id);
+        }, fulltextDocId);
+        const mobileBarLoc = mobilePage.locator(".glean-mobile-reading-bar").first();
+        await mobileBarLoc.waitFor({ state: "visible", timeout: 15000 });
+        await mobilePage.waitForTimeout(400);
+        const mobileOverlapCheck = await mobilePage.evaluate(() => {
+            const gleanBar = document.querySelector(".glean-mobile-reading-bar");
+            const nativeBar = document.getElementById("mobileBottomBar") || document.querySelector(".mobile-bottom-bar");
+            if (!gleanBar) return { ok: false, reason: "no-glean-bar" };
+            const gr = gleanBar.getBoundingClientRect();
+            const nr = nativeBar && !nativeBar.classList.contains("fn__none") && nativeBar.getClientRects().length > 0
+                ? nativeBar.getBoundingClientRect()
+                : null;
+            const refBtn = Array.from(gleanBar.querySelectorAll("button")).find((b) => /参考/.test(b.getAttribute("aria-label") || b.textContent || ""));
+            let hitOk = false;
+            if (refBtn) {
+                const rr = refBtn.getBoundingClientRect();
+                const hit = document.elementFromPoint(rr.left + rr.width / 2, rr.top + rr.height / 2);
+                hitOk = Boolean(hit && (refBtn === hit || refBtn.contains(hit)));
+            }
+            const overlapped = nr ? !(gr.bottom <= nr.top + 1 || gr.top >= nr.bottom - 1) : false;
+            return {
+                ok: !overlapped && hitOk,
+                overlapped,
+                hitOk,
+                gleanRect: { top: Math.round(gr.top), bottom: Math.round(gr.bottom) },
+                nativeRect: nr ? { top: Math.round(nr.top), bottom: Math.round(nr.bottom) } : null,
+            };
+        });
+        assert.equal(mobileOverlapCheck.overlapped, false, `MobileReadingBar 不得与原生 #mobileBottomBar 重叠: ${JSON.stringify(mobileOverlapCheck)}`);
+        assert.equal(mobileOverlapCheck.hitOk, true, `MobileReadingBar 参考按钮必须可真实命中不被拦截: ${JSON.stringify(mobileOverlapCheck)}`);
+        await mobilePage.screenshot({ path: path.join(outDir, "15a-mobile-reading-bar-fixed.png") });
+        const mobileRefBtn = mobilePage.locator('.glean-mobile-reading-bar button[aria-label*="参考"]').first();
+        await mobileRefBtn.click();
+        await mobilePage.locator('.glean-mobile-reading-bar button[aria-label*="参考"][aria-pressed="true"]').first().waitFor({ state: "visible", timeout: 10000 });
+        const attrAfterMobileRef = await readClip(fulltextDocId);
+        assert.equal(attrAfterMobileRef.status, "reference", `移动端点击「参考备查」后状态应落盘为 reference，实测 ${attrAfterMobileRef.status}`);
+        // 恢复原 reading 状态以便后续逻辑
+        await writeClip(plugin, fulltextDocId, { status: "reading" }, { forceStatus: true });
+        await mobilePage.locator(".glean-mobile-reading-bar__btn--aa").first().click();
+        const aaSheetLoc = mobilePage.locator(".glean-mobile-typography-sheet").first();
+        await aaSheetLoc.waitFor({ state: "visible", timeout: 5000 });
+        await mobilePage.waitForTimeout(200);
+        const aaHitCheck = await mobilePage.evaluate(() => {
+            const slider = document.querySelector('.glean-mobile-typography-sheet input[type="range"]');
+            if (!slider) return false;
+            const sr = slider.getBoundingClientRect();
+            const hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+            return Boolean(hit && (hit === slider || slider.contains(hit) || hit.closest(".glean-mobile-typography-sheet")));
+        });
+        assert.equal(aaHitCheck, true, "Aa 排版浮层滑块必须位于最顶层且不被 #mobileBottomBar 遮挡");
+        await mobilePage.screenshot({ path: path.join(outDir, "15-mobile-reading-bar-aa-fixed.png") });
+        await mobilePage.keyboard.press("Escape");
 
         const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
         assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);

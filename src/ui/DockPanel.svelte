@@ -4612,7 +4612,7 @@ $effect(() => {
                                 <button type="button" class="glean-kcard__t" aria-label={articleActionLabel(entry.title)} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} onclick={() => openDoc(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
                                 <div class="glean-kcard__m">
                                     {#if entry.site || isWechatEntry(entry)}<span class="glean-meta-icon">{siteDisplayLabel(entry)}</span>{/if}
-                                    {#if entry.minutes > 0}<span>· {t(i18n, "panel.minutes", { n: entry.minutes })}</span>{/if}
+                                    {#if entry.minutes > 0}<span>{t(i18n, "panel.minutes", { n: entry.minutes })}</span>{/if}
                                 </div>
                                 <div class="glean-kcard__foot">
                                     <ClipStatusActions
@@ -4785,7 +4785,7 @@ $effect(() => {
                                                     <button type="button" class="glean-source-site" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>{#if displayWechatAuthor(entry.author)}<button class="glean-source-author" onclick={(event) => { event.stopPropagation(); selectAuthor(entry.author!); }}>· {displayWechatAuthor(entry.author)}</button>{/if}
                                                 </span>
                                                 {#if entry.minutes > 0 && entry.status !== "reference"}
-                                                    <span>· {t(i18n, "panel.minutes", { n: entry.minutes })}</span>
+                                                    <span>{t(i18n, "panel.minutes", { n: entry.minutes })}</span>
                                                 {/if}
                                                 {#if pct > 0 && entry.status !== "archived" && entry.status !== "reference"}
                                                     <span class="glean-gm-mini-progress" title={`${pct}%`}>
@@ -4799,7 +4799,7 @@ $effect(() => {
                                                 {:else if entry.status === "done"}
                                                     <span class="glean-gm-pill glean-gm-pill--fresh">{t(i18n, "status.done")}</span>
                                                 {/if}
-                                                {#if dateStr}<span>· {dateStr}</span>{/if}
+                                                {#if dateStr}<span>{dateStr}</span>{/if}
                                                 {#if entry.status === "reference" && (entry.tags?.length || entry.aiTags?.length)}
                                                     {#each [...(entry.tags ?? []), ...(entry.aiTags ?? [])].slice(0, 3) as tagName (`${entry.id}-${tagName}`)}
                                                         <span class="glean-badge">#{aliasForTag(tagName)}</span>
@@ -4878,7 +4878,7 @@ $effect(() => {
                                             <div class="glean-drow__meta glean-gm-row-sub">
                                                 <span class="glean-gm-pill glean-gm-pill--accent">{t(i18n, "candidate.pending")}</span>
                                                 <span class="glean-drow__site" title={entry.url || entry.hpath}>{entry.site || candidateEvidence(entry)}</span>
-                                                {#if candidateMissing(entry)}<span>· {candidateMissing(entry)}</span>{/if}
+                                                {#if candidateMissing(entry)}<span>{candidateMissing(entry)}</span>{/if}
                                             </div>
                                         </div>
                                         <div class="glean-drow__ops">
@@ -4929,9 +4929,9 @@ $effect(() => {
                                     <h4 class="glean-gm-preview-title">{previewEntry.title || t(i18n, "panel.untitled")}</h4>
                                     <div class="glean-gm-preview-meta">
                                         <span>{previewEntry.kind === "clip" ? siteDisplayLabel(previewEntry) : (previewEntry.site || candidateEvidence(previewEntry))}</span>
-                                        {#if previewEntry.kind === "clip" && previewEntry.minutes > 0}<span>· {t(i18n, "panel.minutes", { n: previewEntry.minutes })}</span>{/if}
-                                        {#if previewEntry.kind === "clip" && previewEntry.words > 0}<span>· {t(i18n, "panel.words", { n: previewEntry.words })}</span>{/if}
-                                        {#if previewEntry.kind === "clip" && previewEntry.author}<span>· {previewEntry.author}</span>{/if}
+                                        {#if previewEntry.kind === "clip" && previewEntry.minutes > 0}<span>{t(i18n, "panel.minutes", { n: previewEntry.minutes })}</span>{/if}
+                                        {#if previewEntry.kind === "clip" && previewEntry.words > 0}<span>{t(i18n, "panel.words", { n: previewEntry.words })}</span>{/if}
+                                        {#if previewEntry.kind === "clip" && previewEntry.author}<span>{previewEntry.author}</span>{/if}
                                     </div>
                                     <div class="glean-gm-preview-box">
                                         <b>{t(i18n, "library.previewSummaryLabel")}</b>
@@ -4982,7 +4982,7 @@ $effect(() => {
                                                 <button type="button" class="glean-gm-pick-title" onclick={() => openDoc(pick.item.id)}>{pick.item.title || t(i18n, "panel.untitled")}</button>
                                                 <div class="glean-gm-preview-meta">
                                                     {#if pick.item.site}<span>{pick.item.site}</span>{/if}
-                                                    {#if (pick.item.minutes ?? 0) > 0}<span>· {t(i18n, "panel.minutes", { n: pick.item.minutes ?? 0 })}</span>{/if}
+                                                    {#if (pick.item.minutes ?? 0) > 0}<span>{t(i18n, "panel.minutes", { n: pick.item.minutes ?? 0 })}</span>{/if}
                                                 </div>
                                             </div>
                                         {/each}
@@ -5054,7 +5054,7 @@ $effect(() => {
                                     {#if badge}<span class="glean-badge glean-badge--match" title={badge}>{badge}</span>{/if}
                                     {#if entry.kind === "clip"}
                                         <button type="button" class="glean-card__site glean-card__site-btn" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>
-                                        {#if entry.minutes > 0}<span>· {t(i18n, "panel.minutes", { n: entry.minutes })}</span>{/if}
+                                        {#if entry.minutes > 0}<span>{t(i18n, "panel.minutes", { n: entry.minutes })}</span>{/if}
                                     {:else}
                                         <span>{entry.site || candidateEvidence(entry)}</span>
                                     {/if}

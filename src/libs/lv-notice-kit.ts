@@ -838,7 +838,7 @@ function getInitializedChunkSync<T = any>(chunkName: string): T | null {
 export async function loadLvKitChunk<T = any>(chunkName: string, preferredPluginId?: string): Promise<T> {
     const existing = getInitializedChunkSync<T>(chunkName);
     if (existing) return existing;
-    if (typeof window === "undefined" || typeof document === "undefined" || typeof document.createElement !== "function") throw new Error(`[LvKitChunk] Unable to load chunk "${chunkName}"`);
+    if (typeof window === "undefined" || typeof document === "undefined" || typeof document.createElement !== "function" || !(document.head || document.body)) throw new Error(`[LvKitChunk] Unable to load chunk "${chunkName}"`);
     const w = window as any;
     if (!w.__LV_KIT_CHUNKS__) w.__LV_KIT_CHUNKS__ = {};
     if (!w.__LV_KIT_CHUNK_PROMISES__) w.__LV_KIT_CHUNK_PROMISES__ = {};
@@ -853,7 +853,9 @@ export async function loadLvKitChunk<T = any>(chunkName: string, preferredPlugin
         const s = document.createElement("script"); s.id = sid; s.src = srcUrl; s.async = false;
         s.onload = () => { const e = w.__LV_KIT_CHUNKS__?.[chunkName]; if (e) resolve(e); else reject(new Error(`Chunk ${chunkName} missing registration`)); };
         s.onerror = () => { try { s.remove(); } catch {} reject(new Error(`Failed script: ${srcUrl}`)); };
-        (document.head || document.body).appendChild(s);
+        const container = document.head || document.body;
+        if (!container || typeof container.appendChild !== "function") { reject(new Error(`Missing DOM container for chunk: ${chunkName}`)); return; }
+        container.appendChild(s);
     });
     const loadPromise = (async () => {
         let lastErr: unknown = null;
@@ -1073,7 +1075,7 @@ function clearCategorySnoozeImpl(category: string): void {
 function loadMuteUntilMap(): Record<string, number> {
     const muteBag = getMuteSyncBag();
     if (!muteBag.hasSyncedMuteFromDisk && typeof window !== "undefined") {
-        void syncMuteUntilFromDisk();
+        void syncMuteUntilFromDisk().catch(() => {});
     }
     const ls = getSafeLocalStorage();
     const now = Date.now();
@@ -2454,8 +2456,9 @@ function getHub(callerPlugin = "小驴"): LvNoticeHub {
 
 function getSurfaceTierPriority(h: LvSurfaceHandle): number {
     if (typeof h?.priority === "number" && Number.isFinite(h.priority)) return h.priority;
+    if (h?.layer === "popover" || h?.type === "menu") return 400;
     if (h?.layer === "modal" || h?.type === "dialog") return 300;
-    if (h?.layer === "popover" || h?.layer === "sheet" || h?.type === "menu" || h?.type === "drawer") return 200;
+    if (h?.layer === "sheet" || h?.type === "drawer") return 200;
     if (h?.layer === "notice-card" || h?.type === "card" || h?.id === "lv-notice-active-card") return 100;
     return 200;
 }
@@ -6426,6 +6429,8 @@ function safeRequire<T = any>(moduleName: string): T | null {
         if (typeof req === "function") {
             return req(moduleName);
         }
+        const builtin = g.process && typeof g.process.getBuiltinModule === "function" ? g.process.getBuiltinModule(moduleName) : null;
+        if (builtin) return builtin as T;
     } catch { /* ignore */ }
     return null;
 }

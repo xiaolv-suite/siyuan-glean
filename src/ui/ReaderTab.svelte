@@ -685,9 +685,33 @@ import { aiFailureKey } from "../libs/ai-feedback";
         speechState = "idle";
     }
 
+    function isVisibleProtylePane(el: HTMLElement | null | undefined): el is HTMLElement {
+        if (!el) return false;
+        if (el.classList.contains("fn__none") || el.closest(".fn__none")) return false;
+        return el.clientHeight > 0 || el.getClientRects().length > 0;
+    }
+
+    function resolveActiveScrollContainer(host: HTMLElement | null | undefined, currentMode: "read" | "edit"): HTMLElement | null {
+        if (!host) return null;
+        const selectors = currentMode === "read"
+            ? [".protyle-preview:not(.fn__none)", ".protyle-content:not(.fn__none)", ".protyle-wysiwyg:not(.fn__none)"]
+            : [".protyle-content:not(.fn__none)", ".protyle-wysiwyg:not(.fn__none)", ".protyle-preview:not(.fn__none)"];
+        let fallbackVisible: HTMLElement | null = null;
+        for (const selector of selectors) {
+            for (const el of Array.from(host.querySelectorAll<HTMLElement>(selector))) {
+                if (!isVisibleProtylePane(el)) continue;
+                if (el.scrollHeight > el.clientHeight + 1) return el;
+                if (!fallbackVisible) fallbackVisible = el;
+            }
+        }
+        return fallbackVisible;
+    }
+
     function speechBodyText(): string {
-        const preview = protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography, .protyle-preview:not(.fn__none)");
-        const wysiwyg = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg:not(.fn__none)");
+        const preview = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography, .protyle-preview:not(.fn__none)") ?? [])
+            .find((el) => isVisibleProtylePane(el));
+        const wysiwyg = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-wysiwyg:not(.fn__none)") ?? [])
+            .find((el) => isVisibleProtylePane(el));
         const root = (mode === "read" ? (preview ?? wysiwyg) : (wysiwyg ?? preview))
             ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview, .protyle-wysiwyg")
             ?? protyleHost;
@@ -1284,8 +1308,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function scrollToTop(): void {
-        const scroller = protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)")
-            ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview, .protyle-content, .protyle-wysiwyg")
+        const scroller = resolveActiveScrollContainer(protyleHost, mode)
+            ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)")
             ?? protyleHost;
         scroller?.scrollTo({ top: 0, behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
     }
@@ -2000,10 +2024,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
         let scrollRafId: number | null = null;
         let lastScrollTarget: EventTarget | null = null;
         const resolveScroller = (targetEl?: EventTarget | null): HTMLElement => {
-            if (targetEl instanceof HTMLElement && host.contains(targetEl) && targetEl.scrollHeight > targetEl.clientHeight + 1) {
+            if (targetEl instanceof HTMLElement && host.contains(targetEl) && isVisibleProtylePane(targetEl) && targetEl.scrollHeight > targetEl.clientHeight + 1) {
                 return targetEl;
             }
-            return host.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)") ?? host;
+            return resolveActiveScrollContainer(host, mode) ?? host;
         };
         const flushScrollPercentage = () => {
             scrollRafId = null;
