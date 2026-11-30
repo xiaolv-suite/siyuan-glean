@@ -1,5 +1,12 @@
 # 更新日志（CHANGELOG）
 
+## v1.4.16 - 2026-11-30
+
+### v3.1 跨插件闭环、底座块助手方案 B 与安卓真机/桌面窄分栏 Bug 全量清零
+- **跨插件桥接闭环与合规升级**：收敛闪卡建卡流至单一主路径，新增静默考试草稿池兼容，完成集市图标压缩（`icon.png <= 20KB`）并修正 README 能力矩阵；
+- **全生态 `lv-kit` 块助手方案 B 与 AI 路由统一**：同步最新 `lv-kit` v210（桌面 `26×26px` 悬停单标与净空退隐、移动端零胶囊融回原生 `#keyboardToolbar`/面包屑/块菜单、根治安卓只读误判、`lvKernelPost` 同步锁重试与报错脱敏）；`src/api/ai.ts` 与 `src/services/ai-gateway.ts` 全面下线 `/api/ai/chatGPT` 直调迁入 `getSharedAiRouter()`；
+- **安卓真机与桌面窄分栏同类 Bug 清零**：消除 `MobileReadingBar` 底部三重重叠与透字、收拢更多菜单并补齐安全区；窄端与 `@container (max-width: 760px)` 下 `excerpt?.text` 选区避让 `.glean-reader__back-to-top` 且支持选区栏横滚、`.glean-preview__header` 改 100% 不透明背景；隐藏移动端 `(F11)`/快捷键面板、完善 `isCurrentDocReadonly` 全局只读判定及 `client.ts` 同步锁退避重试与 `formatKernelErrorForUser` 脱敏；保持 `disabledInPublish: false` 与 0 `:has(`。
+
 ## v1.4.15 - 2026-11-29
 
 ### 第三版核心升级：参考归档零负担模型、阅读/批注/收集箱/跨插件桥接闭环与全生态三轮 UI/块助手清零

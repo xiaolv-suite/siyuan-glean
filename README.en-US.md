@@ -185,14 +185,16 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.15 (2026-11-29 V3 Release)**:
+**v1.4.16 (2026-11-30 v3.1 Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **V3 Zero-Debt Reference Model & Reader/Inbox Loop**: Shipped zero-debt reference archiving, fixed readonly TTS & scroll-to-top, mobile reading bar portal & safe-area clearance, native `memo` preservation, heatmap legend alignment, inbox pagination, and cross-plugin bridges;
-- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant zero-occlusion/trigger-button anchor/`.protyle-wysiwyg`-only scope, 3-tier Esc stack), fixed narrow topbar overflow, `ActionPopover` clamping, modal `pointerdown` scrim safety, and dual-scroll cleanup with zero `:has(`.
+- **Cross-Plugin Closure, Marketplace Compliance & AI Router Unification**: Converged flashcard creation flow & silent exam draft pool, compressed `icon.png <= 20KB`, and migrated all `/api/ai/chatGPT` calls onto `getSharedAiRouter()`;
+- **Shared `lv-kit` Plan B & Android/Desktop-Mirror Fixes**: Synced `lv-kit` v210 Plan B Block Assistant (desktop `26×26px` hover icon with clearance auto-hide, zero mobile capsule, Android readonly root-fix), eliminated mobile bottom bar overlap & `.glean-preview__header` bleed-through, added `@container (max-width: 760px)` selection-bar scroll & back-to-top clearance, hid mobile shortcuts, and added sync-lock retries + error sanitization with zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v1.4.14 and earlier)</summary>
+<summary>View Historical Releases (v1.4.15 and earlier)</summary>
+
+**v1.4.15 (2026-11-29 V3 Release)**:
 
 **v1.4.14 (2026-11-28 V2 Release)**:
 

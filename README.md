@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v1.4.15** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v1.4.16** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,14 +25,16 @@
 
 ---
 
-## 🚀 本次更新要点（v1.4.15）
+## 🚀 本次更新要点（v1.4.16）
 
-- **第三版参考归档模型与阅读/收集箱闭环**：落地参考资料零负债模型，修复只读阅读态 TTS 与回顶、移动端阅读底栏安全避让、原生 `memo` 保护、热力图图例色标、收集箱翻页与跨插件联动；
-- **全生态底座 v210 与三轮 UI/块助手根治**：同步 `lv-kit` v210（原生 `block_skill` 语义、块助手外部留白槽零遮挡+锚定按钮+排除非正文区、三层 Esc 焦栈），修复窄屏顶栏、`ActionPopover` 防裁剪、全遮罩 `pointerdown` 防误关与去双滚；
-- **性能与质量门禁**：全量自动化测试通过，严格保持零 `:has(` 与 60fps 流畅阅读体验。
+- **跨插件闭环与集市合规**：收敛闪卡建卡单一主路径并支持静默考试草稿池，完成 `icon.png <= 20KB` 合规压缩与矩阵对齐；
+- **底座块助手方案 B 与 AI 路由统一**：同步最新 `lv-kit` v210（桌面 `26×26px` 悬停单标+净空退隐、移动端零胶囊融回原生工具栏/面包屑/块菜单、根治安卓只读误判），全量下线 `/api/ai/chatGPT` 直调迁入 `getSharedAiRouter()`；
+- **安卓真机与桌面窄分栏 Bug 清零**：消除 `MobileReadingBar` 重叠透字与 `.glean-preview__header` 透字、窄容器选区栏横滚并避让回顶按钮、隐藏移动快捷键面板、补齐只读判定与同步锁退避脱敏，严格保持零 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v1.4.14 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v1.4.15 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v1.4.15**：落地参考归档零负债模型、只读阅读态 TTS 与回顶、移动底栏避让、原生 `memo` 保护及 `lv-kit` v210 三轮 UI/块助手深扫清零。
 
 - **v1.4.14**：全生态底座 v200 瘦身与原生罗盘图标恢复、`lvSnapshotVault` 跨机容灾、`lvAiGate` 隐私闸门与 R9 深度修复。
 
