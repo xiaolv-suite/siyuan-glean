@@ -1,5 +1,14 @@
 # 更新日志（CHANGELOG）
 
+## v2026.11.1 - 2026-11-30
+
+### 生态 v4.1 统一日历版本里程碑 · AI 记账异常隔离、标签 SQL/打开笔记本/阅读断点防抖修复与「原位直转属性闪卡」
+> 全生态 8 款插件自本版起统一启用 `YYYY.M.N` 日历版本号（如 `2026.11.1`），严格单调递增兼容思源集市。
+
+- **AI 记账隔离与内核读写修复**：`recordAiUsage` 落盘异常仅告警不再吞没已生成的 Ghostreader 与阅读 AI 答案；`listTaggedDocs` 对齐思源真实 Kramdown IAL `tags=` 语法；`createDocWithMd` 重试按 `lsNotebooks` `closed` 状态按需打开且严禁强关已打开笔记本；阅读断点未变更短路且不再驱逐全库 SQL 缓存；
+- **划线/摘录「原位直转属性闪卡」**：零篡改文档正文 Markdown，安全写入 `custom-riff-title` + `custom-lv-source` 并入组（无 `blockId` 时优雅回退）；
+- **全生态 `lv-kit` v4.1 底座同步**：同步最新 `lv-kit`（`openExternalUrl` 限制 `http/https` 与移除全局挂载、AI 路由路径闸门与底座防重入加固），保持 `disabledInPublish: false` 与 0 `:has(`。
+
 ## v1.4.18 - 2026-11-30
 
 ### v4.0.1 底座开关思源磁盘持久化与块助手资产库「超级块制卡」上架

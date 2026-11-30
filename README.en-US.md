@@ -185,14 +185,20 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.18 (2026-11-30 v4.0.1 Release)**:
+**v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Shared `lv-kit` Disk Persistence for Ecosystem & Block Assistant Toggles**: Persists toggle states to `/data/storage/petal/lv-kit-prefs.json` (with `explicitWriteEpoch` race guard), preventing resets after dynamic-port restarts wipe `localStorage`;
-- **Block Assistant `make-superblock-card` Action**: Added `make-superblock-card` to the Block Assistant action catalog (with readonly guard & batch support), keeping `disabledInPublish: false` and zero `:has(`.
+> All 8 Xiaolv ecosystem plugins adopt unified `YYYY.M.N` calendar versioning starting from this release.
+
+- **AI Usage Isolation & Kernel R/W Fixes**: Isolated `recordAiUsage` errors so Ghostreader & Reader AI answers are never lost; aligned `listTaggedDocs` with Kramdown IAL `tags=`, prevented `createDocWithMd` from closing open notebooks, and debounced `readPoint` writes without flushing unrelated SQL caches;
+- **In-Place Excerpt-to-Attribute Flashcard**: Writes `custom-riff-title` + `custom-lv-source` directly on excerpt blocks without altering note Markdown;
+- **v4.1 Shared `lv-kit` Upgrade**: Synced `openExternalUrl` `http/https` allowlist & global unmount, AI router relative-path gate, and v4.1 kit hardening while keeping `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v1.4.17 and earlier)</summary>
+<summary>View Historical Releases (v1.4.18 and earlier)</summary>
+
+**v1.4.18 (2026-11-30 v4.0.1 Release)**:
+- Shared `lv-kit` disk persistence, `make-superblock-card` catalog entry, and stacked triage list layout.
 
 **v1.4.17 (2026-11-30 v4.0 Release)**:
 - Main bundle slimmed by 431.0 KB (12 deterministic IIFE chunks), grounded local library Q&A, and slimmed `lv-kit` upgrade.

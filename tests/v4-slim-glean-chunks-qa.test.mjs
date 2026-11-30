@@ -79,7 +79,7 @@ test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒�
         await assert.rejects(
             () =>
                 loadGleanChunk("highlight-view", {
-                    version: "1.4.18",
+                    version: "2026.11.1",
                     baseCandidates: ["/plugins/siyuan-glean/", "./plugins/siyuan-glean/", "./"],
                     scriptInjector: async (name, baseUrl) => {
                         tried.push(`${baseUrl}chunks/${name}.js`);

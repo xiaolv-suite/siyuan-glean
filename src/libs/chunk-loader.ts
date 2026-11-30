@@ -187,7 +187,7 @@ export function loadGleanChunk(
     }
     return (pending[name] ??= (async () => {
         const version =
-            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "1.4.18");
+            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "2026.11.1");
         const timeoutMs = options.timeoutMs ?? 15000;
         const bases = options.baseCandidates ? [...options.baseCandidates] : buildGleanChunkBaseCandidates();
         const runScript = options.scriptInjector ?? injectChunkScript;
