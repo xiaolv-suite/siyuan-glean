@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v1.4.17** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v1.4.18** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,14 +25,15 @@
 
 ---
 
-## 🚀 本次更新要点（v1.4.17）
+## 🚀 本次更新要点（v1.4.18）
 
-- **主包净瘦身 431.0 KB（12 路确定性分包）**：将统计/高亮/金句/设置/迁移/本地问答等低频重型面板拆为 `0 require` 确定性 IIFE chunk，缺失支持显式报错与重试；
-- **读库级「有依据本地检索问答」**：0 外网纯本地全文加权检索并附精准文档与块引用定位，无依据诚实退回不胡编，已配 AI 时可选点击 AI 总结；
-- **v4.0 底座大瘦身与安全走廊**：同步最新 `lv-kit`（`172.73 KiB` 主入口、`14.65 KB` `ui/lv-ui.ts`、Task Horizon 3 项兼容、块助手右槽 `8px` 悬停安全走廊），保持 `disabledInPublish: false` 与 0 `:has(`。
+- **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线），动态端口重启清空 `localStorage` 后不再复位；
+- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（支持只读拦截与批量），保持 `disabledInPublish: false` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v1.4.16 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v1.4.17 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v1.4.17**：第四版（v4.0）主包净瘦身 431.0 KB（12 路确定性 IIFE 分包）、读库级有据本地检索问答与 `lv-kit` 底座升级。
 
 - **v1.4.16**：v3.1 跨插件闭环、图标合规、AI 路由统一、底座块助手方案 B 与安卓真机/桌面窄分栏 Bug 全量清零。
 
