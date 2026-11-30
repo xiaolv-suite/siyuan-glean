@@ -1,0 +1,818 @@
+<script lang="ts">
+    /**
+     * 手机阅读五态快捷悬浮条（Mobile Spec v1）。
+     * 单手流转状态（稍后/进行/读完/归档），触控目标 ≥44px，毛玻璃，safe-area 适配，
+     * 内置 Aa 排版字号/行距调节弹层（偏好持久化），对接 mobile-viewport 键盘避让。
+     */
+    import { onDestroy } from "svelte";
+    import type { GleanFacade } from "../types";
+    import type { ClipStatus } from "../domain/schema";
+    import { t } from "../libs/i18n";
+    import { installModalFocus } from "../libs/modal-focus";
+    import { lvLaunchpad } from "../libs/notice";
+    import { loadUiPrefs, saveUiPrefs, type MobileReaderAppearance, DEFAULT_MOBILE_READER_APPEARANCE } from "../services/prefs";
+    import { isMobileKeyboardOpen } from "../domain/mobile-viewport";
+    import { parseReadingPosition, resolveLatestReadingPosition, estimateReadingPercentage, type ReadingPosition } from "../domain/reading-position";
+    import { captureReadingPosition, restoreReadingPosition, readingViewport } from "../libs/reading-position";
+    import { readClipContext, writeClip } from "../services/clip-store";
+
+    interface Props {
+        facade: GleanFacade;
+        docId: string;
+        status: ClipStatus;
+        disabled?: boolean;
+        syncingCallout?: boolean;
+        onSetStatus: (status: ClipStatus) => Promise<boolean | void>;
+        onArchive?: () => void;
+        onSyncMetaCallout?: () => Promise<void> | void;
+        onUnregister?: () => void;
+        protyleElement?: HTMLElement | null;
+    }
+
+    let {
+        facade,
+        docId,
+        status,
+        disabled = false,
+        syncingCallout = false,
+        onSetStatus,
+        onArchive,
+        onSyncMetaCallout,
+        onUnregister,
+        protyleElement = null,
+    }: Props = $props();
+
+    const i18n = $derived(facade.i18n);
+
+    // 核心单手流转状态列表
+    const flowStates: Array<{ key: ClipStatus; labelKey: string; shortLabelKey: string; icon: string }> = [
+        { key: "later", labelKey: "status.later", shortLabelKey: "mobile.readingBar.later", icon: "iconGleanClock" },
+        { key: "reading", labelKey: "status.reading", shortLabelKey: "mobile.readingBar.reading", icon: "iconGleanFlame" },
+        { key: "reference", labelKey: "status.reference", shortLabelKey: "mobile.readingBar.reference", icon: "iconGleanPin" },
+        { key: "done", labelKey: "status.done", shortLabelKey: "mobile.readingBar.done", icon: "iconGleanCheck" },
+    ];
+
+    let busyKey = $state<string | null>(null);
+    let typographyOpen = $state(false);
+    let typographySheetEl = $state<HTMLElement | null>(null);
+    let moreOpen = $state(false);
+    let moreSheetEl = $state<HTMLElement | null>(null);
+    let barEl = $state<HTMLElement | null>(null);
+    let keyboardHidden = $state(false);
+    let nativeBarOffset = $state(0);
+    let baselineViewportHeight = typeof window !== "undefined" ? Math.max(window.innerHeight || 0, window.visualViewport?.height ?? 0) : 0;
+    let lastViewportWidth = typeof window !== "undefined" ? (window.innerWidth || 0) : 0;
+    let pointerActive = false;
+    let syncNotice = $state("");
+    let syncNoticeTimer: number | null = null;
+    let activeBubble = $state<{ state: string; label: string; desc: string; x: number; y: number } | null>(null);
+    let longPressTimer: number | null = null;
+    let bubbleTimer: number | null = null;
+    let longPressed = false;
+
+    $effect(() => {
+        const open = typographyOpen;
+        const el = typographySheetEl;
+        if (!open || !el) return;
+        const dispose = installModalFocus(el, {
+            onClose: () => { typographyOpen = false; },
+        });
+        return () => {
+            dispose();
+        };
+    });
+
+    $effect(() => {
+        const open = moreOpen;
+        const el = moreSheetEl;
+        if (!open || !el) return;
+        const dispose = installModalFocus(el, {
+            onClose: () => { moreOpen = false; },
+        });
+        return () => {
+            dispose();
+        };
+    });
+
+    // 跨端阅读进度双向取较晚时间戳恢复与微提示
+    $effect(() => {
+        const targetDocId = docId;
+        const targetProtyle = protyleElement;
+        if (!targetDocId || typeof window === "undefined") return;
+        let cancelled = false;
+
+        void (async () => {
+            try {
+                const ctx = await readClipContext(targetDocId);
+                if (cancelled || docId !== targetDocId) return;
+                const remotePos = ctx?.readingPosition ?? null;
+                let localPos: ReadingPosition | null = null;
+                try {
+                    const localRaw = localStorage.getItem(`glean_pos_${targetDocId}`);
+                    if (localRaw) localPos = parseReadingPosition(JSON.parse(localRaw));
+                } catch {}
+
+                // 双向取较晚时间戳
+                const latestPos = resolveLatestReadingPosition(remotePos, localPos);
+                const activeEl = targetProtyle ?? protyleElement;
+                if (latestPos && activeEl && !cancelled && docId === targetDocId) {
+                    const restored = restoreReadingPosition(activeEl, latestPos, targetDocId);
+                    if (restored && !cancelled && docId === targetDocId) {
+                        const viewport = readingViewport(activeEl);
+                        if (viewport) {
+                            const pct = estimateReadingPercentage(viewport.scrollTop, viewport.scrollHeight, viewport.clientHeight);
+                            if (pct !== null && pct > 0) {
+                                syncNotice = t(i18n, "reading.syncedProgress", { pct: `${pct}%` });
+                                if (syncNoticeTimer !== null) clearTimeout(syncNoticeTimer);
+                                syncNoticeTimer = window.setTimeout(() => {
+                                    if (!cancelled) syncNotice = "";
+                                }, 3200);
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                if (!cancelled) console.debug("[glean] 跨端断点读取跳过:", err);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    });
+
+    // 退出或卸载时自动保存最新进度断点
+    onDestroy(() => {
+        if (syncNoticeTimer !== null) clearTimeout(syncNoticeTimer);
+        if (longPressTimer !== null) clearTimeout(longPressTimer);
+        if (bubbleTimer !== null) clearTimeout(bubbleTimer);
+        if (saveTimer !== null) clearTimeout(saveTimer);
+        if (!docId || !protyleElement || typeof window === "undefined") return;
+        try {
+            const currentPos = captureReadingPosition(protyleElement, new Date(), docId);
+            if (currentPos) {
+                try {
+                    localStorage.setItem(`glean_pos_${docId}`, JSON.stringify(currentPos));
+                } catch {}
+                void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos }).catch(() => undefined);
+            }
+        } catch {}
+    });
+
+    // 字号与行距排版偏好
+    let appearance = $state<MobileReaderAppearance>({ ...DEFAULT_MOBILE_READER_APPEARANCE });
+    let saveTimer: number | null = null;
+
+    // 应用排版样式到思源正文容器（严格优先绑定传入 protyleElement，防止多实例串扰）
+    function resolveTargetProtyle(): HTMLElement | null {
+        if (protyleElement && protyleElement.isConnected) return protyleElement;
+        if (protyleElement) return protyleElement;
+        if (typeof document === "undefined") return null;
+        return (
+            document.querySelector(".protyle:not(.fn__none):not(.glean-protyle-host)")
+            ?? document.querySelector(".protyle:not(.glean-protyle-host)")
+        ) as HTMLElement | null;
+    }
+
+    function applyAppearanceToDom(app: MobileReaderAppearance) {
+        const target = resolveTargetProtyle();
+        if (target) {
+            target.style.setProperty("--glean-reader-font-size", `${app.fontSize}px`);
+            target.style.setProperty("--glean-reader-line-height", `${app.lineHeight}`);
+        }
+    }
+
+    // 脱离 .protyle 层叠上下文，挂载至 document.body，确保不被思源原生 #mobileBottomBar 拦截点击或遮挡 Aa 浮层
+    function portalToBody(node: HTMLElement) {
+        if (typeof document === "undefined" || !document.body) return {};
+        document.body.appendChild(node);
+        return {
+            destroy() {
+                node.remove();
+            },
+        };
+    }
+
+    // Svelte 5 事件委托绑定在组件挂载根节点上；节点随 portalToBody 移入 document.body 后需直接绑定原生 DOM 监听器
+    function domEvents(node: HTMLElement, handlers: Record<string, (e: any) => void>) {
+        const listeners = new Map<string, (e: Event) => void>();
+        const sync = (next: Record<string, (e: any) => void>) => {
+            for (const [ev, fn] of listeners) {
+                node.removeEventListener(ev, fn);
+            }
+            listeners.clear();
+            for (const [ev, fn] of Object.entries(next)) {
+                const wrapped = (e: Event) => fn(e);
+                listeners.set(ev, wrapped);
+                node.addEventListener(ev, wrapped);
+            }
+        };
+        sync(handlers);
+        return {
+            update: sync,
+            destroy() {
+                for (const [ev, fn] of listeners) {
+                    node.removeEventListener(ev, fn);
+                }
+                listeners.clear();
+            },
+        };
+    }
+
+    function computeNativeBottomBarOffset(): number {
+        if (typeof document === "undefined" || typeof window === "undefined") return 0;
+        const bar = document.getElementById("mobileBottomBar") ?? document.querySelector<HTMLElement>(".mobile-bottom-bar");
+        if (!bar || bar.classList.contains("fn__none") || bar.getClientRects().length === 0) return 0;
+        const rect = bar.getBoundingClientRect();
+        if (rect.height <= 0 || rect.top >= window.innerHeight) return 0;
+        return Math.max(0, Math.ceil(window.innerHeight - rect.top) + 6);
+    }
+
+    // 显式在所属 .protyle 切换状态类，替代 CSS :has(.glean-mobile-reading-bar)
+    $effect(() => {
+        const target = resolveTargetProtyle();
+        if (!target) return;
+        target.classList.add("glean-protyle--has-mobile-bar");
+        const measuredBarH = barEl?.offsetHeight || 68;
+        const bottomPad = Math.max(108, measuredBarH + 36, nativeBarOffset > 0 ? nativeBarOffset + 88 : 108);
+        target.style.setProperty("--glean-protyle-mobile-bottom-pad", `${bottomPad}px`);
+        return () => {
+            target.classList.remove("glean-protyle--has-mobile-bar");
+            target.style.removeProperty("--glean-protyle-mobile-bottom-pad");
+        };
+    });
+
+    $effect(() => {
+        void (async () => {
+            try {
+                const prefs = await loadUiPrefs(facade.pluginInstance);
+                if (prefs?.mobileReaderAppearance) {
+                    appearance = { ...prefs.mobileReaderAppearance };
+                    applyAppearanceToDom(appearance);
+                }
+            } catch {
+                applyAppearanceToDom(appearance);
+            }
+        })();
+    });
+
+    function updateAppearance(patch: Partial<MobileReaderAppearance>) {
+        appearance = { ...appearance, ...patch };
+        applyAppearanceToDom(appearance);
+
+        if (saveTimer !== null) clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => {
+            void saveUiPrefs(facade.pluginInstance, { mobileReaderAppearance: { ...appearance } });
+        }, 300);
+    }
+
+    const isDefaultAppearance = $derived(
+        appearance.fontSize === DEFAULT_MOBILE_READER_APPEARANCE.fontSize
+        && appearance.lineHeight === DEFAULT_MOBILE_READER_APPEARANCE.lineHeight
+    );
+
+    function resetAppearance(): void {
+        lvLaunchpad.haptic(10);
+        updateAppearance({ ...DEFAULT_MOBILE_READER_APPEARANCE });
+    }
+
+    let lastRemotePosSyncAt = 0;
+
+    function persistLocalReadingPosition(syncRemote = false): void {
+        if (!docId || typeof window === "undefined") return;
+        const target = resolveTargetProtyle();
+        if (!target) return;
+        try {
+            const currentPos = captureReadingPosition(target, new Date(), docId);
+            if (currentPos) {
+                localStorage.setItem(`glean_pos_${docId}`, JSON.stringify(currentPos));
+                const now = Date.now();
+                if (syncRemote || now - lastRemotePosSyncAt >= 5000) {
+                    lastRemotePosSyncAt = now;
+                    void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos }).catch(() => undefined);
+                }
+            }
+        } catch {}
+    }
+
+    $effect(() => {
+        const targetDocId = docId;
+        const target = resolveTargetProtyle();
+        if (!targetDocId || !target || typeof window === "undefined") return;
+        let posTimer: number | null = null;
+        const onScroll = () => {
+            if (posTimer !== null) clearTimeout(posTimer);
+            posTimer = window.setTimeout(() => {
+                posTimer = null;
+                persistLocalReadingPosition(true);
+            }, 1200);
+        };
+        const onVisChange = () => {
+            if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+                persistLocalReadingPosition(true);
+            }
+        };
+        target.addEventListener("scroll", onScroll, { passive: true, capture: true });
+        document.addEventListener("visibilitychange", onVisChange);
+        return () => {
+            target.removeEventListener("scroll", onScroll, true);
+            document.removeEventListener("visibilitychange", onVisChange);
+            if (posTimer !== null) clearTimeout(posTimer);
+        };
+    });
+
+    function startLongPress(item: { key: ClipStatus; labelKey: string }, e: PointerEvent) {
+        longPressed = false;
+        if (longPressTimer !== null) clearTimeout(longPressTimer);
+        if (bubbleTimer !== null) {
+            clearTimeout(bubbleTimer);
+            bubbleTimer = null;
+        }
+        const target = e.currentTarget as HTMLElement;
+        const rect = target.getBoundingClientRect();
+        longPressTimer = window.setTimeout(() => {
+            longPressTimer = null;
+            longPressed = true;
+            lvLaunchpad.haptic(15);
+            const vw = typeof window !== "undefined" ? window.innerWidth : 390;
+            const halfMargin = Math.min(116, Math.max(64, vw * 0.3));
+            const rawCenter = rect.left + rect.width / 2;
+            const clampedX = Math.max(halfMargin, Math.min(rawCenter, Math.max(halfMargin, vw - halfMargin)));
+            activeBubble = {
+                state: item.key,
+                label: t(i18n, item.labelKey),
+                desc: t(i18n, `status.desc.${item.key}`),
+                x: clampedX,
+                y: rect.top,
+            };
+            bubbleTimer = window.setTimeout(() => {
+                bubbleTimer = null;
+                activeBubble = null;
+            }, 2600);
+        }, 400);
+    }
+
+    function cancelLongPress() {
+        if (longPressTimer !== null) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+    }
+
+    // 状态切换处理
+    async function handleStateClick(targetStatus: ClipStatus) {
+        if (longPressed) {
+            longPressed = false;
+            return;
+        }
+        if (disabled || busyKey !== null) return;
+        if (targetStatus === status) {
+            // 已在当前状态，提供轻微震动感知
+            lvLaunchpad.haptic(10);
+            return;
+        }
+
+        busyKey = targetStatus;
+        try {
+            await onSetStatus(targetStatus);
+            lvLaunchpad.haptic(10);
+        } catch (err) {
+            console.warn("[glean] 流转状态失败:", err);
+        } finally {
+            busyKey = null;
+        }
+    }
+
+    function handleArchiveClick() {
+        if (longPressed) {
+            longPressed = false;
+            return;
+        }
+        if (disabled || busyKey !== null) return;
+        if (onArchive) {
+            lvLaunchpad.haptic(10);
+            onArchive();
+        } else {
+            void handleStateClick("archived");
+        }
+    }
+
+    function toggleTypography() {
+        lvLaunchpad.haptic(10);
+        moreOpen = false;
+        typographyOpen = !typographyOpen;
+    }
+
+    function toggleMore() {
+        lvLaunchpad.haptic(10);
+        typographyOpen = false;
+        moreOpen = !moreOpen;
+    }
+
+    async function handleMoreSyncMetaCallout() {
+        if (disabled || syncingCallout || !onSyncMetaCallout) return;
+        lvLaunchpad.haptic(10);
+        moreOpen = false;
+        await onSyncMetaCallout();
+    }
+
+    function handleMoreUnregister() {
+        if (disabled || !onUnregister) return;
+        lvLaunchpad.haptic(10);
+        moreOpen = false;
+        onUnregister();
+    }
+
+    function handleBackToLibrary() {
+        lvLaunchpad.haptic(10);
+        if (docId) {
+            void facade.openLibraryArticle(docId);
+        } else {
+            facade.openPanel();
+        }
+    }
+
+    function isInputElement(el: Element | null): boolean {
+        if (!el || !(el instanceof HTMLElement)) return false;
+        if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable) {
+            return !el.classList.contains("glean-mobile-slider");
+        }
+        return false;
+    }
+
+    // 真机教训审计：改实时读取 document.activeElement 重算，不依赖焦点移除时缺失的 focusout；并覆盖 Android WebView adjustResize
+    function recomputeKeyboardState() {
+        if (typeof window === "undefined" || typeof document === "undefined") return;
+        const curW = window.innerWidth || 0;
+        const curH = window.innerHeight || 0;
+        const visualViewport = window.visualViewport;
+        const vvH = visualViewport?.height ?? curH;
+        if (Math.abs(curW - lastViewportWidth) > 80) {
+            lastViewportWidth = curW;
+            baselineViewportHeight = Math.max(curH, vvH);
+        } else if (Math.max(curH, vvH) > baselineViewportHeight) {
+            baselineViewportHeight = Math.max(curH, vvH);
+        }
+        const metrics = {
+            innerHeight: curH,
+            viewportHeight: vvH,
+            viewportOffsetTop: visualViewport?.offsetTop ?? 0,
+        };
+        const effH = Math.min(curH || baselineViewportHeight, vvH || baselineViewportHeight);
+        const shrunkVsBase = baselineViewportHeight > 400 && effH > 0 && (baselineViewportHeight - effH > 110 || effH < baselineViewportHeight * 0.78);
+        const viewportKeyboardOpen = isMobileKeyboardOpen(metrics) || shrunkVsBase;
+        const hasInputFocus = isInputElement(document.activeElement);
+
+        const shouldHide = viewportKeyboardOpen || hasInputFocus;
+        keyboardHidden = shouldHide;
+        if (!pointerActive) {
+            nativeBarOffset = shouldHide ? 0 : computeNativeBottomBarOffset();
+        }
+    }
+
+    // 键盘检测与输入框聚焦避让（visualViewport + focusin / focusout 轻量监听，无全局 DOM 观察器）
+    $effect(() => {
+        if (typeof window === "undefined") return;
+
+        recomputeKeyboardState();
+        let mountRafId: number | null = typeof requestAnimationFrame === "function"
+            ? requestAnimationFrame(() => { mountRafId = null; recomputeKeyboardState(); })
+            : null;
+
+        let interactionTimer: number | null = null;
+        let focusOutTimer: number | null = null;
+
+        const handleFocusIn = () => recomputeKeyboardState();
+        const handleFocusOut = () => {
+            if (focusOutTimer !== null) clearTimeout(focusOutTimer);
+            focusOutTimer = window.setTimeout(() => {
+                focusOutTimer = null;
+                recomputeKeyboardState();
+            }, 0);
+        };
+        const handleInteraction = () => {
+            // 在点击、轻触等动作后短延迟复查焦点状态
+            if (interactionTimer !== null) clearTimeout(interactionTimer);
+            interactionTimer = window.setTimeout(() => {
+                interactionTimer = null;
+                recomputeKeyboardState();
+            }, 80);
+        };
+
+        window.addEventListener("resize", recomputeKeyboardState);
+        window.visualViewport?.addEventListener("resize", recomputeKeyboardState);
+        window.visualViewport?.addEventListener("scroll", recomputeKeyboardState, { passive: true });
+        document.addEventListener("focusin", handleFocusIn);
+        document.addEventListener("focusout", handleFocusOut);
+        document.addEventListener("pointerdown", handleInteraction, { passive: true });
+
+        return () => {
+            if (mountRafId !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(mountRafId);
+            window.removeEventListener("resize", recomputeKeyboardState);
+            window.visualViewport?.removeEventListener("resize", recomputeKeyboardState);
+            window.visualViewport?.removeEventListener("scroll", recomputeKeyboardState);
+            document.removeEventListener("focusin", handleFocusIn);
+            document.removeEventListener("focusout", handleFocusOut);
+            document.removeEventListener("pointerdown", handleInteraction);
+            if (interactionTimer !== null) clearTimeout(interactionTimer);
+            if (focusOutTimer !== null) clearTimeout(focusOutTimer);
+            if (saveTimer !== null) clearTimeout(saveTimer);
+        };
+    });
+</script>
+
+<div
+    class="glean-mobile-bar-portal glean-reading-context-host"
+    style:--glean-mobile-bar-bottom="0px"
+    use:portalToBody
+>
+<!-- Aa 排版调节浮层（毛玻璃底部弹层） -->
+{#if typographyOpen}
+    {@const typographyBackdrop = { down: false }}
+    <div
+        class="glean-mobile-sheet-backdrop"
+        role="presentation"
+        use:domEvents={{
+            pointerdown: (e: PointerEvent) => { typographyBackdrop.down = e.target === e.currentTarget; },
+            click: (e: MouseEvent) => {
+                const upOnBackdrop = e.target === e.currentTarget;
+                const startedOnBackdrop = typographyBackdrop.down;
+                typographyBackdrop.down = false;
+                if (startedOnBackdrop && upOnBackdrop) typographyOpen = false;
+            },
+            keydown: (e: KeyboardEvent) => {
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.key === "Escape") typographyOpen = false;
+            },
+        }}
+    >
+        <div
+            bind:this={typographySheetEl}
+            class="glean-mobile-typography-sheet"
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-label={t(i18n, "mobile.readingBar.typography")}
+        >
+            <div class="glean-mobile-typography-sheet__handle" aria-hidden="true"></div>
+            <div class="glean-mobile-typography-sheet__header">
+                <span class="glean-mobile-typography-sheet__title">{t(i18n, "mobile.readingBar.typography")}</span>
+                <div class="glean-mobile-typography-sheet__header-actions">
+                    <button
+                        type="button"
+                        class="glean-mobile-typography-sheet__reset"
+                        disabled={isDefaultAppearance}
+                        use:domEvents={{ click: () => resetAppearance() }}
+                    >
+                        {t(i18n, "mobile.readingBar.resetDefault")}
+                    </button>
+                    <button
+                        type="button"
+                        class="glean-mobile-typography-sheet__close"
+                        aria-label={t(i18n, "action.close")}
+                        use:domEvents={{ click: () => { typographyOpen = false; } }}
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 字号拖动条 -->
+            <div class="glean-mobile-typography-row">
+                <div class="glean-mobile-typography-row__label">
+                    <span>{t(i18n, "mobile.readingBar.fontSize")}</span>
+                    <strong>{appearance.fontSize}px</strong>
+                </div>
+                <div class="glean-mobile-slider-wrap">
+                    <span class="glean-mobile-slider__tag">小</span>
+                    <input
+                        type="range"
+                        class="glean-mobile-slider"
+                        min="12"
+                        max="26"
+                        step="1"
+                        value={appearance.fontSize}
+                        use:domEvents={{ input: (e: Event) => updateAppearance({ fontSize: parseInt((e.target as HTMLInputElement).value, 10) }) }}
+                    />
+                    <span class="glean-mobile-slider__tag">大</span>
+                </div>
+            </div>
+
+            <!-- 行距拖动条 -->
+            <div class="glean-mobile-typography-row">
+                <div class="glean-mobile-typography-row__label">
+                    <span>{t(i18n, "mobile.readingBar.lineHeight")}</span>
+                    <strong>{appearance.lineHeight}</strong>
+                </div>
+                <div class="glean-mobile-slider-wrap">
+                    <span class="glean-mobile-slider__tag">紧凑</span>
+                    <input
+                        type="range"
+                        class="glean-mobile-slider"
+                        min="1.3"
+                        max="2.3"
+                        step="0.1"
+                        value={appearance.lineHeight}
+                        use:domEvents={{ input: (e: Event) => updateAppearance({ lineHeight: parseFloat((e.target as HTMLInputElement).value) }) }}
+                    />
+                    <span class="glean-mobile-slider__tag">宽松</span>
+                </div>
+            </div>
+        </div>
+    </div>
+{/if}
+
+<!-- 更多操作底部弹层（同步导读卡 / 移出拾遗库） -->
+{#if moreOpen}
+    {@const moreBackdrop = { down: false }}
+    <div
+        class="glean-mobile-sheet-backdrop"
+        role="presentation"
+        use:domEvents={{
+            pointerdown: (e: PointerEvent) => { moreBackdrop.down = e.target === e.currentTarget; },
+            click: (e: MouseEvent) => {
+                const upOnBackdrop = e.target === e.currentTarget;
+                const startedOnBackdrop = moreBackdrop.down;
+                moreBackdrop.down = false;
+                if (startedOnBackdrop && upOnBackdrop) moreOpen = false;
+            },
+            keydown: (e: KeyboardEvent) => {
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.key === "Escape") moreOpen = false;
+            },
+        }}
+    >
+        <div
+            bind:this={moreSheetEl}
+            class="glean-mobile-typography-sheet glean-mobile-more-sheet"
+            role="dialog"
+            tabindex="-1"
+            aria-modal="true"
+            aria-label={t(i18n, "reader.moreActions")}
+        >
+            <div class="glean-mobile-typography-sheet__handle" aria-hidden="true"></div>
+            <div class="glean-mobile-typography-sheet__header">
+                <span class="glean-mobile-typography-sheet__title">{t(i18n, "reader.moreActions")}</span>
+                <div class="glean-mobile-typography-sheet__header-actions">
+                    <button
+                        type="button"
+                        class="glean-mobile-typography-sheet__close"
+                        aria-label={t(i18n, "action.close")}
+                        use:domEvents={{ click: () => { moreOpen = false; } }}
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="glean-mobile-more-sheet__list">
+                <button
+                    type="button"
+                    class="glean-mobile-more-sheet__item"
+                    disabled={disabled || syncingCallout || !onSyncMetaCallout}
+                    aria-busy={syncingCallout}
+                    use:domEvents={{ click: () => void handleMoreSyncMetaCallout() }}
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanPin" /></svg>
+                    <span class="glean-mobile-more-sheet__item-text">
+                        <strong>{syncingCallout ? t(i18n, "reading.syncingMetaCallout") : t(i18n, "reading.syncMetaCallout")}</strong>
+                        <span>{t(i18n, "reading.syncMetaCalloutHint")}</span>
+                    </span>
+                </button>
+                <button
+                    type="button"
+                    class="glean-mobile-more-sheet__item glean-mobile-more-sheet__item--danger"
+                    disabled={disabled || !onUnregister}
+                    use:domEvents={{ click: () => handleMoreUnregister() }}
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanArrowUp" /></svg>
+                    <span class="glean-mobile-more-sheet__item-text">
+                        <strong>{t(i18n, "action.unregister")}</strong>
+                        <span>{t(i18n, "unregister.promise")}</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+{/if}
+
+<!-- 跨端进度同步微提示 -->
+{#if syncNotice}
+    <div class="glean-mobile-reading-bar__sync-badge" role="status" aria-live="polite">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanCheck" /></svg>
+        <span>{syncNotice}</span>
+    </div>
+{/if}
+
+<!-- 长按状态说明气泡 -->
+{#if activeBubble}
+    <div
+        class="glean-mobile-reading-bar__bubble"
+        style:left={`${activeBubble.x}px`}
+        role="tooltip"
+    >
+        <strong>{activeBubble.label}</strong>
+        <span>{activeBubble.desc}</span>
+        <div class="glean-mobile-reading-bar__bubble-arrow" aria-hidden="true"></div>
+    </div>
+{/if}
+
+<!-- 手机阅读五态快捷悬浮条（主条） -->
+<aside
+    bind:this={barEl}
+    class="glean-mobile-reading-bar"
+    class:glean-mobile-reading-bar--hidden={keyboardHidden}
+    aria-label={t(i18n, "mobile.readingBar.title")}
+    use:domEvents={{
+        pointerdown: (e: Event) => { pointerActive = true; e.stopPropagation(); },
+        pointerup: () => { pointerActive = false; },
+        pointercancel: () => { pointerActive = false; },
+        touchstart: (e: Event) => { e.stopPropagation(); },
+        click: (e: Event) => { e.stopPropagation(); },
+    }}
+>
+    <!-- 左侧返回读库入口 -->
+    <button
+        type="button"
+        class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--home"
+        title={t(i18n, "reading.backToLibrary")}
+        aria-label={t(i18n, "reading.backToLibrary")}
+        use:domEvents={{ click: () => handleBackToLibrary() }}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanWheat" /></svg>
+    </button>
+
+    <div class="glean-mobile-reading-bar__divider" aria-hidden="true"></div>
+
+    <!-- 稍后 / 在读 / 参考 / 已读 / 归档 核心单手流转按钮 -->
+    <div class="glean-mobile-reading-bar__states">
+        {#each flowStates as item (item.key)}
+            <button
+                type="button"
+                class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--state"
+                class:glean-mobile-reading-bar__btn--active={status === item.key}
+                class:glean-mobile-reading-bar__btn--busy={busyKey === item.key}
+                disabled={disabled || busyKey !== null}
+                aria-pressed={status === item.key}
+                aria-label={t(i18n, item.labelKey)}
+                title={t(i18n, item.labelKey)}
+                use:domEvents={{
+                    pointerdown: (e: PointerEvent) => startLongPress(item, e),
+                    pointerup: () => cancelLongPress(),
+                    pointercancel: () => cancelLongPress(),
+                    click: () => void handleStateClick(item.key),
+                }}
+            >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#${item.icon}`} /></svg>
+                <span>{t(i18n, item.shortLabelKey)}</span>
+            </button>
+        {/each}
+
+        <!-- 归档按钮 -->
+        <button
+            type="button"
+            class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--state"
+            class:glean-mobile-reading-bar__btn--active={status === "archived"}
+            class:glean-mobile-reading-bar__btn--busy={busyKey === "archived"}
+            disabled={disabled || busyKey !== null}
+            aria-pressed={status === "archived"}
+            aria-label={t(i18n, "status.archived")}
+            title={t(i18n, "status.archived")}
+            use:domEvents={{
+                pointerdown: (e: PointerEvent) => startLongPress({ key: "archived", labelKey: "status.archived" }, e),
+                pointerup: () => cancelLongPress(),
+                pointercancel: () => cancelLongPress(),
+                click: () => handleArchiveClick(),
+            }}
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanArchive" /></svg>
+            <span>{t(i18n, "mobile.readingBar.archived")}</span>
+        </button>
+    </div>
+
+    <div class="glean-mobile-reading-bar__divider" aria-hidden="true"></div>
+
+    <!-- 右侧 Aa 排版调节按钮与更多操作 -->
+    <button
+        type="button"
+        class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--aa"
+        class:glean-mobile-reading-bar__btn--active={typographyOpen}
+        title={t(i18n, "mobile.readingBar.typography")}
+        aria-label={t(i18n, "mobile.readingBar.typography")}
+        use:domEvents={{ click: () => toggleTypography() }}
+    >
+        <span class="glean-mobile-reading-bar__aa-text" aria-hidden="true">Aa</span>
+    </button>
+    <button
+        type="button"
+        class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--more"
+        class:glean-mobile-reading-bar__btn--active={moreOpen}
+        title={t(i18n, "reader.moreActions")}
+        aria-label={t(i18n, "reader.moreActions")}
+        aria-expanded={moreOpen}
+        use:domEvents={{ click: () => toggleMore() }}
+    >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="none"/><circle cx="12" cy="12" r="1.5" fill="none"/><circle cx="19" cy="12" r="1.5" fill="none"/></svg>
+        <span>{t(i18n, "mobile.readingBar.more")}</span>
+    </button>
+</aside>
+</div>
