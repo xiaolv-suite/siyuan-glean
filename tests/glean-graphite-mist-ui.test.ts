@@ -218,11 +218,13 @@ test("石墨清雾家族像素对齐与旧青绿清零守门（glean 20261127-04
     assert.doesNotMatch(dock, /glean-gm-palette-row|THEME_PALETTES/);
     assert.doesNotMatch(reader, /glean-reader__palette-picker|THEME_PALETTES/);
 
-    // 2. 读库列表行主按钮实心、不折行、移动端触控 >= 36px
+    // 2. 读库列表行主按钮实心、不折行、移动端触控 >= 36px；待分拣列表上下结构标题满宽不被 4 按钮挤压
+    assert.doesNotMatch(indexScss, /:has\(/, "index.scss 严禁使用 :has(");
     assert.match(dock, /class="glean-btn glean-gm-btn glean-gm-btn--primary"[^<]*>\{primaryActionLabel\(entry\)\}/);
     assert.match(indexScss, /\.glean-gm-shell \.glean-card__foot-right \.glean-btn--pri/);
     assert.match(indexScss, /\.glean-gm-shell \.glean-card__foot-right\s*\{[\s\S]*?flex-wrap:\s*nowrap\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
-    assert.match(indexScss, /\.glean-drow__ops\s*\{[\s\S]*?opacity:\s*1\s*!important;[\s\S]*?flex-wrap:\s*nowrap\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
+    assert.match(indexScss, /\.glean-panel \.glean-drow\.glean-gm-row\s*\{[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?\.glean-drow__body\s*\{[\s\S]*?flex:\s*1\s+1\s+0%;[\s\S]*?min-width:\s*0;[\s\S]*?\.glean-drow__ti\s*\{[\s\S]*?width:\s*100%;[\s\S]*?-webkit-line-clamp:\s*2;[\s\S]*?\.glean-drow__ops\s*\{[\s\S]*?flex:\s*0\s+0\s+100%;[\s\S]*?width:\s*100%;[\s\S]*?opacity:\s*1\s*!important;[\s\S]*?flex-wrap:\s*nowrap\s*!important;[\s\S]*?white-space:\s*nowrap\s*!important;/);
+    assert.match(indexScss, /@container\s+glean-list-pane\s*\(max-width:\s*390px\)[\s\S]*?\.glean-drow__ops[\s\S]*?flex-wrap:\s*wrap\s*!important;/);
 
     // 3. 标题阶梯（主屏 20px / 650、统计概览 h2 16px / 600）、高亮无孤立竖线且等高、阅读器无双 H1
     assert.match(indexScss, /\.glean-gm-heading\s*\{[\s\S]*?font-size:\s*20px;[\s\S]*?font-weight:\s*650;/);

@@ -18088,6 +18088,8 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-gm-list-pane {
+    container-type: inline-size;
+    container-name: glean-list-pane;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -18110,9 +18112,10 @@ body.b3-theme-dark .glean-panel--mobile,
     box-shadow: none !important;
     background: var(--glean-gm-surface) !important;
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 8px 10px;
     transition: background-color 120ms ease;
 
     &:last-child {
@@ -18131,35 +18134,63 @@ body.b3-theme-dark .glean-panel--mobile,
         box-shadow: none !important;
     }
 
+    .glean-drow__select {
+        flex: 0 0 auto;
+        margin-top: 2px;
+    }
+
     .glean-drow__body {
-        flex: 1 1 auto;
+        flex: 1 1 0%;
         min-width: 0;
     }
 
     .glean-drow__ti {
+        display: -webkit-box;
+        width: 100%;
+        min-width: 0;
         font-size: 14px;
         font-weight: 600;
         color: var(--glean-gm-fg);
         line-height: 1.42;
         text-align: left;
+        white-space: normal;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
     }
 
     .glean-drow__ops {
+        flex: 0 0 100%;
+        width: 100%;
         opacity: 1 !important;
         flex-wrap: nowrap !important;
         white-space: nowrap !important;
         max-width: none !important;
         flex-shrink: 0 !important;
-        align-self: center;
-        justify-content: flex-end !important;
+        align-self: stretch;
+        justify-content: flex-start !important;
         gap: 6px !important;
 
         > .glean-btn,
         .glean-action-popover__trigger {
             white-space: nowrap !important;
             flex-shrink: 0 !important;
-            min-height: 30px;
+            min-height: 28px;
+            height: 28px;
+            padding: 0 10px !important;
+            font-size: 12px !important;
             border-radius: 8px !important;
+        }
+    }
+}
+
+@container glean-list-pane (max-width: 390px) {
+    .glean-panel .glean-drow.glean-gm-row {
+        .glean-drow__ops {
+            flex-wrap: wrap !important;
+            white-space: normal !important;
         }
     }
 }

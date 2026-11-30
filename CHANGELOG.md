@@ -4,7 +4,8 @@
 
 ### v4.0.1 底座开关思源磁盘持久化与块助手资产库「超级块制卡」上架
 - **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关持久化落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线与离线静默降级），彻底防止动态端口重启清空 `localStorage` 后开关复位；
-- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（含默认启用与 `exam` 预设、只读拦截与批量支持），保持 `disabledInPublish: false` 与 0 `:has(`。
+- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（含默认启用与 `exam` 预设、只读拦截与批量支持），保持 `disabledInPublish: false` 与 0 `:has(`；
+- **待分拣列表上下结构排版精修**：将 `.glean-panel .glean-drow.glean-gm-row` 重构为「标题/元信息独占整行宽度 + 紧凑单行操作栏置于下方」的上下结构（支持标题最多 2 行舒展阅读，彻底告别被右侧 4 个横向大按钮挤压成豆腐块），同步支持 `@container glean-list-pane (max-width: 390px)` / 移动端自动换行与深浅双色自适应，保持 0 `:has(`。
 
 ## v1.4.17 - 2026-11-30
 
