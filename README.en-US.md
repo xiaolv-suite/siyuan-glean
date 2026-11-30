@@ -185,14 +185,18 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v1.4.16 (2026-11-30 v3.1 Release)**:
+**v1.4.17 (2026-11-30 v4.0 Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Cross-Plugin Closure, Marketplace Compliance & AI Router Unification**: Converged flashcard creation flow & silent exam draft pool, compressed `icon.png <= 20KB`, and migrated all `/api/ai/chatGPT` calls onto `getSharedAiRouter()`;
-- **Shared `lv-kit` Plan B & Android/Desktop-Mirror Fixes**: Synced `lv-kit` v210 Plan B Block Assistant (desktop `26×26px` hover icon with clearance auto-hide, zero mobile capsule, Android readonly root-fix), eliminated mobile bottom bar overlap & `.glean-preview__header` bleed-through, added `@container (max-width: 760px)` selection-bar scroll & back-to-top clearance, hid mobile shortcuts, and added sync-lock retries + error sanitization with zero `:has(`.
+- **Main Bundle Slimmed by 431.0 KB (12 Deterministic IIFE Chunks)**: Split heavy dialogs/views into `0-require` deterministic IIFE chunks with explicit error & retry UI and updated `publish.resources` / `check:release`;
+- **Grounded Local Library Q&A**: 100% offline-capable weighted retrieval across titles/summaries/excerpts/notes with precise doc/block citations and honest insufficient-evidence fallback (optional AI synthesis only on explicit user action);
+- **v4.0 Shared `lv-kit` Upgrade**: Synced slimmed `lv-kit` (`172.73 KiB` entry, `14.65 KB` `ui/lv-ui.ts`, Task Horizon 3-item compatibility, Block Assistant 8px right-slot hover corridor) with `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v1.4.15 and earlier)</summary>
+<summary>View Historical Releases (v1.4.16 and earlier)</summary>
+
+**v1.4.16 (2026-11-30 v3.1 Release)**:
+- Cross-plugin closure, `<=20KB` icon compliance, AI router unification, `lv-kit` Plan B Block Assistant, and Android/desktop-mirror fixes.
 
 **v1.4.15 (2026-11-29 V3 Release)**:
 

@@ -1,5 +1,12 @@
 # 更新日志（CHANGELOG）
 
+## v1.4.17 - 2026-11-30
+
+### 第四版（v4.0）二级确定性分包 -431 KB、读库级有据本地检索问答与底座升级
+- **确定性 IIFE 懒加载拆包（主包净减 431.0 KB）**：将 `StatsView`、`HighlightView`、`QuoteCardDialog`、`SettingsView`、`MigrateDialog`、`LibraryQaPanel` 等 12 个重型视图与弹窗拆为 `0 require` 确定性 IIFE chunk（`dist/index.js` 由 `1.74 MB` 降至 `1.31 MB`），补齐 `publish.resources` 与 `check:release` 全链门禁，缺失分包支持显式报错与重试；
+- **读库级「有依据本地检索问答」（0 外网可用，绝不胡编）**：新增本地标题/摘要/摘录/批注/正文块加权检索与 `((id 'title'))` 精准块引用定位；无匹配诚实退回，显式点击且已配 AI 时方可触发有据总结（未配 AI 或无依据硬拦截 0 外发）；
+- **v4.0 全生态底座同步**：同步最新 `lv-kit`（`lv-notice-kit` 瘦身至 `172.73 KiB`、`ui/lv-ui.ts` 瘦身至 `14.65 KB`、Task Horizon 3 项兼容修复、块助手右槽 `8px` 悬停安全走廊与 BA 延迟卸载竞态防护）；保持 `disabledInPublish: false` 与 0 `:has(`。
+
 ## v1.4.16 - 2026-11-30
 
 ### v3.1 跨插件闭环、底座块助手方案 B 与安卓真机/桌面窄分栏 Bug 全量清零
