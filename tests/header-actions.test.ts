@@ -315,7 +315,7 @@ test("local day rollover refreshes today's gleaning and statistics without polli
     assert.match(dock, /window\.clearTimeout\(dayRefreshTimer\)/);
     assert.match(dock, /<ResurfaceView[\s\S]*?\{currentTime\}/);
     assert.match(resurface, /computeDailyFromIndex\(index, facade\.settings, currentTime\)/);
-    assert.match(dock, /<StatsView \{facade\} \{index\} \{currentTime\}/);
+    assert.match(dock, /chunkName="stats-view"[\s\S]*?currentTime/);
     assert.match(stats, /now: currentTime/);
 });
 

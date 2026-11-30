@@ -18,8 +18,7 @@ import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown, exportSelectedClipsCsv } from "../services/library-export-service";
 import { filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryItem, type LibraryMatchTarget, type LibrarySortDirection, type LibrarySortKey, type ReadingTimeTier } from "../domain/library-view.ts";
 import { loadIndex, type ClipIndexEntry, type CandidateEntry, type GleanIndex } from "../services/index-store";
-import StatsView from "./StatsView.svelte";
-import HighlightView from "./HighlightView.svelte";
+import ChunkHostMount from "./ChunkHostMount.svelte";
 import LibraryRailGroup from "./LibraryRailGroup.svelte";
 import WorkbenchPreview from "./WorkbenchPreview.svelte";
 import { applyRailGroupToggle, syncAccordionRailGroups, toggleAllRailGroups, normalizeRailGroups, DEFAULT_RAIL_WIDTH, MIN_RAIL_WIDTH, MAX_RAIL_WIDTH, clampRailWidth, type RailGroupKey, type RailGroupPrefs, type RailGroups } from "../domain/library-rail";
@@ -30,7 +29,6 @@ import { moveLibraryCursor, resolveLibraryShortcut, moveKanbanCursor2D, moveKanb
 import LibraryFilters from "./LibraryFilters.svelte";
 import ActionPopover from "./ActionPopover.svelte";
 import AuthorEditor from "./AuthorEditor.svelte";
-import AiBatchPanel from "./AiBatchPanel.svelte";
 import { libraryFilterChips, removeLibraryFilter, type FilterChipKey } from "../domain/library-filter-chips.ts";
 import { nextPreviewId, normalizePreviewRatio } from "../domain/workbench-preview.ts";
 import InboxSection from "./InboxSection.svelte";
@@ -289,6 +287,7 @@ let batchAddedDuringRun = new Set<string>();
 let batchBusy = $state(false);
 let aiBatchOpen = $state(false);
 let aiBatchIds = $state<string[]>([]);
+let qaOpen = $state(false);
 const aiBatchDocTitles = $derived(
     Object.fromEntries(
         Object.values(index.clips).map((item) => [item.id, item.title || ""]),
@@ -4004,6 +4003,7 @@ $effect(() => {
                     <ActionPopover label={t(i18n, "library.moreActions")} compact>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => facade.openUnregisteredDocsDialog?.()}>{t(i18n, "unregister.entryButton")}{#if unregisteredCount > 0} ({unregisteredCount}){/if}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={() => openStatsAndTools("stats")}>{t(i18n, "nav.statsAndTools")}</button>
+                        <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={qaOpen} onclick={() => { view = "library"; qaOpen = !qaOpen; }}>{t(i18n, "qa.toggleBtn")}</button>
                         <button type="button" class="glean-btn glean-btn--ghost" onclick={triggerRoamingRead}>{t(i18n, "roaming.button")}</button>
                         {#if hasGovernanceTools}
                             <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={governanceToolsOpen} onclick={() => { governanceToolsOpen = !governanceToolsOpen; if (governanceToolsOpen && view !== "library") view = "library"; }}>
@@ -4097,7 +4097,22 @@ $effect(() => {
     {/if}
 
     {#if view === "library"}
-        <AiBatchPanel {facade} bind:open={aiBatchOpen} docIds={aiBatchIds} docTitles={aiBatchDocTitles} />
+        {#if aiBatchOpen}
+            <ChunkHostMount
+                chunkName="ai-batch"
+                title={t(i18n, "aiBatch.title")}
+                loadingText="正在按需加载批量 AI 富化面板…"
+                onBack={() => { aiBatchOpen = false; }}
+                backLabel={t(i18n, "action.close")}
+                chunkProps={{
+                    facade,
+                    open: aiBatchOpen,
+                    docIds: aiBatchIds,
+                    docTitles: aiBatchDocTitles,
+                    onOpenChange: (next: boolean) => { aiBatchOpen = next; },
+                }}
+            />
+        {/if}
 
         {#if !facade.isMobile && isTabCanvas}
             <header class="glean-gm-lib-header">
@@ -4225,6 +4240,15 @@ $effect(() => {
                         <span>{t(i18n, "library.filterButton")} ▾</span>
                         {#if activeFilterCount > 0}<span class="glean-gm-count-dot">{activeFilterCount}</span>{/if}
                     </button>
+                    <button
+                        type="button"
+                        class="glean-btn glean-gm-btn"
+                        class:glean-gm-btn--accent={qaOpen}
+                        aria-pressed={qaOpen}
+                        onclick={() => { qaOpen = !qaOpen; }}
+                    >
+                        <span>{t(i18n, "qa.toggleBtn")}</span>
+                    </button>
                 </div>
             </div>
 
@@ -4315,6 +4339,23 @@ $effect(() => {
                     <LibraryFilters {i18n} {facets} {tagAliases} onManageTagAliases={openTagAliasManager} bind:site={selectedSite} bind:author={selectedAuthor} bind:tag={selectedTag} bind:aiTag={selectedAiTag} bind:source={selectedSource} bind:timeSource={selectedTimeSource} bind:contentType={selectedContentType} bind:readingTimeTier={selectedReadingTimeTier} bind:favoriteOnly={selectedFavoriteOnly} bind:sortBy bind:direction={sortDirection} {hasFilters} onClear={clearUserFilters} {sourceLabel} {facetLabel} />
                 </div>
             </details>
+        {/if}
+
+        {#if qaOpen}
+            <ChunkHostMount
+                chunkName="library-qa"
+                title={t(i18n, "qa.title")}
+                loadingText="正在按需加载读库有据检索问答模块…"
+                onBack={() => { qaOpen = false; }}
+                backLabel={t(i18n, "action.close")}
+                chunkProps={{
+                    facade,
+                    index,
+                    initialQuery: keyword.trim(),
+                    onOpenTarget: (docId: string, blockId?: string) => facade.openReadingDocument(docId, blockId),
+                    onClose: () => { qaOpen = false; },
+                }}
+            />
         {/if}
 
         {#if !facade.isMobile && filterChips.length > 0}
@@ -5194,11 +5235,31 @@ $effect(() => {
                     {quickCaptureBusy}
                 />
             {:else}
-                <StatsView {facade} {index} {currentTime} {loading} {loadError} onRetry={() => void reload()} onCaptured={() => void reload()} />
+                <ChunkHostMount
+                    chunkName="stats-view"
+                    title={t(i18n, "nav.statsAndTools")}
+                    loadingText="正在按需加载阅读统计与年度热力图…"
+                    onBack={() => { view = "resurface"; }}
+                    chunkProps={{
+                        facade,
+                        index,
+                        currentTime,
+                        loading,
+                        loadError,
+                        onRetry: () => void reload(),
+                        onCaptured: () => void reload(),
+                    }}
+                />
             {/if}
         </div>
     {:else}
-        <HighlightView {facade} />
+        <ChunkHostMount
+            chunkName="highlight-view"
+            title={t(i18n, "nav.highlights")}
+            loadingText="正在按需加载摘录高亮墙与批注聚合视图…"
+            onBack={() => { view = "library"; }}
+            chunkProps={{ facade }}
+        />
     {/if}
 
     {#if facade.isMobile && previewEntry && view === "library"}

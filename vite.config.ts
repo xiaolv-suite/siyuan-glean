@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "path";
+import { dirname, resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -12,6 +12,21 @@ const env = process.env;
 const isSrcmap = env.VITE_SOURCEMAP === "inline";
 const isDev = env.NODE_ENV === "development";
 const outputDir = isDev ? "dev" : "dist";
+const ALLOWED_CHUNKS = [
+    "stats-view",
+    "highlight-view",
+    "quote-card",
+    "settings",
+    "migrate",
+    "import-dialog",
+    "ai-batch",
+    "onboarding",
+    "roaming-dialog",
+    "library-qa",
+    "annotation-editor",
+    "lifecycle-dialogs",
+];
+const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHUNK! : "";
 
 const pluginManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "plugin.json"), "utf8"));
 const packageImageTargets = [
@@ -25,8 +40,43 @@ const packageImageTargets = [
 console.log("isDev=>", isDev);
 console.log("isSrcmap=>", isSrcmap);
 console.log("outputDir=>", outputDir);
+if (chunkTarget) console.log("chunkTarget=>", chunkTarget);
 
-export default defineConfig({
+export default defineConfig(chunkTarget ? {
+    resolve: {
+        alias: {
+            "@": resolve(import.meta.dirname, "src"),
+        },
+    },
+    publicDir: false,
+    plugins: [svelte(), externalizeGleanNoticeKit()],
+    define: {
+        "process.env.DEV_MODE": JSON.stringify(isDev),
+        "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
+        "__LV_VERSION__": JSON.stringify(pluginManifest.version),
+    },
+    build: {
+        outDir: outputDir,
+        emptyOutDir: false,
+        minify: true,
+        sourcemap: isSrcmap ? "inline" : false,
+        lib: {
+            entry: resolve(import.meta.dirname, `src/chunks/${chunkTarget}.ts`),
+            name: `lvGleanChunk_${chunkTarget.replace(/[^a-zA-Z0-9_]/g, "_")}`,
+            fileName: () => `chunks/${chunkTarget}.js`,
+            formats: ["iife"],
+            cssFileName: chunkTarget,
+        },
+        rollupOptions: {
+            external: ["siyuan", "process", "lv-glean-notice-kit"],
+            output: {
+                entryFileNames: `chunks/${chunkTarget}.js`,
+                assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
+                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit" },
+            },
+        },
+    },
+} : {
     resolve: {
         alias: {
             "@": resolve(import.meta.dirname, "src"),
@@ -48,7 +98,8 @@ export default defineConfig({
 
     define: {
         "process.env.DEV_MODE": JSON.stringify(isDev),
-        "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV)
+        "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
+        "__LV_VERSION__": JSON.stringify(pluginManifest.version),
     },
 
     build: {
@@ -85,8 +136,8 @@ export default defineConfig({
 
             external: ["siyuan", "process"],
 
-            // 思源插件装载器只加载 index.js 单文件：动态 import 必须内联
-            // （否则 split chunk 在运行时缺失，agent 工具/制卡等路径崩溃）
+            // 思源插件装载器只加载 index.js 单文件：主入口动态 import 必须内联；
+            // 低频重型视图通过独立确定性 IIFE chunk 在运行时按需加载。
             output: {
                 codeSplitting: false,
                 entryFileNames: "[name].js",
@@ -95,6 +146,26 @@ export default defineConfig({
         },
     },
 });
+
+function externalizeGleanNoticeKit(): Plugin {
+    const targetAbs = resolve(import.meta.dirname, "src/libs/lv-notice-kit.ts").replace(/\\/g, "/");
+    return {
+        name: "externalize-glean-notice-kit",
+        enforce: "pre",
+        resolveId(source, importer) {
+            if (source === "@/libs/lv-notice-kit") {
+                return { id: "lv-glean-notice-kit", external: true };
+            }
+            if (importer && (source.endsWith("/lv-notice-kit") || source.endsWith("/lv-notice-kit.ts"))) {
+                const resolved = resolve(dirname(importer), source).replace(/\\/g, "/");
+                if (resolved === targetAbs || `${resolved}.ts` === targetAbs) {
+                    return { id: "lv-glean-notice-kit", external: true };
+                }
+            }
+            return null;
+        },
+    };
+}
 
 function watchExternalFiles(patterns: string[]): Plugin {
     return {

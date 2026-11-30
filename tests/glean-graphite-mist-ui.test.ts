@@ -62,10 +62,10 @@ test("DockPanel 石墨清雾 4 主入口、底部收口与原有功能合理化�
     assert.match(dock, /<LibraryFilters/);
     assert.match(dock, /<LibraryRailGroup/);
     assert.match(dock, /<WorkbenchPreview/);
-    assert.match(dock, /<StatsView/);
+    assert.match(dock, /chunkName="stats-view"/);
     assert.match(dock, /<ResurfaceView/);
     assert.match(dock, /<LibraryBatchBar/);
-    assert.match(dock, /<AiBatchPanel/);
+    assert.match(dock, /chunkName="ai-batch"/);
     assert.match(dock, /openUnregisterDialog/);
 
     // 4. 移动端 4 项底部触控导航

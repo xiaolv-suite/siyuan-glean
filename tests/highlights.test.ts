@@ -277,8 +277,10 @@ test("AnnotationEditorDialog 接线、连续批注切换与边距注记防遮挡
     assert.match(editor, /removeAnnotationReply/);
     assert.match(editor, /glean-ann-editor__pager/);
     assert.match(editor, /glean-ann-editor__templates/);
-    assert.match(reader, /import AnnotationEditorDialog from "\.\/AnnotationEditorDialog\.svelte";/);
+    assert.match(reader, /chunkName="annotation-editor"/);
     assert.match(reader, /class:glean-reader--has-margin-notes=/);
+    const annHost = readFileSync(new URL("../src/chunks/AnnotationEditorHost.svelte", import.meta.url), "utf8");
+    assert.match(annHost, /import AnnotationEditorDialog from "\.\.\/ui\/AnnotationEditorDialog\.svelte";/);
     assert.match(view, /import AnnotationEditorDialog from "\.\/AnnotationEditorDialog\.svelte";/);
 });
 

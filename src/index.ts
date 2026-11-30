@@ -2,19 +2,24 @@
  * 小驴拾遗插件入口（薄壳微内核）：生命周期、UI 挂载、收录入口三件套。
  * 业务编排在 services/ 与 coordinators/，内核交互在 api/，组件只依赖 types.ts 门面。
  */
-import { Plugin, getFrontend, openTab, openMobileFileById, type subMenu, type TProtyleAction } from "siyuan";
+import * as siyuanNamespace from "siyuan";
+const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
+type subMenu = siyuanNamespace.subMenu;
+type TProtyleAction = siyuanNamespace.TProtyleAction;
+import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
+if (typeof window !== "undefined") {
+    Object.assign(window, { __lvSiyuan: siyuanNamespace, __lvGleanNoticeKit: lvNoticeKitNamespace });
+    Object.assign(globalThis, { __lvSiyuan: siyuanNamespace, __lvGleanNoticeKit: lvNoticeKitNamespace });
+}
 import { mount, unmount } from "svelte";
 import "./index.scss";
 
 import DockPanel from "./ui/DockPanel.svelte";
 import ReaderTab from "./ui/ReaderTab.svelte";
 import { installReadingContext } from "./ui/reading-context-controller.ts";
-import MigrateDialog from "./ui/MigrateDialog.svelte";
-import ImportDialog from "./ui/ImportDialog.svelte";
-import OnboardingDialog from "./ui/OnboardingDialog.svelte";
+import LazyDialogChunkHost from "./ui/LazyDialogChunkHost.svelte";
 import { loadUiPrefs } from "./services/prefs.ts";
 import { clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
-import SettingsView from "./ui/SettingsView.svelte";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
@@ -73,7 +78,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     get deferredBackupIdleId(): number | null { return this.backupRotation?.deferredBackupIdleId ?? null; } set deferredBackupIdleId(v: number | null) { if (this.backupRotation) this.backupRotation.deferredBackupIdleId = v; }
     get deferredBackupPromise(): Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null { return this.backupRotation?.deferredBackupPromise ?? null; } set deferredBackupPromise(v: Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null) { if (this.backupRotation) this.backupRotation.deferredBackupPromise = v; }
 
-    private readonly openOnboardingSingleton = createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "onboarding.title"), closeLabel: t(this.i18n, "action.close"), component: OnboardingDialog, props: { facade: this }, width: "680px", height: "560px", callback: onClose }));
+    private readonly openOnboardingSingleton = createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "onboarding.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "onboarding", title: t(this.i18n, "onboarding.title"), loadingText: "正在按需加载新手引导…", chunkProps: { facade: this } }, width: "680px", height: "560px", callback: onClose }));
     private readonly openWorkbenchPopupSingleton = createDialogSingleton((initialPreviewId: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "workbench.popupTitle"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialPreviewId }, width: "1020px", height: "680px", containerClass: "glean-tab-root", callback: onClose }));
     private readonly openMobileWorkbenchSingleton = createDialogSingleton((initialView: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "pluginName"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialView }, width: "100vw", height: "100dvh", containerClass: "glean-mobile-fullscreen-dialog", callback: onClose }));
     private openMigrateSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
@@ -481,9 +486,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     enrichCurrentDoc(): Promise<void> { return this.inboxSync.enrichCurrentDoc(); }
     openOnboarding(): void { if (this.onboardingTimer !== null) { clearTimeout(this.onboardingTimer); this.onboardingTimer = null; } this.onboardingAutoPrompted = true; this.openOnboardingSingleton(undefined); }
     openWorkbenchPopup(initialPreviewId?: string): void { this.openWorkbenchPopupSingleton(initialPreviewId); void this.maybePromptOnboardingOnWorkspaceOpen(); }
-    openMigrate(): void { (this.openMigrateSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "migrate.title"), closeLabel: t(this.i18n, "action.close"), component: MigrateDialog, props: { facade: this }, width: "720px", height: "560px", callback: onClose })))(undefined); }
-    openImport(): void { (this.openImportSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "import.title"), closeLabel: t(this.i18n, "action.close"), component: ImportDialog, props: { facade: this }, width: "720px", height: "560px", callback: onClose })))(undefined); }
-    openSetting(): void { this.openSettings(); } openSettings(): void { (this.openSettingsSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "settings.title"), closeLabel: t(this.i18n, "action.close"), component: SettingsView, props: { facade: this }, width: "920px", height: "720px", containerClass: "glean-dialog--inner-scroll", callback: onClose })))(undefined); }
+    openMigrate(): void { (this.openMigrateSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "migrate.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "migrate", title: t(this.i18n, "migrate.title"), loadingText: "正在按需加载旧剪藏迁移工具…", chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
+    openImport(): void { (this.openImportSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "import.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "import-dialog", title: t(this.i18n, "import.title"), loadingText: "正在按需加载批量导入工具…", chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
+    openSetting(): void { this.openSettings(); } openSettings(): void { (this.openSettingsSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "settings.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "settings", title: t(this.i18n, "settings.title"), loadingText: "正在按需加载设置面板…", chunkProps: { facade: this } }, width: "920px", height: "720px", containerClass: "glean-dialog--inner-scroll", callback: onClose })))(undefined); }
     private registerAgentTools(): void {
         const schema = { type: "object", properties: {}, required: [] as string[] };
         this.addAgentCapability({

@@ -13,10 +13,7 @@ import { excerptFromSelection, insertQuoteExcerpt } from "../services/excerpt-se
 import { pickNextUnread } from "../services/resurface-service.ts";
 import { makeQuoteCardPreview } from "../ui/flashcard-dialog.ts";
 import { simpleDialog, svelteDialog } from "../libs/dialog.ts";
-import ArchiveDialog from "../ui/ArchiveDialog.svelte";
-import RestoreDialog from "../ui/RestoreDialog.svelte";
-import UnregisterDialog from "../ui/UnregisterDialog.svelte";
-import UnregisteredDocsDialog from "../ui/UnregisteredDocsDialog.svelte";
+import LazyDialogChunkHost from "../ui/LazyDialogChunkHost.svelte";
 import { docUnderHostKind } from "../services/lifecycle-service.ts";
 
 export type ReaderActionsHost = GleanFacade & {
@@ -250,8 +247,13 @@ export class ReaderActionsCoordinator {
         svelteDialog({
             title: t(this.plugin.i18n, "archive.title"),
             closeLabel: t(this.plugin.i18n, "action.close"),
-            component: ArchiveDialog,
-            props: { facade: this.plugin as never, docId },
+            component: LazyDialogChunkHost,
+            props: {
+                chunkName: "lifecycle-dialogs",
+                title: t(this.plugin.i18n, "archive.title"),
+                loadingText: "正在按需加载归档确认窗口…",
+                chunkProps: { kind: "archive", facade: this.plugin as never, docId },
+            },
             width: "min(440px, 94vw)",
             height: "auto",
             callback: () => { this.openDialogDocIds.delete(docId); },
@@ -266,8 +268,13 @@ export class ReaderActionsCoordinator {
         svelteDialog({
             title: t(this.plugin.i18n, "unregister.title"),
             closeLabel: t(this.plugin.i18n, "action.close"),
-            component: UnregisterDialog,
-            props: { facade: this.plugin as never, docId },
+            component: LazyDialogChunkHost,
+            props: {
+                chunkName: "lifecycle-dialogs",
+                title: t(this.plugin.i18n, "unregister.title"),
+                loadingText: "正在按需加载移出确认窗口…",
+                chunkProps: { kind: "unregister", facade: this.plugin as never, docId },
+            },
             width: "min(460px, 94vw)",
             height: "auto",
             callback: () => { this.openDialogDocIds.delete(docId); },
@@ -280,8 +287,13 @@ export class ReaderActionsCoordinator {
         svelteDialog({
             title: t(this.plugin.i18n, "unregister.listTitle"),
             closeLabel: t(this.plugin.i18n, "action.close"),
-            component: UnregisteredDocsDialog,
-            props: { facade: this.plugin as never },
+            component: LazyDialogChunkHost,
+            props: {
+                chunkName: "lifecycle-dialogs",
+                title: t(this.plugin.i18n, "unregister.listTitle"),
+                loadingText: "正在按需加载已移出文档列表…",
+                chunkProps: { kind: "unregistered", facade: this.plugin as never },
+            },
             width: "min(620px, 94vw)",
             height: "auto",
             callback: () => { this.unregisteredListOpen = false; },
@@ -307,8 +319,13 @@ export class ReaderActionsCoordinator {
                 svelteDialog({
                     title: t(this.plugin.i18n, "restore.title"),
                     closeLabel: t(this.plugin.i18n, "action.close"),
-                    component: RestoreDialog,
-                    props: { facade: this.plugin as never, docId },
+                    component: LazyDialogChunkHost,
+                    props: {
+                        chunkName: "lifecycle-dialogs",
+                        title: t(this.plugin.i18n, "restore.title"),
+                        loadingText: "正在按需加载恢复确认窗口…",
+                        chunkProps: { kind: "restore", facade: this.plugin as never, docId },
+                    },
                     width: "min(440px, 94vw)",
                     height: "auto",
                     callback: () => { this.openDialogDocIds.delete(docId); },

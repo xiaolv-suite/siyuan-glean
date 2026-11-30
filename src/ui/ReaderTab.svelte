@@ -1,6 +1,6 @@
 <script lang="ts">
     import AuthorEditor from "./AuthorEditor.svelte";
-    import AnnotationEditorDialog from "./AnnotationEditorDialog.svelte";
+    import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
     import AiThinkingCard from "./AiThinkingCard.svelte";
     import { isFindShortcut } from "../domain/reader-search";
@@ -5441,26 +5441,35 @@ import { aiFailureKey } from "../libs/ai-feedback";
         </aside>
     {/if}
     </div>
-    <AnnotationEditorDialog
-        item={editingAnnotation}
-        items={visibleDocHighlights}
-        {i18n}
-        app={facade.pluginInstance.app}
-        whaleTags={whaleCustomTags}
-        whaleInstalled={whaleStatus.installed}
-        onSelectItem={(next) => { editingAnnotation = next; }}
-        onClose={() => { editingAnnotation = null; }}
-        onUpdated={(next) => {
-            docHighlights = docHighlights.map((item) => item.id === next.id ? next : item);
-            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
-            facade.notifyDataChanged();
-        }}
-        onDeleted={(id) => {
-            docHighlights = docHighlights.filter((item) => item.id !== id);
-            if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
-            facade.notifyDataChanged();
-        }}
-        onJumpToSource={(hl) => openHighlightSource(hl)}
-        onJumpToComment={(hl) => openHighlightCommentBlock(hl)}
-    />
+    {#if editingAnnotation}
+        <ChunkHostMount
+            chunkName="annotation-editor"
+            title={t(i18n, "annotationEditor.title")}
+            loadingText="正在按需加载批注精修工作台…"
+            onBack={() => { editingAnnotation = null; }}
+            backLabel={t(i18n, "action.close")}
+            chunkProps={{
+                item: editingAnnotation,
+                items: visibleDocHighlights,
+                i18n,
+                app: facade.pluginInstance.app,
+                whaleTags: whaleCustomTags,
+                whaleInstalled: whaleStatus.installed,
+                onSelectItem: (next: HighlightItem | null) => { editingAnnotation = next; },
+                onClose: () => { editingAnnotation = null; },
+                onUpdated: (next: HighlightItem) => {
+                    docHighlights = docHighlights.map((item) => item.id === next.id ? next : item);
+                    if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+                    facade.notifyDataChanged();
+                },
+                onDeleted: (id: string) => {
+                    docHighlights = docHighlights.filter((item) => item.id !== id);
+                    if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
+                    facade.notifyDataChanged();
+                },
+                onJumpToSource: (hl: HighlightItem) => openHighlightSource(hl),
+                onJumpToComment: (hl: HighlightItem) => openHighlightCommentBlock(hl),
+            }}
+        />
+    {/if}
 </div>

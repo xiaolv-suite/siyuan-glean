@@ -1279,6 +1279,48 @@ export async function createDailyNote(notebookId?: string): Promise<string> {
     return id;
 }
 
+export interface LibraryBodyBlockHit {
+    id: string;
+    rootId: string;
+    content: string;
+}
+
+/** 本地读库全文检索：在指定读库文档集合内检索正文段落/标题/列表块，返回精确块 ID 与正文。 */
+export async function searchLibraryBodyBlocks(
+    docIds: readonly string[],
+    terms: readonly string[],
+    limit = 80,
+): Promise<LibraryBodyBlockHit[]> {
+    const validDocs = [...new Set(docIds)].filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id));
+    const cleanTerms = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))].slice(0, 6);
+    if (validDocs.length === 0 || cleanTerms.length === 0) return [];
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const likeExpr = cleanTerms
+        .map((t) => `lower(content) LIKE '%${t.toLowerCase().replace(/'/g, "''")}%'`)
+        .join(" OR ");
+    const out: LibraryBodyBlockHit[] = [];
+    const BATCH = 150;
+    for (let i = 0; i < validDocs.length && out.length < safeLimit; i += BATCH) {
+        const slice = validDocs.slice(i, i + BATCH);
+        const inClause = slice.map((id) => `'${id}'`).join(",");
+        const rows = await querySql<{ id?: unknown; root_id?: unknown; content?: unknown }>(
+            `SELECT id, root_id, content FROM blocks WHERE root_id IN (${inClause}) AND type IN ('p','h','l','i','b','c') AND (${likeExpr}) ORDER BY updated DESC LIMIT ${safeLimit - out.length}`,
+        );
+        for (const row of rows ?? []) {
+            if (
+                typeof row?.id === "string" &&
+                /^\d{14}-[0-9a-z]{7}$/.test(row.id) &&
+                typeof row?.root_id === "string" &&
+                typeof row?.content === "string" &&
+                row.content.trim()
+            ) {
+                out.push({ id: row.id, rootId: row.root_id, content: row.content });
+            }
+        }
+    }
+    return out;
+}
+
 /** 删除指定块。 */
 export async function deleteBlock(id: string): Promise<void> {
     await kernelPost('/api/block/deleteBlock', { id });
