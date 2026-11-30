@@ -179,7 +179,11 @@ export async function readerArticleQuestion(
             });
             if (llm.aborted || options.signal?.aborted) return { ok: false, skipped: "error" as const, aborted: true };
             if (!llm.ok) return { ok: false, skipped: llm.failure ?? "error" as const, ...(llm.policyReason ? { policyReason: llm.policyReason } : {}) };
-            await recordAiUsage(plugin);
+            try {
+                await recordAiUsage(plugin);
+            } catch (err) {
+                console.warn("[glean] 文章问答 AI 用量记账失败（已隔离，不影响答案交付）:", err);
+            }
             if (hasSelection && !(await selectionBlockBelongsToDoc(selectionBlockId, docId))) return { ok: false, skipped: "changed" as const };
             const after = await readClipAttributeSnapshot(docId);
             const same = after.meta.box === beforeLocation.box && after.meta.hpath === beforeLocation.hpath
@@ -244,7 +248,11 @@ async function readerCall(
                 await logAiEvent(plugin, docId, stage, llm.policyReason || "模型调用失败，已跳过");
                 return { ok: false, skipped: llm.failure ?? "error", ...(llm.policyReason ? { policyReason: llm.policyReason } : {}) };
             }
-            await recordAiUsage(plugin);
+            try {
+                await recordAiUsage(plugin);
+            } catch (err) {
+                console.warn("[glean] 阅读 AI 用量记账失败（已隔离，不影响答案交付）:", err);
+            }
             if (!readerAiEnabled(activeAiSettings(plugin, settings))) return { ok: false, skipped: "off" };
             const text = typeof llm.text === "string" ? llm.text.trim() : "";
             if (!text) {

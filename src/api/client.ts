@@ -194,10 +194,19 @@ function invalidateReadFlights(route: string, matches: (requestKey: string) => b
     }
 }
 
-function invalidateBlockAttrReads(docId: string): void {
+function isReadProgressOnlyAttrs(attrs: unknown): boolean {
+    if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) return false;
+    const keys = Object.keys(attrs as Record<string, unknown>);
+    if (keys.length === 0) return false;
+    return keys.every((k) => k === "custom-lv-read-point" || k === "custom-clip-reading-position" || k === "custom-clip-reading-pos");
+}
+
+function invalidateBlockAttrReads(docId: string, options: { skipSql?: boolean } = {}): void {
     invalidateReadFlights("/api/attr/getBlockAttrs", (key) => key === `block-attrs:${docId}`);
     invalidateReadFlights("/api/attr/batchGetBlockAttrs", (key) => key.startsWith("batch-block-attrs:") && key.slice("batch-block-attrs:".length).split(",").includes(docId));
-    invalidateSqlReads();
+    if (!options.skipSql) {
+        invalidateSqlReads();
+    }
 }
 
 function invalidateSqlReads(): void {
@@ -221,7 +230,9 @@ function invalidateAfterSuccessfulKernelWrite(route: string, body: Record<string
     const payload = typeof FormData !== "undefined" && body instanceof FormData ? {} : body as Record<string, unknown>;
     switch (route) {
         case "/api/attr/setBlockAttrs": {
-            if (typeof payload.id === "string") invalidateBlockAttrReads(payload.id);
+            if (typeof payload.id === "string") {
+                invalidateBlockAttrReads(payload.id, { skipSql: isReadProgressOnlyAttrs(payload.attrs) });
+            }
             break;
         }
         case "/api/attr/batchSetBlockAttrs": {
@@ -591,15 +602,27 @@ export async function exportMdContent(id: string, options: ExportMarkdownOptions
 const readyMetadataNotebooks = new Set<string>();
 const ensuredParentPaths = new Set<string>();
 
+function clearDocPathMetadataCache(notebookId: string, hPath: string): void {
+    readyMetadataNotebooks.delete(notebookId);
+    const parts = String(hPath || "").split("/").filter(Boolean);
+    for (let i = 1; i < parts.length; i += 1) {
+        const prefix = `/${parts.slice(0, i).join("/")}`;
+        ensuredParentPaths.delete(`${notebookId}:${prefix}`);
+    }
+}
+
 async function ensureNotebookAndParentMetadata(notebookId: string, hPath: string): Promise<void> {
     if (!readyMetadataNotebooks.has(notebookId)) {
         try {
-            await kernelPost("/api/notebook/closeNotebook", { notebook: notebookId });
-            await kernelPost("/api/notebook/openNotebook", { notebook: notebookId });
-            await new Promise((resolve) => setTimeout(resolve, 200));
+            const listed = await kernelPost<{ notebooks: NotebookMeta[] }>("/api/notebook/lsNotebooks", {});
+            const target = (listed?.notebooks ?? []).find((nb) => nb.id === notebookId);
+            if (target?.closed) {
+                await kernelPost("/api/notebook/openNotebook", { notebook: notebookId });
+                await new Promise((resolve) => setTimeout(resolve, 200));
+            }
             readyMetadataNotebooks.add(notebookId);
         } catch {
-            // 忽略笔记本重开辅助错误，继续后续重试
+            readyMetadataNotebooks.delete(notebookId);
         }
     }
     const parts = String(hPath || "").split("/").filter(Boolean);
@@ -624,13 +647,13 @@ async function ensureNotebookAndParentMetadata(notebookId: string, hPath: string
             ensuredParentPaths.add(cacheKey);
             await new Promise((resolve) => setTimeout(resolve, 150));
         } catch {
-            // 若并发已创建或短暂未就绪，交由外层循环重试
+            ensuredParentPaths.delete(cacheKey);
         }
     }
 }
 
 /** 创建文档（同路径会再建新文档，不幂等——调用方先查重，人脉 D-0007 同款结论）。返回文档 ID。
- * 思源 3.8.9+ 新建笔记本或自动补建多级父目录时，若父级或笔记本 document_metadata 尚未就绪会返回前置拒止 "document metadata is not ready"（未发生目标文档写入），对此自动初始化笔记本元数据与父目录后再创建。
+ * 思源 3.8.9+ 新建笔记本或自动补建多级父目录时，若父级或笔记本 document_metadata 尚未就绪会返回前置拒止 "document metadata is not ready"（未发生目标文档写入），对此按需打开已关闭笔记本并确保父目录就绪后再创建。
  */
 export async function createDocWithMd(notebookId: string, hPath: string, markdown: string, tags?: string): Promise<string> {
     const payload = { notebook: notebookId, path: hPath, markdown, ...(tags ? { tags } : {}) };
@@ -638,6 +661,7 @@ export async function createDocWithMd(notebookId: string, hPath: string, markdow
         try {
             return await kernelPost<string>("/api/filetree/createDocWithMd", payload);
         } catch (error) {
+            clearDocPathMetadataCache(notebookId, hPath);
             if (attempt < 9 && /document metadata is not ready/i.test(String((error as Error)?.message ?? error ?? ""))) {
                 await ensureNotebookAndParentMetadata(notebookId, hPath);
                 await new Promise((resolve) => setTimeout(resolve, 200));

@@ -188,7 +188,11 @@ export async function executeGhostreader(
             }
             const answer = (res.text || "").trim() || "暂无解读内容";
             onChunk?.(answer);
-            await recordAiUsage(plugin);
+            try {
+                await recordAiUsage(plugin);
+            } catch (err) {
+                console.warn("[glean] Ghostreader AI 用量记账失败（已隔离，不影响答案交付）:", err);
+            }
             return {
                 action,
                 actionLabel: meta.label,
@@ -238,7 +242,11 @@ export async function executeGhostreader(
         );
         const answer = (accumulated || aiResponse.content || "").trim() || "暂无解读内容";
         if (aiResponse.ok && plugin && aiResponse.provider !== "rule_fallback") {
-            await recordAiUsage(plugin);
+            try {
+                await recordAiUsage(plugin);
+            } catch (err) {
+                console.warn("[glean] Ghostreader AI 用量记账失败（已隔离，不影响答案交付）:", err);
+            }
         } else if (!aiResponse.ok && plugin && context?.docId) {
             await logAiEvent(plugin, context.docId, "ghostreader", policyBlockedEntry?.error || aiResponse.error || "router_failed");
         }

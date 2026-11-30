@@ -17,12 +17,35 @@ export interface FlashcardSource {
     blockId?: string;
 }
 
+export type FlashcardMode = "in-place" | "standalone";
+
 export const FLASHCARD_FRONT_LIMIT = 2000;
 export const FLASHCARD_BACK_LIMIT = 12000;
 export const FLASHCARD_AI_QUOTE_LIMIT = 6000;
 export const FLASHCARD_AI_TITLE_LIMIT = 300;
+const FLASHCARD_NODE_ID_PATTERN = /^\d{14}-[0-9a-z]{7}$/;
 
 export type FlashcardValidation = "emptyFront" | "emptyBack" | "frontTooLong" | "backTooLong";
+
+export function canUseInPlaceFlashcard(source: Pick<FlashcardSource, "docId" | "blockId">): boolean {
+    if (!source.blockId || !FLASHCARD_NODE_ID_PATTERN.test(source.blockId)) return false;
+    if (source.docId && source.blockId === source.docId) return false;
+    return true;
+}
+
+export function validateInPlaceRiffTitle(title: string): "emptyFront" | "frontTooLong" | null {
+    if (typeof title !== "string" || !title.trim()) return "emptyFront";
+    if ([...title].length > FLASHCARD_FRONT_LIMIT) return "frontTooLong";
+    return null;
+}
+
+export function buildInPlaceFlashcardAttrs(questionTitle: string): Record<string, string> {
+    return {
+        "custom-riff-title": questionTitle.trim(),
+        "custom-lv-source": "siyuan-glean",
+        "custom-lv-glean-carded": "true",
+    };
+}
 
 export function validateFlashcard(content: FlashcardContent): FlashcardValidation | null {
     if (typeof content.front !== "string" || !content.front.trim()) return "emptyFront";

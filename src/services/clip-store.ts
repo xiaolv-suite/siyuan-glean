@@ -133,6 +133,13 @@ export async function markHighlightCarded(blockId: string): Promise<void> {
     scheduleVaultAutoBackup();
 }
 
+/** 原位属性制卡：向已有正文块写入制卡属性（严禁篡改原文 Markdown）。 */
+export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<string, string>): Promise<void> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) throw new Error("块 ID 无效");
+    await setBlockAttrs(blockId, attrs);
+    scheduleVaultAutoBackup();
+}
+
 /** 统一封装批注块扩展属性写入（tags / memo / replies / whale 双向写回），遵守 clip-store 单点属性写边界。 */
 export async function writeAnnotationAttrs(blockId: string, attrs: Record<string, string | null>): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
@@ -283,11 +290,31 @@ export async function readClipContext(docId: string): Promise<ReadingClipContext
     };
 }
 
-/** 记录视口断点续读块 ID（Issue #17 / D-0343），写入 custom-lv-read-point */
+const lastSavedReadPoints = new WeakMap<object, Map<string, string>>();
+
+function rememberReadPoint(plugin: Plugin, docId: string, blockId: string): void {
+    let map = lastSavedReadPoints.get(plugin);
+    if (!map) {
+        map = new Map();
+        lastSavedReadPoints.set(plugin, map);
+    }
+    map.set(docId, blockId);
+}
+
+/** 记录视口断点续读块 ID（Issue #17 / D-0343），写入 custom-lv-read-point；未变化时立即短路 */
 export async function saveReadPoint(plugin: Plugin, docId: string, blockId: string): Promise<boolean> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(docId) || !/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return false;
+    if (lastSavedReadPoints.get(plugin)?.get(docId) === blockId) {
+        return true;
+    }
     try {
+        const currentAttrs = await getBlockAttrs(docId).catch(() => null);
+        if (currentAttrs && currentAttrs[ATTR.readPoint] === blockId) {
+            rememberReadPoint(plugin, docId, blockId);
+            return true;
+        }
         await writeClip(plugin, docId, { readPoint: blockId });
+        rememberReadPoint(plugin, docId, blockId);
         return true;
     } catch (e) {
         console.debug("[glean] 视口断点保存失败:", docId, blockId, e);
@@ -1129,7 +1156,7 @@ export async function listTaggedDocs(tag: string, limit = 500, offset = 0): Prom
     const safe = tag.replace(/'/g, "''");
     return querySql<DocRow>(
         `SELECT id, content, hpath, box, updated, tag FROM blocks
-         WHERE type = 'd' AND (tag LIKE '%${safe}%' OR ial LIKE '%"tags":"%${safe}%')
+         WHERE type = 'd' AND (tag LIKE '%${safe}%' OR ial LIKE '%tags="${safe}%')
          ORDER BY updated DESC, id DESC LIMIT ${limit} OFFSET ${offset}`
     );
 }

@@ -5,12 +5,15 @@
     import { installEscapeHandler } from "../libs/modal-focus";
     import { aiFailureKey } from "../libs/ai-feedback";
     import {
-        FLASHCARD_AI_QUOTE_LIMIT, FLASHCARD_BACK_LIMIT, FLASHCARD_FRONT_LIMIT, validateFlashcard,
-        type FlashcardSource,
+        FLASHCARD_AI_QUOTE_LIMIT, FLASHCARD_BACK_LIMIT, FLASHCARD_FRONT_LIMIT,
+        canUseInPlaceFlashcard, validateFlashcard, validateInPlaceRiffTitle,
+        type FlashcardMode, type FlashcardSource,
     } from "../domain/flashcard";
     import {
-        cancelFlashcardSession, confirmFlashcard, createFlashcardSession, draftQuestionCard, questionCardEnabled,
+        cancelFlashcardSession, confirmFlashcard, confirmInPlaceFlashcard,
+        createFlashcardSession, draftQuestionCard, listAvailableRiffDecks, questionCardEnabled,
     } from "../services/flashcard-service";
+    import type { RiffDeck } from "../api/riff";
     import { markHighlightCarded } from "../services/clip-store";
     import { getBlockAttrs } from "../api/client";
     import { ATTR } from "../domain/schema";
@@ -34,15 +37,26 @@
     let cardId = $state("");
     let hostId = $state("");
     let disposed = false;
+    const inPlaceSupported = $derived(canUseInPlaceFlashcard(source));
+    let cardMode = $state<FlashcardMode>(untrack(() => canUseInPlaceFlashcard(source) ? "in-place" : "standalone"));
+    let availableDecks = $state<RiffDeck[]>([]);
+    let selectedDeckName = $state(untrack(() => (facade.settings?.integration?.flashcardDeck || "拾遗卡片").trim() || "拾遗卡片"));
     const locked = $derived(saveState !== "ready");
     const aiOn = $derived(questionCardEnabled(settings));
-    const validation = $derived(validateFlashcard({ front, back }));
+    const validation = $derived(
+        cardMode === "in-place"
+            ? validateInPlaceRiffTitle(front)
+            : validateFlashcard({ front, back }),
+    );
     const validationLimit = $derived(validation === "frontTooLong" ? FLASHCARD_FRONT_LIMIT : FLASHCARD_BACK_LIMIT);
     const channel = $derived(settings.ai.channel === "custom" ? settings.ai.customModel || t(i18n, "settings.channelCustom") : t(i18n, "settings.channelSiyuan"));
 
     onMount(() => {
         const refreshSettings = () => { settings = facade.settings; };
         document.addEventListener("glean:data-changed", refreshSettings);
+        void listAvailableRiffDecks().then((decks) => {
+            if (!disposed) availableDecks = decks;
+        });
         if (source.blockId) {
             void getBlockAttrs(source.blockId).then((attrs) => {
                 if (!disposed && attrs?.[ATTR.gleanCarded] === "true" && !message) {
@@ -102,12 +116,23 @@
         confirming = true;
         message = "";
         try {
-            const outcome = await confirmFlashcard(facade.pluginInstance, session, facade.settings, { front, back });
+            const outcome = cardMode === "in-place"
+                ? await confirmInPlaceFlashcard(facade.pluginInstance, session, facade.settings, {
+                    front,
+                    deckName: selectedDeckName,
+                    deckId: availableDecks.find((d) => d.name === selectedDeckName)?.id,
+                })
+                : await confirmFlashcard(facade.pluginInstance, session, facade.settings, { front, back });
+            if (outcome.reason === "noBlockId") {
+                cardMode = "standalone";
+                message = t(i18n, "flashcard.save.noBlockId");
+                return;
+            }
             const result = outcome.ok
-                ? t(i18n, "flashcard.done")
+                ? t(i18n, cardMode === "in-place" ? "flashcard.inPlaceDone" : "flashcard.done")
                 : t(i18n, `flashcard.save.${outcome.reason ?? "setupFailed"}`, { id: outcome.cardBlockId ?? outcome.hostDocId ?? "" });
             if (outcome.ok) {
-                if (source.blockId) {
+                if (source.blockId && cardMode !== "in-place") {
                     await markHighlightCarded(source.blockId).catch(() => undefined);
                 }
                 facade.notifyDataChanged();
@@ -150,29 +175,65 @@
     <header class="glean-flashcard__head">
         <div>
             <h3 id="glean-flashcard-title">{t(i18n, "flashcard.confirm")}</h3>
-            <p id="glean-flashcard-desc" class="glean-flashcard__hint">{t(i18n, "flashcard.previewHint")}</p>
+            <p id="glean-flashcard-desc" class="glean-flashcard__hint">{cardMode === "in-place" ? t(i18n, "flashcard.inPlaceZeroPollutionHint") : t(i18n, "flashcard.previewHint")}</p>
         </div>
-        <span class="glean-flashcard__mode">CARD</span>
+        <span class="glean-flashcard__mode">{cardMode === "in-place" ? "IN-PLACE" : "CARD"}</span>
     </header>
+    <div class="glean-flashcard__mode-bar glean-flashcard__surface" role="group" aria-label="制卡模式">
+        <button
+            type="button"
+            class="glean-btn {cardMode === "in-place" ? "glean-btn--pri" : "glean-btn--ghost"}"
+            disabled={busy || locked || !inPlaceSupported}
+            onclick={() => { cardMode = "in-place"; }}
+        >{t(i18n, "flashcard.mode.inPlace")}</button>
+        <button
+            type="button"
+            class="glean-btn {cardMode === "standalone" ? "glean-btn--pri" : "glean-btn--ghost"}"
+            disabled={busy || locked}
+            onclick={() => { cardMode = "standalone"; }}
+        >{t(i18n, "flashcard.mode.standalone")}</button>
+    </div>
+    {#if !inPlaceSupported}
+        <p class="glean-flashcard__hint">{t(i18n, "flashcard.inPlaceNoBlockHint")}</p>
+    {/if}
+    {#if cardMode === "in-place"}
+        <label class="glean-flashcard__deck-row glean-flashcard__surface">
+            <span>{t(i18n, "flashcard.inPlaceDeckLabel")}</span>
+            {#if availableDecks.length > 0}
+                <select class="b3-select" bind:value={selectedDeckName} disabled={busy || locked}>
+                    {#if !availableDecks.some((d) => d.name === selectedDeckName)}
+                        <option value={selectedDeckName}>{selectedDeckName}</option>
+                    {/if}
+                    {#each availableDecks as deck (deck.id)}
+                        <option value={deck.name}>{deck.name}</option>
+                    {/each}
+                </select>
+            {:else}
+                <input class="b3-text-field" type="text" maxlength="60" bind:value={selectedDeckName} disabled={busy || locked} />
+            {/if}
+        </label>
+    {/if}
     <div class="glean-flashcard__source glean-flashcard__surface">
         <span>{t(i18n, "flashcard.source")}: {source.title || source.docId || t(i18n, "flashcard.sourceUnknown")}</span>
         {#if source.docId}
             <button class="glean-btn glean-btn--ghost" onclick={() => { onClose?.(); facade.openReadingDocument(source.docId!); }}>{t(i18n, "flashcard.source")}</button>
         {/if}
     </div>
-    <details class="glean-flashcard__quote glean-flashcard__surface">
+    <details class="glean-flashcard__quote glean-flashcard__surface" open={cardMode === "in-place"}>
         <summary>{t(i18n, "flashcard.quote")}</summary>
         <pre>{source.quote}</pre>
     </details>
-    <div class="glean-flashcard__sides">
+    <div class="glean-flashcard__sides" class:glean-flashcard__sides--single={cardMode === "in-place"}>
         <label>
-            <span>{t(i18n, "flashcard.front")} ({[...front].length}/{FLASHCARD_FRONT_LIMIT})</span>
-            <textarea class="b3-text-field" bind:value={front} disabled={busy || locked} rows="7" aria-invalid={validation === "emptyFront" || validation === "frontTooLong"} aria-describedby={validation && !locked ? "glean-flashcard-error" : undefined} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void confirm(); } }}></textarea>
+            <span>{cardMode === "in-place" ? t(i18n, "flashcard.inPlaceQuestionLabel") : t(i18n, "flashcard.front")} ({[...front].length}/{FLASHCARD_FRONT_LIMIT})</span>
+            <textarea class="b3-text-field" bind:value={front} disabled={busy || locked} rows={cardMode === "in-place" ? 4 : 7} aria-invalid={validation === "emptyFront" || validation === "frontTooLong"} aria-describedby={validation && !locked ? "glean-flashcard-error" : undefined} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void confirm(); } }}></textarea>
         </label>
-        <label>
-            <span>{t(i18n, "flashcard.back")} ({[...back].length}/{FLASHCARD_BACK_LIMIT})</span>
-            <textarea class="b3-text-field" bind:value={back} disabled={busy || locked} rows="10" aria-invalid={validation === "emptyBack" || validation === "backTooLong"} aria-describedby={validation && !locked ? "glean-flashcard-error" : undefined} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void confirm(); } }}></textarea>
-        </label>
+        {#if cardMode === "standalone"}
+            <label>
+                <span>{t(i18n, "flashcard.back")} ({[...back].length}/{FLASHCARD_BACK_LIMIT})</span>
+                <textarea class="b3-text-field" bind:value={back} disabled={busy || locked} rows="10" aria-invalid={validation === "emptyBack" || validation === "backTooLong"} aria-describedby={validation && !locked ? "glean-flashcard-error" : undefined} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void confirm(); } }}></textarea>
+            </label>
+        {/if}
     </div>
     {#if validation && !locked}
         <p id="glean-flashcard-error" class="glean-flashcard__error" role="alert">{t(i18n, `flashcard.validation.${validation}`, { n: validationLimit })}</p>
@@ -240,6 +301,10 @@
     .glean-flashcard__quote summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; color: var(--glean-ink-2); font-size: var(--glean-text-sm); font-weight: 650; }
     .glean-flashcard__quote pre { margin: var(--glean-space-2) 0 0; padding-top: var(--glean-space-2); border-top: 1px solid var(--glean-border-soft); white-space: pre-wrap; overflow-wrap: break-word; max-height: 160px; overflow: auto; font: inherit; font-size: var(--glean-text-sm); line-height: 1.65; }
     .glean-flashcard__sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--glean-space-3); }
+    .glean-flashcard__sides--single { grid-template-columns: minmax(0, 1fr); }
+    .glean-flashcard__mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--glean-space-2); padding: var(--glean-space-2); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 14px); background: var(--glean-section-surface); }
+    .glean-flashcard__deck-row { display: flex; align-items: center; justify-content: space-between; gap: var(--glean-space-3); padding: var(--glean-space-2) var(--glean-space-3); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 14px); background: var(--glean-section-surface); font-size: var(--glean-text-sm); font-weight: 600; color: var(--glean-ink-2); }
+    .glean-flashcard__deck-row select, .glean-flashcard__deck-row input { max-width: 240px; min-width: 120px; }
     .glean-flashcard__sides label { display: flex; flex-direction: column; gap: var(--glean-space-2); min-width: 0; color: var(--glean-ink-2); font-size: var(--glean-text-sm); font-weight: 650; }
     .glean-flashcard__sides label span { font-variant-numeric: tabular-nums; }
     .glean-flashcard__sides textarea { width: 100%; min-height: 180px; box-sizing: border-box; resize: vertical; border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-md); padding: var(--glean-space-2-5); background: var(--glean-inset-surface); line-height: 1.65; }

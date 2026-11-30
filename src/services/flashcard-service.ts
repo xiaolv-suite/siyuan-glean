@@ -5,12 +5,13 @@
  */
 import type { Plugin } from "siyuan";
 import { insertBlockDomIds, createDocWithMd, newNodeId, querySql } from "../api/client";
-import { addRiffCards, createRiffDeck, getRiffDecks } from "../api/riff";
+import { addRiffCards, createRiffDeck, getRiffDecks, type RiffDeck } from "../api/riff";
 import {
-    buildFlashcardDom, buildQuoteCard, buildQuestionCardPrompt, parseQuestionCard, validateFlashcard,
-    type FlashcardContent, type FlashcardSource, type FlashcardValidation,
+    buildFlashcardDom, buildInPlaceFlashcardAttrs, buildQuoteCard, buildQuestionCardPrompt,
+    canUseInPlaceFlashcard, parseQuestionCard, validateFlashcard, validateInPlaceRiffTitle,
+    type FlashcardContent, type FlashcardMode, type FlashcardSource, type FlashcardValidation,
 } from "../domain/flashcard";
-import { writeClip } from "./clip-store";
+import { writeClip, writeInPlaceFlashcardAttrs } from "./clip-store";
 import { withDocLock } from "../libs/notice.ts";
 import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent, recordAiUsage, type AiCallFailure } from "./enrich-service";
 import type { GleanSettings } from "./settings";
@@ -35,12 +36,14 @@ export interface FlashcardSession {
     cancelled: boolean;
 }
 
-export type FlashcardSaveReason = FlashcardValidation | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed";
+export type FlashcardSaveReason = FlashcardValidation | "noBlockId" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed";
 export interface FlashcardSaveOutcome {
     ok: boolean;
+    mode?: FlashcardMode;
     reason?: FlashcardSaveReason;
     cardBlockId?: string;
     hostDocId?: string;
+    deckId?: string;
 }
 
 export type QuestionCardReason = "off" | "cap" | "invalid" | "error" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | AiCallFailure;
@@ -231,7 +234,11 @@ export async function draftQuestionCard(
             });
             if (outcome.aborted || options.signal?.aborted) return { ok: false, reason: "cancelled" as const };
             if (!outcome.ok) return { ok: false, reason: outcome.failure ?? "error" as const, ...(outcome.policyReason ? { policyReason: outcome.policyReason } : {}) };
-            await recordAiUsage(plugin);
+            try {
+                await recordAiUsage(plugin);
+            } catch (err) {
+                console.warn("[glean] 闪卡 AI 问答用量记账失败（已隔离，不影响草稿生成）:", err);
+            }
             if (session.cancelled || options.signal?.aborted) return { ok: false, reason: "cancelled" as const };
             if (!questionCardEnabled(activeAiSettings(plugin, settings))) return { ok: false, reason: "off" as const };
             const finalSourceIssue = await verifySource(session.source);
@@ -337,6 +344,93 @@ export async function confirmFlashcard(
         } catch {
             return { ok: false, reason: "registerFailed", cardBlockId: session.cardBlockId, hostDocId: session.hostDocId };
         }
+    } finally {
+        session.busy = false;
+    }
+}
+
+export async function listAvailableRiffDecks(): Promise<RiffDeck[]> {
+    return getRiffDecks().catch(() => []);
+}
+
+/** 仅解析或创建目标 Riff 卡组（原位属性制卡免建独立宿主文档）。 */
+export async function ensureRiffDeckOnly(
+    settings: GleanSettings,
+    deckNameOverride?: string,
+): Promise<{ deckId: string; deckName: string }> {
+    const targetName = (deckNameOverride || settings.integration?.flashcardDeck || DECK_NAME).trim() || DECK_NAME;
+    const decks = await getRiffDecks();
+    let deck = decks.find((item) => item.name === targetName);
+    if (!deck) deck = await createRiffDeck(targetName);
+    if (!deck || typeof deck.id !== "string" || !deck.id.trim()) throw new Error("牌组 ID 无效");
+    return { deckId: deck.id, deckName: deck.name || targetName };
+}
+
+/**
+ * 原位属性制卡（免迁独立文档闭环）：
+ * 严禁篡改原文 Markdown，直接向已有思源块写入 custom-riff-title 与 custom-lv-source="siyuan-glean"，
+ * 并调用思源 Riff addRiffCards 将原块直接加入复习卡组。
+ */
+export async function confirmInPlaceFlashcard(
+    _plugin: Plugin,
+    session: FlashcardSession,
+    settings: GleanSettings,
+    input: { front: string; deckId?: string; deckName?: string },
+): Promise<FlashcardSaveOutcome> {
+    if (session.busy) return { ok: false, mode: "in-place", reason: "busy" };
+    if (session.state === "saved") {
+        return { ok: true, mode: "in-place", cardBlockId: session.cardBlockId, hostDocId: session.hostDocId, deckId: session.deckId };
+    }
+    if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
+    if (!canUseInPlaceFlashcard(session.source)) {
+        return { ok: false, mode: "in-place", reason: "noBlockId" };
+    }
+    const frontIssue = validateInPlaceRiffTitle(input.front);
+    if (frontIssue) return { ok: false, mode: "in-place", reason: frontIssue };
+
+    const blockId = session.source.blockId!;
+    session.busy = true;
+    try {
+        const sourceIssue = await verifySource(session.source);
+        if (sourceIssue) return { ok: false, mode: "in-place", reason: sourceIssue };
+        if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
+
+        let targetDeckId = input.deckId?.trim() || "";
+        if (!targetDeckId) {
+            try {
+                const resolved = await ensureRiffDeckOnly(settings, input.deckName);
+                targetDeckId = resolved.deckId;
+            } catch {
+                return { ok: false, mode: "in-place", reason: "setupFailed" };
+            }
+        }
+        if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
+
+        const attrs = buildInPlaceFlashcardAttrs(input.front);
+        try {
+            await writeInPlaceFlashcardAttrs(blockId, attrs);
+        } catch {
+            return { ok: false, mode: "in-place", reason: "setupFailed" };
+        }
+
+        try {
+            await addRiffCards(targetDeckId, [blockId]);
+        } catch {
+            return { ok: false, mode: "in-place", reason: "registerFailed", cardBlockId: blockId, hostDocId: session.source.docId, deckId: targetDeckId };
+        }
+
+        session.draft = { front: input.front.trim(), back: session.draft.back };
+        session.deckId = targetDeckId;
+        session.hostDocId = session.source.docId ?? "";
+        session.cardBlockId = blockId;
+        session.state = "saved";
+        return {
+            ok: true,
+            mode: "in-place",
+            cardBlockId: blockId,
+            hostDocId: session.source.docId,
+            deckId: targetDeckId,
+        };
     } finally {
         session.busy = false;
     }

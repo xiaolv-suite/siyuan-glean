@@ -2420,16 +2420,35 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (readPointHandle) {
             readPointHandle.disconnect();
         }
+        let lastSavedReadPoint = initialReadPoint ?? "";
+        let pendingReadPointBlockId: string | null = null;
+        let readPointSaveTimer: number | null = null;
+        const scheduleReadPointSave = (targetDocId: string, blockId: string) => {
+            if (disposed || !blockId || blockId === lastSavedReadPoint) return;
+            pendingReadPointBlockId = blockId;
+            if (readPointSaveTimer !== null) {
+                window.clearTimeout(readPointSaveTimer);
+            }
+            readPointSaveTimer = window.setTimeout(() => {
+                readPointSaveTimer = null;
+                const toSave = pendingReadPointBlockId;
+                pendingReadPointBlockId = null;
+                if (disposed || !mounted || docId !== targetDocId || !toSave || toSave === lastSavedReadPoint) return;
+                void saveReadPoint(facade.pluginInstance, targetDocId, toSave).then((ok) => {
+                    if (ok) lastSavedReadPoint = toSave;
+                });
+            }, 1200);
+        };
         readPointHandle = createReadPointObserver({
             host,
             docId: currentDocId,
             dwellMs: 1000,
             isWriteFrozen: () => writeFrozen,
             onReadPointChange(blockId) {
-                if (writeFrozen) return;
+                if (writeFrozen || !blockId || blockId === lastSavedReadPoint) return;
                 if (mounted && docId === currentDocId) {
                     currentBookmarkBlockId = blockId;
-                    void saveReadPoint(facade.pluginInstance, currentDocId, blockId);
+                    scheduleReadPointSave(currentDocId, blockId);
                 }
             },
         });
@@ -2496,6 +2515,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
             disposed = true;
             restoreWriteFrozen = false;
             clearRestoreWatchers();
+            if (readPointSaveTimer !== null) {
+                window.clearTimeout(readPointSaveTimer);
+                readPointSaveTimer = null;
+                if (!writeFrozen && pendingReadPointBlockId && pendingReadPointBlockId !== lastSavedReadPoint) {
+                    const flushBlockId = pendingReadPointBlockId;
+                    lastSavedReadPoint = flushBlockId;
+                    void saveReadPoint(facade.pluginInstance, currentDocId, flushBlockId);
+                }
+            }
+            pendingReadPointBlockId = null;
             if (settleTimer !== null) {
                 window.clearTimeout(settleTimer);
             }
@@ -2784,6 +2813,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (!searchOpen && readerRoot && (document.activeElement === document.body || !readerRoot.contains(document.activeElement))) {
                 readerRoot.focus({ preventScroll: true });
             }
+        });
+    }
+
+    function openInPlaceFlashcardFromExcerpt(): void {
+        if (!excerpt?.text) return;
+        makeQuoteCardPreview(facade, {
+            title: context?.title || docTitle || t(i18n, "panel.untitled"),
+            quote: excerpt.text,
+            docId: context?.id || docId || "",
+            blockId: excerpt.blockId || "",
         });
     }
 
@@ -3871,6 +3910,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     >
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
                         <span>Ghostreader</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="glean-btn glean-btn--ghost glean-reader__selection-btn"
+                        disabled={excerptBusy || flashcardPipelineBusy}
+                        onclick={openInPlaceFlashcardFromExcerpt}
+                        title={t(i18n, "flashcard.inPlaceZeroPollutionHint")}
+                    >
+                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
+                        <span>{t(i18n, "flashcard.inPlaceAction")}</span>
                     </button>
                     {#if whaleStatus.installed}
                         <button

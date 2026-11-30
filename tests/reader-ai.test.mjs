@@ -554,7 +554,7 @@ for (const failure of ["usageSave", "usageReadback"]) {
         const fixture = harness();
         fixture.settings.ai.enrichDailyCap = 0;
         fixture.failures[failure] = true;
-        assert.deepEqual(await readerSummarize(fixture.plugin, docId, fixture.settings), { ok: false, skipped: "error" });
+        assert.deepEqual(await readerSummarize(fixture.plugin, docId, fixture.settings), { ok: true, text: "测试结果" });
         assert.equal(fixture.modelCalls(), 1);
         fixture.failures[failure] = false;
         await assert.rejects(usageToday(fixture.plugin), /unavailable/);
