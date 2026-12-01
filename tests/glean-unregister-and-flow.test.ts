@@ -71,6 +71,7 @@ const {
 const { archiveMoveDoc, docHostContext, purgeDoc, recycleDoc } = await import("../src/services/lifecycle-service.ts");
 const { listDocHighlights } = await import("../src/services/highlights.ts");
 const { dispatchHighlightToFlashcard } = await import("../src/services/highlight-pipeline-service.ts");
+const { initGleanBridgeCallerProof, clearGleanBridgeCallerProof } = await import("../src/services/bridge-caller-proof.ts");
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -435,7 +436,9 @@ test("制卡持久化：仅生态桥真实创建成功时写 custom-lv-glean-car
         assert.equal(h.attrs.get(hlFallback)?.[ATTR.gleanCarded], undefined);
 
         // 2) 真实创建闪卡成功：写入 custom-lv-glean-carded="true"
+        const testGleanPlugin = { name: "siyuan-glean", loadData: async () => null, saveData: async () => {} };
         (globalThis as { window?: unknown }).window = {
+            siyuan: { ws: { app: { plugins: [testGleanPlugin] } } },
             addEventListener() {},
             removeEventListener() {},
             xiaolvCards: {
@@ -446,6 +449,7 @@ test("制卡持久化：仅生态桥真实创建成功时写 custom-lv-glean-car
                 createCard: async () => ({ ok: true, data: { createdBlockID: "20261127000099-cardnew", kind: "atomic", enrolled: true } }),
             },
         };
+        initGleanBridgeCallerProof(testGleanPlugin);
         const autoResult = await dispatchHighlightToFlashcard(
             { i18n: { "pipeline.cardCreatedSuccess": "ok" } } as never,
             buildHighlightFlashcardPayload({ highlightText: "真实制卡高亮", contextText: "真实制卡高亮", sourceBlockId: hlAuto, sourceTitle: "制卡测试文章", docTags: [] }),
@@ -464,6 +468,7 @@ test("制卡持久化：仅生态桥真实创建成功时写 custom-lv-glean-car
         assert.equal(byId.get(hlAuto)?.carded, true);
         assert.equal(byId.get(hlFallback)?.carded, undefined);
     } finally {
+        clearGleanBridgeCallerProof({ name: "siyuan-glean" });
         (globalThis as { window?: unknown }).window = originalWindow;
         if (originalNav) Object.defineProperty(globalThis, "navigator", originalNav);
         else delete (globalThis as { navigator?: unknown }).navigator;

@@ -11,6 +11,7 @@
     import { activeAiSettings } from "../services/enrich-service";
     import { DEFAULT_SETTINGS, type GleanSettings } from "../services/settings";
     import { ensurePersonSafely, getBridgeSafely, searchPersonSafely, type ContactsPerson } from "../libs/ecosystem-bridge-kit";
+    import { getGleanBridgeCallerProof } from "../services/bridge-caller-proof";
     import AiThinkingCard from "./AiThinkingCard.svelte";
 
     interface Props { facade: GleanFacade; docId: string; onSaved?: () => void | Promise<void> }
@@ -251,7 +252,7 @@
         if (!raw || enrolling || busy) return;
         enrolling = true;
         try {
-            const res = await ensurePersonSafely(raw, { docId: targetDocId });
+            const res = await ensurePersonSafely(raw, { docId: targetDocId, callerProof: getGleanBridgeCallerProof() });
             if (!mounted || docId !== targetDocId) return;
             if (res.ok && res.person) {
                 contactPerson = res.person;

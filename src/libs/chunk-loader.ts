@@ -261,7 +261,7 @@ export function loadGleanChunk(
     }
     return (pending[name] ??= (async () => {
         const version =
-            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "2026.12.0");
+            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "2026.12.1");
         const timeoutMs = options.timeoutMs ?? 15000;
         const rawBases = options.baseCandidates ? [...options.baseCandidates] : buildGleanChunkBaseCandidates();
         const bases = rawBases.filter((candidate) => isApprovedChunkBaseCandidate(candidate));

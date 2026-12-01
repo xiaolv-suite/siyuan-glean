@@ -18,6 +18,7 @@ function fixture(result) {
     const globals = { excerpt: { text: "quote", blockId: "block" }, context: { id: "doc", title: "Article", tags: [] }, docId: "doc",
         hasCardsInstalled: true, flashcardPipelineBusy: false, enrolledFlashcardKeys: marks,
         sendExtractToCardsSafely: async (input) => { calls.push(input); return result; },
+        getGleanBridgeCallerProof: () => undefined,
         extractDeliveryKey: (doc, block, text) => `${doc}:${block}:${text}`,
         window: { dispatchEvent: e => events.push(e) }, CustomEvent: class { constructor(type) { this.type = type; } },
         showMessage: m => messages.push(m), t: (_i, key) => key, i18n: {}, cardFromHighlight: () => { throw new Error("No fallback write allowed"); } };

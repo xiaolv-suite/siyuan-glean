@@ -27,6 +27,7 @@ import AnnotationEditorDialog from "./AnnotationEditorDialog.svelte";
 import type { GleanSettings } from "../services/settings";
 import { loadUiPrefs } from "../services/prefs";
 import { captureQuoteToCommonSafely, getBridgeSafely } from "../libs/ecosystem-bridge-kit";
+import { getGleanBridgeCallerProof } from "../services/bridge-caller-proof";
 import { sendQuoteToExamDraftSafely } from "../services/exam-bridge";
 import { displayTagAlias, type TagAlias } from "../domain/ui-prefs";
 import { moveLibraryCursor, resolveLibraryShortcut } from "../domain/library-keyboard";
@@ -253,6 +254,7 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
         }
         if (request !== generation) return;
         items = next;
+        enrolledFlashcardIds.clear();
         for (const entry of next) {
             if (entry.carded) enrolledFlashcardIds.add(entry.id);
         }
@@ -582,6 +584,7 @@ async function saveToCommon(item: HighlightItem): Promise<void> {
             sourceBlockId: item.sourceBlockId || item.id,
             sourceTitle: item.title || docTitle,
             tags: item.tags,
+            callerProof: getGleanBridgeCallerProof(),
         });
         if (res.ok) {
             showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
@@ -876,7 +879,7 @@ async function copyFilteredHighlights(): Promise<void> {
 async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
     if (batchCarding || cardingPipelineId || exportBusy) return;
     if (!hasCardsInstalled) {
-        makeQuoteCardPreview(facade, { title: item.title || docTitle, quote: item.text, docId: item.rootId, blockId: item.id });
+        makeQuoteCardPreview(facade, { title: item.title || docTitle, quote: item.text, docId: item.commentDocId || item.rootId || undefined, blockId: item.id });
         return;
     }
     cardingPipelineId = item.id;
@@ -885,7 +888,7 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
             highlightText: item.text,
             contextText: item.source?.content || item.source?.markdown || item.text,
             sourceBlockId: item.sourceBlockId || item.id,
-            sourceDocId: item.rootId || undefined,
+            sourceDocId: item.commentDocId || item.rootId || undefined,
             sourceTitle: item.title || "",
             deckName: facade.settings?.integration?.flashcardDeck,
             docTags: item.tags || [],

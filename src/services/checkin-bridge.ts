@@ -5,6 +5,7 @@
  */
 import { readingEventNote, readingEventRef } from "../domain/checkin";
 import { logCheckinEventSafely } from "../libs/ecosystem-bridge-kit";
+import { getGleanBridgeCallerProof } from "./bridge-caller-proof";
 
 /** window.siyuanCheckin v5 的最小消费切片（防御式 any 进、规范对象出）。 */
 interface CheckinApi {
@@ -127,6 +128,7 @@ export async function recordReadingDone(
             unit,
             externalRef,
             note,
+            callerProof: getGleanBridgeCallerProof(),
         });
         if (logged) return "recorded";
     } catch (e) {

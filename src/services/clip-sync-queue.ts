@@ -40,23 +40,30 @@ export function bindPendingClipPlugin(plugin: PluginQueueStorage | null): void {
 export async function hydratePendingClips(plugin: PluginQueueStorage): Promise<PendingClipItem[]> {
     boundPlugin = plugin;
     let diskItems: PendingClipItem[] = [];
+    let diskReadOk = false;
     try {
         const raw = await plugin.loadData?.(PLUGIN_QUEUE_FILE);
-        if (Array.isArray(raw)) diskItems = raw.filter((item): item is PendingClipItem => Boolean(item && typeof item === "object" && typeof (item as PendingClipItem).id === "string"));
+        if (raw === null || raw === undefined || raw === "") {
+            diskReadOk = true;
+        } else if (Array.isArray(raw)) {
+            diskItems = raw.filter((item): item is PendingClipItem => Boolean(item && typeof item === "object" && typeof (item as PendingClipItem).id === "string"));
+            diskReadOk = true;
+        }
     } catch {
-        diskItems = [];
+        diskReadOk = false;
     }
-    const localItems = getPendingClips();
+    const localRead = readPendingClipsStrict();
+    const localItems = localRead.ok ? localRead.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : []);
     const mergedMap = new Map<string, PendingClipItem>();
     for (const item of diskItems) mergedMap.set(item.id, item);
     for (const item of localItems) mergedMap.set(item.id, item);
     const merged = Array.from(mergedMap.values());
-    if (merged.length > 0 || diskItems.length > 0 || localItems.length > 0) {
+    if (merged.length > 0 || (diskReadOk && localRead.ok)) {
         memoryQueueMirror = merged.map((item) => ({ ...item }));
-        if (typeof localStorage !== "undefined") {
+        if (typeof localStorage !== "undefined" && (localRead.ok || merged.length > 0)) {
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
         }
-        if (merged.length !== diskItems.length) {
+        if (diskReadOk && merged.length !== diskItems.length) {
             void plugin.saveData?.(PLUGIN_QUEUE_FILE, merged).catch(() => undefined);
         }
     }
@@ -72,17 +79,26 @@ export function clearUnpersistedClipDraft(id: string): void {
     if (idx !== -1) unpersistedDrafts.splice(idx, 1);
 }
 
-export function getPendingClips(): PendingClipItem[] {
+function readPendingClipsStrict(): { ok: true; items: PendingClipItem[] } | { ok: false; error: unknown } {
     if (typeof localStorage !== "undefined") {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return [];
+            if (!raw) return { ok: true, items: [] };
             const parsed = JSON.parse(raw);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch {
-            return [];
+            if (!Array.isArray(parsed)) {
+                return { ok: false, error: new Error("离线队列存储格式损坏") };
+            }
+            return { ok: true, items: parsed };
+        } catch (error) {
+            return { ok: false, error };
         }
     }
+    return { ok: true, items: memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : [] };
+}
+
+export function getPendingClips(): PendingClipItem[] {
+    const read = readPendingClipsStrict();
+    if (read.ok) return read.items;
     return memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : [];
 }
 
@@ -115,7 +131,7 @@ function copyDraftToClipboard(text: string): void {
     }
 }
 
-/** 入队暂存：持久化失败绝不吞错假成功，保留可复制草稿并冒泡异常 */
+/** 入队暂存：持久化失败或原队列读取失败绝不覆盖既有正文，保留可复制草稿并冒泡异常 */
 export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt">): PendingClipItem {
     const item: PendingClipItem = {
         ...clip,
@@ -123,9 +139,13 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
         createdAt: new Date().toISOString(),
         status: "pending",
     };
-    const current = getPendingClips();
-    current.push(item);
+    const read = readPendingClipsStrict();
+    const baseItems = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
     try {
+        if (!baseItems) {
+            throw read.ok ? new Error("离线队列状态不可用") : (read.error instanceof Error ? read.error : new Error("离线队列读取失败，已阻止空覆盖"));
+        }
+        const current = [...baseItems, item];
         savePendingClips(current);
     } catch (err) {
         unpersistedDrafts.push(item);
@@ -161,9 +181,11 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
     return item;
 }
 
-/** 更新暂存条目属性（记录已创建文档 ID、退避状态或重试次数） */
+/** 更新暂存条目属性（读失败时绝不写空覆盖既有条目） */
 export function updatePendingClip(id: string, patch: Partial<PendingClipItem>): void {
-    const current = getPendingClips();
+    const read = readPendingClipsStrict();
+    const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
+    if (!current) return;
     const idx = current.findIndex((i) => i.id === id);
     if (idx !== -1 && current[idx]) {
         current[idx] = { ...current[idx], ...patch };
@@ -171,9 +193,11 @@ export function updatePendingClip(id: string, patch: Partial<PendingClipItem>): 
     }
 }
 
-/** 移除已同步项 */
+/** 移除已同步项（读失败时绝不写空覆盖既有条目） */
 export function removePendingClip(id: string): void {
-    const current = getPendingClips();
+    const read = readPendingClipsStrict();
+    const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
+    if (!current) return;
     const next = current.filter((i) => i.id !== id);
     savePendingClips(next);
 }

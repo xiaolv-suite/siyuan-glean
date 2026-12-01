@@ -38,6 +38,7 @@ import {
 import { inspectClipMarkdown } from "../domain/content";
 import { evaluateAutoTriage } from "../domain/auto-triage";
 import { canonicalUrlKey, normalizeUrl } from "../domain/url";
+import { canonicalWechatUrlKey } from "../domain/wechat";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
 import { normalizeAuthor } from "../domain/author";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "../domain/reading-position";
@@ -127,15 +128,15 @@ export async function markGleanHighlight(blockId: string, color?: string): Promi
     scheduleVaultAutoBackup();
 }
 
-/** 标记高亮/引述块已通过生态桥真实创建闪卡（custom-lv-glean-carded="true"），严禁修改前台编辑器 DOM。 */
+/** 标记高亮/引述块已通过生态桥真实创建闪卡（custom-lv-carded="true"，兼容写 custom-lv-glean-carded），严禁修改前台编辑器 DOM。 */
 export async function markHighlightCarded(blockId: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
-    await setBlockAttrs(blockId, { [ATTR.gleanCarded]: "true" });
+    await setBlockAttrs(blockId, { [ATTR.carded]: "true", [ATTR.gleanCarded]: "true" });
     scheduleVaultAutoBackup();
 }
 
 /** 原位属性制卡：向已有正文块写入制卡属性（严禁篡改原文 Markdown）。 */
-export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<string, string>): Promise<void> {
+export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<string, string | null>): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) throw new Error("块 ID 无效");
     await setBlockAttrs(blockId, attrs);
     scheduleVaultAutoBackup();
@@ -388,10 +389,16 @@ export async function findClipUrlConflict(url: string, exceptDocId?: string, plu
             const attrs = await batchReadClipAttrs(ids);
             ids.forEach((id) => seen.add(id));
             const canonical = canonicalUrlKey(url);
+            const wechatKey = canonicalWechatUrlKey(url);
             for (const pair of attrs) {
                 if (pair.attrs[ATTR.unregistered]?.toLowerCase() === "true" && !pair.attrs[ATTR.status]) continue;
                 const targetUrl = pair.attrs[ATTR.url] || "";
-                if (normalizeUrl(targetUrl) !== key && (!canonical || canonicalUrlKey(targetUrl) !== canonical)) continue;
+                const targetWechat = wechatKey ? canonicalWechatUrlKey(targetUrl) : "";
+                if (
+                    normalizeUrl(targetUrl) !== key &&
+                    (!canonical || canonicalUrlKey(targetUrl) !== canonical) &&
+                    (!wechatKey || targetWechat !== wechatKey)
+                ) continue;
                 const meta = await fetchDocMeta(pair.id);
                 if (!meta.box || !meta.hpath) continue;
                 return meta;
@@ -411,11 +418,17 @@ export async function findClipUrlConflict(url: string, exceptDocId?: string, plu
         ids.forEach((id) => seen.add(id));
         const attrs = await batchReadClipAttrs(ids);
         const canonical = canonicalUrlKey(url);
+        const wechatKey = canonicalWechatUrlKey(url);
         for (const pair of attrs) {
             if (pair.id === exceptDocId) continue;
             if (pair.attrs[ATTR.unregistered]?.toLowerCase() === "true" && !pair.attrs[ATTR.status]) continue;
             const targetUrl = pair.attrs[ATTR.url] || "";
-            if (normalizeUrl(targetUrl) === key || (canonical && canonicalUrlKey(targetUrl) === canonical)) {
+            const targetWechat = wechatKey ? canonicalWechatUrlKey(targetUrl) : "";
+            if (
+                normalizeUrl(targetUrl) === key ||
+                (canonical && canonicalUrlKey(targetUrl) === canonical) ||
+                (wechatKey && targetWechat === wechatKey)
+            ) {
                 const row = docs.find((item) => item.id === pair.id);
                 if (row) return rowToMeta(row);
             }

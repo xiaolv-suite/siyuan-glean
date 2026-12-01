@@ -38,6 +38,7 @@ import { createInboxSync, type InboxSyncCoordinator } from "./coordinators/inbox
 import { registerCommands } from "./bootstrap/commands.ts";
 import { installEcosystemBridges } from "./bootstrap/ecosystem.ts";
 import { GLEAN_SVG_ICONS } from "./bootstrap/icons.ts";
+import { clearGleanBridgeCallerProof, initGleanBridgeCallerProof } from "./services/bridge-caller-proof.ts";
 import { addRecentReading, type RecentReadingEntry } from "./domain/recent-reading.ts";
 import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
@@ -59,6 +60,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     readonly knownClipDocIds = new Set<string>(); readonly pendingLibraryDocIds = new Map<string, string>();
     readonly destroyedLibraryTabIds = new Set<string>(); readonly pendingReaderDocIds = new Map<string, string>();
     readonly destroyedReaderTabIds = new Set<string>();
+    private pendingInitialLibraryView = "";
 
     private createBackupRotationCoordinator() {
         return createBackupRotation({ plugin: this, getSettings: () => this.settings, setSettings: (s) => { this.settings = s; }, isLoaded: () => this.loaded, notifyDataChanged: () => this.notifyDataChanged(), disposer: this.disposer });
@@ -90,6 +92,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     async onload() {
         safePerfMark("lv:siyuan-glean:onload:start");
+        initGleanBridgeCallerProof(this);
         if (this.disposer?.isDisposed) {
             this.disposer = createDisposer();
             this.backupRotation = this.createBackupRotationCoordinator();
@@ -134,8 +137,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             type: TAB_TYPE,
             init(this: { element: Element; tab: { id: string }; __gleanTabInstance?: unknown }) {
                 plugin.destroyedLibraryTabIds.delete(this.tab.id);
+                const initialView = plugin.consumeInitialLibraryView?.() ?? "";
                 const container = document.createElement("div"); container.className = "glean-tab-root fn__flex-1"; this.element.appendChild(container);
-                this.__gleanTabInstance = mount(DockPanel, { target: container, props: { facade: plugin, tabId: this.tab.id } });
+                this.__gleanTabInstance = mount(DockPanel, { target: container, props: { facade: plugin, tabId: this.tab.id, ...(initialView ? { initialView } : {}) } });
             },
             destroy(this: any) { plugin.pendingLibraryDocIds.delete(this.tab.id); plugin.destroyedLibraryTabIds.add(this.tab.id); if (this.__gleanTabInstance) { unmount(this.__gleanTabInstance as ReturnType<typeof mount>); this.__gleanTabInstance = null; } },
         });
@@ -206,6 +210,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     async onunload() {
         this.loaded = false;
+        clearGleanBridgeCallerProof(this);
         this.disposer?.dispose?.();
         this.cancelDeferredBackupSchedule?.();
         this.knownClipDocIds?.clear?.();
@@ -363,24 +368,32 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     consumeLibraryFocus(tabId: string): string {
         const id = this.pendingLibraryDocIds.get(tabId) ?? ""; this.pendingLibraryDocIds.delete(tabId); return id;
     }
+    consumeInitialLibraryView(): string {
+        const view = this.pendingInitialLibraryView;
+        this.pendingInitialLibraryView = "";
+        return view;
+    }
     openPanel(targetView?: string): void {
         if (this.isMobile) {
             this.openMobileWorkbenchSingleton(targetView);
             if (targetView) {
-                setTimeout(() => {
-                    document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
-                }, 60);
+                document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
             }
             return;
         }
+        if (targetView) {
+            this.pendingInitialLibraryView = targetView;
+        }
         void this.openLibraryTab().then((openedTabId) => {
             if (targetView) {
+                if (this.pendingInitialLibraryView === targetView) this.pendingInitialLibraryView = "";
                 document.dispatchEvent(new CustomEvent("glean:switch-view", { detail: { view: targetView } }));
             }
             if (openedTabId) {
                 void this.maybePromptOnboardingOnWorkspaceOpen();
             }
         }).catch((err) => {
+            if (targetView && this.pendingInitialLibraryView === targetView) this.pendingInitialLibraryView = "";
             console.warn("[glean] 打开工作台页签失败:", err);
         });
     }
@@ -479,7 +492,14 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     private readonly onMenuInbox = (e: any): void => { this.inboxSync.onMenuInbox(e); };
     private readonly onPluginUrl = (event: { detail?: { url?: string } }): void => {
         const raw = event?.detail?.url; if (!raw || typeof raw !== "string") return;
-        const parsed = new URL(raw); const action = parsed.searchParams.get("action");
+        let parsed: URL;
+        try {
+            parsed = new URL(raw);
+        } catch {
+            console.warn("[glean] 忽略畸形插件 URL:", raw);
+            return;
+        }
+        const action = parsed.searchParams.get("action");
         if (action === "capture") { void this.addCurrentDocToLibrary(); } else if (action) this.inboxSync.onPluginUrl(event);
     };
     private readonly onSyncEnd = (): void => { if (this.loaded) this.notifyDataChanged(); };

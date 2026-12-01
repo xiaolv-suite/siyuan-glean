@@ -26,22 +26,30 @@
     let blockFallback = $state<{ docId: string; blockId: string } | null>(null);
     let estimatedRatio = $derived((() => {
         if (!host || !snapshot?.position) return null;
-        const scrollEl = host.querySelector(".b3-typography, .protyle-content, [data-node-id]") as HTMLElement | null;
-        const target = scrollEl ?? host;
+        const scrollEl = host.querySelector(
+            ".protyle-preview:not(.fn__none) .b3-typography, .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none), .b3-typography:not(.fn__none)"
+        ) as HTMLElement | null;
+        const visibleEl = scrollEl && !scrollEl.closest(".fn__none") ? scrollEl : null;
+        const target = visibleEl ?? host;
         return estimateReadingRatio(target.scrollTop, target.scrollHeight, target.clientHeight);
     })());
     let active = false;
+    let lastDocId = "";
 
     $effect(() => {
         const id = docId;
         const element = host;
+        const docChanged = id !== lastDocId;
+        lastDocId = id;
         active = true;
         requests.invalidate();
-        snapshot = null;
-        blockFallback = null;
-        messageKey = "";
-        busy = false;
-        onPositionChange?.(null);
+        if (docChanged) {
+            snapshot = null;
+            blockFallback = null;
+            messageKey = "";
+            busy = false;
+            onPositionChange?.(null);
+        }
         untrack(() => void reload(id, element));
         return () => { active = false; requests.invalidate(); };
     });

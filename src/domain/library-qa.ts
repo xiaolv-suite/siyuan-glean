@@ -144,7 +144,26 @@ export function tokenizeQaQuery(rawQuery: string): string[] {
         cleaned = cleaned.split(phrase).join(" ");
     }
     cleaned = cleaned.replace(/[？?！!。，,、；;：:"'“”‘’（）()【】\[\]{}<>《》]/g, " ");
-    cleaned = cleaned.replace(/[的了呢吗吧呀啊着过在有和与或把被]/g, " ");
+
+    const CJK_PARTICLES = new Set(["的", "了", "呢", "吗", "吧", "呀", "啊", "着", "过", "在", "有", "和", "与", "或", "把", "被"]);
+    const PROTECTED_CJK_WORDS = new Set(["目的", "存在", "现有", "所有", "拥有", "有些", "有关", "有点", "所在", "正在", "内在", "外在", "实在", "由于", "和平", "总和", "参与", "或者", "偶尔", "已经", "以及", "有的", "所在"]);
+    const stripParticleTokens = (chunk: string): string[] => {
+        if (chunk.length <= 2 && PROTECTED_CJK_WORDS.has(chunk)) return [chunk];
+        // 保护已知双字实词不被单字虚词劈断
+        let shielded = chunk;
+        const restored: string[] = [];
+        for (const word of PROTECTED_CJK_WORDS) {
+            if (shielded.includes(word)) {
+                restored.push(word);
+                shielded = shielded.split(word).join(" ");
+            }
+        }
+        const splitParts = shielded
+            .split(/[的了呢吗吧呀啊着过在有和与或把被]+/g)
+            .map((p) => p.trim())
+            .filter(Boolean);
+        return [...restored, ...splitParts];
+    };
 
     const terms: string[] = [];
     const seen = new Set<string>();
@@ -165,23 +184,31 @@ export function tokenizeQaQuery(rawQuery: string): string[] {
                 push(w);
             }
         }
-        // 抽取连续 CJK 片段与 2-gram
-        for (const m of seg.matchAll(/[\u4e00-\u9fff]{2,}/g)) {
-            const cjk = m[0];
-            push(cjk);
-            if (cjk.length >= 3) {
-                for (let i = 0; i <= cjk.length - 2; i++) {
-                    push(cjk.slice(i, i + 2));
+        // 抽取连续 CJK 片段（先整段按保护词与虚词切分，再生成 2-gram）
+        for (const m of seg.matchAll(/[\u4e00-\u9fff]+/g)) {
+            const rawCjk = m[0];
+            for (const cjk of stripParticleTokens(rawCjk)) {
+                if (cjk.length >= 2) {
+                    push(cjk);
+                    if (cjk.length >= 3) {
+                        for (let i = 0; i <= cjk.length - 2; i++) {
+                            push(cjk.slice(i, i + 2));
+                        }
+                    }
+                } else if (cjk.length === 1 && !CJK_PARTICLES.has(cjk)) {
+                    // 保留单字语义兜底（如单独查「锁」「栈」）
+                    if (rawCjk.length === 1) push(cjk);
                 }
             }
         }
     }
 
-    // 若经停用词清洗后为空，尝试保留原始 2+ 字符非停用词元，避免完全丢失
+    // 若经停用词清洗后为空，尝试保留原始单字或非停用词元（纯虚词串如「的吗呢」不得入词表）
     if (terms.length === 0) {
         const fallback = cleaned.replace(/\s+/g, "").toLowerCase();
-        if (fallback.length >= 2 && !STOP_PHRASES.includes(fallback)) {
-            push(fallback);
+        const nonParticleChars = [...fallback].filter((ch) => !CJK_PARTICLES.has(ch)).join("");
+        if (nonParticleChars.length >= 1 && !STOP_PHRASES.includes(fallback)) {
+            push(nonParticleChars);
         }
     }
 

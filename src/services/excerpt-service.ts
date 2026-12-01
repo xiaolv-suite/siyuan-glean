@@ -94,12 +94,12 @@ function resolveSelectionBlockId(host: Element, anchorNode: Node, docId?: string
     let current: Element | null = anchorNode.nodeType === 1 ? (anchorNode as Element) : anchorNode.parentElement;
     const inPreview = isInPreviewTypography(current, host);
     while (current && current !== host && host.contains(current)) {
-        if (!isDocumentRootNode(current, docId) && !isListItemNode(current)) {
+        if (!isDocumentRootNode(current, docId)) {
             const nodeId = current.getAttribute("data-node-id") ?? "";
             if (BLOCK_ID_PATTERN.test(nodeId) && nodeId !== docId) {
                 return nodeId;
             }
-            if (inPreview) {
+            if (inPreview && !isListItemNode(current)) {
                 const idAttr = current.getAttribute("id") ?? "";
                 if (BLOCK_ID_PATTERN.test(idAttr) && idAttr !== docId) {
                     return idAttr;
@@ -265,7 +265,7 @@ export async function exportQuotesToDoc(entries: QuoteEntry[], notebookId: strin
     const stamp = siyuanTimestamp(now);
     const rangeLabel = `${stamp.slice(0, 4)}.${stamp.slice(4, 6)}.${stamp.slice(6, 8)}`;
     const markdown = quoteExportMarkdown(entries, rangeLabel, `${rangeLabel} ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`);
-    const hpath = `/摘录导出/${stamp.slice(0, 8)}-${stamp.slice(8)}-${operationKey.slice(-7)}`;
+    const hpath = `/04-小驴拾遗/摘录导出/${stamp.slice(0, 8)}-${stamp.slice(8)}-${operationKey.slice(-7)}`;
     const creation = (async () => {
         try {
             const docId = await createDocWithMd(notebookId, hpath, markdown);

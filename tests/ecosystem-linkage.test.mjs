@@ -24,6 +24,8 @@ registerHooks({
 });
 
 const {
+    bindTrustedBridgeCaller,
+    unbindTrustedBridgeCaller,
     sendExtractToCardsSafely,
     getCardsDueSummarySafely,
     searchPersonSafely,
@@ -33,15 +35,24 @@ const {
     getCheckinStreaksSafely,
 } = await import("../src/libs/ecosystem-bridge-kit.ts");
 
+function bindTestGleanCaller(win) {
+    const testPlugin = { name: "siyuan-glean", loadData: async () => null, saveData: async () => {} };
+    win.siyuan = { ws: { app: { plugins: [testPlugin] } } };
+    return { testPlugin, callerProof: bindTrustedBridgeCaller(testPlugin) };
+}
+
 test("小驴闪卡（siyuan-lv-cards）：未安装时静默降级，已安装时成功调用 receiveExtract 与 due 汇总", async () => {
     // 1. 未安装时
     globalThis.window = {};
+    const preAuth = bindTestGleanCaller(globalThis.window);
     const fallbackRes = await sendExtractToCardsSafely({
         content: "这是一条测试金句摘录",
         sourceBlockId: "20261101120000-block01",
         sourceDocId: "20261101120000-doc0001",
         sourceTitle: "深度思考文章",
+        callerProof: preAuth.callerProof,
     });
+    unbindTrustedBridgeCaller(preAuth.testPlugin);
     assert.equal(fallbackRes.ok, false);
     assert.equal(fallbackRes.message, "cards-not-available");
 
@@ -72,28 +83,36 @@ test("小驴闪卡（siyuan-lv-cards）：未安装时静默降级，已安装�
         }),
     };
 
-    const successRes = await sendExtractToCardsSafely({
-        content: "这是一条测试金句摘录",
-        sourceBlockId: "20261101120000-block01",
-        sourceDocId: "20261101120000-doc0001",
-        sourceTitle: "深度思考文章",
-        tags: ["思维", "认知"],
-    });
-    assert.equal(successRes.ok, true);
-    assert.equal(receivedExtractPayload.content, "这是一条测试金句摘录");
-    assert.equal(receivedExtractPayload.sourceBlockId, "20261101120000-block01");
+    const mountedAuth = bindTestGleanCaller(globalThis.window);
+    try {
+        const successRes = await sendExtractToCardsSafely({
+            content: "这是一条测试金句摘录",
+            sourceBlockId: "20261101120000-block01",
+            sourceDocId: "20261101120000-doc0001",
+            sourceTitle: "深度思考文章",
+            tags: ["思维", "认知"],
+            callerProof: mountedAuth.callerProof,
+        });
+        assert.equal(successRes.ok, true);
+        assert.equal(receivedExtractPayload.content, "这是一条测试金句摘录");
+        assert.equal(receivedExtractPayload.sourceBlockId, "20261101120000-block01");
 
-    const successDue = await getCardsDueSummarySafely();
-    assert.equal(successDue.ok, true);
-    assert.equal(successDue.unreviewedCount, 5); // total already includes new=3 and old=2
-    assert.equal(successDue.todayReviewedCount, 10);
+        const successDue = await getCardsDueSummarySafely();
+        assert.equal(successDue.ok, true);
+        assert.equal(successDue.unreviewedCount, 5); // total already includes new=3 and old=2
+        assert.equal(successDue.todayReviewedCount, 10);
+    } finally {
+        unbindTrustedBridgeCaller(mountedAuth.testPlugin);
+    }
 });
 
 test("小驴人脉（siyuan-contacts）：作者检索、一键沉淀（ensurePerson）与追加事实（appendFact）", async () => {
     // 1. 未安装时
     globalThis.window = {};
+    const preAuth = bindTestGleanCaller(globalThis.window);
     assert.equal(await searchPersonSafely("未知作者"), null);
-    const noContactEnsure = await ensurePersonSafely("新作者");
+    const noContactEnsure = await ensurePersonSafely("新作者", { callerProof: preAuth.callerProof });
+    unbindTrustedBridgeCaller(preAuth.testPlugin);
     assert.equal(noContactEnsure.ok, false);
 
     // 2. 模拟小驴人脉挂载 (protocol 2)
@@ -123,35 +142,42 @@ test("小驴人脉（siyuan-contacts）：作者检索、一键沉淀（ensurePe
         },
     };
 
-    // 查找已有作者
-    const foundPerson = await searchPersonSafely("卡尔·纽波特");
-    assert.ok(foundPerson);
-    assert.equal(foundPerson.docId, "person-doc-001");
+    const mountedAuth = bindTestGleanCaller(globalThis.window);
+    try {
+        // 查找已有作者
+        const foundPerson = await searchPersonSafely("卡尔·纽波特");
+        assert.ok(foundPerson);
+        assert.equal(foundPerson.docId, "person-doc-001");
 
-    // 查找不存在作者
-    assert.equal(await searchPersonSafely("陌生人"), null);
+        // 查找不存在作者
+        assert.equal(await searchPersonSafely("陌生人"), null);
 
-    // 一键沉淀新作者
-    const enrolled = await ensurePersonSafely("保罗·格雷厄姆", { docId: "article-doc-999" });
-    assert.equal(enrolled.ok, true);
-    assert.equal(enrolled.created, true);
-    assert.equal(enrolled.person.name, "保罗·格雷厄姆");
+        // 一键沉淀新作者
+        const enrolled = await ensurePersonSafely("保罗·格雷厄姆", { docId: "article-doc-999", callerProof: mountedAuth.callerProof });
+        assert.equal(enrolled.ok, true);
+        assert.equal(enrolled.created, true);
+        assert.equal(enrolled.person.name, "保罗·格雷厄姆");
 
-    // 向人脉联系人追加阅读事实
-    const factSuccess = await appendPersonFactSafely("person-doc-001", {
-        text: "精读了文章《深度工作与注意力管理》",
-        category: "other",
-        sourceRef: "article-doc-999",
-    });
-    assert.equal(factSuccess, true);
-    assert.equal(appendedFact.personDocId, "person-doc-001");
-    assert.equal(appendedFact.input.text, "精读了文章《深度工作与注意力管理》");
+        // 向人脉联系人追加阅读事实
+        const factSuccess = await appendPersonFactSafely("person-doc-001", {
+            text: "精读了文章《深度工作与注意力管理》",
+            category: "other",
+            sourceRef: "article-doc-999",
+        }, { callerProof: mountedAuth.callerProof });
+        assert.equal(factSuccess, true);
+        assert.equal(appendedFact.personDocId, "person-doc-001");
+        assert.equal(appendedFact.input.text, "精读了文章《深度工作与注意力管理》");
+    } finally {
+        unbindTrustedBridgeCaller(mountedAuth.testPlugin);
+    }
 });
 
 test("小驴常用（xiaolv-common）：金句与批注一键存入常用片段库（captureQuote）", async () => {
     // 1. 未安装时
     globalThis.window = {};
-    const fallbackRes = await captureQuoteToCommonSafely({ quote: "简单即是美" });
+    const preAuth = bindTestGleanCaller(globalThis.window);
+    const fallbackRes = await captureQuoteToCommonSafely({ quote: "简单即是美", callerProof: preAuth.callerProof });
+    unbindTrustedBridgeCaller(preAuth.testPlugin);
     assert.equal(fallbackRes.ok, false);
 
     // 2. 模拟小驴常用挂载
@@ -167,18 +193,24 @@ test("小驴常用（xiaolv-common）：金句与批注一键存入常用片段�
         },
     };
 
-    const successRes = await captureQuoteToCommonSafely({
-        quote: "深度工作是数字经济时代的超能力。",
-        author: "卡尔·纽波特",
-        sourceDocId: "doc-123",
-        sourceBlockId: "block-456",
-        sourceTitle: "深度工作",
-    });
-    assert.equal(successRes.ok, true);
-    assert.equal(successRes.itemId, "common-snippet-888");
-    assert.equal(capturedInput.quote, "深度工作是数字经济时代的超能力。");
-    assert.equal(capturedInput.author, "卡尔·纽波特");
-    assert.equal(capturedInput.category, "拾遗金句");
+    const mountedAuth = bindTestGleanCaller(globalThis.window);
+    try {
+        const successRes = await captureQuoteToCommonSafely({
+            quote: "深度工作是数字经济时代的超能力。",
+            author: "卡尔·纽波特",
+            sourceDocId: "doc-123",
+            sourceBlockId: "block-456",
+            sourceTitle: "深度工作",
+            callerProof: mountedAuth.callerProof,
+        });
+        assert.equal(successRes.ok, true);
+        assert.equal(successRes.itemId, "common-snippet-888");
+        assert.equal(capturedInput.quote, "深度工作是数字经济时代的超能力。");
+        assert.equal(capturedInput.author, "卡尔·纽波特");
+        assert.equal(capturedInput.category, "拾遗金句");
+    } finally {
+        unbindTrustedBridgeCaller(mountedAuth.testPlugin);
+    }
 });
 
 test("小驴打卡（siyuan-checkin）：读取连续打卡天数（getStreaks）", async () => {

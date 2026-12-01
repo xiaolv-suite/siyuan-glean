@@ -5,6 +5,7 @@ import { showMessage } from "../libs/notice";
 import { listNotebooks, type NotebookMeta } from "../api/client";
 import {
     previewImport,
+    resolveUnknownImportRow,
     runImport,
     ImportExecutionError,
     summarizeImportStatuses,
@@ -312,6 +313,23 @@ async function startImport(rowsOverride?: ImportPreviewRow[]) {
     }
 }
 
+async function handleResolveUnknown(rowKey: string, action: "skip" | "retry"): Promise<void> {
+    if (busy || !progressRecord) return;
+    busy = true;
+    progressError = "";
+    try {
+        const next = await resolveUnknownImportRow(facade.pluginInstance, progressRecord.taskId, rowKey, action);
+        if (mounted) {
+            progressRecord = next;
+        }
+        facade.notifyDataChanged();
+    } catch (error) {
+        if (mounted) progressError = progressFailure(error);
+    } finally {
+        if (mounted) busy = false;
+    }
+}
+
 function resetToPick() {
     phase = "pick";
     preview = null;
@@ -398,6 +416,10 @@ $effect(() => {
                             <span>{progressEntryTitle(entry, index)} · {t(i18n, `import.progress.row.${entry.state}`)}</span>
                             {#if entry.reason}<span>{t(i18n, `import.progress.reason.${entry.reason}`)}</span>{/if}
                             {#if entry.docId}<button class="glean-btn glean-btn--ghost" onclick={() => openProgressDocument(entry.docId)}>{t(i18n, "action.openDoc")}</button>{/if}
+                            {#if entry.state === "unknown" && !busy}
+                                <button class="glean-btn glean-btn--ghost" onclick={() => void handleResolveUnknown(entry.key, "skip")}>{t(i18n, "import.progress.skipUnknown")}</button>
+                                <button class="glean-btn glean-btn--ghost" onclick={() => void handleResolveUnknown(entry.key, "retry")}>{t(i18n, "import.progress.retryUnknown")}</button>
+                            {/if}
                         </div>
                     {/each}
                     {#if progressRecord.rows.length > 200}

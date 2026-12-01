@@ -777,6 +777,8 @@
   "import.progress.row.duplicate": "来源重复，已跳过",
   "import.progress.row.failed": "失败，需核对后恢复",
   "import.progress.row.unknown": "结果未知，不自动重发",
+  "import.progress.skipUnknown": "标记已处理并跳过",
+  "import.progress.retryUnknown": "确认未建档并允许重试",
   "import.progress.reason.missing": "已创建文档不存在或位置不可用，请核对目标目录。",
   "import.progress.reason.changed": "文档位置或内容已变化，未继续修改，请打开文档核对。",
   "import.progress.reason.internal": "目标已成为内部文档，未继续收录。",

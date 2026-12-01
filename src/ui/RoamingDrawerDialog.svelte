@@ -205,7 +205,7 @@
         try {
             const index = await getIndex();
             const candidates = Object.values(index.clips);
-            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority: nextHigh });
+            const next = pickRoamingArticle(candidates, { timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority: nextHigh, includeReference });
             if (next) {
                 history = [next];
                 historyIndex = 0;
@@ -240,7 +240,7 @@
             const excludedIds = new Set(currentList.map((h) => h.item.id));
             const index = await getIndex();
             const candidates = Object.values(index.clips);
-            const next = pickRoamingArticle(candidates, { excludedIds, timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority });
+            const next = pickRoamingArticle(candidates, { excludedIds, timeBudget, tag: selectedTag || undefined, favoriteOnly, highRatingPriority, includeReference });
             if (next) {
                 history = [...currentList, next];
                 historyIndex = history.length - 1;
@@ -566,8 +566,8 @@
         {#if availableTags.length > 0}
             <select
                 class="b3-select glean-roaming-tag-select"
-                bind:value={selectedTag}
-                onchange={() => void changeTag(selectedTag)}
+                value={selectedTag}
+                onchange={(e) => void changeTag(e.currentTarget.value)}
                 title={t(i18n, "roaming.allTopics")}
                 aria-label={t(i18n, "roaming.allTopics")}
             >

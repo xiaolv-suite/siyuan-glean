@@ -343,7 +343,7 @@ export function formatFoldNodesToMarkdown(nodes: readonly FoldNode[], level: Fol
     for (const node of nodes) {
         const content = resolveNodeDisplayContent(node, level);
         if (content && content.trim()) {
-            const isHeading = node.type === "NodeHeading";
+            const isHeading = node.type === "NodeHeading" || node.type === "h";
             if (isHeading) {
                 lines.push(`\n### ${content.trim()}\n`);
             } else if (node.blockId) {

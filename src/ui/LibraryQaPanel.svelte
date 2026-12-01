@@ -84,8 +84,15 @@
         });
     });
 
+    let searchGeneration = 0;
+    let pendingSearch = false;
+
     async function executeSearch(): Promise<void> {
-        if (searching) return;
+        if (searching) {
+            pendingSearch = true;
+            return;
+        }
+        const gen = ++searchGeneration;
         aiAbortController?.abort();
         aiBusy = false;
         aiAnswer = "";
@@ -95,16 +102,20 @@
         searching = true;
         try {
             const next = await runLocalLibraryQa(facade, index, query);
-            if (!disposed) {
+            if (!disposed && gen === searchGeneration) {
                 result = next;
             }
         } catch (err) {
-            if (!disposed) {
+            if (!disposed && gen === searchGeneration) {
                 searchError = String(err instanceof Error ? err.message : err);
             }
         } finally {
             if (!disposed) {
                 searching = false;
+                if (pendingSearch) {
+                    pendingSearch = false;
+                    void executeSearch();
+                }
             }
         }
     }

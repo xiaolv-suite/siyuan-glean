@@ -11,10 +11,11 @@ import {
     canUseInPlaceFlashcard, parseQuestionCard, validateFlashcard, validateInPlaceRiffTitle,
     type FlashcardContent, type FlashcardMode, type FlashcardSource, type FlashcardValidation,
 } from "../domain/flashcard";
+import { ATTR } from "../domain/schema";
 import { writeClip, writeInPlaceFlashcardAttrs } from "./clip-store";
 import { withDocLock } from "../libs/notice.ts";
 import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent, recordAiUsage, type AiCallFailure } from "./enrich-service";
-import type { GleanSettings } from "./settings";
+import { resolveGleanRootPrefix, type GleanSettings } from "./settings";
 import {
     advanceFlashcardRecovery, createFlashcardRecovery, FLASHCARD_RECOVERY_FILE, parseFlashcardRecovery,
     type FlashcardRecovery,
@@ -195,7 +196,9 @@ async function prepareFlashcardDeck(settings: GleanSettings, plugin: Plugin): Pr
     const existing = await querySql<{ id: string }>(`SELECT id FROM blocks WHERE type='d' AND box='${notebookId.replace(/'/g, "'" + "'")}' AND content='${DECK_DOC_TITLE}' LIMIT 1`);
     let hostDocId = existing[0]?.id ?? "";
     if (!hostDocId) {
-        const rootPrefix = settings.rootPath ? `/${settings.rootPath.replace(/^\/+|\/+$/g, "")}` : "";
+        const clientMod = await import("../api/client").catch(() => null);
+        const notebooks = typeof clientMod?.listNotebooks === "function" ? await clientMod.listNotebooks().catch(() => []) : [];
+        const rootPrefix = resolveGleanRootPrefix(settings, notebooks, notebookId);
         hostDocId = await createDocWithMd(notebookId, `${rootPrefix}/${DECK_DOC_TITLE}`, `# ${DECK_DOC_TITLE}\n\n`);
         if (!NODE_ID_PATTERN.test(hostDocId)) throw new Error("创建拾遗卡片宿主文档失败");
         // 宿主只是插件容器，不应进入“待确认候选”；属性写入统一经 clip-store。
@@ -406,17 +409,22 @@ export async function confirmInPlaceFlashcard(
         }
         if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
 
-        const attrs = buildInPlaceFlashcardAttrs(input.front);
-        try {
-            await writeInPlaceFlashcardAttrs(blockId, attrs);
-        } catch {
-            return { ok: false, mode: "in-place", reason: "setupFailed" };
-        }
-
         try {
             await addRiffCards(targetDeckId, [blockId]);
         } catch {
             return { ok: false, mode: "in-place", reason: "registerFailed", cardBlockId: blockId, hostDocId: session.source.docId, deckId: targetDeckId };
+        }
+
+        const attrs = buildInPlaceFlashcardAttrs(input.front);
+        try {
+            await writeInPlaceFlashcardAttrs(blockId, attrs);
+        } catch {
+            try {
+                await writeInPlaceFlashcardAttrs(blockId, { [ATTR.carded]: null, [ATTR.gleanCarded]: null });
+            } catch {
+                // 回滚尽最大努力
+            }
+            return { ok: false, mode: "in-place", reason: "setupFailed" };
         }
 
         session.draft = { front: input.front.trim(), back: session.draft.back };

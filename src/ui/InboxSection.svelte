@@ -5,7 +5,7 @@ import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { removeShorthands, type Shorthand } from "../api/inbox";
 import { checkInbox, InboxRecoveryError, migrateShorthand } from "../services/inbox-service";
-import { clearInboxRecovery, loadInboxRecovery } from "../services/inbox-recovery";
+import { clearInboxRecovery, loadAllInboxRecoveries } from "../services/inbox-recovery";
 import type { InboxRecovery } from "../domain/inbox-recovery";
 
 interface Props {
@@ -32,17 +32,27 @@ let duplicate = $state<{ item: Shorthand; existingId: string } | null>(null);
 let pendingRemoval = $state<Record<string, string>>({});
 let pendingCapture = $state<Record<string, string>>({});
 let unknownRecovery = $state<Record<string, boolean>>({});
-let recovery = $state<InboxRecovery | null>(null);
+let recoveryMap = $state<Record<string, InboxRecovery>>({});
 
-function applyRecovery(checkpoint: InboxRecovery | null) {
-    recovery = checkpoint;
-    pendingRemoval = {};
-    pendingCapture = {};
-    unknownRecovery = {};
-    if (!checkpoint) return;
-    if (checkpoint.phase === "remove-pending" && checkpoint.docId) pendingRemoval[checkpoint.shorthandId] = checkpoint.docId;
-    if (checkpoint.phase === "capture-pending" && checkpoint.docId) pendingCapture[checkpoint.shorthandId] = checkpoint.docId;
-    if (checkpoint.phase === "unknown") unknownRecovery[checkpoint.shorthandId] = true;
+function applyRecoveries(map: Record<string, InboxRecovery>) {
+    recoveryMap = { ...map };
+    const nextRemoval: Record<string, string> = {};
+    const nextCapture: Record<string, string> = {};
+    const nextUnknown: Record<string, boolean> = {};
+    for (const checkpoint of Object.values(map)) {
+        if (checkpoint.phase === "remove-pending" && checkpoint.docId) nextRemoval[checkpoint.shorthandId] = checkpoint.docId;
+        if (checkpoint.phase === "capture-pending" && checkpoint.docId) nextCapture[checkpoint.shorthandId] = checkpoint.docId;
+        if (checkpoint.phase === "unknown") nextUnknown[checkpoint.shorthandId] = true;
+    }
+    pendingRemoval = nextRemoval;
+    pendingCapture = nextCapture;
+    unknownRecovery = nextUnknown;
+}
+
+function clearRecoverySlot(shorthandId: string) {
+    const next = { ...recoveryMap };
+    delete next[shorthandId];
+    applyRecoveries(next);
 }
 
 function recoveryMessage(error: unknown): string {
@@ -65,7 +75,9 @@ function recoveryMessage(error: unknown): string {
 }
 
 function rememberRecovery(checkpoint: InboxRecovery | undefined) {
-    if (checkpoint) applyRecovery(checkpoint);
+    if (checkpoint) {
+        applyRecoveries({ ...recoveryMap, [checkpoint.shorthandId]: checkpoint });
+    }
 }
 
 async function refresh() {
@@ -82,9 +94,9 @@ async function refresh() {
         currentPage = 1;
         hasMore = Boolean(status.page?.hasMore);
         try {
-            applyRecovery(await loadInboxRecovery(facade.pluginInstance));
+            applyRecoveries(await loadAllInboxRecoveries(facade.pluginInstance));
         } catch (error) {
-            applyRecovery(null);
+            applyRecoveries({});
             showMessage(recoveryMessage(error), 5000);
         }
     } catch {
@@ -131,11 +143,12 @@ async function migrate(item: Shorthand, allowDuplicate = false) {
         }
         const result = await migrateShorthand(facade.pluginInstance, item, { notebookId, allowDuplicate });
         if (result.duplicate && result.existing) {
+            clearRecoverySlot(item.oId);
             duplicate = { item, existingId: result.existing.id };
             return;
         }
         if (result.recovery) rememberRecovery(result.recovery);
-        else if (result.cloudRemoved) applyRecovery(null);
+        else if (result.cloudRemoved) clearRecoverySlot(item.oId);
         if (result.cloudRemoved) {
             showMessage(t(i18n, "inbox.migrated"), 3000);
             items = items.filter((entry) => entry.oId !== item.oId);
@@ -163,10 +176,11 @@ async function dismiss(item: Shorthand) {
         // 先更新本地列表：检查点清理失败不应让已删除的云端条目继续留在界面上
         items = items.filter((entry) => entry.oId !== item.oId);
         delete pendingRemoval[item.oId];
-        if (recovery?.shorthandId === item.oId) {
+        const targetRecovery = recoveryMap[item.oId];
+        if (targetRecovery) {
             try {
-                await clearInboxRecovery(facade.pluginInstance, recovery, true);
-                applyRecovery(null);
+                await clearInboxRecovery(facade.pluginInstance, targetRecovery, true);
+                clearRecoverySlot(item.oId);
             } catch (error) {
                 showMessage(recoveryMessage(error), 5000);
             }

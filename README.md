@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.0** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.1** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,16 +25,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.0）
+## 🚀 本次更新要点（v2026.12.1）
 
-> 2026-12-01 全生态 `2026.12.0` 安全止血与底座一致性版。
+> 2026-12-02 全生态 `2026.12.1` Wave 1A 安全加固与底座全链路收口版。
 
-- **P0 每日日记 Fail-Closed 与建文超时回查**：`daily-note-service` 与 `launchpad-badge` 探查未知严格 Fail-Closed 禁止回退默认笔记本，建文单飞锁 + 超时回查恢复且未知结果严禁无 ID 入队；
-- **P1 路径消毒、受控区校验与分包来源门禁**：新增 `path-sanitize.ts` 拦截非法标题/路径字符，加固受控区写回 Fail-Closed 与 Markdown/IAL/URL 转义，`chunk-loader` 强化同源 `baseCandidates` 白名单；
-- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **不可伪造 `siyuanGlean` 生态桥与全生态 P0/P1 收口**：`bridge.ts` 拒绝裸 `callerPluginId` 与未在册对象并强制核验宿主 `plugins` 注册表，打通 `lv-kit` `WeakMap` `callerProof` 真实跨仓透传，对齐全生态 8 P0 + 75 P1 安全止血与思源 v3.8.12 兼容；
+- **全生态 `lv-kit` 底座升级**：同步可重入跨窗互斥锁与局域网 HTTP 降级策略、目录唯一源与 `12-01` 空日记安全清理向导，保持 `disabledInPublish: false` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.11.1 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.0 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.0**：生态 2026.12.0 安全止血与底座一致性升级 · P0 每日日记 Fail-Closed 与建文超时回查、P1 路径消毒/受控区校验/分包来源门禁及 `listOpenNotebooksStrict` 严格闭库拦截。
 
 - **v2026.11.1**：生态 v4.1 统一日历版本里程碑 · AI 记账异常隔离、标签 SQL/按需开库/阅读断点防抖修复与「原位直转属性闪卡」。
 

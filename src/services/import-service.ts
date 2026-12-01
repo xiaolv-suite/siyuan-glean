@@ -10,7 +10,8 @@ import { ATTR, parseClipAttrs, siyuanTimestamp } from "../domain/schema";
 import { siteFromUrl } from "../domain/schema";
 import type { ImportFormat, ImportedItem, ImportSourceIssue } from "../domain/importers";
 import { parseImport } from "../domain/importers";
-import { normalizeUrl } from "../domain/url";
+import { canonicalUrlKey, normalizeUrl } from "../domain/url";
+import { canonicalWechatUrlKey } from "../domain/wechat";
 import { batchReadClipAttrs, captureClip, ClipRestoreError, findClipUrlConflict, listClipDocs, readClipAttributeSnapshot, writeClip } from "./clip-store";
 import { ImportProgressError, isImportFingerprint, isImportId, normalizeImportFolder, recoverImportProgress, type ImportFailureReason, type ImportProgress } from "../domain/import-progress";
 import { isInternalDocument } from "../domain/candidate-policy";
@@ -70,7 +71,9 @@ export async function previewImport(content: string, format: ImportFormat | "aut
             doneTime: item.doneTime,
             tags: triaged.tags,
             status: triaged.status as ImportedItem["status"],
-            duplicate: existingUrls.has(normalizeUrl(item.url)),
+            duplicate: existingUrls.has(normalizeUrl(item.url))
+                || Boolean(canonicalUrlKey(item.url) && existingUrls.has(canonicalUrlKey(item.url)))
+                || Boolean(canonicalWechatUrlKey(item.url) && existingUrls.has(canonicalWechatUrlKey(item.url))),
             highlights: item.highlights,
         };
     });
@@ -112,8 +115,13 @@ async function collectExistingUrls(exceptDocIds: ReadonlySet<string> = new Set()
         const attrPairs = await batchReadClipAttrs(freshIds);
         for (const pair of attrPairs) {
             if (exceptDocIds.has(pair.id)) continue;
-            const key = normalizeUrl(pair.attrs[ATTR.url] || "");
+            const rawUrl = pair.attrs[ATTR.url] || "";
+            const key = normalizeUrl(rawUrl);
             if (key) urls.add(key);
+            const canonical = canonicalUrlKey(rawUrl);
+            if (canonical) urls.add(canonical);
+            const wechat = canonicalWechatUrlKey(rawUrl);
+            if (wechat) urls.add(wechat);
         }
         if (docs.length < pageSize) break;
         offset += docs.length;
@@ -206,7 +214,14 @@ export async function runImport(
             if (options.signal?.aborted) { summary.stopped = true; break; }
             if (entry.state === "unknown") { summary.unknown += 1; done += 1; options.onProgress?.(done, pending.length); continue; }
             const urlKey = normalizeUrl(row.url);
-            if (!entry.docId && (existingUrls.has(urlKey) || await findClipUrlConflict(row.url, undefined, plugin))) {
+            const canonicalKey = canonicalUrlKey(row.url);
+            const wechatKey = canonicalWechatUrlKey(row.url);
+            if (!entry.docId && (
+                existingUrls.has(urlKey)
+                || (canonicalKey && existingUrls.has(canonicalKey))
+                || (wechatKey && existingUrls.has(wechatKey))
+                || await findClipUrlConflict(row.url, undefined, plugin)
+            )) {
                 entry.state = "duplicate";
                 entry.reason = "";
                 summary.skippedDuplicate += 1;
@@ -333,7 +348,10 @@ function buildImportMarkdown(title: string, url: string, site: string, time: str
         lines.push(`### 💡 金句与高亮摘录 (${highlights.length})`);
         lines.push("");
         for (const hl of highlights) {
-            lines.push(`> ${escapeMarkdownText(hl.trim())}`);
+            const hlLines = escapeMarkdownText(hl.trim()).split(/\r?\n/);
+            for (const hlLine of hlLines) {
+                lines.push(hlLine ? `> ${hlLine}` : ">");
+            }
             lines.push("");
         }
     }
@@ -367,6 +385,34 @@ function safeMarkdownUrl(value: string): string {
 function formatTime(time: string): string {
     if (!/^\d{14}$/.test(time)) return time;
     return `${time.slice(0, 4)}-${time.slice(4, 6)}-${time.slice(6, 8)}`;
+}
+
+/** 解决/跳过卡在 unknown 状态的导入行，防止整批任务永久处于 unfinished 死锁状态。 */
+export async function resolveUnknownImportRow(
+    plugin: Plugin,
+    taskId: string,
+    rowKey: string,
+    action: "skip" | "retry" = "skip",
+): Promise<ImportProgress> {
+    return withImportLock(plugin, async () => {
+        const saved = await readImportProgress(plugin);
+        if (!saved || saved.taskId !== taskId) throw new ImportProgressError("changed");
+        const progress = recoverImportProgress(saved);
+        const target = progress.rows.find((row) => row.key === rowKey);
+        if (!target) throw new ImportProgressError("changed");
+        if (target.state === "unknown") {
+            if (action === "retry") {
+                target.state = "pending";
+                target.reason = "";
+            } else {
+                target.state = "duplicate";
+                target.reason = "";
+            }
+        }
+        progress.state = progress.rows.every((row) => row.state === "applied" || row.state === "duplicate") ? "finished" : "paused";
+        progress.updatedAt = new Date().toISOString();
+        return await saveImportProgress(plugin, progress, saved);
+    });
 }
 
 /** 供 UI 判断解析结果是否值得导入。 */

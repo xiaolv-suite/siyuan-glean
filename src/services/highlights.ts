@@ -153,7 +153,9 @@ function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOpt
         || parseIalAttr(ial, ATTR.gleanHighlight).toLowerCase() === "true"
         || /(?:^|[\s{])custom-lv-glean-highlight=true(?:\s|$|\})/i.test(ial);
     const isMemoBlock = !hasPluginHighlightAttr && !isSiyuanComment && Boolean(ialMemo) && !ial.includes("custom-glean-slot=");
-    const carded = parseIalAttr(ial, ATTR.gleanCarded).toLowerCase() === "true"
+    const carded = parseIalAttr(ial, ATTR.carded).toLowerCase() === "true"
+        || new RegExp(`(?:^|[\\s{])${ATTR.carded}=true(?:\\s|$|\\})`, "i").test(ial)
+        || parseIalAttr(ial, ATTR.gleanCarded).toLowerCase() === "true"
         || new RegExp(`(?:^|[\\s{])${ATTR.gleanCarded}=true(?:\\s|$|\\})`, "i").test(ial);
 
     if (row.type === "d" || (row.type !== "b" && !hasPluginHighlightAttr && !isSiyuanComment && !isMemoBlock)) return null;
@@ -612,7 +614,19 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
 
     return withDocLock(item.commentDocId || item.rootId || targetId, async () => {
         if (item.annotationKind === "siyuan-comment") {
-            const safeBody = (nextMemo || item.text).replace(/\{:[^}]*\}/g, "").trim();
+            const liveAttrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
+            const commentSource = String(liveAttrs?.["custom-comment-source"] ?? "").trim();
+            const isDedicatedLeafComment =
+                liveAttrs?.["custom-siyuan-comment"] === "true" &&
+                ((isHighlightId(commentSource) && commentSource !== targetId) || (Boolean(item.commentDocId) && item.commentDocId !== item.rootId)) &&
+                !["b", "l", "d", "s"].includes(item.source?.type ?? "");
+            // 鲸鱼批注不得整块覆写用户正文（如批注直接挂在原段落上、或目标块是容器/非独立批注块）：仅写 memo 属性留痕
+            if (!isDedicatedLeafComment || !nextMemo) {
+                await writeAnnotationAttrs(targetId, { memo: nextMemo || null });
+                notifyWhaleCommentUpdated();
+                return nextMemo;
+            }
+            const safeBody = nextMemo.replace(/\{:[^}]*\}/g, "").trim();
             await updateBlock(targetId, safeBody, "markdown");
             notifyWhaleCommentUpdated();
             return nextMemo;

@@ -24,6 +24,7 @@ registerHooks({
 });
 
 const { dispatchHighlightToFlashcard } = await import("../src/services/highlight-pipeline-service.ts");
+const { initGleanBridgeCallerProof, clearGleanBridgeCallerProof } = await import("../src/services/bridge-caller-proof.ts");
 const { buildHighlightFlashcardPayload } = await import("../src/domain/highlight-pipeline.ts");
 const { lvAutomation } = await import("../src/libs/notice.ts");
 
@@ -37,7 +38,9 @@ const dummyPayload = buildHighlightFlashcardPayload({
 
 test("highlight-pipeline-service: public atomic receipt confirms creation", async () => {
     const originalWindow = globalThis.window;
-    (globalThis as any).window = { addEventListener: () => {}, removeEventListener: () => {}, xiaolvCards: { protocol: 1, capabilities: ["createCard"], whenReady: async () => true, hasCapability: () => true, createCard: async () => ({ok:true,data:{createdBlockID:"new-card",kind:"atomic",enrolled:true}}) } };
+    const testPlugin = { name: "siyuan-glean", loadData: async () => null, saveData: async () => {} };
+    (globalThis as any).window = { siyuan: { ws: { app: { plugins: [testPlugin] } } }, addEventListener: () => {}, removeEventListener: () => {}, xiaolvCards: { protocol: 1, capabilities: ["createCard"], whenReady: async () => true, hasCapability: () => true, createCard: async () => ({ok:true,data:{createdBlockID:"new-card",kind:"atomic",enrolled:true}}) } };
+    initGleanBridgeCallerProof(testPlugin);
 
     // 注册一条模拟闪卡规则
     const unregister = lvAutomation.registerRule({
@@ -63,6 +66,7 @@ test("highlight-pipeline-service: public atomic receipt confirms creation", asyn
         assert.equal(result.success, true);
         assert.equal(result.mode, "automated");
     } finally {
+        clearGleanBridgeCallerProof(testPlugin);
         unregister();
         globalThis.window = originalWindow;
     }

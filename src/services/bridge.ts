@@ -46,6 +46,16 @@ export interface GleanBridgeFilter {
 }
 
 export const LVGLEAN_BRIDGE_PROTOCOL = 1;
+export const LVGLEAN_TRUSTED_ECOSYSTEM_PLUGINS = new Set<string>([
+    "siyuan-checkin",
+    "siyuan-home",
+    "siyuan-contacts",
+    "siyuan-glean",
+    "siyuan-lv-cards",
+    "siyuan-exam",
+    "xiaolv-common",
+    "siyuan-speed-switch",
+]);
 export const LVGLEAN_API_NAME = "siyuanGlean";
 export const LVGLEAN_API_ALIASES = [
     "siyuanGlean",
@@ -65,6 +75,12 @@ export interface GleanBridgeOverview {
     updatedAt: string;
 }
 
+export interface GleanBridgeCallerPlugin {
+    name?: unknown;
+    loadData?: unknown;
+    saveData?: unknown;
+}
+
 export interface GleanIngestOptions {
     title?: string;
     docId?: string;
@@ -72,6 +88,17 @@ export interface GleanIngestOptions {
     tags?: string[];
     summary?: string;
     url?: string;
+    callerPluginId?: string;
+    callerPlugin?: GleanBridgeCallerPlugin;
+    protocol?: number;
+    apiVersion?: number;
+}
+
+export interface GleanBridgeCallerContext {
+    callerPluginId?: string;
+    callerPlugin?: GleanBridgeCallerPlugin;
+    protocol?: number;
+    apiVersion?: number;
 }
 
 export interface GleanBridge {
@@ -82,7 +109,7 @@ export interface GleanBridge {
     whenReady(): Promise<boolean>;
     listClips(filter?: GleanBridgeFilter): Promise<GleanBridgeClip[]>;
     getClip(id: string): Promise<GleanBridgeClip | null>;
-    setClipStatus(id: string, status: ClipStatus): Promise<void>;
+    setClipStatus(id: string, status: ClipStatus, callerContext?: GleanBridgeCallerContext): Promise<void>;
     ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }>;
     getOverview(): GleanBridgeOverview;
 }
@@ -178,9 +205,36 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
         }
     }
 
-    function assertWritable(): void {
+    function assertWritable(callerContext?: GleanBridgeCallerContext): void {
         assertActive();
-        if (facade.settings.integration.bridgeWriteEnabled !== true) throw new Error("Glean bridge writes are disabled");
+        if (callerContext?.protocol !== undefined && callerContext.protocol !== LVGLEAN_BRIDGE_PROTOCOL) {
+            throw new Error("Unsupported Glean bridge protocol");
+        }
+        if (callerContext?.apiVersion !== undefined && callerContext.apiVersion !== 1) {
+            throw new Error("Unsupported Glean bridge apiVersion");
+        }
+        if (facade.settings.integration.bridgeWriteEnabled === true) return;
+        const callerPlugin = callerContext?.callerPlugin;
+        const hostPlugins = typeof window !== "undefined"
+            ? (window as unknown as { siyuan?: { ws?: { app?: { plugins?: unknown } } } })?.siyuan?.ws?.app?.plugins
+            : undefined;
+        const callerName = typeof callerPlugin?.name === "string" ? callerPlugin.name : "";
+        const claimedId = typeof callerContext?.callerPluginId === "string" ? callerContext.callerPluginId.trim() : "";
+        const idMatches = callerContext?.callerPluginId === undefined || (Boolean(claimedId) && claimedId === callerName);
+        if (
+            callerPlugin
+            && typeof callerPlugin === "object"
+            && !Array.isArray(callerPlugin)
+            && Array.isArray(hostPlugins)
+            && hostPlugins.includes(callerPlugin)
+            && typeof callerPlugin.loadData === "function"
+            && typeof callerPlugin.saveData === "function"
+            && LVGLEAN_TRUSTED_ECOSYSTEM_PLUGINS.has(callerName)
+            && idMatches
+        ) {
+            return;
+        }
+        throw new Error("Glean bridge writes are disabled");
     }
 
     function run<Result>(operation: () => Promise<Result>): Promise<Result> {
@@ -262,14 +316,14 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             validateDocumentId(id);
             return run(() => readDocument(id));
         },
-        async setClipStatus(id: string, status: ClipStatus): Promise<void> {
-            assertWritable();
+        async setClipStatus(id: string, status: ClipStatus, callerContext?: GleanBridgeCallerContext): Promise<void> {
+            assertWritable(callerContext);
             validateDocumentId(id);
             if (!isClipStatus(status)) throw new TypeError("Invalid clip status");
             return run(async () => {
-                assertWritable();
+                assertWritable(callerContext);
                 const clip = await readDocument(id);
-                assertWritable();
+                assertWritable(callerContext);
                 if (!clip) throw new Error("Not a confirmed reading library article");
                 const patch: Partial<ClipAttrs> = { status };
                 if (status === "done") patch.doneTime = siyuanTimestamp();
@@ -292,10 +346,17 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             });
         },
         async ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }> {
-            assertWritable();
             if (!options || typeof options !== "object" || Array.isArray(options)) {
+                assertWritable();
                 throw new TypeError("Invalid ingest options");
             }
+            const callerContext: GleanBridgeCallerContext = {
+                callerPlugin: options.callerPlugin,
+                callerPluginId: options.callerPluginId,
+                protocol: options.protocol,
+                apiVersion: options.apiVersion,
+            };
+            assertWritable(callerContext);
             if (options.docId !== undefined) {
                 validateDocumentId(options.docId);
             }
@@ -323,7 +384,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             if (!docId && options.blockId) {
                 try {
                     const rows = await querySql<DocRow>(`SELECT root_id FROM blocks WHERE id = '${options.blockId}' LIMIT 1`);
-                    assertWritable();
+                    assertWritable(callerContext);
                     const rootId = (rows[0] as { root_id?: unknown } | undefined)?.root_id;
                     if (typeof rootId === "string" && rootId) {
                         validateDocumentId(rootId);
@@ -338,13 +399,13 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             if (!docId) return { ok: false };
             validateDocumentId(docId);
             return run(async () => {
-                assertWritable();
+                assertWritable(callerContext);
                 try {
                     await captureDocument(facade.pluginInstance, docId, {
                         src: "manual",
                         url: safeUrl,
                     });
-                    assertWritable();
+                    assertWritable(callerContext);
                     const patch: Partial<ClipAttrs> = {};
                     if (typeof options.summary === "string" && options.summary.trim()) {
                         patch.summary = options.summary.trim().slice(0, 2000);

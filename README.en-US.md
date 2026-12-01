@@ -185,15 +185,17 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.0 (2026-12-01 Ecosystem Safety Hemostasis & Kit Consistency Release)**:
+**v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **P0 Daily-Note Fail-Closed & Timeout Recovery**: Enforced strict fail-closed daily-note probing (no `notebooks[0]` fallback), single-flight create locks with timeout recovery, and rejection of ID-less offline replay on unknown create outcomes;
-- **P1 Path Sanitization, Managed-Zone Guards & Chunk Origin Allowlist**: Added `path-sanitize.ts`, fail-closed managed-zone write guards with Markdown/IAL/URL escaping, and strict same-origin `baseCandidates` / `__lvChunks` validation in `chunk-loader`;
-- **Shared `lv-kit` Alignment**: Synced `lv-kit-compass.js` (`listOpenNotebooksStrict` fail-closed notebook probe), `lv-kit-reconcile.js`, `lv-notice-kit.ts`, and `lv-ai-router.ts` while keeping `disabledInPublish: false` and zero `:has(`.
+- **Unforgeable `siyuanGlean` Bridge & Wave 1A Hardening**: Enforced live `window.siyuan.ws.app.plugins` verification in `src/services/bridge.ts` (rejecting bare `callerPluginId` and forged objects) with `WeakMap`-backed `callerProof` forwarding from `lv-kit`, alongside ecosystem-wide 8 P0 + 75 P1 fixes and SiYuan v3.8.12 alignment;
+- **Shared `lv-kit` Upgrade**: Synced re-entrant cross-window mutexes, LAN HTTP fallback policy, single-source directory registry, and the `12-01` empty-diary cleanup wizard while keeping `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v2026.11.1 and earlier)</summary>
+<summary>View Historical Releases (v2026.12.0 and earlier)</summary>
+
+**v2026.12.0 (2026-12-01 Ecosystem Safety Hemostasis & Kit Consistency Release)**:
+- P0 daily-note fail-closed probing & timeout recovery, P1 `path-sanitize.ts` / managed-zone guards / chunk origin allowlist, and `listOpenNotebooksStrict` fail-closed notebook probe.
 
 **v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)**:
 - Isolated `recordAiUsage` errors, fixed `listTaggedDocs` IAL `tags=` & `createDocWithMd` notebook handling, debounced `readPoint`, and added in-place excerpt-to-attribute flashcards.

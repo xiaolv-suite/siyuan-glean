@@ -18540,6 +18540,9 @@ body.b3-theme-dark .glean-panel--mobile,
 
 /* 统计与工具箱容器 */
 .glean-gm-tools-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 14px;

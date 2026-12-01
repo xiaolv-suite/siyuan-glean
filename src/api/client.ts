@@ -1406,33 +1406,55 @@ export async function searchLibraryBodyBlocks(
     limit = 80,
 ): Promise<LibraryBodyBlockHit[]> {
     const validDocs = [...new Set(docIds)].filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id));
-    const cleanTerms = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))].slice(0, 6);
+    const multiChar = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))];
+    const singleChar = multiChar.length === 0 ? [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 1))] : [];
+    const cleanTerms = (multiChar.length > 0 ? multiChar : singleChar).slice(0, 12);
     if (validDocs.length === 0 || cleanTerms.length === 0) return [];
     const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+    const escapeSqlLike = (raw: string): string =>
+        raw.toLowerCase().replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_").replace(/'/g, "''");
     const likeExpr = cleanTerms
-        .map((t) => `lower(content) LIKE '%${t.toLowerCase().replace(/'/g, "''")}%'`)
+        .map((t) => `lower(content) LIKE '%${escapeSqlLike(t)}%' ESCAPE '\\'`)
         .join(" OR ");
-    const out: LibraryBodyBlockHit[] = [];
     const BATCH = 150;
-    for (let i = 0; i < validDocs.length && out.length < safeLimit; i += BATCH) {
+    const batchCount = Math.max(1, Math.ceil(validDocs.length / BATCH));
+    const perBatchLimit = Math.max(12, Math.min(safeLimit, Math.ceil(safeLimit / batchCount) * 2));
+    const scoredHits: Array<LibraryBodyBlockHit & { score: number; updated: string }> = [];
+    const seenIds = new Set<string>();
+    const lowerTerms = cleanTerms.map((t) => t.toLowerCase());
+    for (let i = 0; i < validDocs.length; i += BATCH) {
         const slice = validDocs.slice(i, i + BATCH);
         const inClause = slice.map((id) => `'${id}'`).join(",");
-        const rows = await querySql<{ id?: unknown; root_id?: unknown; content?: unknown }>(
-            `SELECT id, root_id, content FROM blocks WHERE root_id IN (${inClause}) AND type IN ('p','h','l','i','b','c') AND (${likeExpr}) ORDER BY updated DESC LIMIT ${safeLimit - out.length}`,
+        const rows = await querySql<{ id?: unknown; root_id?: unknown; content?: unknown; updated?: unknown }>(
+            `SELECT id, root_id, content, updated FROM blocks WHERE root_id IN (${inClause}) AND type IN ('p','h','l','i','b','c') AND (${likeExpr}) ORDER BY updated DESC LIMIT ${perBatchLimit}`,
         );
         for (const row of rows ?? []) {
             if (
                 typeof row?.id === "string" &&
                 /^\d{14}-[0-9a-z]{7}$/.test(row.id) &&
+                !seenIds.has(row.id) &&
                 typeof row?.root_id === "string" &&
                 typeof row?.content === "string" &&
                 row.content.trim()
             ) {
-                out.push({ id: row.id, rootId: row.root_id, content: row.content });
+                seenIds.add(row.id);
+                const lowerContent = row.content.toLowerCase();
+                let score = 0;
+                for (const lt of lowerTerms) {
+                    if (lowerContent.includes(lt)) score += lt.length >= 3 ? 2 : 1;
+                }
+                scoredHits.push({
+                    id: row.id,
+                    rootId: row.root_id,
+                    content: row.content,
+                    score,
+                    updated: typeof row.updated === "string" ? row.updated : "",
+                });
             }
         }
     }
-    return out;
+    scoredHits.sort((a, b) => b.score - a.score || b.updated.localeCompare(a.updated));
+    return scoredHits.slice(0, safeLimit).map(({ id, rootId, content }) => ({ id, rootId, content }));
 }
 
 /** 删除指定块。 */

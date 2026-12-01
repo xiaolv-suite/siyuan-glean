@@ -1,3 +1,5 @@
+import { canonicalWechatUrlKey } from "./wechat.ts";
+
 /**
  * URL 的唯一比较键（S2/T-1707）。
  *
@@ -29,6 +31,7 @@ const TRACKING_QUERY_PARAMS = new Set([
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
     "fbclid", "gclid", "dclid", "msclkid", "_hsenc", "_hsmi", "mkt_tok",
     "chksm", "mpshare", "scene", "subscene", "clicktime", "enterid", "ascene", "devicetype", "version", "nettype", "lang", "pass_ticket", "wx_header",
+    "poc_token", "exportkey", "abtest_cookie", "sessionid", "key", "uin",
     "spm_id_from", "from_source", "from", "vd_source", "share_source", "share_medium"
 ]);
 
@@ -68,6 +71,9 @@ export function canonicalUrlKey(raw: string): string {
 }
 
 export function isSimilarUrl(urlA: string, urlB: string): boolean {
+    const wechatA = canonicalWechatUrlKey(urlA);
+    const wechatB = canonicalWechatUrlKey(urlB);
+    if (wechatA && wechatB && wechatA === wechatB) return true;
     const keyA = canonicalUrlKey(urlA);
     const keyB = canonicalUrlKey(urlB);
     return Boolean(keyA && keyB && keyA === keyB);

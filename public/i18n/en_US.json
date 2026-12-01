@@ -777,6 +777,8 @@
   "import.progress.row.duplicate": "Duplicate source; skipped",
   "import.progress.row.failed": "Failed; review before resuming",
   "import.progress.row.unknown": "Unknown result; no automatic resend",
+  "import.progress.skipUnknown": "Mark handled & skip",
+  "import.progress.retryUnknown": "Confirm uncreated & allow retry",
   "import.progress.reason.missing": "The created document is missing or its location is unavailable. Check the target folder.",
   "import.progress.reason.changed": "The document location or content changed. No further change was made; open the document to review it.",
   "import.progress.reason.internal": "The target became an internal document. Capture did not continue.",

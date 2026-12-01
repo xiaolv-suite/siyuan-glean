@@ -80,13 +80,11 @@ export function detectFormat(raw: string): ImportFormat | null {
         return null;
     }
     if (text.startsWith("[") || text.startsWith("{")) {
-        let parsed: unknown;
         try {
-            parsed = JSON.parse(text);
+            return detectJsonFormat(JSON.parse(text));
         } catch {
-            return null;
+            // 非 JSON（例如以 [书名] 开头的微信读书纯文本笔记）继续走文本/CSV 格式嗅探
         }
-        return detectJsonFormat(parsed);
     }
     // CSV：首行含 time_added 即 Pocket CSV
     const firstLine = text.split(/\r?\n/)[0]?.toLowerCase() ?? "";
@@ -479,11 +477,14 @@ export function parseWereadNotes(raw: string): ParseResult {
 
     if (text.startsWith("{") || text.startsWith("[")) {
         let parsed: unknown;
+        let jsonOk = false;
         try {
             parsed = JSON.parse(text);
+            jsonOk = true;
         } catch {
-            return { format: "weread-notes", items: [], dropped: 0 };
+            // 非合法 JSON 时回退到微信读书纯文本/Markdown 解析
         }
+        if (jsonOk) {
         const rawList = Array.isArray(parsed) ? parsed : [parsed];
         const byBook = new Map<string, { title: string; author: string; bookId: string; url: string; time: string; tags: string[]; status: ImportedItem["status"]; highlights: string[] }>();
 
@@ -572,6 +573,7 @@ export function parseWereadNotes(raw: string): ParseResult {
             }));
         const deduped = dedupe(items);
         return { format: "weread-notes", items: deduped.items, dropped: deduped.dropped };
+        }
     }
 
     // Markdown 格式解析：按一级标题切分多本书籍，抽取划线、引述与想法批注
@@ -684,19 +686,22 @@ export function parseImport(raw: string, format: ImportFormat | "auto"): ImportS
     const text = raw.trim();
     if (!text) return { format: format === "auto" ? null : format, items: [], dropped: 0, issue: "empty" };
     // 自动探测与结构检查共用一次 JSON 解码，避免在大导出文件上额外解码一遍。
-    const needsJson = format === "omnivore-json" || format === "wallabag-json" || ((format === "auto" || format === "weread-notes") && (text.startsWith("[") || text.startsWith("{")));
+    const looksJson = text.startsWith("[") || text.startsWith("{");
+    const needsJson = format === "omnivore-json" || format === "wallabag-json" || ((format === "auto" || format === "weread-notes") && looksJson);
     let jsonValue: unknown;
     let jsonValid = false;
     if (needsJson) {
-        try { jsonValue = JSON.parse(text); jsonValid = true; } catch { /* 显式格式报 invalid，自动模式报 unrecognized。 */ }
+        try { jsonValue = JSON.parse(text); jsonValid = true; } catch { /* 显式 JSON 格式报 invalid；auto / 微信读书纯文本回退文本解析。 */ }
     }
-    const resolved = format === "auto" ? needsJson ? jsonValid ? detectJsonFormat(jsonValue) : null : detectFormat(text) : format;
+    const resolved = format === "auto"
+        ? (jsonValid ? detectJsonFormat(jsonValue) : detectFormat(text))
+        : format;
     if (!resolved) return { format: null, items: [], dropped: 0, issue: "unrecognized" };
 
     let validStructure = true;
     if (resolved === "omnivore-json") validStructure = jsonValid && Array.isArray(jsonValue);
     else if (resolved === "wallabag-json") validStructure = jsonValid && (Array.isArray(jsonValue) || (isRecord(jsonValue) && Array.isArray(jsonValue.entries)));
-    else if (resolved === "weread-notes") validStructure = needsJson ? (jsonValid && (Array.isArray(jsonValue) || isRecord(jsonValue))) : text.length > 0;
+    else if (resolved === "weread-notes") validStructure = jsonValid ? (Array.isArray(jsonValue) || isRecord(jsonValue)) : text.length > 0;
     else if (resolved === "pocket-csv") {
         const header = importCsvHeader(text).map((cell) => cell.trim().toLowerCase());
         validStructure = header.includes("url");

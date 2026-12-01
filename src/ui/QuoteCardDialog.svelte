@@ -15,6 +15,7 @@
     } from "../domain/quote-card";
     import { formatCitation, type CitationFormat, type CitationItem } from "../domain/citation";
     import { captureQuoteToCommonSafely, getBridgeSafely, sendExtractToCardsSafely } from "../libs/ecosystem-bridge-kit";
+    import { getGleanBridgeCallerProof } from "../services/bridge-caller-proof";
 
     interface Props {
         facade: GleanFacade;
@@ -105,8 +106,25 @@
         const lineHeight = activeFont.lineHeight;
         const quoteTextHeight = Math.max(lines.length * lineHeight, 40);
         const topHeaderHeight = 44;
-        const attrHeight = attributionText ? 40 : 0;
-        const footerHeight = showWatermark ? 40 : 16;
+        const hasStamp = Boolean(signature.trim());
+        const attrLines: string[] = [];
+        if (attributionText) {
+            ctx.font = 'italic 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const attrMaxWidth = maxTextWidth - (hasStamp ? 44 : 0);
+            let curAttr = "";
+            for (const char of attributionText) {
+                const candidate = curAttr + char;
+                if (ctx.measureText(candidate).width > attrMaxWidth && curAttr) {
+                    attrLines.push(curAttr);
+                    curAttr = char;
+                } else {
+                    curAttr = candidate;
+                }
+            }
+            if (curAttr) attrLines.push(curAttr);
+        }
+        const attrHeight = attrLines.length > 0 ? 18 + attrLines.length * 20 : 0;
+        const footerHeight = showWatermark || hasStamp ? 40 : 16;
         const totalHeight = padding * 2 + topHeaderHeight + quoteTextHeight + attrHeight + footerHeight;
 
         canvas.width = width * scale;
@@ -151,7 +169,8 @@
         const badgeX = width - padding - badgeMetrics.width - 24;
         const badgeY = padding + 6;
 
-        ctx.fillStyle = "rgba(0,0,0,0.06)";
+        const isDarkTheme = activeTheme.key === "teal" || activeTheme.key === "obsidian";
+        ctx.fillStyle = isDarkTheme ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)";
         ctx.beginPath();
         const badgeW = badgeMetrics.width + 24;
         const badgeH = 22;
@@ -185,13 +204,15 @@
             textY += lineHeight;
         }
 
-        // 5. 出处信息
-        if (attributionText) {
+        // 5. 出处信息（自动折行避让印章）
+        if (attrLines.length > 0) {
             textY += 16;
             ctx.font = 'italic 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
             ctx.fillStyle = activeTheme.secondaryColor;
-            ctx.fillText(attributionText, padding, textY);
-            textY += 20;
+            for (const attrLine of attrLines) {
+                ctx.fillText(attrLine, padding, textY);
+                textY += 20;
+            }
         }
 
         // 6. 底部水印
@@ -233,8 +254,11 @@
         try {
             const canvas = renderCardToCanvas();
             canvas.toBlob(async (blob) => {
-                if (!blob) throw new Error("生成图片 Blob 失败");
                 try {
+                    if (!blob) {
+                        saveCardImage();
+                        return;
+                    }
                     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
                     showMessage(t(i18n, "quoteCard.copiedImage"), 3000);
                 } catch {
@@ -330,6 +354,7 @@
                 sourceBlockId: source.blockId || source.docId || "",
                 sourceDocId: source.docId,
                 sourceTitle: source.title,
+                callerProof: getGleanBridgeCallerProof(),
             });
             if (res.ok) {
                 showMessage(t(i18n, "reader.extractedToCards"), 2500);
@@ -351,6 +376,7 @@
                 sourceDocId: source.docId,
                 sourceBlockId: source.blockId,
                 sourceTitle: source.title,
+                callerProof: getGleanBridgeCallerProof(),
             });
             if (res.ok) {
                 showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
@@ -879,6 +905,7 @@
     }
 
     .glean-quote-card-preview {
+        position: relative;
         width: 100%;
         max-width: 520px;
         margin-block: auto;

@@ -1,6 +1,9 @@
 import type { Plugin } from "siyuan";
 import { INBOX_RECOVERY_FILE, advanceInboxRecovery, parseInboxRecovery, type InboxRecovery } from "../domain/inbox-recovery";
 
+export const INBOX_RECOVERY_STORE_FILE = "inbox-recovery-store.json";
+const MAX_RECOVERY_SLOTS = 50;
+
 export type InboxRecoveryReason = "readFailed" | "invalid" | "checkpointFailed" | "clearFailed" | "busy" | "createUnknown" | "captureFailed" | "removeFailed" | "conflict";
 
 export class InboxRecoveryError extends Error {
@@ -19,7 +22,64 @@ function checkStorageResponse(response: unknown): void {
     if (response && typeof response === "object" && "code" in response && (response as { code: unknown }).code !== 0) throw new Error("inbox recovery storage rejected");
 }
 
-export async function loadInboxRecovery(plugin: Plugin): Promise<InboxRecovery | null> {
+function parseRecoveryMap(raw: unknown): Record<string, InboxRecovery> {
+    if (raw === null || raw === undefined || raw === "") return {};
+    let input = raw;
+    if (typeof raw === "string") {
+        input = JSON.parse(raw);
+    }
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid inbox recovery store");
+    const out: Record<string, InboxRecovery> = {};
+    for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+        const parsed = parseInboxRecovery(v);
+        if (parsed && parsed.shorthandId === k) out[k] = parsed;
+    }
+    return out;
+}
+
+async function syncLegacyInboxRecoveryFile(plugin: Plugin, map: Record<string, InboxRecovery>): Promise<void> {
+    const entries = Object.values(map).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    if (entries.length === 0) {
+        if (typeof plugin.removeData === "function") {
+            checkStorageResponse(await plugin.removeData(INBOX_RECOVERY_FILE));
+        } else {
+            checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_FILE, null));
+        }
+        return;
+    }
+    checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_FILE, entries[0]));
+}
+
+export async function loadAllInboxRecoveries(plugin: Plugin): Promise<Record<string, InboxRecovery>> {
+    let rawMap: unknown;
+    let rawSingle: unknown;
+    try {
+        rawMap = await plugin.loadData(INBOX_RECOVERY_STORE_FILE);
+    } catch {
+        throw new InboxRecoveryError("readFailed");
+    }
+    try {
+        rawSingle = await plugin.loadData(INBOX_RECOVERY_FILE);
+    } catch {
+        throw new InboxRecoveryError("readFailed");
+    }
+    try {
+        const map = parseRecoveryMap(rawMap);
+        const single = parseInboxRecovery(rawSingle);
+        if (single && !map[single.shorthandId]) {
+            map[single.shorthandId] = single;
+        }
+        return map;
+    } catch {
+        throw new InboxRecoveryError("invalid");
+    }
+}
+
+export async function loadInboxRecovery(plugin: Plugin, shorthandId?: string): Promise<InboxRecovery | null> {
+    if (shorthandId) {
+        const map = await loadAllInboxRecoveries(plugin);
+        return map[shorthandId] ?? null;
+    }
     let raw: unknown;
     try { raw = await plugin.loadData(INBOX_RECOVERY_FILE); } catch { throw new InboxRecoveryError("readFailed"); }
     try { return parseInboxRecovery(raw); } catch { throw new InboxRecoveryError("invalid"); }
@@ -29,9 +89,20 @@ export async function saveInboxRecovery(plugin: Plugin, recovery: InboxRecovery)
     const copy = parseInboxRecovery(recovery);
     if (!copy) throw new InboxRecoveryError("invalid");
     try {
-        checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_FILE, copy));
-        const readback = parseInboxRecovery(await plugin.loadData(INBOX_RECOVERY_FILE));
-        if (JSON.stringify(readback) !== JSON.stringify(copy)) throw new Error("inbox recovery readback changed");
+        const map = await loadAllInboxRecoveries(plugin).catch((err) => {
+            if (err instanceof InboxRecoveryError && err.reason === "readFailed") throw err;
+            return {} as Record<string, InboxRecovery>;
+        });
+        map[copy.shorthandId] = copy;
+        const keys = Object.keys(map);
+        if (keys.length > MAX_RECOVERY_SLOTS) {
+            const oldest = Object.values(map).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
+            if (oldest && oldest.shorthandId !== copy.shorthandId) delete map[oldest.shorthandId];
+        }
+        checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_STORE_FILE, map));
+        await syncLegacyInboxRecoveryFile(plugin, map);
+        const readback = await loadInboxRecovery(plugin, copy.shorthandId);
+        if (!readback || !sameRecovery(readback, copy)) throw new Error("inbox recovery readback changed");
         return copy;
     } catch (error) {
         if (error instanceof InboxRecoveryError) throw error;
@@ -42,10 +113,22 @@ export async function saveInboxRecovery(plugin: Plugin, recovery: InboxRecovery)
 export async function clearInboxRecovery(plugin: Plugin, expected: InboxRecovery, confirmed = false): Promise<void> {
     if (!confirmed) throw new InboxRecoveryError("clearFailed");
     try {
-        const current = await loadInboxRecovery(plugin);
+        const map = await loadAllInboxRecoveries(plugin);
+        const current = map[expected.shorthandId] ?? null;
         if (!current || !sameRecovery(current, expected)) throw new Error("inbox recovery changed");
-        checkStorageResponse(await plugin.removeData(INBOX_RECOVERY_FILE));
-        if (parseInboxRecovery(await plugin.loadData(INBOX_RECOVERY_FILE)) !== null) throw new Error("inbox recovery remains");
+        delete map[expected.shorthandId];
+        if (Object.keys(map).length === 0) {
+            if (typeof plugin.removeData === "function") {
+                checkStorageResponse(await plugin.removeData(INBOX_RECOVERY_STORE_FILE));
+            } else {
+                checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_STORE_FILE, {}));
+            }
+        } else {
+            checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_STORE_FILE, map));
+        }
+        await syncLegacyInboxRecoveryFile(plugin, map);
+        const remaining = await loadInboxRecovery(plugin, expected.shorthandId);
+        if (remaining !== null) throw new Error("inbox recovery remains");
     } catch (error) {
         if (error instanceof InboxRecoveryError) throw error;
         throw new InboxRecoveryError("clearFailed");

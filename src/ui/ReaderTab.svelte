@@ -89,6 +89,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         type ContactsPerson,
         type TaskHorizonActionPayload,
     } from "../libs/ecosystem-bridge-kit";
+    import { getGleanBridgeCallerProof } from "../services/bridge-caller-proof";
     import {
         createReadPointObserver,
         isInWysiwygEditor,
@@ -1140,7 +1141,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         openHighlightSource(docHighlights[currentHighlightIndex]);
     }
 
-    function scrollToHighlight(id: string, fallbackDocId?: string): void {
+    function scrollToHighlight(id: string, fallbackDocId?: string, allowTabFallback = true): void {
         const matched = docHighlights.find((h) => h.id === id);
         const candidates = [matched?.sourceBlockId, id].filter((v): v is string => Boolean(v));
         for (const candidate of candidates) {
@@ -1157,9 +1158,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 return;
             }
         }
+        if (!allowTabFallback) return;
         const targetDoc = fallbackDocId || docId;
         const focusId = matched?.sourceBlockId || id;
-        if (targetDoc) void openTab({ app: facade.pluginInstance.app, doc: { id: focusId, action: ["cb-get-focus", "cb-get-hl"] }, keepCursor: false });
+        if (targetDoc && targetDoc !== docId) {
+            void openTab({ app: facade.pluginInstance.app, doc: { id: focusId, action: ["cb-get-focus", "cb-get-hl"] }, keepCursor: false });
+        }
     }
 
     function openHighlightSource(hl: HighlightItem): void {
@@ -1354,7 +1358,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (!context?.author || authorContactsBusy) return;
         authorContactsBusy = true;
         try {
-            const res = await ensurePersonSafely(context.author, { docId: context.id });
+            const res = await ensurePersonSafely(context.author, { docId: context.id, callerProof: getGleanBridgeCallerProof() });
             if (res.ok && res.person) {
                 authorPerson = res.person;
                 showMessage(t(i18n, res.created ? "author.enrolledToContacts" : "author.linkedToContacts"), 2500);
@@ -1374,7 +1378,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 text: `精读了文章《${context.title}》`,
                 category: "other",
                 sourceRef: context.id,
-            });
+            }, { callerProof: getGleanBridgeCallerProof() });
             if (ok) {
                 showMessage(t(i18n, "author.factLogged"), 2500);
             } else {
@@ -1386,7 +1390,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     async function pushHighlightToCards(hl: HighlightItem): Promise<void> {
-        const sourceDocId = context?.id || hl.rootId || docId;
+        const sourceDocId = hl.commentDocId || context?.id || hl.rootId || docId;
         const sourceBlockId = hl.sourceBlockId || hl.id;
         if (!hl.text || !sourceBlockId || !sourceDocId || flashcardPipelineBusy) return;
         if (!hasCardsInstalled) {
@@ -1434,6 +1438,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 sourceBlockId: hl.id,
                 sourceTitle: context.title,
                 tags: context.tags,
+                callerProof: getGleanBridgeCallerProof(),
             });
             if (res.ok) {
                 showMessage(t(i18n, "quoteCard.savedToCommon"), 2500);
@@ -2338,12 +2343,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
     });
 
     $effect(() => {
-        if (pendingScrollBlockId && protyleHost) {
+        if (pendingScrollBlockId && protyleHost && protyleStage === "ready") {
             const target = pendingScrollBlockId;
+            const targetDocId = docId;
             pendingScrollBlockId = null;
             const timer = window.setTimeout(() => {
-                if (mounted && docId) scrollToHighlight(target);
-            }, 350);
+                if (mounted && docId === targetDocId) {
+                    scrollToHighlight(target, undefined, false);
+                }
+            }, 160);
             return () => window.clearTimeout(timer);
         }
     });
@@ -2744,7 +2752,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         flashcardPipelineBusy = true;
         try {
             const res = await sendExtractToCardsSafely({ content: text, sourceBlockId, sourceDocId,
-                sourceTitle: context.title, tags: context.tags || [], requestId });
+                sourceTitle: context.title, tags: context.tags || [], requestId, callerProof: getGleanBridgeCallerProof() });
             if (context?.id !== sourceDocId) return;
             if (res.ok) {
                 enrolledFlashcardKeys.add(requestId);

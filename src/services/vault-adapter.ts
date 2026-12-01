@@ -118,7 +118,7 @@ function defaultGetStorage(explicit?: () => Storage | null): Storage | null {
 async function defaultQueryCardedBlockIds(): Promise<string[]> {
     try {
         const rows = await querySql<{ id?: string }>(
-            `SELECT id FROM blocks WHERE ial LIKE '%${ATTR.gleanCarded}="true"%' LIMIT 5000`,
+            `SELECT id FROM blocks WHERE ial LIKE '%${ATTR.carded}="true"%' OR ial LIKE '%${ATTR.gleanCarded}="true"%' LIMIT 5000`,
         );
         return Array.from(new Set(rows.map((r) => String(r?.id ?? "").trim()).filter((id) => NODE_ID_RE.test(id))));
     } catch {
@@ -129,7 +129,7 @@ async function defaultQueryCardedBlockIds(): Promise<string[]> {
 async function defaultQueryHighlightIndex(): Promise<Array<{ id: string; rootId: string; carded?: boolean }>> {
     try {
         const rows = await querySql<{ id?: string; root_id?: string; ial?: string }>(
-            `SELECT id, root_id, ial FROM blocks WHERE ial LIKE '%${ATTR.gleanHighlight}%' OR ial LIKE '%${ATTR.highlightColor}%' OR ial LIKE '%${ATTR.gleanCarded}%' LIMIT 5000`,
+            `SELECT id, root_id, ial FROM blocks WHERE ial LIKE '%${ATTR.gleanHighlight}%' OR ial LIKE '%${ATTR.highlightColor}%' OR ial LIKE '%${ATTR.carded}%' OR ial LIKE '%${ATTR.gleanCarded}%' LIMIT 5000`,
         );
         const out: Array<{ id: string; rootId: string; carded?: boolean }> = [];
         for (const row of rows) {
@@ -137,7 +137,10 @@ async function defaultQueryHighlightIndex(): Promise<Array<{ id: string; rootId:
             const rootId = String(row?.root_id ?? "").trim();
             if (!NODE_ID_RE.test(id)) continue;
             const ial = String(row?.ial ?? "");
-            const carded = ial.includes(`${ATTR.gleanCarded}="true"`) || ial.includes(`${ATTR.gleanCarded}=true`);
+            const carded = ial.includes(`${ATTR.carded}="true"`)
+                || ial.includes(`${ATTR.carded}=true`)
+                || ial.includes(`${ATTR.gleanCarded}="true"`)
+                || ial.includes(`${ATTR.gleanCarded}=true`);
             out.push({ id, rootId, ...(carded ? { carded: true } : {}) });
         }
         return out;
@@ -335,7 +338,7 @@ export function createGleanVaultAdapter(plugin: GleanVaultHost, deps: VaultAdapt
                 try {
                     const storage = defaultGetStorage(deps.getStorage);
 
-                    // 1. 合并设置（保留本机锚点笔记本与本机密钥槽名，绝不覆写敏感配置）
+                    // 1. 合并设置（保留本机锚点笔记本与已配置 AI custom 目的地/密钥槽名，绝不覆写本机自配目的地）
                     if (incoming.settings && typeof incoming.settings === "object") {
                         const currentSettings = await loadSettings(plugin);
                         const incomingSettings = normalizeSettings(incoming.settings);
@@ -343,12 +346,22 @@ export function createGleanVaultAdapter(plugin: GleanVaultHost, deps: VaultAdapt
                             ...currentSettings.anchorNotebooks,
                             ...incomingSettings.anchorNotebooks,
                         ]));
+                        const hasLocalCustomAi = currentSettings.ai.channel === "custom"
+                            || Boolean(currentSettings.ai.customBaseUrl.trim())
+                            || Boolean(currentSettings.ai.customModel.trim());
                         const mergedSettings = mergeSettingsDraft(currentSettings, {
                             ...incomingSettings,
                             anchorNotebooks: mergedAnchors,
                             ai: {
                                 ...incomingSettings.ai,
-                                customSecretName: currentSettings.ai.customSecretName || incomingSettings.ai.customSecretName,
+                                ...(hasLocalCustomAi ? {
+                                    channel: currentSettings.ai.channel,
+                                    customBaseUrl: currentSettings.ai.customBaseUrl,
+                                    customModel: currentSettings.ai.customModel,
+                                    customSecretName: currentSettings.ai.customSecretName,
+                                } : {
+                                    customSecretName: currentSettings.ai.customSecretName || incomingSettings.ai.customSecretName,
+                                }),
                             },
                         });
                         const saved = await saveSettings(plugin, mergedSettings);
@@ -476,7 +489,7 @@ export function createGleanVaultAdapter(plugin: GleanVaultHost, deps: VaultAdapt
                             const ids = Array.from(cardedToRestore);
                             const existingPairs = await readBlockAttrs(ids);
                             for (const pair of existingPairs) {
-                                if (pair?.id && pair.attrs?.[ATTR.gleanCarded] !== "true") {
+                                if (pair?.id && pair.attrs?.[ATTR.carded] !== "true" && pair.attrs?.[ATTR.gleanCarded] !== "true") {
                                     await markCarded(pair.id).catch(() => undefined);
                                 }
                             }

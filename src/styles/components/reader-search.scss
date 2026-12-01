@@ -108,3 +108,13 @@
         }
     }
 }
+
+::highlight(glean-search-all) {
+    background-color: color-mix(in srgb, var(--b3-theme-primary, #4285f4) 24%, transparent);
+    color: inherit;
+}
+
+::highlight(glean-search-active) {
+    background-color: var(--b3-theme-primary, #f59e0b);
+    color: var(--b3-theme-on-primary, #ffffff);
+}

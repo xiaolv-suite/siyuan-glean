@@ -7,7 +7,7 @@
 import { normalizeAuthor } from "./author.ts";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "./reading-position.ts";
 
-export const PLUGIN_VERSION = "2026.12.0" as const;
+export const PLUGIN_VERSION = "2026.12.1" as const;
 
 export const CLIP_STATUSES = ["inbox", "later", "reading", "reference", "done", "archived"] as const;
 export type ClipStatus = (typeof CLIP_STATUSES)[number];
@@ -52,7 +52,9 @@ export const ATTR = {
     highlightColor: "custom-clip-hl-color",
     /** 引述金句块属性标记（供多维数据库 AV Collection 自动化感知收集，符合 Issue #17 建议） */
     gleanHighlight: "custom-lv-glean-highlight",
-    /** 高亮块已通过生态桥成功创建闪卡的持久标记（不参与文章根块 ClipAttrs 投影）。 */
+    /** 高亮块已通过生态桥/原位闪卡成功创建闪卡的持久标记（统一键，不参与文章根块 ClipAttrs 投影）。 */
+    carded: "custom-lv-carded",
+    /** 高亮块旧版已制卡标记（兼容历史读库数据，不参与文章根块 ClipAttrs 投影）。 */
     gleanCarded: "custom-lv-glean-carded",
     time: "custom-clip-time",
     status: "custom-clip-status",

@@ -67,6 +67,7 @@ const { batchSetStatusDetailed, captureClip } = await import("../src/services/cl
 const { deleteAnnotation } = await import("../src/services/highlights.ts");
 const { checkInbox } = await import("../src/services/inbox-service.ts");
 const { dispatchHighlightToFlashcard } = await import("../src/services/highlight-pipeline-service.ts");
+const { initGleanBridgeCallerProof, clearGleanBridgeCallerProof } = await import("../src/services/bridge-caller-proof.ts");
 const { recordReadingDone } = await import("../src/services/checkin-bridge.ts");
 const { bindPendingClipPlugin, enqueuePendingClip, getPendingClips, hydratePendingClips } = await import("../src/services/clip-sync-queue.ts");
 const { DEFAULT_SETTINGS, normalizeSettings } = await import("../src/services/settings.ts");
@@ -470,7 +471,9 @@ test("7. 拾遗→小驴闪卡透传目标牌组名 & 拾遗→小驴打卡真�
     const cardCalls: any[] = [];
     const checkinBatches: any[] = [];
     const origWindow = globalThis.window;
+    const testGleanPlugin = { name: "siyuan-glean", loadData: async () => null, saveData: async () => {} };
     (globalThis as any).window = {
+        siyuan: { ws: { app: { plugins: [testGleanPlugin] } } },
         addEventListener: () => {},
         removeEventListener: () => {},
         xiaolvCards: {
@@ -494,6 +497,7 @@ test("7. 拾遗→小驴闪卡透传目标牌组名 & 拾遗→小驴打卡真�
             },
         },
     };
+    initGleanBridgeCallerProof(testGleanPlugin);
 
     try {
         const payload = buildHighlightFlashcardPayload({
@@ -527,6 +531,7 @@ test("7. 拾遗→小驴闪卡透传目标牌组名 & 拾遗→小驴打卡真�
         assert.equal(checkinBatches[1].unit, "分钟");
         assert.equal(checkinBatches[1].externalRef, `glean:${docB}:2026-11-29`);
     } finally {
+        clearGleanBridgeCallerProof(testGleanPlugin);
         (globalThis as any).window = origWindow;
     }
 

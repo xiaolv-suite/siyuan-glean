@@ -54,8 +54,12 @@
         pending = true;
         actionError = "";
         lastMoveOut = moveOut;
+        let movedOut = false;
         try {
-            if (moveOut) await moveDocOutOfHost(docId);
+            if (moveOut) {
+                await moveDocOutOfHost(docId);
+                movedOut = true;
+            }
             const result = await writeClip(facade.pluginInstance, docId, { status: "later" }, { forceStatus: true });
             facade.notifyDataChanged();
             showMessage(t(i18n, result.indexSyncFailed ? "msg.statusIndexPending" : feedbackKey), result.indexSyncFailed ? 4000 : 3000);
@@ -63,8 +67,8 @@
             onClose();
         } catch (error) {
             console.warn("[glean] 恢复失败:", error);
-            // 两步操作（移出宿主 + 写状态）部分失败时提示已完成的进度，避免重复执行的语义混乱
-            actionError = moveOut ? "restore.partialMoved" : "msg.actionFailed";
+            // 仅当移出宿主已成功而后续写状态失败时，重试才跳过移出；移出本身失败必须完整重试
+            actionError = movedOut ? "restore.partialMoved" : "msg.actionFailed";
             showMessage(t(i18n, actionError), 4000);
         } finally {
             pending = false;

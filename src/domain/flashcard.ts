@@ -43,7 +43,7 @@ export function buildInPlaceFlashcardAttrs(questionTitle: string): Record<string
     return {
         "custom-riff-title": questionTitle.trim(),
         "custom-lv-source": "siyuan-glean",
-        "custom-lv-glean-carded": "true",
+        "custom-lv-carded": "true",
     };
 }
 

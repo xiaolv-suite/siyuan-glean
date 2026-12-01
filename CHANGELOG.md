@@ -1,5 +1,13 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.1 - 2026-12-02
+
+### 生态 Wave 1A（2026.12.1）安全加固与底座全链路收口 · 不可伪造生态桥、可重入锁与目录唯一源
+> 承接 `v2026.12.0` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.1`（覆盖 8 P0 + 75 P1 修复、闪卡 v3.8.12 对齐、可重入跨窗锁与局域网 HTTP 降级、不可伪造生态桥凭据、目录唯一源与 12-01 空日记安全清理向导）。
+
+- **不可伪造 `siyuanGlean` 生态桥门禁闭环**：`src/services/bridge.ts` 拒绝裸 `callerPluginId` 与伪造对象并强制核验宿主 `window.siyuan.ws.app.plugins` 在册 `Plugin` 实例；打通 `packages/lv-kit` `WeakMap` `callerProof` 到 `pushToGleanReadingSafely` / `ingestClipToGleanSafely` 真实跨仓透传；
+- **全生态 `lv-kit` Wave 1A 底座同步**：同步可重入跨窗互斥锁与局域网 HTTP 降级策略、目录唯一源与 `12-01` 空日记安全清理向导、以及 `lv-kit-compass.js` / `lv-kit-reconcile.js` / `lv-notice-kit.ts` / `lv-ai-router.ts`（保持 `disabledInPublish: false` 与 0 `:has(`）。
+
 ## v2026.12.0 - 2026-12-01
 
 ### 生态 2026.12.0 安全止血与底座一致性升级 · P0 日记防误建/超时回查、路径消毒、分包来源门禁与严格闭库拦截

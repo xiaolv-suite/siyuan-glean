@@ -262,7 +262,7 @@
             <button class="glean-btn glean-btn--pri" disabled={busy || (saveState === "ready" && !!validation)} onclick={() => void confirm()}>{t(i18n, saveState === "inserted" ? "flashcard.retryRegister" : "flashcard.confirm")}</button>
         {/if}
         {#if cardId || hostId}
-            <button class="glean-btn glean-btn--ghost" onclick={() => { onClose?.(); facade.openReadingDocument(cardId || hostId); }}>{t(i18n, "flashcard.openCard")}</button>
+            <button class="glean-btn glean-btn--ghost" onclick={() => { onClose?.(); facade.openReadingDocument(hostId || cardId, hostId && cardId && cardId !== hostId ? cardId : undefined); }}>{t(i18n, "flashcard.openCard")}</button>
         {/if}
         <button class="glean-btn glean-btn--ghost" onclick={() => onClose?.()}>{t(i18n, saveState === "ready" && !confirming ? "action.cancel" : "action.close")}</button>
     </div>

@@ -89,7 +89,7 @@ async function migrateShorthandUnlocked(
     const folder = normalizeInboxFolder(options.folder?.trim() || "收集箱");
     const title = shorthand.shorthandTitle || shorthand.shorthandURL || "未命名收集";
     const markdownTitle = sanitizeMarkdownHeading(title);
-    let recovery: InboxRecovery | undefined = (await loadInboxRecovery(plugin)) ?? undefined;
+    let recovery: InboxRecovery | undefined = (await loadInboxRecovery(plugin, shorthand.oId)) ?? undefined;
     if (recovery && (recovery.shorthandId !== shorthand.oId || recovery.notebookId !== options.notebookId || recovery.folder !== folder || recovery.allowDuplicate !== Boolean(options.allowDuplicate))) {
         throw new InboxRecoveryError("busy", recovery, recovery.docId || undefined);
     }
@@ -132,9 +132,13 @@ async function migrateShorthandUnlocked(
         throw new InboxRecoveryError("captureFailed", recovery, docId);
     }
     if (captured.conflict) {
-        // The URL may have appeared between the preflight and write. Keep the
-        // cloud item so the user can choose the existing document or retry.
-        return { docId: captured.conflict.id, cloudRemoved: false, duplicate: true, existing: captured.conflict, recovery };
+        // The URL may have appeared between the preflight and write. Clear the
+        // per-item recovery slot so other items and subsequent retries aren't blocked.
+        if (recovery) {
+            try { await clearInboxRecovery(plugin, recovery, true); } catch { /* 清理失败不阻塞返回已存在冲突提示 */ }
+            recovery = undefined;
+        }
+        return { docId: captured.conflict.id, cloudRemoved: false, duplicate: true, existing: captured.conflict };
     }
     if (!captured.captured) throw new Error("收集箱文档未完成收录");
     if (!recovery) throw new InboxRecoveryError("checkpointFailed", undefined, docId);

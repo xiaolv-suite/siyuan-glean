@@ -8,6 +8,7 @@ import {
     createDocWithMd,
     findCreatedDocInNotebook,
     isValidBlockId,
+    listNotebooks,
     withCreateDocSingleFlight,
     type DocRow,
 } from "../api/client";
@@ -28,7 +29,7 @@ import {
 } from "../api/av";
 import { readClipAttributeSnapshot, reconcileIndex, writeClip } from "./clip-store";
 import { parseClipAttrs } from "../domain/schema";
-import type { GleanSettings } from "./settings";
+import { resolveGleanRootPrefix, type GleanSettings } from "./settings";
 
 import {
     EXTENDED_LIBRARY_FIELDS,
@@ -70,8 +71,17 @@ async function findAvWithRetry(hostDocId: string): Promise<AvRef | null> {
 export async function ensureLibraryAnchor(settings: GleanSettings, plugin: Plugin, options: EnsureFieldsOptions = {}): Promise<LibraryAnchor> {
     const notebookId = settings.anchorNotebooks[0];
     if (!notebookId) throw new Error("请先设置读库笔记本");
-    const rootPrefix = sanitizeRootPrefix(settings.rootPath, "");
+    const notebooks = await listNotebooks().catch(() => []);
+    const rootPrefix = settings.rootPath?.trim()
+        ? sanitizeRootPrefix(settings.rootPath, "/04-小驴拾遗")
+        : resolveGleanRootPrefix(settings, notebooks, notebookId);
     const targetHPath = `${rootPrefix}/${LIBRARY_DOC_TITLE}`;
+    const compatibleHPaths = new Set([
+        targetHPath,
+        `/04-小驴拾遗/${LIBRARY_DOC_TITLE}`,
+        `/小驴拾遗/${LIBRARY_DOC_TITLE}`,
+        `/${LIBRARY_DOC_TITLE}`,
+    ]);
 
     return withCreateDocSingleFlight(notebookId, targetHPath, async () => {
         const candidates = await findDocsByTitle(notebookId, LIBRARY_DOC_TITLE);
@@ -88,15 +98,15 @@ export async function ensureLibraryAnchor(settings: GleanSettings, plugin: Plugi
             if (internalHosts.length === 1) {
                 hostDoc = internalHosts[0];
             } else if (internalHosts.length > 1) {
-                const exactPathInternals = internalHosts.filter((doc) => doc.hpath === targetHPath);
+                const exactPathInternals = internalHosts.filter((doc) => compatibleHPaths.has(doc.hpath));
                 if (exactPathInternals.length === 1) {
                     hostDoc = exactPathInternals[0];
                 } else {
                     throw new Error(`发现多个「${LIBRARY_DOC_TITLE}」宿主文档，请先清理重复宿主`);
                 }
             } else {
-                // 兼容历史向导建出但尚未打 custom-clip-internal 标的旧宿主：仅认精确目标路径且内含 AV 块的唯一候选
-                const legacyAtPath = nonClipCandidates.filter((doc) => doc.hpath === targetHPath);
+                // 兼容历史向导建出但尚未打 custom-clip-internal 标的旧宿主（含旧 /小驴拾遗 与 / 根路径）
+                const legacyAtPath = nonClipCandidates.filter((doc) => compatibleHPaths.has(doc.hpath));
                 if (legacyAtPath.length > 1) {
                     throw new Error(`目标路径「${targetHPath}」存在多个同名文档，请先清理冲突文档`);
                 }

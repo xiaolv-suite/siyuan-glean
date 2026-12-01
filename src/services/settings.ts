@@ -188,10 +188,10 @@ export function resolveDefaultAnchorNotebook(notebooks: Array<{ id: string; name
         ?? notebooks.find(n => !n.closed && /^(🐴\s*)?小驴(生态|空间|笔记本)$/.test(n.name))?.id;
 }
 
-export function resolveGleanRootPrefix(settings: GleanSettings, notebooks: Array<{ id: string; name: string }>, notebookId: string): string {
+export function resolveGleanRootPrefix(settings: GleanSettings, _notebooks: Array<{ id: string; name: string }>, _notebookId: string): string {
     const configured = settings.rootPath?.trim();
     if (configured) return `/${configured.split("/").filter(part => part && part !== "." && part !== "..").join("/")}`;
-    return notebooks.some(n => n.id === notebookId && /^(🐴\s*)?小驴(生态|空间|笔记本)$/.test(n.name)) ? "/04-小驴拾遗" : "/小驴拾遗";
+    return "/04-小驴拾遗";
 }
 
 export function mergeSettingsDraft(current: GleanSettings, draft: GleanSettings): GleanSettings {

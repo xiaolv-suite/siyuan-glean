@@ -8,6 +8,7 @@ import type { GleanFacade } from "../types.ts";
 import { t } from "../libs/i18n.ts";
 import { lvLaunchpad, lvActivity } from "../libs/notice.ts";
 import { createCardSafely } from "../libs/ecosystem-bridge-kit.ts";
+import { getGleanBridgeCallerProof } from "./bridge-caller-proof.ts";
 import { extractDeliveryKey } from "../domain/extract-delivery.ts";
 import { DEFAULT_FLASHCARD_DECK_NAME, formatFlashcardMarkdown, type HighlightFlashcardPayload } from "../domain/highlight-pipeline.ts";
 import { markHighlightCarded } from "./clip-store.ts";
@@ -33,7 +34,8 @@ export async function dispatchHighlightToFlashcard(
         tags: payload.tags, sourceBlockId: payload.sourceBlockId,
         ...(payload.sourceDocId ? { sourceDocId: payload.sourceDocId } : {}),
         deckName: targetDeckName,
-        requestId: extractDeliveryKey("", payload.sourceBlockId, payload.front + "\n" + payload.back) });
+        requestId: extractDeliveryKey("", payload.sourceBlockId, payload.front + "\n" + payload.back),
+        callerProof: getGleanBridgeCallerProof() });
     if (receipt.ok && receipt.createdBlockID) {
         try {
             await markHighlightCarded(payload.sourceBlockId);
