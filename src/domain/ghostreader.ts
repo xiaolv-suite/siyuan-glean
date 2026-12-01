@@ -96,6 +96,13 @@ export function buildGhostreaderPrompt(
     return { systemPrompt, prompt };
 }
 
+function sanitizeGhostreaderCalloutLine(line: string): string {
+    return String(line ?? "")
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+        .replace(/\{:/g, "\\{:")
+        .replace(/\[([^\]]*)\]\(\s*(?:javascript|data|vbscript|file):[^)]*\)/gi, "$1");
+}
+
 /**
  * 将 Ghostreader 生成结果格式化为思源原生 Callout 块 Markdown，
  * 附带原文双链与徽标，便于一键插回思源笔记沉淀为知识资产。
@@ -105,7 +112,7 @@ export function formatGhostreaderCalloutMarkdown(
     _docTitle?: string
 ): string {
     const actionMeta = GHOSTREADER_ACTIONS.find((a) => a.id === result.action) || GHOSTREADER_ACTIONS[0];
-    const sourceQuote = result.sourceText.split(/\r?\n/).map((l) => `> 📌 ${l}`).join("\n");
+    const sourceQuote = result.sourceText.split(/\r?\n/).map((l) => `> 📌 ${sanitizeGhostreaderCalloutLine(l)}`).join("\n");
     const backlink = result.sourceBlockId && /^\d{14}-[0-9a-z]{7}$/.test(result.sourceBlockId)
         ? `\n> (( ${result.sourceBlockId} '📍 定位文章原句' ))`
         : "";
@@ -115,7 +122,7 @@ export function formatGhostreaderCalloutMarkdown(
         sourceQuote,
         backlink ? backlink.trim() : "",
         "> ---",
-        ...result.answer.split(/\r?\n/).map((l) => `> ${l}`),
+        ...result.answer.split(/\r?\n/).map((l) => `> ${sanitizeGhostreaderCalloutLine(l)}`),
     ].filter(Boolean);
 
     return lines.join("\n") + "\n";

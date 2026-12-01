@@ -38,6 +38,7 @@ import {
 import { inspectClipMarkdown } from "../domain/content";
 import { evaluateAutoTriage } from "../domain/auto-triage";
 import { canonicalUrlKey, normalizeUrl } from "../domain/url";
+import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
 import { normalizeAuthor } from "../domain/author";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "../domain/reading-position";
 import { META_CALLOUT_SLOT_KEY, META_CALLOUT_SLOT_VALUE } from "../domain/meta-callout";
@@ -1491,7 +1492,15 @@ export async function captureUrlToTriage(
     const preConflict = await findClipUrlConflict(normalized, undefined, plugin).catch(() => null);
     if (preConflict) return { ok: false, conflict: preConflict };
 
-    const { listNotebooks, createDocWithMd, removeDoc, deleteBlock } = await import("../api/client");
+    const {
+        listNotebooks,
+        createDocWithMd,
+        removeDoc,
+        deleteBlock,
+        isValidBlockId,
+        findCreatedDocInNotebook,
+        withCreateDocSingleFlight,
+    } = await import("../api/client");
     const openNbs = await listNotebooks().catch(() => []);
     const hubNb = openNbs.find((n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || ""));
     const targetNotebook = settings.anchorNotebooks[0] || hubNb?.id || openNbs[0]?.id || "";
@@ -1499,17 +1508,32 @@ export async function captureUrlToTriage(
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-    const safeCustom = (customTitle ?? "").replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim();
-    const fallbackTitle = `${siteFromUrl(normalized) || "网页"} ${dateStr}`;
+    const safeCustom = sanitizeDocTitleSegment(customTitle ?? "", "", 80);
+    const fallbackTitle = sanitizeDocTitleSegment(`${siteFromUrl(normalized) || "网页"} ${dateStr}`, `网页 ${dateStr}`, 80);
     const title = safeCustom || fallbackTitle;
     const rootPrefix = settings.rootPath
-        ? settings.rootPath.trim().replace(/\/+$/, "")
+        ? sanitizeRootPrefix(settings.rootPath, "")
         : targetNotebook === hubNb?.id
           ? "/04-小驴拾遗"
           : "";
+    const targetHPath = `${rootPrefix}/剪藏/${title}`;
     const md = `[来源链接](${normalized})\n\n> 收录于「待分拣」`;
-    const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
-    if (!docId) return { ok: false, errorKey: "msg.captureFailed" };
+    let docId = "";
+    try {
+        docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
+            const created = await createDocWithMd(targetNotebook, targetHPath, md);
+            if (!isValidBlockId(created)) {
+                throw new Error("createDocWithMd 返回无效文档 ID");
+            }
+            return created;
+        });
+    } catch {
+        const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
+        if (recovered && isValidBlockId(recovered)) {
+            docId = recovered;
+        }
+    }
+    if (!isValidBlockId(docId)) return { ok: false, errorKey: "msg.captureFailed" };
 
     const captured = await captureDocument(plugin, docId, {
         src: "manual",

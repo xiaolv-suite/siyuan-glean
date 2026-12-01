@@ -14,6 +14,7 @@ import { readClipDocument, writeClip } from "./clip-store";
 import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent, recordAiUsage, type AiCallFailure } from "./enrich-service";
 import type { GleanSettings } from "./settings";
 import { isWechatUrl, repairWechatContent } from "../domain/wechat";
+import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
 
 interface FormattingSource {
     id: string;
@@ -142,8 +143,11 @@ export async function saveFormattingDraft(plugin: Plugin, session: FormattingSes
                 return { ok: false, reason: "readFailed" };
             }
             if (Object.keys(session.source).some((key) => current[key as keyof FormattingSource] !== session.source[key as keyof FormattingSource])) return { ok: false, reason: "changed" };
-            const title = [...`${session.source.title || session.source.id} · ${labels.suffix}`.replace(/[\\/\u0000-\u001f]/g, " ")].slice(0, 100).join("");
-            const parent = session.source.hpath.slice(0, session.source.hpath.lastIndexOf("/"));
+            const safeBaseTitle = sanitizeDocTitleSegment(session.source.title || session.source.id, session.source.id, 75);
+            const safeSuffix = sanitizeDocTitleSegment(labels.suffix, "整理", 20);
+            const title = sanitizeDocTitleSegment(`${safeBaseTitle} · ${safeSuffix}`, session.source.id, 100);
+            const rawParent = session.source.hpath.slice(0, Math.max(0, session.source.hpath.lastIndexOf("/")));
+            const parent = sanitizeRootPrefix(rawParent, "");
             try {
                 const docId = await createDocWithMd(session.source.box, `${parent}/${title} ${newNodeId()}`, draftMarkdown(session, markdown, labels));
                 if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) throw new Error("Invalid created document ID");

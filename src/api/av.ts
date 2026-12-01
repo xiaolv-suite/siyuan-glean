@@ -203,12 +203,15 @@ export async function findAvInDoc(hostDocId: string): Promise<AvRef | null> {
     return { avId, dbBlockId: row.id, hostDocId: row.parent_id };
 }
 
-/** 按标题在笔记本内找宿主文档（幂等续建：不重名新建） */
+/** 按标题在笔记本内找宿主文档（唯一性校验：若命中同名多文档则拒绝碰运气返回） */
 export async function findDocByTitle(notebookId: string, title: string): Promise<DocRow | null> {
     const rows = await querySql<DocRow>(
         `SELECT id, content, hpath, box, updated FROM blocks
-         WHERE type = 'd' AND box = '${sqlQuote(notebookId)}' AND content = '${sqlQuote(title)}' LIMIT 1`
+         WHERE type = 'd' AND box = '${sqlQuote(notebookId)}' AND content = '${sqlQuote(title)}' LIMIT 2`
     );
+    if (rows.length > 1) {
+        throw new Error(`Ambiguous documents named "${title}" in notebook ${notebookId}`);
+    }
     return rows[0] ?? null;
 }
 

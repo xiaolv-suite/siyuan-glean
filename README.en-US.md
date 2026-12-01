@@ -185,17 +185,18 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)**:
+**v2026.12.0 (2026-12-01 Ecosystem Safety Hemostasis & Kit Consistency Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-> All 8 Xiaolv ecosystem plugins adopt unified `YYYY.M.N` calendar versioning starting from this release.
-
-- **AI Usage Isolation & Kernel R/W Fixes**: Isolated `recordAiUsage` errors so Ghostreader & Reader AI answers are never lost; aligned `listTaggedDocs` with Kramdown IAL `tags=`, prevented `createDocWithMd` from closing open notebooks, and debounced `readPoint` writes without flushing unrelated SQL caches;
-- **In-Place Excerpt-to-Attribute Flashcard**: Writes `custom-riff-title` + `custom-lv-source` directly on excerpt blocks without altering note Markdown;
-- **v4.1 Shared `lv-kit` Upgrade**: Synced `openExternalUrl` `http/https` allowlist & global unmount, AI router relative-path gate, and v4.1 kit hardening while keeping `disabledInPublish: false` and zero `:has(`.
+- **P0 Daily-Note Fail-Closed & Timeout Recovery**: Enforced strict fail-closed daily-note probing (no `notebooks[0]` fallback), single-flight create locks with timeout recovery, and rejection of ID-less offline replay on unknown create outcomes;
+- **P1 Path Sanitization, Managed-Zone Guards & Chunk Origin Allowlist**: Added `path-sanitize.ts`, fail-closed managed-zone write guards with Markdown/IAL/URL escaping, and strict same-origin `baseCandidates` / `__lvChunks` validation in `chunk-loader`;
+- **Shared `lv-kit` Alignment**: Synced `lv-kit-compass.js` (`listOpenNotebooksStrict` fail-closed notebook probe), `lv-kit-reconcile.js`, `lv-notice-kit.ts`, and `lv-ai-router.ts` while keeping `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v1.4.18 and earlier)</summary>
+<summary>View Historical Releases (v2026.11.1 and earlier)</summary>
+
+**v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)**:
+- Isolated `recordAiUsage` errors, fixed `listTaggedDocs` IAL `tags=` & `createDocWithMd` notebook handling, debounced `readPoint`, and added in-place excerpt-to-attribute flashcards.
 
 **v1.4.18 (2026-11-30 v4.0.1 Release)**:
 - Shared `lv-kit` disk persistence, `make-superblock-card` catalog entry, and stacked triage list layout.

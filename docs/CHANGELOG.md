@@ -1,5 +1,14 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.0 - 2026-12-01
+
+### 生态 2026.12.0 安全止血与底座一致性升级 · P0 日记防误建/超时回查、路径消毒、分包来源门禁与严格闭库拦截
+> 承接 `v2026.11.1` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.0`。
+
+- **P0 每日日记 Fail-Closed 与单飞建文**：`daily-note-service` 与 `launchpad-badge` 探查 `unknown` 严格 Fail-Closed 禁止回退默认笔记本，建文超时回查恢复且未知结果严禁无 ID 离线入队；
+- **P1 路径消毒、受控区校验与分包来源门禁**：新增 `path-sanitize.ts` 拦截非法标题/路径字符，加固 `meta-callout` / `highlight-outline` 写回读失败 Fail-Closed 与转义，`chunk-loader` 强化同源 `baseCandidates` 白名单并拒绝未验证预置 `__lvChunks`；
+- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: false` 与 0 `:has(`。
+
 ## v2026.11.1 - 2026-11-30
 
 ### 生态 v4.1 统一日历版本里程碑 · AI 记账异常隔离、标签 SQL/打开笔记本/阅读断点防抖修复与「原位直转属性闪卡」

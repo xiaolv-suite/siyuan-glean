@@ -24,24 +24,19 @@ export interface SyncMetaCalloutResult {
  */
 export async function findMetaCalloutBlockId(docId: string): Promise<string | null> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return null;
-    try {
-        const rows = await querySql<{ id: string }>(
-            `SELECT id FROM blocks WHERE root_id = '${docId}' AND ial LIKE '%${META_CALLOUT_SLOT_KEY}="${META_CALLOUT_SLOT_VALUE}"%' LIMIT 1`
-        );
-        if (rows[0]?.id) return rows[0].id;
-        // 异步索引容灾回退：直接检查前排子块 IAL
-        const children = await listChildBlocks(docId).catch(() => []);
-        for (const child of children.slice(0, 3)) {
-            const ial = await getBlockAttrs(child.id).catch(() => ({} as Record<string, string>));
-            if ((ial as Record<string, string>)[META_CALLOUT_SLOT_KEY] === META_CALLOUT_SLOT_VALUE) {
-                return child.id;
-            }
+    const rows = await querySql<{ id: string }>(
+        `SELECT id FROM blocks WHERE root_id = '${docId}' AND ial LIKE '%${META_CALLOUT_SLOT_KEY}="${META_CALLOUT_SLOT_VALUE}"%' LIMIT 1`
+    );
+    if (rows[0]?.id) return rows[0].id;
+    // 异步索引容灾回退：直接检查前排子块 IAL；读失败严格 fail-closed 抛出，避免重复 prepend
+    const children = await listChildBlocks(docId);
+    for (const child of children.slice(0, 3)) {
+        const ial = await getBlockAttrs(child.id);
+        if ((ial as Record<string, string> | null | undefined)?.[META_CALLOUT_SLOT_KEY] === META_CALLOUT_SLOT_VALUE) {
+            return child.id;
         }
-        return null;
-    } catch (e) {
-        console.debug("[glean] 查询导读卡片块失败:", e);
-        return null;
     }
+    return null;
 }
 
 /**
@@ -62,8 +57,11 @@ export async function syncMetaCalloutToDocument(
             const [meta, attrs, rawIal] = await Promise.all([
                 fetchDocMeta(docId),
                 readClip(docId),
-                getBlockAttrs(docId).catch(() => ({} as Record<string, string>)),
+                getBlockAttrs(docId),
             ]);
+            if (!rawIal || typeof rawIal !== "object") {
+                throw new Error("读取文档属性失败，已中止更新导读卡片");
+            }
 
             const userTags = parseUserTags((rawIal as Record<string, string> | undefined)?.tags);
 

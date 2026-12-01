@@ -49,7 +49,72 @@ declare global {
 
 declare const __LV_VERSION__: string | undefined;
 
+export const APPROVED_GLEAN_CHUNK_NAMES: ReadonlySet<string> = new Set<GleanChunkName>([
+    "stats-view",
+    "highlight-view",
+    "quote-card",
+    "settings",
+    "migrate",
+    "import-dialog",
+    "ai-batch",
+    "onboarding",
+    "roaming-dialog",
+    "library-qa",
+    "annotation-editor",
+    "lifecycle-dialogs",
+]);
+
 const pending: Partial<Record<GleanChunkName, Promise<GleanChunkMount>>> = {};
+const verifiedLoadedMounts = new WeakMap<object, Map<string, GleanChunkMount>>();
+
+export function isApprovedGleanChunkName(name: string): name is GleanChunkName {
+    return APPROVED_GLEAN_CHUNK_NAMES.has(String(name || ""));
+}
+
+export function isApprovedChunkBaseCandidate(baseUrl: string): boolean {
+    if (typeof baseUrl !== "string") return false;
+    const trimmed = baseUrl.trim();
+    if (!trimmed || trimmed !== baseUrl || /[\u0000-\u001f?#\\]/.test(trimmed)) return false;
+    if (trimmed.startsWith("//")) return false;
+    const rawPathPart = trimmed.split(/[?#]/)[0] || "";
+    if (rawPathPart.split("/").some((seg) => seg === "..")) return false;
+
+    const loc =
+        typeof window !== "undefined" && window.location
+            ? window.location
+            : typeof location !== "undefined"
+                ? location
+                : undefined;
+    const proto = String(loc?.protocol || "").toLowerCase();
+    const hasOrigin = typeof (loc as { origin?: unknown } | undefined)?.origin === "string"
+        && (loc as { origin: string }).origin !== "null"
+        && (loc as { origin: string }).origin.length > 0;
+
+    if ((proto === "http:" || proto === "https:") && hasOrigin && typeof (loc as { href?: unknown })?.href === "string") {
+        try {
+            const resolved = new URL(trimmed, (loc as { href: string }).href);
+            if (resolved.origin !== (loc as { origin: string }).origin) return false;
+            if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return false;
+            if (resolved.pathname.split("/").some((seg) => seg === "..")) return false;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    // 无完整 window.location.origin 时仅允许相对路径（./ 或单斜杠 /），严禁任何外域/协议前缀
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return false;
+    return trimmed.startsWith("./") || (trimmed.startsWith("/") && !trimmed.startsWith("//"));
+}
+
+function getVerifiedMountMap(win: object): Map<string, GleanChunkMount> {
+    let map = verifiedLoadedMounts.get(win);
+    if (!map) {
+        map = new Map<string, GleanChunkMount>();
+        verifiedLoadedMounts.set(win, map);
+    }
+    return map;
+}
 
 export function resolveGleanAssetBase(): string {
     try {
@@ -82,6 +147,9 @@ export function buildGleanChunkBaseCandidates(): string[] {
 
 export function invalidateGleanChunk(name: GleanChunkName): void {
     delete pending[name];
+    if (typeof window !== "undefined") {
+        verifiedLoadedMounts.get(window)?.delete(name);
+    }
     if (typeof document !== "undefined" && typeof document.getElementById === "function") {
         document.getElementById(`lv-glean-chunk-js-${name}`)?.remove();
         document.getElementById(`lv-glean-chunk-css-${name}`)?.remove();
@@ -92,6 +160,7 @@ export function invalidateGleanChunk(name: GleanChunkName): void {
 }
 
 function injectChunkCss(name: GleanChunkName, baseUrl: string, version: string): void {
+    if (!isApprovedGleanChunkName(name) || !isApprovedChunkBaseCandidate(baseUrl)) return;
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
     const parent = document.head || document.body;
     if (!parent) return;
@@ -177,31 +246,47 @@ export function loadGleanChunk(
     name: GleanChunkName,
     options: LoadGleanChunkOptions = {},
 ): Promise<GleanChunkMount> {
-    if (
-        typeof window !== "undefined" &&
-        window.__lvChunks?.[name] &&
-        typeof window.__lvChunks[name] === "object" &&
-        typeof window.__lvChunks[name].mount === "function"
-    ) {
-        return Promise.resolve(window.__lvChunks[name] as GleanChunkMount);
+    if (!isApprovedGleanChunkName(name)) {
+        return Promise.reject(new Error(`[GleanChunk] rejected unapproved chunk: ${String(name ?? "")}`));
+    }
+    if (typeof window !== "undefined") {
+        const verified = verifiedLoadedMounts.get(window)?.get(name);
+        if (
+            verified &&
+            window.__lvChunks?.[name] === verified &&
+            typeof verified.mount === "function"
+        ) {
+            return Promise.resolve(verified);
+        }
     }
     return (pending[name] ??= (async () => {
         const version =
-            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "2026.11.1");
+            options.version ?? (typeof __LV_VERSION__ !== "undefined" ? __LV_VERSION__ : "2026.12.0");
         const timeoutMs = options.timeoutMs ?? 15000;
-        const bases = options.baseCandidates ? [...options.baseCandidates] : buildGleanChunkBaseCandidates();
+        const rawBases = options.baseCandidates ? [...options.baseCandidates] : buildGleanChunkBaseCandidates();
+        const bases = rawBases.filter((candidate) => isApprovedChunkBaseCandidate(candidate));
+        if (bases.length === 0) {
+            throw new Error(`[GleanChunk] rejected untrusted base candidates for ${name}`);
+        }
         const runScript = options.scriptInjector ?? injectChunkScript;
         const runCss = options.cssInjector ?? injectChunkCss;
 
         let lastError: unknown;
         for (const baseUrl of bases) {
             try {
+                // 清理未经过本 loader 校验的预置全局对象，防止未受信任预注冒充已加载分包
+                if (typeof window !== "undefined" && window.__lvChunks && !verifiedLoadedMounts.get(window)?.has(name)) {
+                    delete window.__lvChunks[name];
+                }
                 await runScript(name, baseUrl, version, timeoutMs);
                 const reg = typeof window !== "undefined" ? window.__lvChunks : undefined;
                 const mod = reg?.[name];
                 if (!mod || typeof mod !== "object" || typeof mod.mount !== "function") {
                     lastError = new Error(`拾遗分包缺少有效注册导出：${name}（${baseUrl}）`);
                     continue;
+                }
+                if (typeof window !== "undefined") {
+                    getVerifiedMountMap(window).set(name, mod as GleanChunkMount);
                 }
                 runCss(name, baseUrl, version);
                 return mod as GleanChunkMount;

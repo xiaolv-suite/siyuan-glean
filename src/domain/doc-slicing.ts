@@ -1,4 +1,22 @@
 import type { OutlineItem } from "./outline.ts";
+import { sanitizeSafeHttpUrl } from "./path-sanitize.ts";
+
+function escapeSliceMarkdownText(text: string): string {
+    return String(text ?? "")
+        .replace(/[\r\n\u0000-\u001f]+/g, " ")
+        .replace(/\{:/g, "\\{:")
+        .replace(/[\\`*_{}\[\]()<>|#]/g, "\\$&")
+        .trim();
+}
+
+function escapeBlockRefTitle(text: string): string {
+    return String(text ?? "")
+        .replace(/[\r\n\u0000-\u001f]+/g, " ")
+        .replace(/'/g, "’")
+        .replace(/\{:/g, "\\{:")
+        .replace(/[\\`*_{}\[\]()<>|#]/g, "\\$&")
+        .trim();
+}
 
 export interface DocSlice {
     /** 切片序号，从 1 开始 */
@@ -177,15 +195,21 @@ export function formatSliceMarkdown(
     sourceUrl?: string,
 ): string {
     const lines: string[] = [];
-    lines.push(`# ${slice.title}`);
+    lines.push(`# ${escapeSliceMarkdownText(slice.title) || "阅读切片"}`);
     lines.push("");
-    const safeArticleTitle = (articleTitle || "").replace(/[\r\n]+/g, " ").replace(/'/g, "’").trim();
-    lines.push(`> 📖 原文长文：(( ${articleId} '${safeArticleTitle}' )) [${safeArticleTitle}](siyuan://blocks/${articleId})`);
-    if (slice.startBlockId) {
+    const safeArticleTitle = escapeBlockRefTitle(articleTitle || "");
+    const safeLinkTitle = escapeSliceMarkdownText(articleTitle || "");
+    if (/^[a-zA-Z0-9_-]+$/.test(articleId)) {
+        lines.push(`> 📖 原文长文：(( ${articleId} '${safeArticleTitle}' )) [${safeLinkTitle}](siyuan://blocks/${articleId})`);
+    } else if (safeLinkTitle) {
+        lines.push(`> 📖 原文长文：${safeLinkTitle}`);
+    }
+    if (slice.startBlockId && /^[a-zA-Z0-9_-]+$/.test(slice.startBlockId)) {
         lines.push(`> 📍 本节锚点：((${slice.startBlockId} '点击直达正文小节'))`);
     }
-    if (sourceUrl) {
-        lines.push(`> 🔗 原始来源：${sourceUrl}`);
+    const safeSourceUrl = sanitizeSafeHttpUrl(sourceUrl);
+    if (safeSourceUrl) {
+        lines.push(`> 🔗 原始来源：<${safeSourceUrl}>`);
     }
     lines.push(`> ⏱️ 预估用时：约 ${slice.estimatedMinutes} 分钟（${slice.estimatedWords} 字）`);
     lines.push("");
@@ -193,7 +217,7 @@ export function formatSliceMarkdown(
     lines.push("");
     lines.push("### 本片包含小节");
     for (const title of slice.sectionTitles) {
-        lines.push(`- ${title}`);
+        lines.push(`- ${escapeSliceMarkdownText(title)}`);
     }
     lines.push("");
     lines.push("### 研读笔记与思考");
@@ -209,19 +233,23 @@ export function buildOutlineMindmapMarkdown(
     articleId: string,
     outline: readonly OutlineItem[],
 ): string {
-    const title = articleTitle.trim() || "文章大纲";
-    const safeTitle = title.replace(/[\r\n]+/g, " ").replace(/'/g, "’");
+    const title = escapeSliceMarkdownText(articleTitle.trim()) || "文章大纲";
+    const safeTitle = escapeBlockRefTitle(articleTitle.trim() || "文章大纲");
     const lines: string[] = [];
     lines.push(`# 《${title}》· 思维导图`);
     lines.push("");
-    lines.push(`> 📖 原文长文：(( ${articleId} '《${safeTitle}》' )) [${title}](siyuan://blocks/${articleId})`);
+    if (/^[a-zA-Z0-9_-]+$/.test(articleId)) {
+        lines.push(`> 📖 原文长文：(( ${articleId} '《${safeTitle}》' )) [${title}](siyuan://blocks/${articleId})`);
+    } else {
+        lines.push(`> 📖 原文长文：${title}`);
+    }
     lines.push("");
     lines.push(`{: custom-sy-list-mindmap="true" }`);
     lines.push(`- 🧠 ${title}`);
     for (const item of outline) {
         const indent = "  ".repeat(Math.max(1, item.level));
-        const refSnippet = item.id ? ` (( ${item.id} '直达正文' ))` : "";
-        lines.push(`${indent}- ${item.title}${refSnippet}`);
+        const refSnippet = item.id && /^[a-zA-Z0-9_-]+$/.test(item.id) ? ` (( ${item.id} '直达正文' ))` : "";
+        lines.push(`${indent}- ${escapeSliceMarkdownText(item.title)}${refSnippet}`);
     }
     lines.push("");
     return lines.join("\n");

@@ -1,4 +1,4 @@
-import { createDailyNote, getBlockAttrs, insertBlockMarkdownAfter, listChildBlocks, postKernelEnvelope, querySql, updateBlock } from "../api/client.ts";
+import { getBlockAttrs, insertBlockMarkdownAfter, isValidBlockId, listChildBlocks, postKernelEnvelope, querySql, updateBlock } from "../api/client.ts";
 import { withDocLock } from "../libs/notice.ts";
 import {
     DAILY_NOTE_SLOT_KEY,
@@ -6,7 +6,14 @@ import {
     type DailyNoteLabels,
     type DailyNoteReadingEntry,
 } from "../domain/daily-note.ts";
-import { buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone } from "../libs/lv-notice-kit.ts";
+import {
+    buildXiaolvLifeLogAttrs,
+    ensureXiaolvDiaryZone,
+    findOrCreateTodayDailyNoteDocId,
+    findTodayDailyNoteProbe,
+    resolveDailyNotebookId,
+    withDailyNoteLock,
+} from "../libs/lv-notice-kit.ts";
 import { fetchDocMeta, readClip, setDailyNoteSlotAttr } from "./clip-store.ts";
 
 export interface RecordDailyNoteResult {
@@ -19,78 +26,64 @@ export interface RecordDailyNoteResult {
 
 /**
  * 查询今日 Daily Note 中是否已有该文章的阅读记录块
- * 优先 SQL 检索，当处于异步索引窗口时回退检查子块 IAL
+ * 优先 SQL 检索，当处于异步索引窗口时回退检查子块 IAL；
+ * SQL 或子块读取异常严格 fail-closed 向上抛出，避免返回 null 触发重复追加。
  */
 export async function findDailyNoteReadingEntryId(dailyDocId: string, articleDocId: string): Promise<string | null> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(dailyDocId) || !/^\d{14}-[0-9a-z]{7}$/.test(articleDocId)) return null;
-    try {
-        const rows = await querySql<{ id: string }>(
-            `SELECT id FROM blocks WHERE root_id = '${dailyDocId}' AND ial LIKE '%${DAILY_NOTE_SLOT_KEY}="${articleDocId}"%' LIMIT 1`
-        );
-        if (rows[0]?.id) return rows[0].id;
-        // 容灾检查：当 SQL 索引异步延迟时，检查子块的实时 IAL
-        const children = await listChildBlocks(dailyDocId).catch(() => []);
-        for (const child of children) {
-            const ial = await getBlockAttrs(child.id).catch(() => ({} as Record<string, string>));
-            if ((ial as Record<string, string>)?.[DAILY_NOTE_SLOT_KEY] === articleDocId) {
-                return child.id;
-            }
+    if (!isValidBlockId(dailyDocId) || !isValidBlockId(articleDocId)) return null;
+    const rows = await querySql<{ id: string }>(
+        `SELECT id FROM blocks WHERE root_id = '${dailyDocId}' AND ial LIKE '%${DAILY_NOTE_SLOT_KEY}="${articleDocId}"%' LIMIT 1`
+    );
+    if (rows[0]?.id && isValidBlockId(rows[0].id)) return rows[0].id;
+    // 容灾检查：当 SQL 索引异步延迟时，检查子块的实时 IAL（任何读取异常均 fail-closed 抛出）
+    const children = await listChildBlocks(dailyDocId);
+    for (const child of children) {
+        const ial = await getBlockAttrs(child.id);
+        if ((ial as Record<string, string> | null | undefined)?.[DAILY_NOTE_SLOT_KEY] === articleDocId) {
+            return child.id;
         }
-        return null;
-    } catch (e) {
-        console.debug("[glean] 查询日记阅读记录失败:", e);
-        return null;
     }
+    return null;
 }
 
-/**
- * 将文章阅读记录幂等追加或原地更新到今日 Daily Note（日记）中
- * 保持严格幂等：已有则 updateBlock 原地刷新评分和状态，未有则统一落入 #### 🐴 小驴记录 折叠区
- */
-export async function recordDailyNoteReading(
+async function resolveOrCreateTodayDailyNoteDocId(
     notebookId: string,
+): Promise<{ ok: true; docId: string } | { ok: false; error: string }> {
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return withDailyNoteLock(`glean:daily:${todayKey}`, async () => {
+        const resolved = await resolveDailyNotebookId(postKernelEnvelope);
+        const targetNb = resolved?.trim() || notebookId?.trim() || "";
+        const probe = await findTodayDailyNoteProbe(targetNb || undefined, { postFn: postKernelEnvelope });
+        if (probe.status === "found") {
+            if (!isValidBlockId(probe.docId)) {
+                return { ok: false, error: "今日日记探查返回了无效文档 ID" };
+            }
+            return { ok: true, docId: probe.docId };
+        }
+        if (probe.status === "unknown") {
+            return { ok: false, error: `无法确认今日日记状态（${probe.reason}），已中止写入` };
+        }
+        const createdId = await findOrCreateTodayDailyNoteDocId(probe.notebookId, {
+            postFn: postKernelEnvelope,
+            expectedNotebookId: probe.notebookId,
+            expectedYmd: probe.ymd,
+        });
+        if (!createdId || !isValidBlockId(createdId)) {
+            return { ok: false, error: "未找到或无法创建有效的今日日记文档" };
+        }
+        return { ok: true, docId: createdId };
+    });
+}
+
+async function writeDailyNoteReadingEntry(
+    dailyDocId: string,
     articleDocId: string,
     labels?: Partial<DailyNoteLabels>,
 ): Promise<RecordDailyNoteResult> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(articleDocId)) {
+    if (!isValidBlockId(articleDocId)) {
         return { ok: false, error: "文章 ID 非法" };
     }
-
-    // 优先探查全生态已有的今日日记正身（避让冲突副本，已有日记绝不新建）
-    let dailyDocId: string | null = null;
-    try {
-        const { findTodayDailyNoteDocId, resolveDailyNotebookId } = await import("../libs/lv-notice-kit.ts");
-        let targetNb = notebookId;
-        const resolved = await resolveDailyNotebookId();
-        if (resolved) targetNb = resolved;
-        dailyDocId = await findTodayDailyNoteDocId(targetNb);
-    } catch { /* ignore */ }
-
-    // 若全库尚无今日日记，才调用端点创建（绝不无参发 {} 触发 v3.8.12 notebook 必填报错）
-    if (!dailyDocId) {
-        let targetNb = notebookId;
-        try {
-            const { resolveDailyNotebookId } = await import("../libs/lv-notice-kit.ts");
-            const resolved = await resolveDailyNotebookId();
-            if (resolved) targetNb = resolved;
-        } catch { /* ignore */ }
-        if (!targetNb?.trim()) {
-            try {
-                const { listNotebooks } = await import("../api/client.ts");
-                const notebooks = await listNotebooks().catch(() => []);
-                const openNb = notebooks.find((n) => !n.closed) ?? notebooks[0];
-                if (openNb?.id) targetNb = openNb.id;
-            } catch { /* ignore */ }
-        }
-        if (targetNb?.trim()) {
-            dailyDocId = await createDailyNote(targetNb.trim()).catch(() => null);
-        }
-    }
-
-    if (!dailyDocId) {
-        return { ok: false, error: "未找到或无法创建有效的今日日记文档" };
-    }
-
     try {
         return await withDocLock(dailyDocId, async () => {
             const [meta, attrs] = await Promise.all([
@@ -113,11 +106,11 @@ export async function recordDailyNoteReading(
             };
 
             const markdown = formatDailyNoteReadingMarkdown(entry, labels);
-            const existingEntryId = await findDailyNoteReadingEntryId(dailyDocId!, articleDocId);
+            const existingEntryId = await findDailyNoteReadingEntryId(dailyDocId, articleDocId);
 
             if (existingEntryId) {
                 await updateBlock(existingEntryId, markdown, "markdown");
-                return { ok: true, dailyDocId: dailyDocId!, blockId: existingEntryId, updated: true };
+                return { ok: true, dailyDocId, blockId: existingEntryId, updated: true };
             }
 
             const zone = await ensureXiaolvDiaryZone(dailyDocId, { postFn: postKernelEnvelope });
@@ -145,7 +138,28 @@ export async function recordDailyNoteReading(
 }
 
 /**
+ * 将文章阅读记录幂等追加或原地更新到今日 Daily Note（日记）中
+ * 保持严格幂等：已有则 updateBlock 原地刷新评分和状态，未有则统一落入 #### 🐴 小驴记录 折叠区
+ */
+export async function recordDailyNoteReading(
+    notebookId: string,
+    articleDocId: string,
+    labels?: Partial<DailyNoteLabels>,
+): Promise<RecordDailyNoteResult> {
+    if (!isValidBlockId(articleDocId)) {
+        return { ok: false, error: "文章 ID 非法" };
+    }
+
+    const dailyResolved = await resolveOrCreateTodayDailyNoteDocId(notebookId);
+    if (!dailyResolved.ok) {
+        return { ok: false, error: dailyResolved.error };
+    }
+    return writeDailyNoteReadingEntry(dailyResolved.docId, articleDocId, labels);
+}
+
+/**
  * 批量将今日必读文章计划写入今日日记（BL-37）
+ * 批次共享外层探针与单飞锁，避免逐篇重探或并发建档。
  */
 export async function recordBatchDailyNotePlan(
     notebookId: string,
@@ -156,16 +170,25 @@ export async function recordBatchDailyNotePlan(
         return { ok: false, count: 0, error: "参数不合法" };
     }
     try {
+        const dailyResolved = await resolveOrCreateTodayDailyNoteDocId(notebookId);
+        if (!dailyResolved.ok) {
+            return { ok: false, count: 0, error: dailyResolved.error };
+        }
+        const dailyDocId = dailyResolved.docId;
         let count = 0;
-        let lastDailyDocId = "";
+        let firstError = "";
         for (const docId of articleDocIds) {
-            const res = await recordDailyNoteReading(notebookId, docId, labels);
+            const res = await writeDailyNoteReadingEntry(dailyDocId, docId, labels);
             if (res.ok) {
                 count++;
-                if (res.dailyDocId) lastDailyDocId = res.dailyDocId;
+            } else if (!firstError && res.error) {
+                firstError = res.error;
             }
         }
-        return { ok: true, count, dailyDocId: lastDailyDocId };
+        if (count === 0 && firstError) {
+            return { ok: false, count: 0, dailyDocId, error: firstError };
+        }
+        return { ok: true, count, dailyDocId };
     } catch (error) {
         return { ok: false, count: 0, error: error instanceof Error ? error.message : "批量写入日记失败" };
     }

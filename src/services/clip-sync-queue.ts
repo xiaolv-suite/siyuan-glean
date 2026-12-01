@@ -4,6 +4,7 @@
  */
 import type { GleanFacade } from "../types.ts";
 import { lvLaunchpad, notifyClipSuccess, lvActivity, showNotice, lvNotify } from "../libs/notice.ts";
+import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize.ts";
 
 export interface PendingClipItem {
     id: string;
@@ -222,7 +223,13 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
         if (items.length === 0) return 0;
 
         let syncedCount = 0;
-        const { createDocWithMd, listNotebooks } = await import("../api/client");
+        const {
+            createDocWithMd,
+            listNotebooks,
+            isValidBlockId,
+            findCreatedDocInNotebook,
+            withCreateDocSingleFlight,
+        } = await import("../api/client");
         const { captureDocument } = await import("./clip-store");
         const { resolveDefaultAnchorNotebook, resolveGleanRootPrefix } = await import("./settings");
         const notebooks = await listNotebooks().catch(() => []);
@@ -235,8 +242,8 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 }
             }
             try {
-                // 幂等复用：若上次重试已经创建了文档，则直接复用已建文档 ID，严禁重复建同名文档
-                let docId = item.createdDocId;
+                // 幂等复用：若上次重试已经创建了文档，则直接复用合法已建文档 ID，严禁重复建同名文档
+                let docId = isValidBlockId(item.createdDocId) ? item.createdDocId.trim() : undefined;
                 if (!docId) {
                     const targetNotebook = item.notebookId?.trim()
                         || resolveDefaultAnchorNotebook(notebooks, facade.settings?.anchorNotebooks ?? [])
@@ -246,15 +253,30 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                     if (!targetNotebook) {
                         throw new Error("暂无可用笔记本，等待内核或工作区就绪后重试");
                     }
-                    const rootPrefix = resolveGleanRootPrefix(facade.settings, notebooks, targetNotebook);
-                    const safeTitle = (item.title || "未命名剪藏").replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim().slice(0, 80) || "未命名剪藏";
-                    docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${safeTitle}`, item.md);
-                    if (docId) {
+                    const rootPrefix = sanitizeRootPrefix(resolveGleanRootPrefix(facade.settings, notebooks, targetNotebook), "");
+                    const safeTitle = sanitizeDocTitleSegment(item.title, "未命名剪藏", 80);
+                    const targetHPath = `${rootPrefix}/剪藏/${safeTitle}`;
+                    docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
+                        try {
+                            const created = await createDocWithMd(targetNotebook, targetHPath, item.md);
+                            if (!isValidBlockId(created)) {
+                                throw new Error("createDocWithMd 返回无效文档 ID");
+                            }
+                            return created;
+                        } catch (createErr) {
+                            const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
+                            if (recovered && isValidBlockId(recovered)) {
+                                return recovered;
+                            }
+                            throw createErr;
+                        }
+                    });
+                    if (isValidBlockId(docId)) {
                         item.createdDocId = docId;
                         updatePendingClip(item.id, { createdDocId: docId, notebookId: targetNotebook });
                     }
                 }
-                if (docId) {
+                if (docId && isValidBlockId(docId)) {
                     const captured = await captureDocument(facade.pluginInstance, docId, {
                         src: "manual",
                         url: item.url,

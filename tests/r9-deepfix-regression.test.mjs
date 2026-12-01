@@ -110,6 +110,7 @@ const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
 const { renderStructuredOutlineMarkdown } = await import("../src/domain/highlight-outline.ts");
 const { dispatchUnifiedAiChat } = await import("../src/services/ai-gateway.ts");
 const { lvAi } = await import("../src/libs/notice.ts");
+const { invalidateTodayDailyNoteCache } = await import("../src/libs/lv-notice-kit.ts");
 const { LaunchpadBadgeCoordinator } = await import("../src/coordinators/launchpad-badge.ts");
 const { default: LvGleanPlugin } = await import("../src/index.ts");
 
@@ -167,6 +168,9 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
     const insertedPayloads = [];
 
     globalThis.__gleanR9Post = async (route, body) => {
+        if (route === "/api/notebook/lsNotebooks") {
+            return { code: 0, data: { notebooks: [{ id: "nb-1", name: "DailyNote", closed: false }] } };
+        }
         if (route === "/api/filetree/createDailyNote") {
             return { code: 0, data: { id: dailyId } };
         }
@@ -203,12 +207,14 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
     };
 
     try {
+        invalidateTodayDailyNoteCache();
         const res = await recordDailyNoteReading("nb-1", docId);
         assert.equal(res.ok, true);
         assert.equal(insertedPayloads.length, 1);
         assert.equal(insertedPayloads[0].dataType, "markdown", "首次插入日记必须使用 dataType: 'markdown'");
         assert.equal(insertedPayloads[0].previousID, headingId);
     } finally {
+        invalidateTodayDailyNoteCache();
         delete globalThis.__gleanR9Post;
     }
 });
@@ -229,6 +235,9 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
     const zoneChildren = [{ id: userHeadingId, type: "h", subtype: "h2", content: "英语阅读笔记", markdown: "## 英语阅读笔记" }];
 
     globalThis.__gleanR9Post = async (route, body) => {
+        if (route === "/api/notebook/lsNotebooks") {
+            return { code: 0, data: { notebooks: [{ id: "nb-1", name: "DailyNote", closed: false }] } };
+        }
         if (route === "/api/filetree/createDailyNote") {
             return { code: 0, data: { id: dailyId } };
         }
@@ -280,6 +289,7 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
     };
 
     try {
+        invalidateTodayDailyNoteCache();
         const res = await recordBatchDailyNotePlan("nb-1", [docId1, docId2], { sectionHeader: "### 🎯 忽略此旁路标题" });
         assert.equal(res.ok, true);
         assert.equal(res.count, 2);
@@ -312,6 +322,7 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
         const resurfaceSrc = readFileSync(new URL("../src/ui/ResurfaceView.svelte", import.meta.url), "utf8");
         assert.equal(/recordBatchDailyNotePlan\([^)]*sectionHeader/.test(resurfaceSrc), false);
     } finally {
+        invalidateTodayDailyNoteCache();
         delete globalThis.__gleanR9Post;
     }
 });

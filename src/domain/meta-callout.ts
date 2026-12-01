@@ -1,5 +1,6 @@
 import type { ReadingPosition } from "./reading-position.ts";
 import type { ClipStatus } from "./schema.ts";
+import { sanitizeSafeHttpUrl } from "./path-sanitize.ts";
 
 export const META_CALLOUT_SLOT_KEY = "custom-glean-slot" as const;
 export const META_CALLOUT_SLOT_VALUE = "meta-callout" as const;
@@ -95,13 +96,13 @@ export function buildMetaCalloutMarkdown(
 
     // Line 1: 标题 + 来源 + 作者
     const siteRaw = article.site?.trim() || "";
-    const urlRaw = article.url?.trim() || "";
+    const safeUrl = sanitizeSafeHttpUrl(article.url);
     let sourceSegment = "";
-    if (urlRaw && /^https?:\/\//i.test(urlRaw)) {
+    if (safeUrl) {
         const displayHost = siteRaw || (() => {
-            try { return new URL(urlRaw).hostname; } catch { return urlRaw; }
+            try { return new URL(safeUrl).hostname; } catch { return safeUrl; }
         })();
-        sourceSegment = `[${escapeMetaCalloutText(displayHost)}](<${urlRaw}>)`;
+        sourceSegment = `[${escapeMetaCalloutText(displayHost)}](<${safeUrl}>)`;
     } else if (siteRaw) {
         sourceSegment = escapeMetaCalloutText(siteRaw);
     } else {
@@ -134,14 +135,20 @@ export function buildMetaCalloutMarkdown(
     ].filter(Boolean);
     const uniqueTags = [...new Set(allTags)];
     if (uniqueTags.length > 0) {
-        const tagTokens = uniqueTags.map((tag) => `#${tag.replace(/[#\s]/g, "")}#`);
-        lines.push(`> 🏷️ **${escapeMetaCalloutText(labels.tags)}**：${tagTokens.join(" ")}`);
+        const tagTokens = uniqueTags
+            .map((tag) => `#${escapeMetaCalloutText(tag).replace(/[#\s]/g, "")}#`)
+            .filter((token) => token !== "##");
+        if (tagTokens.length > 0) {
+            lines.push(`> 🏷️ **${escapeMetaCalloutText(labels.tags)}**：${tagTokens.join(" ")}`);
+        }
     }
 
-    // Line 4: AI 核心导读（紧凑单行，消除空行）
+    // Line 4: AI 核心导读（紧凑单行，消除空行与 Markdown/IAL 注入）
     if (article.summary?.trim()) {
-        const cleanSummary = article.summary.trim().replace(/[\r\n]+/g, " ");
-        lines.push(`> 💡 **${escapeMetaCalloutText(labels.summary)}**：${cleanSummary}`);
+        const cleanSummary = escapeMetaCalloutText(article.summary.trim());
+        if (cleanSummary) {
+            lines.push(`> 💡 **${escapeMetaCalloutText(labels.summary)}**：${cleanSummary}`);
+        }
     }
 
     // Line 5: 续读断点（仅当存在时）

@@ -10,6 +10,7 @@ import {
     type HighlightExportLabels, type HighlightItem, type HighlightRoot,
 } from "../domain/highlights";
 import { ATTR, CLIP_STATUSES, parseClipAttrs, parseUserTags } from "../domain/schema";
+import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
 import { withDocLock } from "../libs/notice";
 import {
     batchReadClipAttrs, readClip, readHighlightColor, reconcileIndex,
@@ -477,9 +478,10 @@ function exportSelection(items: readonly HighlightItem[], selectedIds: readonly 
 export async function prepareHighlightExport(items: readonly HighlightItem[], selectedIds: readonly string[], labels: HighlightExportLabels): Promise<HighlightExportSession> {
     const selected = exportSelection(items, selectedIds);
     await revalidateHighlights(selected);
-    const title = labels.title.replace(/[\\/\u0000-\u001f]/g, " ").trim().slice(0, 100);
+    const title = sanitizeDocTitleSegment(labels.title, "", 100);
     if (!title) throw new HighlightExportError("invalid");
-    const parent = selected[0].hpath.slice(0, selected[0].hpath.lastIndexOf("/"));
+    const rawParent = selected[0].hpath.slice(0, Math.max(0, selected[0].hpath.lastIndexOf("/")));
+    const parent = sanitizeRootPrefix(rawParent, "");
     return { items: selected, labels: { ...labels }, markdown: renderHighlightsMarkdown(selected, labels), csv: renderHighlightsCsv(selected), box: selected[0].box, hpath: `${parent}/${title} ${newNodeId()}`, createdDocId: "", state: "ready", busy: false };
 }
 
@@ -563,9 +565,9 @@ export async function createArticleHighlightsDoc(
     }
     if (!box) return { ok: false, reason: "invalidBox" };
     const lastSlash = (hpath || "").lastIndexOf("/");
-    const parent = lastSlash > 0 ? hpath.slice(0, lastSlash) : "";
-    const safeTitle = (group.title || "未命名").replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim().slice(0, 80) || "未命名";
-    const safeLabel = (labels.title || "划线整理").replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim().slice(0, 30) || "划线整理";
+    const parent = sanitizeRootPrefix(lastSlash > 0 ? hpath.slice(0, lastSlash) : "", "");
+    const safeTitle = sanitizeDocTitleSegment(group.title, "未命名", 80);
+    const safeLabel = sanitizeDocTitleSegment(labels.title, "划线整理", 30);
 
     try {
         let docId = "";
@@ -610,8 +612,8 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
 
     return withDocLock(item.commentDocId || item.rootId || targetId, async () => {
         if (item.annotationKind === "siyuan-comment") {
-            const md = nextMemo || item.text;
-            await updateBlock(targetId, md, "markdown");
+            const safeBody = (nextMemo || item.text).replace(/\{:[^}]*\}/g, "").trim();
+            await updateBlock(targetId, safeBody, "markdown");
             notifyWhaleCommentUpdated();
             return nextMemo;
         }
@@ -619,36 +621,33 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
             await writeAnnotationAttrs(targetId, { memo: nextMemo });
             return nextMemo;
         }
-        // 拾遗引述块：优先保持引述原文（完整保留加粗/斜体/超链接/公式等 Markdown 语法）+ 更新或移除 💡 批注行，同时同步 memo 属性
+        // 拾遗引述块：必须实时读回原始 Kramdown（读失败严格 fail-closed，严禁以缓存 text/markdown 覆写手修富文本）
         if (item.source?.type === "b") {
-            let quoteMarkdown = "";
-            try {
-                const kram = await getBlockKramdown(targetId);
-                if (kram) {
-                    const cleanKram = kram.replace(/\{:[^}]*\}\s*$/g, "").trim();
-                    const split = splitTrailingBlockquoteMemo(cleanKram);
-                    quoteMarkdown = split ? split.body : cleanKram;
-                }
-            } catch {
-                // 异常时回退到内存缓存的 markdown
+            const kram = await getBlockKramdown(targetId);
+            const cleanKram = kram.replace(/\{:[^}]*\}\s*$/g, "").trim();
+            if (!cleanKram) {
+                throw new Error("读取引述块原文为空，已中止写回以免覆盖富文本");
             }
-
-            if (!quoteMarkdown && item.markdown) {
-                const cleanItemMd = item.markdown.replace(/\{:[^}]*\}\s*$/g, "").trim();
-                const split = splitTrailingBlockquoteMemo(cleanItemMd);
-                quoteMarkdown = split ? split.body : cleanItemMd;
-            }
-
-            if (!quoteMarkdown) {
-                const quoteLines = item.text.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
-                quoteMarkdown = quoteLines;
+            const split = splitTrailingBlockquoteMemo(cleanKram);
+            let quoteMarkdown = split ? split.body : cleanKram;
+            if (!quoteMarkdown.trim()) {
+                throw new Error("解析引述块原文失败，已中止写回以免覆盖富文本");
             }
 
             if (!quoteMarkdown.startsWith(">")) {
                 quoteMarkdown = quoteMarkdown.split(/\r?\n/).map((line) => line.startsWith(">") ? line : `> ${line}`).join("\n");
             }
 
-            const nextMd = nextMemo ? `${quoteMarkdown}\n>\n> 💡 ${nextMemo}` : quoteMarkdown;
+            const sanitizedMemo = nextMemo
+                .replace(/\{:[^}]*\}/g, "")
+                .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+            const formattedMemo = sanitizedMemo
+                ? sanitizedMemo
+                    .split(/\r?\n/)
+                    .map((line, idx) => (idx === 0 ? `> 💡 ${line}` : `> ${line}`))
+                    .join("\n")
+                : "";
+            const nextMd = formattedMemo ? `${quoteMarkdown}\n>\n${formattedMemo}` : quoteMarkdown;
             await updateBlock(targetId, nextMd, "markdown");
             await writeAnnotationAttrs(targetId, { memo: nextMemo ? nextMemo : null });
         } else {

@@ -20,6 +20,7 @@ import {
     withLvAiWait,
 } from "../libs/notice.ts";
 import { normalizeUrl } from "../domain/url.ts";
+import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize.ts";
 
 export interface LaunchpadBadgeCoordinatorOptions {
     plugin: Plugin;
@@ -57,6 +58,21 @@ export class LaunchpadBadgeCoordinator {
 
     unreadCount = 0;
     launchpadCleaner?: () => void;
+    private readonly clipActionFlights = new Map<string, Promise<void>>();
+
+    private async runClipActionSingleFlight(key: string, task: () => Promise<void>): Promise<void> {
+        const existing = this.clipActionFlights.get(key);
+        if (existing) return existing;
+        const promise = (async () => task())();
+        this.clipActionFlights.set(key, promise);
+        try {
+            await promise;
+        } finally {
+            if (this.clipActionFlights.get(key) === promise) {
+                this.clipActionFlights.delete(key);
+            }
+        }
+    }
 
     constructor(options: LaunchpadBadgeCoordinatorOptions) {
         this.plugin = options.plugin;
@@ -206,59 +222,82 @@ export class LaunchpadBadgeCoordinator {
             const isUrl = Boolean(normalizedClipboardUrl);
             const now = new Date();
             const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-            const title = isUrl ? `剪藏 ${dateStr}` : (text.slice(0, 30).replace(/[/\\:<>|?*"~\p{Cc}\p{Cf}\r\n]+/gu, " ").trim() || `剪藏 ${dateStr}`);
+            const title = isUrl
+                ? `剪藏 ${dateStr}`
+                : sanitizeDocTitleSegment(text.slice(0, 60), `剪藏 ${dateStr}`, 30);
             const md = isUrl ? `[来源链接](${normalizedClipboardUrl})\n\n> 剪藏自系统剪贴板` : `${text}\n\n> 剪藏自系统剪贴板`;
-            let targetNotebook = this.getSettings().anchorNotebooks[0] || "";
-            let createdDocId: string | undefined;
+            const flightKey = isUrl ? `clip-url:${normalizedClipboardUrl}` : `clip-text:${text.slice(0, 120)}`;
 
-            try {
-                const { listNotebooks, createDocWithMd, querySql, removeDoc, deleteBlock } = await import("../api/client.ts");
-                const openNbs = await listNotebooks();
-                const hubNb = openNbs.find(
-                    (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
-                );
-                targetNotebook = targetNotebook || hubNb?.id || openNbs[0]?.id || "";
-                if (!targetNotebook) {
-                    showNotice(t(this.getI18n(), "capture.noAnchorNotebook"), 4000, "warn");
-                    return;
-                }
+            await this.runClipActionSingleFlight(flightKey, async () => {
+                let targetNotebook = this.getSettings().anchorNotebooks[0] || "";
+                let targetHPath = "";
+                let createdDocId: string | undefined;
+                let createAttempted = false;
 
-                const { captureDocument, findClipUrlConflict } = await import("../services/clip-store.ts");
-                const notifyUrlConflict = (conflict: { id: string; title?: string; hpath?: string }) => {
-                    const confTitle = conflict.title || conflict.hpath || "";
-                    lvNotify.card({
-                        source: "小驴拾遗",
-                        category: "clip-conflict",
-                        title: t(this.getI18n(), "inbox.duplicate"),
-                        message: confTitle ? `已存在相同来源文章：《${confTitle}》` : "读库中已收录过同 URL 的文章",
-                        level: "warn",
-                        duration: 6000,
-                        actions: [
-                            {
-                                label: "查看已有文档",
-                                primary: true,
-                                onClick: () => this.openReadingDocumentFn(conflict.id),
-                            },
-                        ],
-                    });
-                };
-
-                if (isUrl) {
-                    const preConflict = await findClipUrlConflict(normalizedClipboardUrl, undefined, this.plugin).catch(() => null);
-                    if (preConflict) {
-                        notifyUrlConflict(preConflict);
+                try {
+                    const {
+                        listNotebooks,
+                        createDocWithMd,
+                        querySql,
+                        removeDoc,
+                        deleteBlock,
+                        isValidBlockId,
+                        withCreateDocSingleFlight,
+                    } = await import("../api/client.ts");
+                    const openNbs = await listNotebooks();
+                    const hubNb = openNbs.find(
+                        (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
+                    );
+                    targetNotebook = targetNotebook || hubNb?.id || openNbs[0]?.id || "";
+                    if (!targetNotebook) {
+                        showNotice(t(this.getI18n(), "capture.noAnchorNotebook"), 4000, "warn");
                         return;
                     }
-                }
 
-                const rootPrefix = this.getSettings().rootPath
-                    ? this.getSettings().rootPath!.trim().replace(/\/+$/, "")
-                    : targetNotebook === hubNb?.id
-                      ? "/04-小驴拾遗"
-                      : "";
+                    const { captureDocument, findClipUrlConflict } = await import("../services/clip-store.ts");
+                    const notifyUrlConflict = (conflict: { id: string; title?: string; hpath?: string }) => {
+                        const confTitle = conflict.title || conflict.hpath || "";
+                        lvNotify.card({
+                            source: "小驴拾遗",
+                            category: "clip-conflict",
+                            title: t(this.getI18n(), "inbox.duplicate"),
+                            message: confTitle ? `已存在相同来源文章：《${confTitle}》` : "读库中已收录过同 URL 的文章",
+                            level: "warn",
+                            duration: 6000,
+                            actions: [
+                                {
+                                    label: "查看已有文档",
+                                    primary: true,
+                                    onClick: () => this.openReadingDocumentFn(conflict.id),
+                                },
+                            ],
+                        });
+                    };
 
-                const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
-                if (docId) {
+                    if (isUrl) {
+                        const preConflict = await findClipUrlConflict(normalizedClipboardUrl, undefined, this.plugin).catch(() => null);
+                        if (preConflict) {
+                            notifyUrlConflict(preConflict);
+                            return;
+                        }
+                    }
+
+                    const rawRoot = this.getSettings().rootPath;
+                    const rootPrefix = rawRoot?.trim()
+                        ? sanitizeRootPrefix(rawRoot, "")
+                        : targetNotebook === hubNb?.id
+                          ? "/04-小驴拾遗"
+                          : "";
+                    targetHPath = `${rootPrefix}/剪藏/${title}`;
+
+                    const docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
+                        createAttempted = true;
+                        const created = await createDocWithMd(targetNotebook, targetHPath, md);
+                        if (!isValidBlockId(created)) {
+                            throw new Error("createDocWithMd 返回无效文档 ID");
+                        }
+                        return created;
+                    });
                     createdDocId = docId;
                     const captured = await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? normalizedClipboardUrl : undefined });
                     if (captured.conflict) {
@@ -290,23 +329,64 @@ export class LaunchpadBadgeCoordinator {
                         linkBlockId: docId,
                     });
                     this.notifyDataChangedFn();
+                } catch (err) {
+                    if (createAttempted && !createdDocId && targetNotebook && targetHPath) {
+                        try {
+                            const { findCreatedDocInNotebook, isValidBlockId } = await import("../api/client.ts");
+                            const recoveredId = await findCreatedDocInNotebook(targetNotebook, targetHPath);
+                            if (recoveredId && isValidBlockId(recoveredId)) {
+                                createdDocId = recoveredId;
+                            }
+                        } catch {
+                            // 回查失败维持 unknown
+                        }
+                    }
+
+                    // 严禁在 createDocWithMd 写结果未知且同本回查未确认 ID 时无 ID 盲目入队重放 createDocWithMd
+                    if (createAttempted && !createdDocId) {
+                        console.warn("[glean] 剪贴板建文结果未知，中止无 ID 离线重放:", err);
+                        try {
+                            lvNotify.card({
+                                source: "小驴拾遗",
+                                category: "clip-create-unknown",
+                                title: "剪藏创建状态未确认",
+                                message: `《${title}》创建请求超时或结果未知，为避免重复建文已中止自动重放；请先检查读库或复制草稿正文。`,
+                                level: "warn",
+                                duration: 8000,
+                                actions: [
+                                    {
+                                        label: "复制草稿正文",
+                                        primary: true,
+                                        onClick: () => {
+                                            if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                                                void navigator.clipboard.writeText(md).catch(() => undefined);
+                                            }
+                                        },
+                                    },
+                                ],
+                            });
+                        } catch {
+                            showNotice("剪藏创建结果未知，为避免重复建文未加入重放队列", 4000, "warn");
+                        }
+                        return;
+                    }
+
+                    console.warn("[glean] 剪贴板剪藏失败，进入离线待同步队列:", err);
+                    try {
+                        const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
+                        enqueuePendingClip({
+                            notebookId: targetNotebook,
+                            title,
+                            md,
+                            url: isUrl ? normalizedClipboardUrl : undefined,
+                            isUrl,
+                            ...(createdDocId ? { createdDocId } : {}),
+                        });
+                    } catch (queueErr) {
+                        console.warn("[glean] 离线队列写入失败:", queueErr);
+                    }
                 }
-            } catch (err) {
-                console.warn("[glean] 剪贴板剪藏失败，进入离线待同步队列:", err);
-                try {
-                    const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
-                    enqueuePendingClip({
-                        notebookId: targetNotebook,
-                        title,
-                        md,
-                        url: isUrl ? normalizedClipboardUrl : undefined,
-                        isUrl,
-                        ...(createdDocId ? { createdDocId } : {}),
-                    });
-                } catch (queueErr) {
-                    console.warn("[glean] 离线队列写入失败:", queueErr);
-                }
-            }
+            });
             return;
         }
 
@@ -402,7 +482,7 @@ export class LaunchpadBadgeCoordinator {
             }
 
             showNotice(t(this.getI18n(), "capture.webCapturing", { url: url.slice(0, 36) }), 3000, "info");
-            const { listNotebooks, createDocWithMd } = await import("../api/client.ts");
+            const { listNotebooks, createDocWithMd, isValidBlockId, findCreatedDocInNotebook, withCreateDocSingleFlight } = await import("../api/client.ts");
             const { resolveDefaultAnchorNotebook, resolveGleanRootPrefix } = await import("../services/settings.ts");
             const notebooks = await listNotebooks().catch(() => []);
             const targetNotebook = resolveDefaultAnchorNotebook(notebooks, this.getSettings().anchorNotebooks);
@@ -414,13 +494,32 @@ export class LaunchpadBadgeCoordinator {
             const { captureDocument } = await import("../services/clip-store.ts");
             const now = new Date();
             const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-            const title = t(this.getI18n(), "capture.webClipTitle", { date: dateStr });
+            const title = sanitizeDocTitleSegment(t(this.getI18n(), "capture.webClipTitle", { date: dateStr }), `网页剪藏 ${dateStr}`, 80);
             const md = `[${t(this.getI18n(), "capture.webClipSourceLabel")}](${url})\n\n> ${t(this.getI18n(), "capture.webClipLinkOnlyNote")}\n\n- ${t(this.getI18n(), "capture.webClipTargetLabel", { url })}`;
 
-            try {
-                const rootPrefix = resolveGleanRootPrefix(this.getSettings(), notebooks, targetNotebook);
-                const docId = await createDocWithMd(targetNotebook, `${rootPrefix}/剪藏/${title}`, md);
-                if (docId) {
+            await this.runClipActionSingleFlight(`web-clip:${targetNotebook}:${url}`, async () => {
+                const rootPrefix = sanitizeRootPrefix(resolveGleanRootPrefix(this.getSettings(), notebooks, targetNotebook), "");
+                const targetHPath = `${rootPrefix}/剪藏/${title}`;
+                let docId = "";
+                try {
+                    docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
+                        const created = await createDocWithMd(targetNotebook, targetHPath, md);
+                        if (!isValidBlockId(created)) {
+                            throw new Error("createDocWithMd 返回无效文档 ID");
+                        }
+                        return created;
+                    });
+                } catch (err) {
+                    const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
+                    if (recovered && isValidBlockId(recovered)) {
+                        docId = recovered;
+                    } else {
+                        console.warn("[glean] 网页全文收录失败:", err);
+                        showNotice("网页全文收录失败", 3000, "error");
+                        return;
+                    }
+                }
+                try {
                     await captureDocument(this.plugin, docId, { src: "manual", url });
                     notifyClipSuccess({
                         docId,
@@ -435,11 +534,11 @@ export class LaunchpadBadgeCoordinator {
                         detail: url,
                     });
                     this.notifyDataChangedFn();
+                } catch (err) {
+                    console.warn("[glean] 网页全文收录后续标注入库失败:", err);
+                    showNotice("网页全文收录失败", 3000, "error");
                 }
-            } catch (err) {
-                console.warn("[glean] 网页全文收录失败:", err);
-                showNotice("网页全文收录失败", 3000, "error");
-            }
+            });
             return;
         }
     }

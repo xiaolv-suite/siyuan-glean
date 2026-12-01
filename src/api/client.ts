@@ -477,6 +477,78 @@ function kernelPost<T>(
 
 export { kernelPost };
 
+export const BLOCK_ID_PATTERN = /^\d{14}-[0-9a-z]{7}$/;
+
+export function isValidBlockId(value: unknown): value is string {
+    return typeof value === "string" && BLOCK_ID_PATTERN.test(value.trim());
+}
+
+const createDocFlights = new Map<string, Promise<unknown>>();
+
+/** 按 (notebookId, hPath) 合并并发建文请求，避免双击或竞争产生同名重复文档。 */
+export async function withCreateDocSingleFlight<T>(
+    notebookId: string,
+    hPath: string,
+    task: () => Promise<T>,
+): Promise<T> {
+    const key = `${notebookId.trim()}::${hPath.trim()}`;
+    const existing = createDocFlights.get(key) as Promise<T> | undefined;
+    if (existing) return existing;
+    const promise = (async () => task())();
+    createDocFlights.set(key, promise);
+    try {
+        return await promise;
+    } finally {
+        if (createDocFlights.get(key) === promise) {
+            createDocFlights.delete(key);
+        }
+    }
+}
+
+/** 实时查询指定笔记本和路径下的文档 ID 列表（不依赖异步 SQL 索引）。 */
+export async function getDocIdsByHPath(notebookId: string, hPath: string): Promise<string[]> {
+    if (!notebookId?.trim() || !hPath?.trim()) return [];
+    const data = await kernelPost<unknown>("/api/filetree/getIDsByHPath", {
+        notebook: notebookId.trim(),
+        path: hPath.trim(),
+    });
+    if (!Array.isArray(data)) return [];
+    return data
+        .map((id) => (typeof id === "string" ? id.trim() : ""))
+        .filter((id) => isValidBlockId(id));
+}
+
+/** 同本只读回查：当 createDocWithMd 超时或返回异常时，先按精确 (notebook, hPath) 回查是否已落盘。 */
+export async function findCreatedDocInNotebook(notebookId: string, hPath: string): Promise<string | null> {
+    const nb = notebookId?.trim();
+    const path = hPath?.trim();
+    if (!nb || !path) return null;
+    try {
+        const ids = await getDocIdsByHPath(nb, path);
+        if (ids.length > 0) {
+            return [...ids].sort().at(-1) ?? ids[0] ?? null;
+        }
+    } catch {
+        // 回退只读 SQL 再次核对同本同路径
+    }
+    try {
+        const rows = await querySql<{ id?: unknown; box?: unknown; hpath?: unknown }>(
+            `SELECT id, box, hpath FROM blocks WHERE box = '${nb.replace(/'/g, "''")}' AND hpath = '${path.replace(/'/g, "''")}' AND type = 'd' ORDER BY created DESC LIMIT 5`,
+        );
+        for (const row of rows ?? []) {
+            const id = typeof row?.id === "string" ? row.id.trim() : "";
+            const box = typeof row?.box === "string" ? row.box.trim() : "";
+            const rowPath = typeof row?.hpath === "string" ? row.hpath.trim() : "";
+            if (isValidBlockId(id) && box === nb && rowPath === path) {
+                return id;
+            }
+        }
+    } catch {
+        // 回查失败维持 null，交由调用方 fail-closed 处理
+    }
+    return null;
+}
+
 /** 生成合法节点 ID（yyyyMMddHHmmss-xxxxxxx，同 Lute.NewNodeID 格式）。 */
 export function newNodeId(now: Date = new Date()): string {
     const pad = (value: number, width: number) => String(value).padStart(width, "0");
@@ -601,6 +673,7 @@ export async function exportMdContent(id: string, options: ExportMarkdownOptions
 
 const readyMetadataNotebooks = new Set<string>();
 const ensuredParentPaths = new Set<string>();
+const parentMetaFlights = new Map<string, Promise<void>>();
 
 function clearDocPathMetadataCache(notebookId: string, hPath: string): void {
     readyMetadataNotebooks.delete(notebookId);
@@ -621,8 +694,9 @@ async function ensureNotebookAndParentMetadata(notebookId: string, hPath: string
                 await new Promise((resolve) => setTimeout(resolve, 200));
             }
             readyMetadataNotebooks.add(notebookId);
-        } catch {
+        } catch (error) {
             readyMetadataNotebooks.delete(notebookId);
+            throw error;
         }
     }
     const parts = String(hPath || "").split("/").filter(Boolean);
@@ -631,23 +705,39 @@ async function ensureNotebookAndParentMetadata(notebookId: string, hPath: string
         const prefix = `/${parts.slice(0, i).join("/")}`;
         const cacheKey = `${notebookId}:${prefix}`;
         if (ensuredParentPaths.has(cacheKey)) continue;
-        const existing = await querySql<{ id: string }>(
-            `SELECT id FROM blocks WHERE box = '${notebookId.replace(/'/g, "''")}' AND hpath = '${prefix.replace(/'/g, "''")}' AND type = 'd' LIMIT 1`
-        ).catch(() => []);
-        if (existing.length > 0) {
-            ensuredParentPaths.add(cacheKey);
+        const active = parentMetaFlights.get(cacheKey);
+        if (active) {
+            await active;
             continue;
         }
+        const ensureOneParent = (async () => {
+            const existing = await querySql<{ id: string }>(
+                `SELECT id FROM blocks WHERE box = '${notebookId.replace(/'/g, "''")}' AND hpath = '${prefix.replace(/'/g, "''")}' AND type = 'd' LIMIT 1`
+            );
+            if (existing.length > 0) {
+                ensuredParentPaths.add(cacheKey);
+                return;
+            }
+            try {
+                await kernelPost<string>("/api/filetree/createDocWithMd", {
+                    notebook: notebookId,
+                    path: prefix,
+                    markdown: `# ${parts[i - 1]}`,
+                });
+                ensuredParentPaths.add(cacheKey);
+                await new Promise((resolve) => setTimeout(resolve, 150));
+            } catch (error) {
+                ensuredParentPaths.delete(cacheKey);
+                throw error;
+            }
+        })();
+        parentMetaFlights.set(cacheKey, ensureOneParent);
         try {
-            await kernelPost<string>("/api/filetree/createDocWithMd", {
-                notebook: notebookId,
-                path: prefix,
-                markdown: `# ${parts[i - 1]}`,
-            });
-            ensuredParentPaths.add(cacheKey);
-            await new Promise((resolve) => setTimeout(resolve, 150));
-        } catch {
-            ensuredParentPaths.delete(cacheKey);
+            await ensureOneParent;
+        } finally {
+            if (parentMetaFlights.get(cacheKey) === ensureOneParent) {
+                parentMetaFlights.delete(cacheKey);
+            }
         }
     }
 }
@@ -1250,15 +1340,18 @@ export async function prependBlockMarkdown(parentBlockId: string, markdown: stri
     return ids[0];
 }
 
-/** 读取块的真实原始 Kramdown Markdown（包含原生格式标签，未脱敏）。 */
+/** 读取块的真实原始 Kramdown Markdown（包含原生格式标签，未脱敏）；读失败严格 fail-closed 抛错。 */
 export async function getBlockKramdown(id: string): Promise<string> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(id)) return "";
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(id)) throw new Error("无效块 ID，拒绝读取 Kramdown");
     const res = await kernelPost<{ kramdown?: string }>("/api/block/getBlockKramdown", { id }, {
         requestKey: `block-kramdown:${id}`,
         retryable: true,
         retry: { attempts: 2, delayMs: 150, maxDelayMs: 400 },
-    }).catch(() => null);
-    return typeof res?.kramdown === "string" ? res.kramdown : "";
+    });
+    if (typeof res?.kramdown !== "string") {
+        throw new Error("getBlockKramdown 未返回有效 kramdown");
+    }
+    return res.kramdown;
 }
 
 /** 更新指定块的内容与格式。 */
@@ -1288,14 +1381,11 @@ export async function appendBlock(parentBlockId: string, data: string, dataType:
     return ids[0];
 }
 
-/** 创建或获取今日 Daily Note（返回文档 ID）。 */
+/** 创建或获取今日 Daily Note（返回文档 ID）；写操作禁止自动重试，避免超时后重复建档。 */
 export async function createDailyNote(notebookId?: string): Promise<string> {
     const payload: Record<string, unknown> = {};
     if (notebookId?.trim()) payload.notebook = notebookId.trim();
-    const data = await kernelPost<{ id?: string }>("/api/filetree/createDailyNote", payload, {
-        retryable: true,
-        retry: { attempts: 3, delayMs: 150, maxDelayMs: 600 },
-    });
+    const data = await kernelPost<{ id?: string }>("/api/filetree/createDailyNote", payload);
     const id = data?.id;
     if (typeof id !== "string" || !/^\d{14}-[0-9a-z]{7}$/.test(id)) {
         throw new Error("createDailyNote 未返回有效文档 ID");

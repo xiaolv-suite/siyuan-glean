@@ -7,7 +7,22 @@
  * 并携带思源原生双向块链接 ((blockId)) 反向穿透定位。
  */
 
-import type { HighlightItem } from "./highlights";
+import type { HighlightItem } from "./highlights.ts";
+import { sanitizeSafeHttpUrl } from "./path-sanitize.ts";
+
+function escapeOutlineHeadingOrMeta(text: string): string {
+    return String(text ?? "")
+        .replace(/[\r\n\u0000-\u001f]+/g, " ")
+        .replace(/\{:/g, "\\{:")
+        .replace(/[\\`*_{}\[\]()<>|#]/g, "\\$&")
+        .trim();
+}
+
+function sanitizeOutlineQuoteLine(line: string): string {
+    return String(line ?? "")
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+        .replace(/\{:/g, "\\{:");
+}
 
 export interface OutlineHeading {
     id: string;
@@ -168,17 +183,20 @@ export function buildHighlightOutlineTree(
  * 自带章节层级、颜色圆点、批注感悟与反向定位块引用 ((blockId '📍 原文'))
  */
 export function renderStructuredOutlineMarkdown(tree: HighlightOutlineTree): string {
-    const title = tree.docTitle || "无标题文章";
+    const title = escapeOutlineHeadingOrMeta(tree.docTitle || "无标题文章") || "无标题文章";
     const metaParts: string[] = [];
-    if (tree.site) metaParts.push(`来源：${tree.site}`);
-    if (tree.url) metaParts.push(`[原文链接](${tree.url})`);
+    if (tree.site) metaParts.push(`来源：${escapeOutlineHeadingOrMeta(tree.site)}`);
+    const safeUrl = sanitizeSafeHttpUrl(tree.url);
+    if (safeUrl) metaParts.push(`[原文链接](<${safeUrl}>)`);
     metaParts.push(`高亮精萃：${tree.totalHighlights} 条`);
 
     const lines: string[] = [
         `# 📖 《${title}》· 结构化划线大纲`,
         "",
         `> 💡 ${metaParts.join(" · ")}`,
-        `> (( ${tree.docId} '📍 点击直接跳转回原文全文' ))`,
+        ...(tree.docId && /^\d{14}-[0-9a-z]{7}$/.test(tree.docId)
+            ? [`> (( ${tree.docId} '📍 点击直接跳转回原文全文' ))`]
+            : []),
         "",
         "---",
         "",
@@ -187,7 +205,7 @@ export function renderStructuredOutlineMarkdown(tree: HighlightOutlineTree): str
     for (const section of tree.sections) {
         if (section.heading) {
             const prefix = "#".repeat(Math.min(6, Math.max(2, section.heading.level + 1)));
-            lines.push(`${prefix} ${section.heading.text}`);
+            lines.push(`${prefix} ${escapeOutlineHeadingOrMeta(section.heading.text)}`);
             lines.push("");
         } else if (section.highlights.length > 0) {
             lines.push(`## 📌 引言与核心提要`);
@@ -197,13 +215,13 @@ export function renderStructuredOutlineMarkdown(tree: HighlightOutlineTree): str
         for (const hl of section.highlights) {
             const dot = COLOR_EMOJIS[hl.color || ""] || "💡";
             const targetId = hl.sourceBlockId || hl.id;
-            const quote = hl.text.split(/\r?\n/).map((l) => `> ${l}`).join("\n");
+            const quote = hl.text.split(/\r?\n/).map((l) => `> ${sanitizeOutlineQuoteLine(l)}`).join("\n");
 
             lines.push(`> ${dot} **划线重点**：`);
             lines.push(quote);
 
             if (hl.memo && hl.memo.trim()) {
-                const memoLines = hl.memo.trim().split(/\r?\n/);
+                const memoLines = hl.memo.trim().split(/\r?\n/).map((l) => sanitizeOutlineQuoteLine(l));
                 lines.push(`> 💭 *思考批注：${memoLines[0]}*`);
                 for (const ml of memoLines.slice(1)) {
                     lines.push(`> ${ml}`);
@@ -212,7 +230,7 @@ export function renderStructuredOutlineMarkdown(tree: HighlightOutlineTree): str
 
             if (hl.replies && hl.replies.length > 0) {
                 for (const reply of hl.replies) {
-                    const replyLines = reply.md.trim().split(/\r?\n/);
+                    const replyLines = reply.md.trim().split(/\r?\n/).map((l) => sanitizeOutlineQuoteLine(l));
                     lines.push(`> 💬 *追评：${replyLines[0]}*`);
                     for (const rl of replyLines.slice(1)) {
                         lines.push(`> ${rl}`);

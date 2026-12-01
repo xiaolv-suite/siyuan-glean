@@ -3,13 +3,21 @@
  * 幂等可续建（照搬人脉 D-0019 语义）：按标题找回宿主文档 → 找回库块 → 对账补绑 → 补字段。
  */
 import type { Plugin } from "siyuan";
-import { createDocWithMd } from "../api/client";
+import {
+    batchGetBlockAttrs,
+    createDocWithMd,
+    findCreatedDocInNotebook,
+    isValidBlockId,
+    withCreateDocSingleFlight,
+    type DocRow,
+} from "../api/client";
+import { sanitizeRootPrefix } from "../domain/path-sanitize";
 import {
     addField,
     bindDocsAsRows,
     createDatabaseInDoc,
     findAvInDoc,
-    findDocByTitle,
+    findDocsByTitle,
     mapBoundDocIds,
     renderView,
     setCellNumber,
@@ -58,28 +66,76 @@ async function findAvWithRetry(hostDocId: string): Promise<AvRef | null> {
     return null;
 }
 
-/** 找回或创建读库库锚点（幂等）。 */
+/** 找回或创建读库库锚点（幂等、防重名误命中、单飞并发锁）。 */
 export async function ensureLibraryAnchor(settings: GleanSettings, plugin: Plugin, options: EnsureFieldsOptions = {}): Promise<LibraryAnchor> {
     const notebookId = settings.anchorNotebooks[0];
     if (!notebookId) throw new Error("请先设置读库笔记本");
-    let hostDoc = await findDocByTitle(notebookId, LIBRARY_DOC_TITLE);
-    if (!hostDoc) {
-        const rawRoot = settings.rootPath ? settings.rootPath.trim().replace(/\/+$/, "") : "";
-        const targetHPath = rawRoot
-            ? `${rawRoot.startsWith("/") ? rawRoot : `/${rawRoot}`}/${LIBRARY_DOC_TITLE}`
-            : `/${LIBRARY_DOC_TITLE}`;
-        const created = await createDocWithMd(notebookId, targetHPath, `# ${LIBRARY_DOC_TITLE}\n\n`);
-        if (!created) throw new Error("创建读库数据库宿主文档失败");
-        // 仅对本次新建的插件宿主打标；旧同名文档仍由路径/标题回退识别，避免误标用户文档。
-        await writeClip(plugin, created, { internal: true });
-        hostDoc = { id: created, content: LIBRARY_DOC_TITLE, hpath: targetHPath, box: notebookId, updated: "" };
-    }
-    let av = await findAvWithRetry(hostDoc.id);
-    if (!av) {
-        av = await createDatabaseInDoc(hostDoc.id);
-    }
-    const fieldMap = await ensureFields(av, options);
-    return { notebookId, hostDocId: hostDoc.id, av, fieldMap };
+    const rootPrefix = sanitizeRootPrefix(settings.rootPath, "");
+    const targetHPath = `${rootPrefix}/${LIBRARY_DOC_TITLE}`;
+
+    return withCreateDocSingleFlight(notebookId, targetHPath, async () => {
+        const candidates = await findDocsByTitle(notebookId, LIBRARY_DOC_TITLE);
+        let hostDoc: DocRow | null = null;
+        if (candidates.length > 0) {
+            const pairs = await batchGetBlockAttrs(candidates.map((doc) => doc.id));
+            const attrMap = new Map(pairs.map((p) => [p.id, p.attrs]));
+
+            const nonClipCandidates = candidates.filter((doc) => {
+                const attrs = attrMap.get(doc.id);
+                return !attrs?.["custom-clip-status"] && !attrs?.["custom-clip-url"];
+            });
+            const internalHosts = nonClipCandidates.filter((doc) => attrMap.get(doc.id)?.["custom-clip-internal"] === "true");
+            if (internalHosts.length === 1) {
+                hostDoc = internalHosts[0];
+            } else if (internalHosts.length > 1) {
+                const exactPathInternals = internalHosts.filter((doc) => doc.hpath === targetHPath);
+                if (exactPathInternals.length === 1) {
+                    hostDoc = exactPathInternals[0];
+                } else {
+                    throw new Error(`发现多个「${LIBRARY_DOC_TITLE}」宿主文档，请先清理重复宿主`);
+                }
+            } else {
+                // 兼容历史向导建出但尚未打 custom-clip-internal 标的旧宿主：仅认精确目标路径且内含 AV 块的唯一候选
+                const legacyAtPath = nonClipCandidates.filter((doc) => doc.hpath === targetHPath);
+                if (legacyAtPath.length > 1) {
+                    throw new Error(`目标路径「${targetHPath}」存在多个同名文档，请先清理冲突文档`);
+                }
+                if (legacyAtPath.length === 1) {
+                    const legacyAv = await findAvInDoc(legacyAtPath[0].id);
+                    if (!legacyAv) {
+                        throw new Error(`目标路径「${targetHPath}」已存在普通用户文档，请先重命名或更改根路径后再挂库`);
+                    }
+                    hostDoc = legacyAtPath[0];
+                }
+            }
+        }
+
+        if (!hostDoc) {
+            let created = "";
+            try {
+                created = await createDocWithMd(notebookId, targetHPath, `# ${LIBRARY_DOC_TITLE}\n\n`);
+                if (!isValidBlockId(created)) {
+                    throw new Error("createDocWithMd 返回无效宿主文档 ID");
+                }
+            } catch (createErr) {
+                const recovered = await findCreatedDocInNotebook(notebookId, targetHPath).catch(() => null);
+                if (recovered && isValidBlockId(recovered)) {
+                    created = recovered;
+                } else {
+                    throw createErr instanceof Error ? createErr : new Error("创建读库数据库宿主文档失败");
+                }
+            }
+            // 仅对本次新建的插件宿主打标；旧同名文档仍由路径与 AV 核对识别，避免误标用户文档。
+            await writeClip(plugin, created, { internal: true });
+            hostDoc = { id: created, content: LIBRARY_DOC_TITLE, hpath: targetHPath, box: notebookId, updated: "" };
+        }
+        let av = await findAvWithRetry(hostDoc.id);
+        if (!av) {
+            av = await createDatabaseInDoc(hostDoc.id);
+        }
+        const fieldMap = await ensureFields(av, options);
+        return { notebookId, hostDocId: hostDoc.id, av, fieldMap };
+    });
 }
 
 /** 对账补字段：按列名找回 keyID，缺的补建（返回 fieldMap）。 */
