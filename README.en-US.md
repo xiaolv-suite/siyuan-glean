@@ -185,14 +185,16 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.2 (2026-12-02 Wave 1B Sharding & Kit UX Release)**:
+**v2026.12.3 (2026-12-02 Ecosystem Hotfix & Style Isolation Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Clip Sync Queue, Cross-Window Inbox Recovery & Body Q&A**: Upgraded `clip-sync-queue.ts`, `inbox-recovery.ts` cross-window sync, `inbox-service.ts` shorthand migration, in-place flashcard reading, body-search Q&A candidate selection, and quote-card responsive layout;
-- **Shared `lv-kit` Wave 1B Upgrade**: Synced `doc#59` minimalist notifications (1-line card, disabled default `autoSnooze`), 7 Compass fixes, and default-expanded `🐴 小驴记录` diary toggle while keeping `disabledInPublish: false` and zero `:has(`.
+- **Cross-Version `lv-kit` Style Isolation & Compass Self-Healing**: Synced `lv-notice-kit.ts` and `lv-kit-compass.js` hotfix introducing dedicated `<style id="lv-chunk-style-...">` tags, monotonic version guard against downgrades, legacy `data-lv-chunks` migration, and automatic CSS re-injection on desktop/mobile open while keeping `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v2026.12.1 and earlier)</summary>
+<summary>View Historical Releases (v2026.12.2 and earlier)</summary>
+
+**v2026.12.2 (2026-12-02 Wave 1B Sharding & Kit UX Release)**:
+- Upgraded `clip-sync-queue.ts`, `inbox-recovery.ts`, `inbox-service.ts`, body-search Q&A, quote-card layout, `doc#59` notifications, and Compass fixes.
 
 **v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)**:
 - Enforced live `window.siyuan.ws.app.plugins` verification in `src/services/bridge.ts` with `callerProof` forwarding and Wave 1A shared `lv-kit` hardening.
