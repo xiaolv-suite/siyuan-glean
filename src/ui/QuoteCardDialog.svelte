@@ -6,9 +6,13 @@
     import type { GleanFacade } from "../types";
     import {
         QUOTE_CARD_THEMES,
+        computeQuoteCardLayoutMetrics,
         formatQuoteCardAttribution,
         formatQuoteShareText,
         resolveQuoteCardFont,
+        resolveQuoteCardTheme,
+        resolveQuoteColorHex,
+        wrapMeasuredLines,
         type QuoteCardFontSize,
         type QuoteCardSource,
         type QuoteCardTheme,
@@ -46,8 +50,10 @@
         }).catch(() => undefined);
     });
 
-    const activeTheme = $derived(
-        QUOTE_CARD_THEMES.find((theme) => theme.key === activeThemeKey) ?? QUOTE_CARD_THEMES[0]
+    const activeTheme = $derived(resolveQuoteCardTheme(activeThemeKey));
+
+    const layoutMetrics = $derived(
+        computeQuoteCardLayoutMetrics({ showWatermark, signature })
     );
 
     const attributionText = $derived(
@@ -63,98 +69,51 @@
         }
     }
 
-    function colorBadgeHex(color?: string): string {
-        switch (color) {
-            case "red": return "#EF4444";
-            case "blue": return "#3B82F6";
-            case "green": return "#10B981";
-            default: return "#EAB308";
-        }
-    }
-
     /** 将卡片绘制到高分辨率 Canvas（2x Retina） */
     function renderCardToCanvas(): HTMLCanvasElement {
-        const width = 640;
-        const padding = 44;
-        const scale = 2;
+        const metrics = computeQuoteCardLayoutMetrics({ showWatermark, signature });
+        const width = metrics.canvasWidth;
+        const padding = metrics.padding;
+        const scale = metrics.scale;
 
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("无法创建 Canvas 2D 绘图上下文");
 
-        // 预估行高与文本换行
+        // 预估行高与文本换行（与 domain/quote-card.ts 共享统一度量）
         ctx.font = `${activeFont.fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif`;
-        const maxTextWidth = width - padding * 2;
-        const lines: string[] = [];
-
-        const rawParagraphs = (source.quote || "").split(/\r?\n/).filter((p) => p.trim());
-        for (const para of rawParagraphs) {
-            let currentLine = "";
-            for (const char of para) {
-                const testLine = currentLine + char;
-                const metrics = ctx.measureText(testLine);
-                if (metrics.width > maxTextWidth && currentLine) {
-                    lines.push(currentLine);
-                    currentLine = char;
-                } else {
-                    currentLine = testLine;
-                }
-            }
-            if (currentLine) lines.push(currentLine);
-        }
+        const lines = wrapMeasuredLines(source.quote || "", metrics.maxTextWidth, (s) => ctx.measureText(s).width, { splitParagraphs: true });
 
         const lineHeight = activeFont.lineHeight;
         const quoteTextHeight = Math.max(lines.length * lineHeight, 40);
-        const topHeaderHeight = 44;
-        const hasStamp = Boolean(signature.trim());
-        const attrLines: string[] = [];
-        if (attributionText) {
-            ctx.font = 'italic 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            const attrMaxWidth = maxTextWidth - (hasStamp ? 44 : 0);
-            let curAttr = "";
-            for (const char of attributionText) {
-                const candidate = curAttr + char;
-                if (ctx.measureText(candidate).width > attrMaxWidth && curAttr) {
-                    attrLines.push(curAttr);
-                    curAttr = char;
-                } else {
-                    curAttr = candidate;
-                }
-            }
-            if (curAttr) attrLines.push(curAttr);
-        }
-        const attrHeight = attrLines.length > 0 ? 18 + attrLines.length * 20 : 0;
-        const footerHeight = showWatermark || hasStamp ? 40 : 16;
+        const topHeaderHeight = metrics.topHeaderHeight;
+        const hasStamp = metrics.hasStamp;
+        ctx.font = 'italic 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        const attrLines = attributionText
+            ? wrapMeasuredLines(attributionText, metrics.attrMaxWidth, (s) => ctx.measureText(s).width)
+            : [];
+        const attrHeight = attrLines.length > 0 ? (metrics.attrGapTop + 2) + attrLines.length * metrics.attrLineHeight : 0;
+        const footerHeight = metrics.footerHeight || (showWatermark || hasStamp ? 40 : 16);
         const totalHeight = padding * 2 + topHeaderHeight + quoteTextHeight + attrHeight + footerHeight;
 
         canvas.width = width * scale;
         canvas.height = totalHeight * scale;
         ctx.scale(scale, scale);
 
-        // 1. 绘制背景
-        if (activeTheme.key === "teal") {
+        // 1. 绘制背景（由 domain/quote-card.ts 主题色板驱动）
+        if (activeTheme.canvasGradientStops) {
             const grad = ctx.createLinearGradient(0, 0, width, totalHeight);
-            grad.addColorStop(0, "#0F172A");
-            grad.addColorStop(1, "#064E3B");
+            grad.addColorStop(0, activeTheme.canvasGradientStops[0]);
+            grad.addColorStop(1, activeTheme.canvasGradientStops[1]);
             ctx.fillStyle = grad;
-        } else if (activeTheme.key === "paper") {
-            ctx.fillStyle = "#FBF8F1";
-        } else if (activeTheme.key === "obsidian") {
-            ctx.fillStyle = "#090D16";
         } else {
-            ctx.fillStyle = "#FFFFFF";
+            ctx.fillStyle = activeTheme.canvasBackground;
         }
         ctx.fillRect(0, 0, width, totalHeight);
 
         // 2. 绘制卡片内框与发光微边框
         ctx.lineWidth = 1;
-        ctx.strokeStyle = activeTheme.key === "teal"
-            ? "rgba(85, 189, 141, 0.4)"
-            : activeTheme.key === "obsidian"
-            ? "rgba(16, 185, 129, 0.3)"
-            : activeTheme.key === "paper"
-            ? "#E7DFD0"
-            : "#E2E8F0";
+        ctx.strokeStyle = activeTheme.canvasBorderColor;
         ctx.strokeRect(16, 16, width - 32, totalHeight - 32);
 
         // 3. 顶部：装饰性引号与色彩标签
@@ -169,8 +128,7 @@
         const badgeX = width - padding - badgeMetrics.width - 24;
         const badgeY = padding + 6;
 
-        const isDarkTheme = activeTheme.key === "teal" || activeTheme.key === "obsidian";
-        ctx.fillStyle = isDarkTheme ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)";
+        ctx.fillStyle = activeTheme.badgeBackground;
         ctx.beginPath();
         const badgeW = badgeMetrics.width + 24;
         const badgeH = 22;
@@ -187,7 +145,7 @@
         }
         ctx.fill();
 
-        ctx.fillStyle = colorBadgeHex(source.color);
+        ctx.fillStyle = resolveQuoteColorHex(source.color);
         ctx.beginPath();
         ctx.arc(badgeX + 10, badgeY + 11, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -206,12 +164,12 @@
 
         // 5. 出处信息（自动折行避让印章）
         if (attrLines.length > 0) {
-            textY += 16;
+            textY += metrics.attrGapTop;
             ctx.font = 'italic 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
             ctx.fillStyle = activeTheme.secondaryColor;
             for (const attrLine of attrLines) {
                 ctx.fillText(attrLine, padding, textY);
-                textY += 20;
+                textY += metrics.attrLineHeight;
             }
         }
 
@@ -224,20 +182,20 @@
         }
 
         // 7. 个人印章（BL-38）
-        if (signature.trim()) {
-            const stampText = signature.trim().slice(0, 4);
-            const stampSize = 36;
+        if (hasStamp) {
+            const stampText = metrics.stampText;
+            const stampSize = metrics.stampSize;
             const stampX = width - padding - stampSize;
             const stampY = totalHeight - padding - stampSize + 14;
 
             ctx.save();
-            ctx.strokeStyle = "#DC2626";
+            ctx.strokeStyle = activeTheme.stampBorderColor;
             ctx.lineWidth = 1.5;
             ctx.strokeRect(stampX, stampY, stampSize, stampSize);
-            ctx.fillStyle = "rgba(220, 38, 38, 0.08)";
+            ctx.fillStyle = activeTheme.stampBackground;
             ctx.fillRect(stampX, stampY, stampSize, stampSize);
 
-            ctx.fillStyle = "#DC2626";
+            ctx.fillStyle = activeTheme.stampColor;
             ctx.font = `bold ${stampText.length <= 2 ? 14 : 11}px "Songti SC", "SimSun", serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
@@ -504,7 +462,7 @@
                     onkeydown={(e) => handleThemeRadioKeyDown(e, theme.key)}
                     title={`${t(i18n, theme.nameKey)} (${idx + 1})`}
                 >
-                    <span class="glean-quote-card-theme-preview glean-quote-card-theme-preview--{theme.key}"></span>
+                    <span class="glean-quote-card-theme-preview" style:background={theme.previewSwatchColor}></span>
                     <span>{t(i18n, theme.nameKey)}</span>
                 </button>
             {/each}
@@ -579,33 +537,52 @@
             style:background={activeTheme.background}
             style:color={activeTheme.textColor}
             style:border={activeTheme.border}
+            style:padding-bottom={layoutMetrics.previewFooterReservePx ? `${32 + layoutMetrics.previewFooterReservePx}px` : undefined}
         >
             <div class="glean-quote-card-header">
                 <span class="glean-quote-card-quote-mark" style:color={activeTheme.accentColor}>“</span>
-                <span class="glean-quote-card-color-badge" style:color={activeTheme.secondaryColor}>
-                    <i class="glean-quote-card-dot" style:background={colorBadgeHex(source.color)}></i>
+                <span class="glean-quote-card-color-badge" style:color={activeTheme.secondaryColor} style:background={activeTheme.badgeBackground}>
+                    <i class="glean-quote-card-dot" style:background={resolveQuoteColorHex(source.color)}></i>
                     {colorLabel(source.color)}
                 </span>
             </div>
 
-            <blockquote class="glean-quote-card-body glean-quote-card-body--{activeFontSize}">
+            <blockquote
+                class="glean-quote-card-body glean-quote-card-body--{activeFontSize}"
+                style:font-size="{activeFont.fontSize}px"
+                style:line-height="{activeFont.lineHeight}px"
+            >
                 {source.quote}
             </blockquote>
 
             {#if attributionText}
-                <div class="glean-quote-card-attr" style:color={activeTheme.secondaryColor}>
+                <div
+                    class="glean-quote-card-attr"
+                    style:color={activeTheme.secondaryColor}
+                    style:padding-right={layoutMetrics.stampReserveWidth ? `${layoutMetrics.stampReserveWidth}px` : undefined}
+                >
                     {attributionText}
                 </div>
             {/if}
 
             {#if showWatermark}
-                <footer class="glean-quote-card-footer" style:color={activeTheme.watermarkColor}>
+                <footer
+                    class="glean-quote-card-footer"
+                    style:color={activeTheme.watermarkColor}
+                    style:padding-right={layoutMetrics.stampReserveWidth ? `${layoutMetrics.stampReserveWidth}px` : undefined}
+                >
                     <span>{t(i18n, "quoteCard.watermark")}</span>
                 </footer>
             {/if}
 
-            {#if signature.trim()}
-                <span class="glean-quote-card-stamp" aria-label={signature}>{signature.trim().slice(0, 4)}</span>
+            {#if layoutMetrics.hasStamp}
+                <span
+                    class="glean-quote-card-stamp"
+                    style:color={activeTheme.stampColor}
+                    style:background={activeTheme.stampBackground}
+                    style:border-color={activeTheme.stampBorderColor}
+                    aria-label={signature}
+                >{layoutMetrics.stampText}</span>
             {/if}
         </article>
     </div>

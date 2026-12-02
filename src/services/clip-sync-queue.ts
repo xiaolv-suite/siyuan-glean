@@ -3,8 +3,13 @@
  * 网络断开或内核超时失败时自动进入待同步队列，网络恢复或切回前台自动静默同步。
  */
 import type { GleanFacade } from "../types.ts";
-import { lvLaunchpad, notifyClipSuccess, lvActivity, showNotice, lvNotify } from "../libs/notice.ts";
+import { lvLaunchpad, notifyClipSuccess, lvActivity, showNotice, lvNotify, type CardNoticeOptions } from "../libs/notice.ts";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize.ts";
+
+type CompatCardNoticeOptions = CardNoticeOptions & {
+    allowMute?: boolean;
+    startupDigest?: boolean;
+};
 
 export interface PendingClipItem {
     id: string;
@@ -151,13 +156,14 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
         unpersistedDrafts.push(item);
         const reason = err instanceof Error ? err.message : String(err);
         try {
-            lvNotify.card({
+            const cardOptions: CompatCardNoticeOptions = {
                 source: "小驴拾遗",
                 category: "clip-queue-error",
                 title: "离线剪藏持久化失败",
                 message: `本地离线队列写入失败（${reason}），请复制草稿正文避免内容丢失`,
                 level: "error",
                 duration: 10000,
+                allowMute: false,
                 actions: [
                     {
                         label: "复制草稿正文",
@@ -165,14 +171,10 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
                         onClick: () => copyDraftToClipboard(item.md),
                     },
                 ],
-            });
+            };
+            lvNotify.card(cardOptions);
         } catch {
             // ignore notice card failure in headless environments
-        }
-        try {
-            showNotice(`离线队列保存失败（${reason}），请先复制《${item.title}》草稿`, 6000, "error");
-        } catch {
-            // ignore
         }
         throw err;
     }
@@ -232,6 +234,111 @@ async function cleanupUnmarkedConflictDoc(docId: string): Promise<void> {
     }
 }
 
+type FlushSummary = {
+    synced: Array<{ docId: string; title: string }>;
+    conflicts: Array<{ title: string; conflictId: string; conflictTitle: string }>;
+    retryables: Array<{ id: string; title: string; md: string; retryCount: number; shouldNotify: boolean }>;
+};
+
+function emitFlushSummary(facade: GleanFacade, summary: FlushSummary): void {
+    if (summary.synced.length > 0) {
+        lvLaunchpad.haptic(10);
+    }
+
+    const notifyRetryables = summary.retryables.filter((entry) => entry.shouldNotify);
+    if (notifyRetryables.length > 0) {
+        try {
+            const first = notifyRetryables[0]!;
+            const extraSynced = summary.synced.length > 0 ? `；另有 ${summary.synced.length} 篇已自动同步` : "";
+            const message = notifyRetryables.length === 1
+                ? `《${first.title}》同步暂未成功（第 ${first.retryCount} 次），正文已安全保留在本地队列${extraSynced}`
+                : `${notifyRetryables.length} 篇离线剪藏同步暂未成功（含《${first.title}》等），正文已安全保留在本地队列${extraSynced}`;
+            const retryCard: CompatCardNoticeOptions = {
+                source: "小驴拾遗",
+                category: "clip-queue-retryable",
+                title: "离线剪藏待重试（已保留正文）",
+                message,
+                level: "warn",
+                duration: 8000,
+                allowMute: false,
+                actions: [
+                    {
+                        label: "立即重试",
+                        primary: true,
+                        onClick: () => { void flushPendingClips(facade, { force: true }); },
+                    },
+                    {
+                        label: "复制正文",
+                        onClick: () => copyDraftToClipboard(
+                            notifyRetryables.length === 1
+                                ? first.md
+                                : notifyRetryables.map((entry) => `# ${entry.title}\n\n${entry.md}`).join("\n\n---\n\n"),
+                        ),
+                    },
+                    {
+                        label: "丢弃副本",
+                        onClick: () => {
+                            for (const entry of notifyRetryables) {
+                                discardPendingClip(entry.id);
+                            }
+                        },
+                    },
+                ],
+            };
+            lvNotify.card(retryCard);
+        } catch {
+            // ignore
+        }
+        return;
+    }
+
+    if (summary.conflicts.length > 0) {
+        try {
+            const first = summary.conflicts[0]!;
+            const extraSynced = summary.synced.length > 0 ? `；另有 ${summary.synced.length} 篇已自动同步` : "";
+            const message = summary.conflicts.length === 1
+                ? `离线剪藏《${first.title}》与已有文章《${first.conflictTitle}》来源相同${extraSynced}`
+                : `${summary.conflicts.length} 篇离线剪藏与已有文章来源相同（含《${first.title}》等）${extraSynced}`;
+            const conflictCard: CompatCardNoticeOptions = {
+                source: "小驴拾遗",
+                category: "clip-conflict",
+                title: "离线剪藏冲突",
+                message,
+                level: "warn",
+                duration: 6000,
+                allowMute: false,
+                actions: [
+                    {
+                        label: "查看已有文章",
+                        onClick: () => facade.openReadingDocument(first.conflictId),
+                    },
+                ],
+            };
+            lvNotify.card(conflictCard);
+        } catch {
+            // ignore
+        }
+        return;
+    }
+
+    if (summary.synced.length === 1) {
+        const only = summary.synced[0]!;
+        notifyClipSuccess({
+            docId: only.docId,
+            title: only.title,
+            openAction: () => facade.openReadingDocument(only.docId),
+        });
+    } else if (summary.synced.length > 1) {
+        lvNotify.capsule({
+            source: "小驴拾遗",
+            category: "clip-sync-summary",
+            message: `已自动同步 ${summary.synced.length} 篇离线剪藏`,
+            level: "success",
+            duration: 5000,
+        });
+    }
+}
+
 /** 静默刷新并重试离线队列 */
 export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean } = {}): Promise<number> {
     if (facade?.pluginInstance) bindPendingClipPlugin(facade.pluginInstance);
@@ -241,6 +348,8 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
         if (activeFlushPromise) return activeFlushPromise;
         return 0;
     }
+
+    const summary: FlushSummary = { synced: [], conflicts: [], retryables: [] };
 
     const runPass = async (passOptions: { force?: boolean }): Promise<number> => {
         const items = getPendingClips();
@@ -311,30 +420,16 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                         if (!captured.attrs?.status && docId !== captured.conflict.id) {
                             await cleanupUnmarkedConflictDoc(docId);
                         }
-                        lvNotify.card({
-                            source: "小驴拾遗",
-                            category: "clip-conflict",
-                            title: "离线剪藏冲突",
-                            message: `离线剪藏《${item.title}》与已有文章《${captured.conflict.title || captured.conflict.hpath}》来源相同`,
-                            level: "warn",
-                            duration: 6000,
-                            actions: [
-                                {
-                                    label: "查看已有文章",
-                                    onClick: () => facade.openReadingDocument(captured.conflict!.id),
-                                },
-                            ],
+                        summary.conflicts.push({
+                            title: item.title,
+                            conflictId: captured.conflict.id,
+                            conflictTitle: captured.conflict.title || captured.conflict.hpath || "",
                         });
                         continue;
                     }
 
                     syncedCount++;
-                    lvLaunchpad.haptic(10);
-                    notifyClipSuccess({
-                        docId,
-                        title: item.title,
-                        openAction: () => facade.openReadingDocument(docId),
-                    });
+                    summary.synced.push({ docId, title: item.title });
                     lvActivity.record({
                         source: "拾遗",
                         category: "clip",
@@ -358,35 +453,13 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 } catch {
                     // ignore storage error on metadata update
                 }
-                if (nextRetries === 1 || nextRetries % 3 === 0) {
-                    try {
-                        lvNotify.card({
-                            source: "小驴拾遗",
-                            category: "clip-queue-retryable",
-                            title: "离线剪藏待重试（已保留正文）",
-                            message: `《${item.title}》同步暂未成功（第 ${nextRetries} 次），正文已安全保留在本地队列`,
-                            level: "warn",
-                            duration: 8000,
-                            actions: [
-                                {
-                                    label: "立即重试",
-                                    primary: true,
-                                    onClick: () => { void flushPendingClips(facade, { force: true }); },
-                                },
-                                {
-                                    label: "复制正文",
-                                    onClick: () => copyDraftToClipboard(item.md),
-                                },
-                                {
-                                    label: "丢弃副本",
-                                    onClick: () => discardPendingClip(item.id),
-                                },
-                            ],
-                        });
-                    } catch {
-                        // ignore
-                    }
-                }
+                summary.retryables.push({
+                    id: item.id,
+                    title: item.title,
+                    md: item.md,
+                    retryCount: nextRetries,
+                    shouldNotify: nextRetries === 1 || nextRetries % 3 === 0,
+                });
                 console.debug("[glean] 离线剪藏转入退避重试（继续处理后续队列）:", item.title, err);
                 continue;
             }
@@ -406,6 +479,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 pendingReflushForce = false;
                 totalSynced += await runPass({ force: nextForce });
             }
+            emitFlushSummary(facade, summary);
         } finally {
             isFlushing = false;
             hasPendingReflush = false;

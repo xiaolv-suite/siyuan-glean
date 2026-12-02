@@ -185,14 +185,17 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)**:
+**v2026.12.2 (2026-12-02 Wave 1B Sharding & Kit UX Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Unforgeable `siyuanGlean` Bridge & Wave 1A Hardening**: Enforced live `window.siyuan.ws.app.plugins` verification in `src/services/bridge.ts` (rejecting bare `callerPluginId` and forged objects) with `WeakMap`-backed `callerProof` forwarding from `lv-kit`, alongside ecosystem-wide 8 P0 + 75 P1 fixes and SiYuan v3.8.12 alignment;
-- **Shared `lv-kit` Upgrade**: Synced re-entrant cross-window mutexes, LAN HTTP fallback policy, single-source directory registry, and the `12-01` empty-diary cleanup wizard while keeping `disabledInPublish: false` and zero `:has(`.
+- **Clip Sync Queue, Cross-Window Inbox Recovery & Body Q&A**: Upgraded `clip-sync-queue.ts`, `inbox-recovery.ts` cross-window sync, `inbox-service.ts` shorthand migration, in-place flashcard reading, body-search Q&A candidate selection, and quote-card responsive layout;
+- **Shared `lv-kit` Wave 1B Upgrade**: Synced `doc#59` minimalist notifications (1-line card, disabled default `autoSnooze`), 7 Compass fixes, and default-expanded `🐴 小驴记录` diary toggle while keeping `disabledInPublish: false` and zero `:has(`.
 
 <details>
-<summary>View Historical Releases (v2026.12.0 and earlier)</summary>
+<summary>View Historical Releases (v2026.12.1 and earlier)</summary>
+
+**v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)**:
+- Enforced live `window.siyuan.ws.app.plugins` verification in `src/services/bridge.ts` with `callerProof` forwarding and Wave 1A shared `lv-kit` hardening.
 
 **v2026.12.0 (2026-12-01 Ecosystem Safety Hemostasis & Kit Consistency Release)**:
 - P0 daily-note fail-closed probing & timeout recovery, P1 `path-sanitize.ts` / managed-zone guards / chunk origin allowlist, and `listOpenNotebooksStrict` fail-closed notebook probe.

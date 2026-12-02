@@ -98,6 +98,10 @@ export type {
 };
 
 const PLUGIN_SOURCE = "小驴拾遗";
+type CompatCardNoticeOptions = CardNoticeOptions & {
+    allowMute?: boolean;
+    startupDigest?: boolean;
+};
 
 /**
  * 通用通知出口：智能拦截并分流为微胶囊或操作卡片
@@ -109,14 +113,16 @@ export function showNotice(
     category?: string
 ): string {
     if (type === "error") {
-        return lvNotify.card({
+        const cardOptions: CompatCardNoticeOptions = {
             source: PLUGIN_SOURCE,
             category: category || "error",
             title: "小驴拾遗提示",
             message,
             level: "error",
             duration: Math.max(timeout, 6000),
-        });
+            allowMute: false,
+        };
+        return lvNotify.card(cardOptions);
     }
 
     return lvNotify.capsule({
@@ -146,13 +152,14 @@ export function notifyClipSuccess(options: {
     duration?: number;
 }): string {
     const displayTitle = options.title?.trim();
-    return lvNotify.card({
+    const cardOptions: CompatCardNoticeOptions = {
         source: PLUGIN_SOURCE,
         category: "clip-success",
         title: "剪藏收录成功",
         message: displayTitle ? `《${displayTitle}》已成功收录至读库` : "文章已成功加入读库待读",
         level: "success",
         duration: options.duration ?? 6000,
+        allowMute: false,
         actions: options.openAction
             ? [
                 {
@@ -163,7 +170,8 @@ export function notifyClipSuccess(options: {
                 },
             ]
             : undefined,
-    });
+    };
+    return lvNotify.card(cardOptions);
 }
 
 /**

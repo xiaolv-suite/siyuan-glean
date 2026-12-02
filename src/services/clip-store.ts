@@ -41,6 +41,7 @@ import { canonicalUrlKey, normalizeUrl } from "../domain/url";
 import { canonicalWechatUrlKey } from "../domain/wechat";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
 import { normalizeAuthor } from "../domain/author";
+import { hasCardedBlockAttrs, readInPlaceCardQuestion } from "../domain/flashcard";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "../domain/reading-position";
 import { META_CALLOUT_SLOT_KEY, META_CALLOUT_SLOT_VALUE } from "../domain/meta-callout";
 import { DAILY_NOTE_SLOT_KEY } from "../domain/daily-note";
@@ -140,6 +141,20 @@ export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) throw new Error("块 ID 无效");
     await setBlockAttrs(blockId, attrs);
     scheduleVaultAutoBackup();
+}
+
+/** 读取块是否已制卡（读 custom-lv-carded 兼容旧 custom-lv-glean-carded）及原位提问标题（custom-riff-title）。 */
+export async function readBlockCardedState(blockId: string): Promise<{ carded: boolean; riffTitle: string }> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return { carded: false, riffTitle: "" };
+    try {
+        const ial = await getBlockAttrs(blockId);
+        return {
+            carded: hasCardedBlockAttrs(ial),
+            riffTitle: readInPlaceCardQuestion(ial),
+        };
+    } catch {
+        return { carded: false, riffTitle: "" };
+    }
 }
 
 /** 统一封装批注块扩展属性写入（tags / memo / replies / whale 双向写回），遵守 clip-store 单点属性写边界。 */

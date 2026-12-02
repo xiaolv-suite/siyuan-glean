@@ -2,6 +2,7 @@ import { searchLibraryBodyBlocks, type LibraryBodyBlockHit } from "../api/client
 import {
     buildLibraryQaAiPrompt,
     searchLibraryEvidence,
+    selectBodySearchCandidateDocIds,
     tokenizeQaQuery,
     type LibraryQaCitation,
     type LibraryQaDocInput,
@@ -11,6 +12,7 @@ import {
 import type { HighlightItem } from "../domain/highlights.ts";
 import type { GleanFacade } from "../types.ts";
 import { dispatchUnifiedAiChat } from "./ai-gateway.ts";
+import { activeAiSettings, aiQuotaAvailable, recordAiUsage } from "./enrich-service.ts";
 import { listLibraryHighlights } from "./highlights.ts";
 import type { GleanIndex } from "./index-store.ts";
 import type { GleanSettings } from "./settings.ts";
@@ -29,7 +31,7 @@ export interface LocalLibraryQaRunResult extends LibraryQaResult {
 
 export interface LibraryQaAiSynthesisResult {
     ok: boolean;
-    status: "synthesized" | "insufficient" | "unconfigured" | "aborted" | "failed";
+    status: "synthesized" | "insufficient" | "unconfigured" | "cap" | "aborted" | "failed";
     answer?: string;
     message?: string;
     destinationLabel?: string;
@@ -60,26 +62,17 @@ export async function runLocalLibraryQa(
         return { ...emptyRes, highlightSqlOk: true, bodySqlOk: true };
     }
 
-    const docIds = entries.map((e) => e.id);
     let highlightSqlOk = true;
     let bodySqlOk = true;
 
-    const [highlights, bodyBlocks] = await Promise.all([
-        (options.loadHighlights
+    const highlights = await (
+        options.loadHighlights
             ? options.loadHighlights()
             : listLibraryHighlights(facade.pluginInstance, facade.settings)
-        ).catch(() => {
-            highlightSqlOk = false;
-            return [] as HighlightItem[];
-        }),
-        (options.loadBodyBlocks
-            ? options.loadBodyBlocks(docIds, terms)
-            : searchLibraryBodyBlocks(docIds, terms, 80)
-        ).catch(() => {
-            bodySqlOk = false;
-            return [] as LibraryBodyBlockHit[];
-        }),
-    ]);
+    ).catch(() => {
+        highlightSqlOk = false;
+        return [] as HighlightItem[];
+    });
 
     const highlightsByRoot = new Map<string, LibraryQaHighlightInput[]>();
     for (const hl of highlights) {
@@ -93,14 +86,7 @@ export async function runLocalLibraryQa(
         highlightsByRoot.set(hl.rootId, arr);
     }
 
-    const bodyByRoot = new Map<string, Array<{ blockId: string; text: string }>>();
-    for (const blk of bodyBlocks) {
-        const arr = bodyByRoot.get(blk.rootId) ?? [];
-        arr.push({ blockId: blk.id, text: blk.content });
-        bodyByRoot.set(blk.rootId, arr);
-    }
-
-    const docs: LibraryQaDocInput[] = entries.map((entry) => ({
+    const preDocs: LibraryQaDocInput[] = entries.map((entry) => ({
         docId: entry.id,
         title: entry.title || "",
         author: entry.author,
@@ -110,8 +96,32 @@ export async function runLocalLibraryQa(
         tags: entry.tags,
         aiTags: entry.aiTags,
         highlights: highlightsByRoot.get(entry.id) ?? [],
-        bodySnippets: bodyByRoot.get(entry.id) ?? [],
         updatedAt: entry.updated || entry.time,
+    }));
+
+    // 两阶段检索：Stage-1 先按标题/摘要/标签/摘录批注进行元信息初筛并排序，Stage-2 再分批均匀限额采样正文
+    const { candidateDocIds, metadataMatchedDocIds } = selectBodySearchCandidateDocIds(query, preDocs);
+    const targetDocIds = candidateDocIds.length > 0 ? candidateDocIds : entries.map((e) => e.id);
+
+    const bodyBlocks = await (
+        options.loadBodyBlocks
+            ? options.loadBodyBlocks(targetDocIds, terms)
+            : searchLibraryBodyBlocks(targetDocIds, terms, 80, { priorityDocIds: metadataMatchedDocIds })
+    ).catch(() => {
+        bodySqlOk = false;
+        return [] as LibraryBodyBlockHit[];
+    });
+
+    const bodyByRoot = new Map<string, Array<{ blockId: string; text: string }>>();
+    for (const blk of bodyBlocks) {
+        const arr = bodyByRoot.get(blk.rootId) ?? [];
+        arr.push({ blockId: blk.id, text: blk.content });
+        bodyByRoot.set(blk.rootId, arr);
+    }
+
+    const docs: LibraryQaDocInput[] = preDocs.map((doc) => ({
+        ...doc,
+        bodySnippets: bodyByRoot.get(doc.docId) ?? [],
     }));
 
     const result = searchLibraryEvidence(query, docs, { maxCitations: options.maxCitations });
@@ -136,6 +146,8 @@ export async function synthesizeLibraryQaWithAi(
     citations: readonly LibraryQaCitation[],
     options: {
         signal?: AbortSignal;
+        quotaAvailableFn?: () => Promise<boolean>;
+        recordUsageFn?: () => Promise<void>;
         chatFn?: (prompt: string, signal?: AbortSignal) => Promise<{
             ok: boolean;
             text?: string;
@@ -152,17 +164,36 @@ export async function synthesizeLibraryQaWithAi(
             message: "未检索到本地依据，已拒绝调用 AI，避免无依据编造。",
         };
     }
-    if (!isLibraryQaAiConfigured(facade.settings)) {
+    const currentSettings = activeAiSettings(facade.pluginInstance, facade.settings);
+    if (!isLibraryQaAiConfigured(currentSettings)) {
         return {
             ok: false,
             status: "unconfigured",
             message: "当前未开启或未配置 AI 通道，已直接展示本地有据检索结果；如需 AI 综合总结，请在设置中开启或配置模型。",
         };
     }
+    const hasStorage = typeof (facade.pluginInstance as { loadData?: unknown } | undefined)?.loadData === "function";
+    if (options.quotaAvailableFn || hasStorage) {
+        let quotaOk = true;
+        try {
+            quotaOk = options.quotaAvailableFn
+                ? await options.quotaAvailableFn()
+                : await aiQuotaAvailable(facade.pluginInstance, currentSettings);
+        } catch {
+            quotaOk = false;
+        }
+        if (!quotaOk) {
+            return {
+                ok: false,
+                status: "cap",
+                message: "今日 AI 每日额度已用完，请明日再试或在设置中调整每日额度上限；下方已保留纯本地检索依据。",
+            };
+        }
+    }
     const prompt = buildLibraryQaAiPrompt(query, citations);
     const res = options.chatFn
         ? await options.chatFn(prompt, options.signal)
-        : await dispatchUnifiedAiChat(facade.pluginInstance, facade.settings, prompt, {
+        : await dispatchUnifiedAiChat(facade.pluginInstance, currentSettings, prompt, {
             priority: "high",
             signal: options.signal,
         });
@@ -177,6 +208,15 @@ export async function synthesizeLibraryQaWithAi(
             message: res.policyReason || "AI 综合总结未返回有效内容，请直接参考上方本地检索依据。",
             destinationLabel: res.destinationLabel,
         };
+    }
+    try {
+        if (options.recordUsageFn) {
+            await options.recordUsageFn();
+        } else if (typeof (facade.pluginInstance as { saveData?: unknown } | undefined)?.saveData === "function") {
+            await recordAiUsage(facade.pluginInstance);
+        }
+    } catch (err) {
+        console.warn("[glean] 读库有据问答 AI 用量记账失败（已隔离，不影响答案展示）:", err);
     }
     return {
         ok: true,

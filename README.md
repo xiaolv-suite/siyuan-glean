@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.1** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.2** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,15 +25,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.1）
+## 🚀 本次更新要点（v2026.12.2）
 
-> 2026-12-02 全生态 `2026.12.1` Wave 1A 安全加固与底座全链路收口版。
+> 2026-12-02 全生态 `2026.12.2` Wave 1B 写月分片、跨窗收集箱同步恢复、读库正文问答与底座体验升级版。
 
-- **不可伪造 `siyuanGlean` 生态桥与全生态 P0/P1 收口**：`bridge.ts` 拒绝裸 `callerPluginId` 与未在册对象并强制核验宿主 `plugins` 注册表，打通 `lv-kit` `WeakMap` `callerProof` 真实跨仓透传，对齐全生态 8 P0 + 75 P1 安全止血与思源 v3.8.12 兼容；
-- **全生态 `lv-kit` 底座升级**：同步可重入跨窗互斥锁与局域网 HTTP 降级策略、目录唯一源与 `12-01` 空日记安全清理向导，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **异步剪藏队列、跨窗收集箱恢复与阅读问答打磨**：升级 `clip-sync-queue.ts`、`inbox-recovery.ts` 跨窗恢复与 `inbox-service.ts` 简写迁移；完善原位闪卡、读库问答正文候选检索（`library-qa.ts`）及金句卡片自适应排版（`quote-card.ts`）；
+- **全生态 `lv-kit` Wave 1B 底座升级**：同步 `doc#59` 通知极简改造（单卡 1 行、禁用默认 `autoSnooze`）、7 项手机/桌面罗盘失效修复与日记「🐴 小驴记录」默认展开开关，保持 `disabledInPublish: false` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.12.0 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.1 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.1**：生态 Wave 1A（2026.12.1）安全加固与底座全链路收口 · 不可伪造 `siyuanGlean` 生态桥门禁闭环与 `12-01` 空日记安全清理向导。
 
 - **v2026.12.0**：生态 2026.12.0 安全止血与底座一致性升级 · P0 每日日记 Fail-Closed 与建文超时回查、P1 路径消毒/受控区校验/分包来源门禁及 `listOpenNotebooksStrict` 严格闭库拦截。
 

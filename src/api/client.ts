@@ -1404,8 +1404,18 @@ export async function searchLibraryBodyBlocks(
     docIds: readonly string[],
     terms: readonly string[],
     limit = 80,
+    options: { priorityDocIds?: readonly string[] } = {},
 ): Promise<LibraryBodyBlockHit[]> {
-    const validDocs = [...new Set(docIds)].filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id));
+    const prioritySet = new Set(
+        (options.priorityDocIds ?? []).filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id)),
+    );
+    const validDocs = [...new Set(docIds)]
+        .filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id))
+        .sort((a, b) => {
+            const pa = prioritySet.has(a) ? 0 : 1;
+            const pb = prioritySet.has(b) ? 0 : 1;
+            return pa - pb;
+        });
     const multiChar = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))];
     const singleChar = multiChar.length === 0 ? [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 1))] : [];
     const cleanTerms = (multiChar.length > 0 ? multiChar : singleChar).slice(0, 12);

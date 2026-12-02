@@ -5,7 +5,7 @@ import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { removeShorthands, type Shorthand } from "../api/inbox";
 import { checkInbox, InboxRecoveryError, migrateShorthand } from "../services/inbox-service";
-import { clearInboxRecovery, loadAllInboxRecoveries } from "../services/inbox-recovery";
+import { clearInboxRecovery, loadAllInboxRecoveries, publishInboxRecoverySync, subscribeInboxRecoverySync } from "../services/inbox-recovery";
 import type { InboxRecovery } from "../domain/inbox-recovery";
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
 let { facade, onMutated }: Props = $props();
 
 const instanceId = $props.id();
+const windowSyncId = `inbox-win-${instanceId}-${Math.random().toString(36).slice(2, 8)}`;
 const titleId = `glean-inbox-title-${instanceId}`;
 const contentId = `glean-inbox-content-${instanceId}`;
 const i18n = $derived(facade.i18n);
@@ -132,16 +133,32 @@ $effect(() => {
     void refresh();
 });
 
+$effect(() => {
+    return subscribeInboxRecoverySync((msg) => {
+        applyRecoveries(msg.map);
+        if (msg.type === "cleared" && msg.removedFromCloud) {
+            items = items.filter((entry) => entry.oId !== msg.shorthandId);
+            if (duplicate?.item.oId === msg.shorthandId) duplicate = null;
+        }
+    }, { senderId: windowSyncId });
+});
+
 async function migrate(item: Shorthand, allowDuplicate = false) {
     if (busyId) return;
     busyId = item.oId;
     try {
+        const latestMap = await loadAllInboxRecoveries(facade.pluginInstance).catch(() => recoveryMap);
+        applyRecoveries(latestMap);
+        if (latestMap[item.oId]?.phase === "unknown") {
+            showMessage(t(i18n, "inbox.recoveryCreateUnknown"), 4500);
+            return;
+        }
         const notebookId = facade.settings.anchorNotebooks[0];
         if (!notebookId) {
             showMessage(t(i18n, "panel.noAnchorHint"), 4000);
             return;
         }
-        const result = await migrateShorthand(facade.pluginInstance, item, { notebookId, allowDuplicate });
+        const result = await migrateShorthand(facade.pluginInstance, item, { notebookId, allowDuplicate, senderId: windowSyncId });
         if (result.duplicate && result.existing) {
             clearRecoverySlot(item.oId);
             duplicate = { item, existingId: result.existing.id };
@@ -179,11 +196,13 @@ async function dismiss(item: Shorthand) {
         const targetRecovery = recoveryMap[item.oId];
         if (targetRecovery) {
             try {
-                await clearInboxRecovery(facade.pluginInstance, targetRecovery, true);
+                await clearInboxRecovery(facade.pluginInstance, targetRecovery, true, { removedFromCloud: true, senderId: windowSyncId });
                 clearRecoverySlot(item.oId);
             } catch (error) {
                 showMessage(recoveryMessage(error), 5000);
             }
+        } else {
+            publishInboxRecoverySync({ type: "cleared", shorthandId: item.oId, map: recoveryMap, removedFromCloud: true }, { senderId: windowSyncId });
         }
         if (duplicate?.item.oId === item.oId) duplicate = null;
     } catch (error) {

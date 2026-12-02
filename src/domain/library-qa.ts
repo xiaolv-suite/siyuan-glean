@@ -300,6 +300,82 @@ export function buildLocalGroundedAnswer(
     return lines.join("\n");
 }
 
+export function selectBodySearchCandidateDocIds(
+    query: string,
+    docs: readonly LibraryQaDocInput[],
+    options: { maxCandidates?: number } = {},
+): { candidateDocIds: string[]; metadataMatchedDocIds: string[] } {
+    const cleanQuery = String(query || "").trim();
+    const terms = tokenizeQaQuery(cleanQuery);
+    const maxCandidates = Math.max(1, Math.floor(options.maxCandidates ?? 450));
+    if (!cleanQuery || terms.length === 0 || docs.length === 0) {
+        return { candidateDocIds: [], metadataMatchedDocIds: [] };
+    }
+    const fullPhraseLower = cleanQuery.toLowerCase();
+    const matched: Array<{ docId: string; score: number; updatedAt: string }> = [];
+    const unmatched: Array<{ docId: string; updatedAt: string }> = [];
+
+    for (const doc of docs) {
+        let score = 0;
+        const fields: Array<[string | undefined, LibraryQaEvidenceKind]> = [
+            [doc.title, "title"],
+            [doc.summary, "summary"],
+            [doc.userNote, "note"],
+            [[...(doc.tags ?? []), ...(doc.aiTags ?? []), doc.author ?? "", doc.site ?? ""].filter(Boolean).join(" "), "tag"],
+        ];
+        for (const [text, kind] of fields) {
+            if (!text) continue;
+            const m = scoreFieldText(text, kind, terms, fullPhraseLower, doc.docId);
+            if (m) score += m.score;
+        }
+        for (const hl of doc.highlights ?? []) {
+            if (hl.text) {
+                const m = scoreFieldText(hl.text, "highlight", terms, fullPhraseLower, hl.blockId || doc.docId);
+                if (m) score += m.score;
+            }
+            if (hl.memo) {
+                const m = scoreFieldText(hl.memo, "memo", terms, fullPhraseLower, hl.blockId || doc.docId);
+                if (m) score += m.score;
+            }
+        }
+        const updatedAt = doc.updatedAt || "";
+        if (score > 0) {
+            matched.push({ docId: doc.docId, score, updatedAt });
+        } else {
+            unmatched.push({ docId: doc.docId, updatedAt });
+        }
+    }
+
+    matched.sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt));
+    unmatched.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    const metadataMatchedDocIds = matched.map((m) => m.docId);
+    if (matched.length >= maxCandidates) {
+        return {
+            candidateDocIds: metadataMatchedDocIds.slice(0, maxCandidates),
+            metadataMatchedDocIds,
+        };
+    }
+
+    const remainingSlots = maxCandidates - matched.length;
+    let sampledUnmatched: string[];
+    if (unmatched.length <= remainingSlots) {
+        sampledUnmatched = unmatched.map((u) => u.docId);
+    } else {
+        sampledUnmatched = [];
+        const stride = unmatched.length / remainingSlots;
+        for (let i = 0; i < remainingSlots; i += 1) {
+            const idx = Math.min(unmatched.length - 1, Math.floor(i * stride));
+            sampledUnmatched.push(unmatched[idx].docId);
+        }
+    }
+
+    return {
+        candidateDocIds: [...metadataMatchedDocIds, ...sampledUnmatched],
+        metadataMatchedDocIds,
+    };
+}
+
 export function searchLibraryEvidence(
     query: string,
     docs: readonly LibraryQaDocInput[],

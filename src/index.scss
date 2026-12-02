@@ -3091,6 +3091,12 @@ mark.glean-search-highlight {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
 
+    &--enrolled {
+        color: var(--glean-color-action);
+        background: color-mix(in srgb, var(--glean-color-action) 12%, transparent);
+        border: 1px solid color-mix(in srgb, var(--glean-color-action) 30%, transparent);
+    }
+
     &--close {
         padding: 0 var(--glean-space-1);
         border-radius: 50%;
@@ -15057,7 +15063,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-mobile-reading-bar {
     position: fixed;
-    bottom: 0;
+    bottom: var(--glean-mobile-bar-bottom, 0px);
     left: 0;
     right: 0;
     z-index: 35;

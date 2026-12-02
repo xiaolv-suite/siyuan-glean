@@ -2,7 +2,18 @@ import type { Plugin } from "siyuan";
 import { INBOX_RECOVERY_FILE, advanceInboxRecovery, parseInboxRecovery, type InboxRecovery } from "../domain/inbox-recovery";
 
 export const INBOX_RECOVERY_STORE_FILE = "inbox-recovery-store.json";
+export const INBOX_RECOVERY_BROADCAST_CHANNEL = "siyuan-glean-inbox-recovery-v1";
 const MAX_RECOVERY_SLOTS = 50;
+
+export interface InboxRecoverySyncMessage {
+    type: "saved" | "cleared";
+    shorthandId: string;
+    map: Record<string, InboxRecovery>;
+    recovery?: InboxRecovery;
+    removedFromCloud?: boolean;
+    senderId: string;
+    updatedAt: string;
+}
 
 export type InboxRecoveryReason = "readFailed" | "invalid" | "checkpointFailed" | "clearFailed" | "busy" | "createUnknown" | "captureFailed" | "removeFailed" | "conflict";
 
@@ -85,7 +96,98 @@ export async function loadInboxRecovery(plugin: Plugin, shorthandId?: string): P
     try { return parseInboxRecovery(raw); } catch { throw new InboxRecoveryError("invalid"); }
 }
 
-export async function saveInboxRecovery(plugin: Plugin, recovery: InboxRecovery): Promise<InboxRecovery> {
+function sanitizeRecoveryMap(input: unknown): Record<string, InboxRecovery> {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+    const out: Record<string, InboxRecovery> = {};
+    for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+        const parsed = parseInboxRecovery(v);
+        if (parsed && parsed.shorthandId === k) out[k] = parsed;
+    }
+    return out;
+}
+
+export function publishInboxRecoverySync(
+    payload: Omit<InboxRecoverySyncMessage, "senderId" | "updatedAt">,
+    options: { senderId?: string } = {},
+): void {
+    if (typeof BroadcastChannel !== "function") return;
+    let channel: BroadcastChannel | null = null;
+    try {
+        channel = new BroadcastChannel(INBOX_RECOVERY_BROADCAST_CHANNEL);
+        const msg: InboxRecoverySyncMessage = {
+            ...payload,
+            map: sanitizeRecoveryMap(payload.map),
+            senderId: options.senderId || "",
+            updatedAt: new Date().toISOString(),
+        };
+        channel.postMessage(msg);
+    } catch {
+        // BroadcastChannel 不可用时静默降级，依赖后续 loadAllInboxRecoveries 对账
+    } finally {
+        try { channel?.close?.(); } catch { /* ignore */ }
+    }
+}
+
+export function subscribeInboxRecoverySync(
+    onSync: (message: InboxRecoverySyncMessage) => void,
+    options: { senderId?: string } = {},
+): () => void {
+    if (typeof BroadcastChannel !== "function") return () => {};
+    let channel: BroadcastChannel | null = null;
+    try {
+        channel = new BroadcastChannel(INBOX_RECOVERY_BROADCAST_CHANNEL);
+    } catch {
+        return () => {};
+    }
+    const handleRaw = (raw: unknown) => {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+        const data = raw as Partial<InboxRecoverySyncMessage>;
+        if (data.type !== "saved" && data.type !== "cleared") return;
+        if (typeof data.shorthandId !== "string" || !data.shorthandId) return;
+        if (options.senderId && data.senderId === options.senderId) return;
+        let recovery: InboxRecovery | undefined;
+        if (data.recovery !== undefined) {
+            try {
+                recovery = parseInboxRecovery(data.recovery) ?? undefined;
+            } catch {
+                recovery = undefined;
+            }
+        }
+        onSync({
+            type: data.type,
+            shorthandId: data.shorthandId,
+            map: sanitizeRecoveryMap(data.map),
+            ...(recovery ? { recovery } : {}),
+            ...(data.removedFromCloud === true ? { removedFromCloud: true } : {}),
+            senderId: typeof data.senderId === "string" ? data.senderId : "",
+            updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "",
+        });
+    };
+    const onMessageEvent = (event: MessageEvent<unknown>) => handleRaw(event?.data);
+    if (typeof channel.addEventListener === "function") {
+        channel.addEventListener("message", onMessageEvent as EventListener);
+    } else {
+        channel.onmessage = onMessageEvent;
+    }
+    return () => {
+        try {
+            if (typeof channel?.removeEventListener === "function") {
+                channel.removeEventListener("message", onMessageEvent as EventListener);
+            } else if (channel) {
+                channel.onmessage = null;
+            }
+            channel?.close?.();
+        } catch {
+            // ignore
+        }
+    };
+}
+
+export async function saveInboxRecovery(
+    plugin: Plugin,
+    recovery: InboxRecovery,
+    options: { senderId?: string } = {},
+): Promise<InboxRecovery> {
     const copy = parseInboxRecovery(recovery);
     if (!copy) throw new InboxRecoveryError("invalid");
     try {
@@ -103,6 +205,7 @@ export async function saveInboxRecovery(plugin: Plugin, recovery: InboxRecovery)
         await syncLegacyInboxRecoveryFile(plugin, map);
         const readback = await loadInboxRecovery(plugin, copy.shorthandId);
         if (!readback || !sameRecovery(readback, copy)) throw new Error("inbox recovery readback changed");
+        publishInboxRecoverySync({ type: "saved", shorthandId: copy.shorthandId, recovery: copy, map }, { senderId: options.senderId });
         return copy;
     } catch (error) {
         if (error instanceof InboxRecoveryError) throw error;
@@ -110,7 +213,12 @@ export async function saveInboxRecovery(plugin: Plugin, recovery: InboxRecovery)
     }
 }
 
-export async function clearInboxRecovery(plugin: Plugin, expected: InboxRecovery, confirmed = false): Promise<void> {
+export async function clearInboxRecovery(
+    plugin: Plugin,
+    expected: InboxRecovery,
+    confirmed = false,
+    options: { removedFromCloud?: boolean; senderId?: string } = {},
+): Promise<void> {
     if (!confirmed) throw new InboxRecoveryError("clearFailed");
     try {
         const map = await loadAllInboxRecoveries(plugin);
@@ -129,6 +237,15 @@ export async function clearInboxRecovery(plugin: Plugin, expected: InboxRecovery
         await syncLegacyInboxRecoveryFile(plugin, map);
         const remaining = await loadInboxRecovery(plugin, expected.shorthandId);
         if (remaining !== null) throw new Error("inbox recovery remains");
+        publishInboxRecoverySync(
+            {
+                type: "cleared",
+                shorthandId: expected.shorthandId,
+                map,
+                ...(options.removedFromCloud ? { removedFromCloud: true } : {}),
+            },
+            { senderId: options.senderId },
+        );
     } catch (error) {
         if (error instanceof InboxRecoveryError) throw error;
         throw new InboxRecoveryError("clearFailed");
@@ -148,7 +265,11 @@ function sameRecovery(left: InboxRecovery, right: InboxRecovery): boolean {
         && left.updatedAt === right.updatedAt;
 }
 
-export async function markInboxUnknown(plugin: Plugin, recovery: InboxRecovery): Promise<InboxRecovery> {
+export async function markInboxUnknown(
+    plugin: Plugin,
+    recovery: InboxRecovery,
+    options: { senderId?: string } = {},
+): Promise<InboxRecovery> {
     const unknown = advanceInboxRecovery(recovery, "unknown", "");
-    return saveInboxRecovery(plugin, unknown);
+    return saveInboxRecovery(plugin, unknown, options);
 }

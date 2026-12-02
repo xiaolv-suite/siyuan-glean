@@ -523,7 +523,7 @@
 
 <div
     class="glean-mobile-bar-portal glean-reading-context-host"
-    style:--glean-mobile-bar-bottom="0px"
+    style:--glean-mobile-bar-bottom="{nativeBarOffset}px"
     use:portalToBody
 >
 <!-- Aa 排版调节浮层（毛玻璃底部弹层） -->

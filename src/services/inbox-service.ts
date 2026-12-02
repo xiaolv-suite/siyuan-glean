@@ -70,7 +70,7 @@ const activeRecoveryOperations = new WeakSet<object>();
 export async function migrateShorthand(
     plugin: Plugin,
     shorthand: Shorthand,
-    options: { notebookId: string; folder?: string; allowDuplicate?: boolean }
+    options: { notebookId: string; folder?: string; allowDuplicate?: boolean; senderId?: string }
 ): Promise<MigrateResult> {
     if (activeRecoveryOperations.has(plugin)) throw new InboxRecoveryError("busy");
     activeRecoveryOperations.add(plugin);
@@ -84,7 +84,7 @@ export async function migrateShorthand(
 async function migrateShorthandUnlocked(
     plugin: Plugin,
     shorthand: Shorthand,
-    options: { notebookId: string; folder?: string; allowDuplicate?: boolean }
+    options: { notebookId: string; folder?: string; allowDuplicate?: boolean; senderId?: string }
 ): Promise<MigrateResult> {
     const folder = normalizeInboxFolder(options.folder?.trim() || "收集箱");
     const title = shorthand.shorthandTitle || shorthand.shorthandURL || "未命名收集";
@@ -95,7 +95,7 @@ async function migrateShorthandUnlocked(
     }
     if (recovery?.phase === "unknown") throw new InboxRecoveryError("createUnknown", recovery);
     if (recovery?.phase === "creating") {
-        recovery = await markInboxUnknown(plugin, recovery);
+        recovery = await markInboxUnknown(plugin, recovery, { senderId: options.senderId });
         throw new InboxRecoveryError("createUnknown", recovery);
     }
     if (shorthand.shorthandURL && !options.allowDuplicate) {
@@ -113,15 +113,15 @@ async function migrateShorthandUnlocked(
     if (!docId) {
         recovery = createInboxRecovery(shorthand.oId, options.notebookId, folder, Boolean(options.allowDuplicate));
         try {
-            await saveInboxRecovery(plugin, recovery);
+            await saveInboxRecovery(plugin, recovery, { senderId: options.senderId });
             docId = await createDocWithMd(options.notebookId, `/${folder}/${sanitizeTitle(title)}`, markdownParts.join("\n"));
             if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) throw new Error("invalid document ID");
         } catch (error) {
-            try { recovery = await markInboxUnknown(plugin, recovery); } catch { /* 保留未知创建结果，禁止自动重建 */ }
+            try { recovery = await markInboxUnknown(plugin, recovery, { senderId: options.senderId }); } catch { /* 保留未知创建结果，禁止自动重建 */ }
             if (error instanceof InboxRecoveryError) throw error;
             throw new InboxRecoveryError("createUnknown", recovery);
         }
-        recovery = await saveInboxRecovery(plugin, advanceInboxRecovery(recovery, "capture-pending", docId));
+        recovery = await saveInboxRecovery(plugin, advanceInboxRecovery(recovery, "capture-pending", docId), { senderId: options.senderId });
     }
 
     let captured;
@@ -135,20 +135,20 @@ async function migrateShorthandUnlocked(
         // The URL may have appeared between the preflight and write. Clear the
         // per-item recovery slot so other items and subsequent retries aren't blocked.
         if (recovery) {
-            try { await clearInboxRecovery(plugin, recovery, true); } catch { /* 清理失败不阻塞返回已存在冲突提示 */ }
+            try { await clearInboxRecovery(plugin, recovery, true, { senderId: options.senderId }); } catch { /* 清理失败不阻塞返回已存在冲突提示 */ }
             recovery = undefined;
         }
         return { docId: captured.conflict.id, cloudRemoved: false, duplicate: true, existing: captured.conflict };
     }
     if (!captured.captured) throw new Error("收集箱文档未完成收录");
     if (!recovery) throw new InboxRecoveryError("checkpointFailed", undefined, docId);
-    recovery = await saveInboxRecovery(plugin, advanceInboxRecovery(recovery, "remove-pending", docId));
+    recovery = await saveInboxRecovery(plugin, advanceInboxRecovery(recovery, "remove-pending", docId), { senderId: options.senderId });
     let cloudRemoved = false;
     if (shorthand.oId) {
         try {
             await removeShorthands([shorthand.oId]);
             cloudRemoved = true;
-            try { await clearInboxRecovery(plugin, recovery, true); } catch { /* 云端已删除，保留结果，不再自动重建 */ }
+            try { await clearInboxRecovery(plugin, recovery, true, { removedFromCloud: true, senderId: options.senderId }); } catch { /* 云端已删除，保留结果，不再自动重建 */ }
             recovery = undefined;
         } catch (error) {
             // 云端删除失败：条目保留在收集箱，本地文档已建（重复迁入由 URL 去重提示）
@@ -156,7 +156,7 @@ async function migrateShorthandUnlocked(
         }
     }
     if (cloudRemoved && recovery) {
-        try { await clearInboxRecovery(plugin, recovery, true); } catch { /* 清理失败仅保留已完成结果 */ }
+        try { await clearInboxRecovery(plugin, recovery, true, { removedFromCloud: true, senderId: options.senderId }); } catch { /* 清理失败仅保留已完成结果 */ }
         recovery = undefined;
     }
     return { docId, cloudRemoved, recovery };

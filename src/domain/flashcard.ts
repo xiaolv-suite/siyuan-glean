@@ -47,6 +47,16 @@ export function buildInPlaceFlashcardAttrs(questionTitle: string): Record<string
     };
 }
 
+export function hasCardedBlockAttrs(attrs: Record<string, string | undefined | null> | null | undefined): boolean {
+    if (!attrs) return false;
+    return attrs["custom-lv-carded"] === "true" || attrs["custom-lv-glean-carded"] === "true";
+}
+
+export function readInPlaceCardQuestion(attrs: Record<string, string | undefined | null> | null | undefined): string {
+    const raw = attrs?.["custom-riff-title"];
+    return typeof raw === "string" ? raw.trim() : "";
+}
+
 export function validateFlashcard(content: FlashcardContent): FlashcardValidation | null {
     if (typeof content.front !== "string" || !content.front.trim()) return "emptyFront";
     if (typeof content.back !== "string" || !content.back.trim()) return "emptyBack";

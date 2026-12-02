@@ -6,7 +6,7 @@
     import { aiFailureKey } from "../libs/ai-feedback";
     import {
         FLASHCARD_AI_QUOTE_LIMIT, FLASHCARD_BACK_LIMIT, FLASHCARD_FRONT_LIMIT,
-        canUseInPlaceFlashcard, validateFlashcard, validateInPlaceRiffTitle,
+        canUseInPlaceFlashcard, hasCardedBlockAttrs, readInPlaceCardQuestion, validateFlashcard, validateInPlaceRiffTitle,
         type FlashcardMode, type FlashcardSource,
     } from "../domain/flashcard";
     import {
@@ -16,7 +16,6 @@
     import type { RiffDeck } from "../api/riff";
     import { markHighlightCarded } from "../services/clip-store";
     import { getBlockAttrs } from "../api/client";
-    import { ATTR } from "../domain/schema";
     import type { GleanFacade } from "../types";
     import AiThinkingCard from "./AiThinkingCard.svelte";
 
@@ -59,8 +58,12 @@
         });
         if (source.blockId) {
             void getBlockAttrs(source.blockId).then((attrs) => {
-                if (!disposed && attrs?.[ATTR.gleanCarded] === "true" && !message) {
-                    message = t(i18n, "flashcard.alreadyCardedHint");
+                if (disposed || message) return;
+                if (hasCardedBlockAttrs(attrs)) {
+                    const existingTitle = readInPlaceCardQuestion(attrs);
+                    message = existingTitle
+                        ? t(i18n, "flashcard.alreadyCardedWithTitleHint", { question: existingTitle })
+                        : t(i18n, "flashcard.alreadyCardedHint");
                 }
             }).catch(() => undefined);
         }

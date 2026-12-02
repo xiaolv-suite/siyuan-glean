@@ -40,8 +40,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
         writeClip,
         markGleanHighlight,
         markHighlightCarded,
+        readBlockCardedState,
         type ReadingClipContext,
     } from "../services/clip-store";
+    import { hasCardedBlockAttrs, readInPlaceCardQuestion } from "../domain/flashcard";
     import { snapshotClip } from "../services/snapshot-service";
     import { postCompleteClipSideEffects } from "../services/checkin-bridge";
     import { excerptFromSelection, extractSelectionSearchContext, insertQuoteExcerpt, selectionBelongsToHost } from "../services/excerpt-service";
@@ -593,6 +595,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     // 摘录段（D-0030）：selectionchange 限定正文宿主内；blockId 空=定位失败，仅可复制。
     let excerpt = $state<{ text: string; blockId: string } | null>(null);
+    let excerptCardedState = $state<{ blockId: string; carded: boolean; riffTitle: string } | null>(null);
+    let excerptCardCheckGen = 0;
 
     // AI 伴读段（D-0030）：显式动作 + 结果卡；额度与富化共享。
     const aiOn = $derived(readerAiEnabled(activeSettings));
@@ -2241,6 +2245,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void loadDocTitle(docId);
                 void loadOutline(docId);
                 void loadDocHighlights(docId);
+                if (excerpt?.blockId) {
+                    refreshSelectionCardedState(excerpt.blockId);
+                }
                 if (companionTab === "fold") {
                     void refreshFoldNodes(docId);
                 }
@@ -2257,8 +2264,12 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (host && selectionBelongsToHost(host, selection)) {
                 const next = excerptFromSelection(host, selection, docId);
                 if (next) {
+                    const prevBlockId = excerpt?.blockId;
                     excerpt = next;
                     excerptRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+                    if (next.blockId !== prevBlockId || excerptCardedState?.blockId !== next.blockId) {
+                        refreshSelectionCardedState(next.blockId);
+                    }
                     if (ghostreaderOpen && docId) {
                         ghostreaderSnapshot = { docId, text: next.text, sourceBlockId: next.blockId || undefined };
                     }
@@ -2269,6 +2280,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (excerpt !== null || excerptRange !== null) {
                 excerpt = null;
                 excerptRange = null;
+                excerptCardedState = null;
+                excerptCardCheckGen += 1;
             }
         };
         const onSelect = () => {
@@ -2811,6 +2824,64 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     let flashcardPipelineBusy = $state(false);
     const enrolledFlashcardKeys = new SvelteSet<string>();
+
+    function inspectSelectionCardedFromDom(host: HTMLElement | null, blockId: string): { carded: boolean; riffTitle: string } {
+        if (!host || !blockId) return { carded: false, riffTitle: "" };
+        try {
+            const safeSelector = typeof CSS !== "undefined" && typeof CSS.escape === "function"
+                ? `[data-node-id="${CSS.escape(blockId)}"]`
+                : `[data-node-id="${blockId.replace(/"/g, "")}"]`;
+            const node = host.querySelector(safeSelector);
+            if (!node) return { carded: false, riffTitle: "" };
+            const attrs: Record<string, string | null> = {
+                "custom-lv-carded": node.getAttribute("custom-lv-carded"),
+                "custom-lv-glean-carded": node.getAttribute("custom-lv-glean-carded"),
+                "custom-riff-title": node.getAttribute("custom-riff-title"),
+            };
+            return {
+                carded: hasCardedBlockAttrs(attrs),
+                riffTitle: readInPlaceCardQuestion(attrs),
+            };
+        } catch {
+            return { carded: false, riffTitle: "" };
+        }
+    }
+
+    function refreshSelectionCardedState(blockId: string): void {
+        if (!blockId || blockId === docId) {
+            excerptCardCheckGen += 1;
+            excerptCardedState = null;
+            return;
+        }
+        const domState = inspectSelectionCardedFromDom(protyleHost, blockId);
+        excerptCardedState = { blockId, ...domState };
+        const gen = ++excerptCardCheckGen;
+        void readBlockCardedState(blockId).then((remoteState) => {
+            if (!mounted || gen !== excerptCardCheckGen || excerpt?.blockId !== blockId) return;
+            const mergedCarded = remoteState.carded || domState.carded;
+            const mergedTitle = remoteState.riffTitle || domState.riffTitle;
+            excerptCardedState = { blockId, carded: mergedCarded, riffTitle: mergedTitle };
+            if (mergedCarded) enrolledFlashcardKeys.add(blockId);
+        }).catch(() => undefined);
+    }
+
+    const excerptIsCarded = $derived(
+        Boolean(
+            excerpt?.blockId && (
+                (excerptCardedState?.blockId === excerpt.blockId && excerptCardedState.carded)
+                || enrolledFlashcardKeys.has(excerpt.blockId)
+                || enrolledFlashcardKeys.has(extractDeliveryKey(context?.id || docId || "", excerpt.blockId, excerpt.text))
+            )
+        )
+    );
+
+    const inPlaceSelectionTitle = $derived(
+        excerptIsCarded
+            ? (excerptCardedState?.blockId === excerpt?.blockId && excerptCardedState?.riffTitle
+                ? t(i18n, "flashcard.alreadyCardedWithTitleHint", { question: excerptCardedState?.riffTitle })
+                : t(i18n, "flashcard.alreadyCardedSelectionHint"))
+            : t(i18n, "flashcard.inPlaceZeroPollutionHint")
+    );
 
     function closeReaderSearch(): void {
         searchOpen = false;
@@ -3922,12 +3993,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     <button
                         type="button"
                         class="glean-btn glean-btn--ghost glean-reader__selection-btn"
+                        class:glean-reader__selection-btn--enrolled={excerptIsCarded}
                         disabled={excerptBusy || flashcardPipelineBusy}
                         onclick={openInPlaceFlashcardFromExcerpt}
-                        title={t(i18n, "flashcard.inPlaceZeroPollutionHint")}
+                        title={inPlaceSelectionTitle}
+                        aria-label={inPlaceSelectionTitle}
                     >
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
-                        <span>{t(i18n, "flashcard.inPlaceAction")}</span>
+                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href={excerptIsCarded ? "#iconGleanCheck" : "#iconGleanCard"} /></svg>
+                        <span>{excerptIsCarded ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.inPlaceAction")}</span>
                     </button>
                     {#if whaleStatus.installed}
                         <button

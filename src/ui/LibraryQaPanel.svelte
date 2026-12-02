@@ -5,6 +5,7 @@
     import { t } from "../libs/i18n";
     import { showMessage } from "../libs/notice";
     import { installEscapeHandler } from "../libs/modal-focus";
+    import AiThinkingCard from "./AiThinkingCard.svelte";
     import {
         isLibraryQaAiConfigured,
         runLocalLibraryQa,
@@ -40,7 +41,7 @@
     let aiAnswer = $state("");
     let aiError = $state("");
     let aiDestination = $state("");
-    let aiAbortController: AbortController | null = null;
+    let aiAbortController = $state.raw<AbortController | null>(null);
     let disposed = false;
 
     const aiConfigured = $derived(isLibraryQaAiConfigured(facade.settings));
@@ -118,6 +119,13 @@
                 }
             }
         }
+    }
+
+    function cancelAiSynthesis(): void {
+        if (!aiBusy && !aiAbortController) return;
+        aiAbortController?.abort();
+        aiAbortController = null;
+        aiBusy = false;
     }
 
     async function runAiSynthesis(): Promise<void> {
@@ -248,7 +256,17 @@
                     {/if}
                 </div>
 
-                {#if aiAnswer}
+                {#if aiBusy}
+                    <AiThinkingCard
+                        scenario="general"
+                        title={t(i18n, "qa.aiSynthesizing")}
+                        subtitle={t(i18n, "qa.aiAnswerLabel")}
+                        cancelLabel={t(i18n, "qa.aiCancel")}
+                        compact
+                        signal={aiAbortController?.signal}
+                        onCancel={cancelAiSynthesis}
+                    />
+                {:else if aiAnswer}
                     <div class="glean-qa-panel__ai-card" role="region" aria-label={t(i18n, "qa.aiAnswerLabel")}>
                         <div class="glean-qa-panel__ai-head">
                             <strong>{t(i18n, "qa.aiAnswerLabel")}</strong>
