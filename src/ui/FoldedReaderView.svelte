@@ -177,11 +177,11 @@
                         class="glean-btn glean-btn--ghost glean-btn--xs glean-fold-reader__ai-btn"
                         class:glean-btn--active={aiEnriched}
                         disabled={aiBusy || loading || nodes.length === 0}
-                        title="借助 AI 提炼全文段落的论点支撑、单行要旨与核心概念"
+                        title={t(i18n, "foldReader.aiEnrichHint")}
                         onclick={() => void onRunAiEnrich?.()}
                     >
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                        <span>{aiBusy ? "提炼中…" : aiEnriched ? "已提炼 ✓" : "✨ AI 智能分层"}</span>
+                        <span>{aiBusy ? t(i18n, "foldReader.aiBusy") : aiEnriched ? t(i18n, "foldReader.aiDone") : t(i18n, "foldReader.aiEnrichBtn")}</span>
                     </button>
                 {/if}
                 {#if nodes.length > 0}
@@ -202,8 +202,8 @@
     {#if aiBusy}
         <AiThinkingCard
             scenario="general"
-            title="✨ AI 智能分层"
-            subtitle="正在提炼全文段落的论点支撑、单行要旨与核心概念…"
+            title={t(i18n, "foldReader.aiEnrichBtn")}
+            subtitle={t(i18n, "foldReader.aiRunningDesc")}
             compact
             signal={aiSignal}
             onCancel={onCancelAiEnrich}
@@ -256,7 +256,7 @@
                                 <span class="glean-fold-card__concept">{node.concept}</span>
                             {/if}
                             {#if node.aiEnriched}
-                                <span class="glean-fold-card__concept" style="background:var(--glean-gm-accent-wash, #EEF0FD);color:var(--glean-gm-accent-ink, #4756BC);border-color:var(--glean-gm-accent-line, #D7DCF9)">✨ AI 提炼</span>
+                                <span class="glean-fold-card__concept" style="background:var(--glean-gm-accent-wash, #EEF0FD);color:var(--glean-gm-accent-ink, #4756BC);border-color:var(--glean-gm-accent-line, #D7DCF9)">{t(i18n, "foldReader.aiEnrichedBadge")}</span>
                             {/if}
                         </div>
                         <div class="glean-fold-card__ops">
@@ -329,7 +329,7 @@
                         {:else if effectiveLevel === 5}
                             <div class="glean-fold-card__concept-view" style="display:flex;flex-direction:column;gap:6px;">
                                 <div style="display:flex;align-items:center;gap:6px;">
-                                    <span class="glean-fold-card__concept" style="font-weight:700;font-size:12px;padding:2px 8px;border-radius:9999px;">💡 {node.concept || "核心概念"}</span>
+                                    <span class="glean-fold-card__concept" style="font-weight:700;font-size:12px;padding:2px 8px;border-radius:9999px;">💡 {node.concept || t(i18n, "foldReader.conceptFallback")}</span>
                                 </div>
                                 <p style="margin:0;font-size:12px;line-height:1.5;color:var(--glean-ink-2);">{node.gist || node.brief}</p>
                             </div>

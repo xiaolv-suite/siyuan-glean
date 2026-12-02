@@ -65,7 +65,7 @@
 
     function previewSourceLabel(): string {
         if (isWechatUrl(sourceUrl) || isWechatUrl(entry.site)) {
-            return safeAuthor ? `微信 · ${safeAuthor}` : "微信公众号原文";
+            return safeAuthor ? t(i18n, "preview.wechatAuthor", { author: safeAuthor }) : t(i18n, "preview.wechatSource");
         }
         if (entry.site) return entry.site;
         try {
@@ -525,16 +525,16 @@
                     onclick={() => { onClose(); (facade.openReader ?? facade.openReadingDocument).call(facade, entry.id); }}
                 >
                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                    <span>阅读器</span>
+                    <span>{t(i18n, "preview.readerBtn")}</span>
                 </button>
                 <button
                     type="button"
                     class="glean-btn glean-btn--ghost glean-btn--sm"
                     class:glean-btn--active={mobileMetaOpen}
-                    title="展开/收起详情与状态管理"
+                    title={t(i18n, "preview.toggleMetaHint")}
                     onclick={() => { mobileMetaOpen = !mobileMetaOpen; }}
                 >
-                    <span>{attrs?.status ? t(i18n, `queue.${attrs.status}`) : "状态"}</span>
+                    <span>{attrs?.status ? t(i18n, `queue.${attrs.status}`) : t(i18n, "preview.statusBtn")}</span>
                     <span style="font-size: 8px;">{mobileMetaOpen ? "▲" : "▼"}</span>
                 </button>
                 <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" onclick={onClose} aria-label={t(i18n, "preview.close")}>✕</button>
@@ -557,7 +557,7 @@
                 </div>
                 <div class="glean-preview__actions glean-preview__actions--compact" role="group" aria-label={t(i18n, "preview.title")} aria-busy={busy}>
                     {#if confirmed && attrs}
-                        <div class="glean-preview__status-group" role="group" aria-label="状态流转">
+                        <div class="glean-preview__status-group" role="group" aria-label={t(i18n, "preview.statusGroupAria")}>
                             {#each statuses as status}
                                 <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" class:glean-btn--active={attrs.status === status} aria-pressed={attrs.status === status} disabled={busy || attrs.status === status} onclick={() => statusAction(status)}>{t(i18n, `queue.${status}`)}</button>
                             {/each}
@@ -568,7 +568,7 @@
         {/if}
     {:else}
         <div class="glean-preview__header">
-            <h2 id={titleId} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} oncontextmenu={openDocContextMenu}>{entry.title || t(i18n, "panel.untitled")}</h2>
+            <h2 id={titleId} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} oncontextmenu={openDocContextMenu}>{entry.title || t(i18n, "panel.untitled")}</h2>
             <div class="glean-preview__header-actions" role="group" aria-label={t(i18n, "preview.title")}>
                 {#if onToggleWiden}
                     <button
@@ -650,7 +650,7 @@
                     <button
                         type="button"
                         class="glean-preview__source-link glean-preview__source-link--reader"
-                        title={`${t(i18n, "reading.openInReader")}（右键呼出原生菜单）`}
+                        title={`${t(i18n, "reading.openInReader")}${t(i18n, "preview.rightClickMenuHint")}`}
                         onclick={() => { if (facade.isMobile) onClose(); (facade.openReader ?? facade.openReadingDocument).call(facade, entry.id); }}
                         oncontextmenu={openDocContextMenu}
                     >
@@ -693,7 +693,7 @@
                     <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={busy} onclick={editUrl}>{t(i18n, "candidate.fixUrl")}</button>
                     <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={busy} onclick={() => { const id = entry.id; void process(() => excludePreviewCandidate(facade.pluginInstance, id), "msg.candidateExcluded"); }}>{t(i18n, "candidate.exclude")}</button>
                 {:else if confirmed}
-                    <div class="glean-preview__status-group" role="group" aria-label="状态流转">
+                    <div class="glean-preview__status-group" role="group" aria-label={t(i18n, "preview.statusGroupAria")}>
                         {#each statuses as status}
                             <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" class:glean-btn--active={attrs.status === status} aria-pressed={attrs.status === status} disabled={busy || attrs.status === status} onclick={() => statusAction(status)}>{t(i18n, `queue.${status}`)}</button>
                         {/each}

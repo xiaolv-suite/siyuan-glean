@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte";
     import { invalidateGleanChunk, loadGleanChunk, type GleanChunkName } from "../libs/chunk-loader";
+    import { t, type I18nBundle } from "../libs/i18n";
 
     interface Props {
         chunkName: GleanChunkName;
@@ -9,16 +10,26 @@
         chunkProps?: Record<string, unknown>;
         onClose?: () => void;
         registerCloseGuard?: (guard: () => boolean) => () => void;
+        i18n?: I18nBundle;
     }
 
     let {
         chunkName,
         title,
-        loadingText = "正在按需加载窗口模块…",
+        loadingText,
         chunkProps = {},
         onClose,
         registerCloseGuard,
+        i18n,
     }: Props = $props();
+
+    const resolvedI18n = $derived(
+        i18n
+        ?? (chunkProps?.i18n as I18nBundle | undefined)
+        ?? ((chunkProps?.facade as { i18n?: I18nBundle } | undefined)?.i18n)
+        ?? {}
+    );
+    const effectiveLoadingText = $derived(loadingText ?? t(resolvedI18n, "chunk.loadingDialogDefault"));
 
     let mountTarget: HTMLDivElement | undefined = $state();
     let loading = $state(true);
@@ -52,7 +63,11 @@
             mountedHandle = mod.mount(mountTarget, mergedProps());
         } catch (err) {
             if (!alive || seq !== loadSeq) return;
-            errorMsg = `${title}加载失败：${String(err instanceof Error ? err.message : err)}。请确认插件 chunks/${chunkName}.js 完整后重试。`;
+            errorMsg = t(resolvedI18n, "chunk.loadFailedDesc", {
+                title,
+                error: String(err instanceof Error ? err.message : err),
+                chunk: chunkName,
+            });
             loading = false;
         }
     }
@@ -79,16 +94,16 @@
 {#if loading}
     <div class="glean-empty" role="status" aria-live="polite" style="padding:36px 20px;text-align:center">
         <div class="glean-empty__title">{title}</div>
-        <p class="glean-empty__desc" style="margin-top:6px">{loadingText}</p>
+        <p class="glean-empty__desc" style="margin-top:6px">{effectiveLoadingText}</p>
     </div>
 {:else if errorMsg}
     <div class="glean-empty" role="alert" style="padding:36px 20px;text-align:center">
-        <div class="glean-empty__title">{title}加载失败</div>
+        <div class="glean-empty__title">{t(resolvedI18n, "chunk.loadFailedTitle", { title })}</div>
         <p class="glean-empty__desc" style="margin-top:6px;max-width:440px;margin-inline:auto">{errorMsg}</p>
         <div style="display:flex;justify-content:center;gap:8px;margin-top:14px">
-            <button type="button" class="glean-btn glean-btn--primary" onclick={() => void loadAndMount(true)}>重试加载</button>
+            <button type="button" class="glean-btn glean-btn--primary" onclick={() => void loadAndMount(true)}>{t(resolvedI18n, "chunk.retryLoad")}</button>
             {#if onClose}
-                <button type="button" class="glean-btn glean-btn--ghost" onclick={onClose}>关闭</button>
+                <button type="button" class="glean-btn glean-btn--ghost" onclick={onClose}>{t(resolvedI18n, "action.close")}</button>
             {/if}
         </div>
     </div>

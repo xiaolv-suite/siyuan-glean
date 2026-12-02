@@ -302,9 +302,9 @@ async function copyCompletedSummaryList(): Promise<void> {
         const title = item.title || t(i18n, "review.untitled");
         const dateStr = item.doneTime ? `${item.doneTime.slice(0, 4)}-${item.doneTime.slice(4, 6)}-${item.doneTime.slice(6, 8)}` : "";
         const parts = [`- **[${title}](siyuan://blocks/${item.id})**`];
-        if (dateStr) parts.push(`*已读: ${dateStr}*`);
-        if (clip?.author) parts.push(`*作者: ${clip.author}*`);
-        if (clip?.site) parts.push(`*来源: ${clip.site}*`);
+        if (dateStr) parts.push(t(i18n, "stats.exportReadAt", { date: dateStr }));
+        if (clip?.author) parts.push(t(i18n, "stats.exportAuthor", { author: clip.author }));
+        if (clip?.site) parts.push(t(i18n, "stats.exportSite", { site: clip.site }));
         if (clip?.minutes) parts.push(`*⏱️ ${clip.minutes}m*`);
         if (clip?.tags?.length) parts.push(`#${clip.tags.join(" #")}`);
         let line = parts.join(" · ");

@@ -2423,7 +2423,7 @@ async function capture(entry: CandidateEntry) {
             lvActivity.record({
                 source: "拾遗",
                 category: "clip",
-                title: `剪藏《${entry.title || "未命名文章"}》`,
+                title: t(i18n, "capture.activityClipTitle", { title: entry.title || t(i18n, "panel.untitled") }),
                 linkBlockId: entry.id,
             });
             notifyClipSuccess({
@@ -2439,12 +2439,12 @@ async function capture(entry: CandidateEntry) {
                 source: "小驴拾遗",
                 category: "clip-conflict",
                 title: t(i18n, "inbox.duplicate"),
-                message: confTitle ? `已存在相同来源文章：《${confTitle}》` : "读库中已收录过同 URL 的文章",
+                message: confTitle ? t(i18n, "inbox.duplicateSameSource", { title: confTitle }) : t(i18n, "inbox.duplicateSameUrl"),
                 level: "warn",
                 duration: 6000,
                 actions: [
                     {
-                        label: "查看已有文档",
+                        label: t(i18n, "inbox.viewExistingDoc"),
                         primary: true,
                         onClick: () => facade.openReadingDocument(result.conflict!.id),
                         dismissAfterClick: true,
@@ -2472,7 +2472,7 @@ async function captureAsLocal(entry: CandidateEntry) {
             lvActivity.record({
                 source: "拾遗",
                 category: "clip",
-                title: `剪藏《${entry.title || "未命名文章"}》`,
+                title: t(i18n, "capture.activityClipTitle", { title: entry.title || t(i18n, "panel.untitled") }),
                 linkBlockId: entry.id,
             });
             notifyClipSuccess({
@@ -3656,7 +3656,7 @@ async function handleExternalDrop(e: DragEvent): Promise<void> {
                         lvActivity.record({
                             source: "拾遗",
                             category: "clip",
-                            title: `剪藏《${block.content || "未命名文章"}》`,
+                            title: t(i18n, "capture.activityClipTitle", { title: block.content || t(i18n, "panel.untitled") }),
                             linkBlockId: blockId,
                         });
                         notifyClipSuccess({
@@ -3740,7 +3740,7 @@ $effect(() => {
             <div class="glean-dropzone-overlay__desc">{t(i18n, "dropzone.desc")}</div>
         </div>
     {/if}
-<div class="glean-panel glean-panel--shell glean-gm-shell" class:glean-panel--mobile={facade.isMobile} bind:this={rootEl} oninput={markPrefsInteraction} onchange={markPrefsInteraction} aria-busy={loading}>
+<div class="glean-panel glean-panel--shell glean-gm-shell" class:glean-panel--mobile={facade.isMobile} class:glean-panel--has-rail={!facade.isMobile && isTabCanvas} bind:this={rootEl} oninput={markPrefsInteraction} onchange={markPrefsInteraction} aria-busy={loading}>
     {#if !facade.isMobile && isTabCanvas}
         <aside class="glean-workbench-rail glean-gm-rail" aria-label={t(i18n, "nav.sectionFlow")}>
             <div class="glean-workbench-rail__brand">
@@ -3844,8 +3844,7 @@ $effect(() => {
         </aside>
     {/if}
     <div class="glean-panel__body glean-gm-body">
-    {#if facade.isMobile || !isTabCanvas}
-    <header class="glean-panel__head">
+    <header class="glean-panel__head" class:glean-panel__head--rail-fallback={!facade.isMobile && isTabCanvas}>
         {#if facade.isMobile}
             <div class="glean-mobile-topbar">
                 <button
@@ -4066,7 +4065,6 @@ $effect(() => {
             {/if}
         {/if}
     </header>
-    {/if}
 
     {#if loadError && (view !== "resurface" || !!index.updatedAt)}
         <div class="glean-load-error" role="alert" aria-live="assertive">
@@ -4101,7 +4099,7 @@ $effect(() => {
             <ChunkHostMount
                 chunkName="ai-batch"
                 title={t(i18n, "aiBatch.title")}
-                loadingText="正在按需加载批量 AI 富化面板…"
+                loadingText={t(i18n, "chunk.loadingAiBatch")}
                 onBack={() => { aiBatchOpen = false; }}
                 backLabel={t(i18n, "action.close")}
                 chunkProps={{
@@ -4345,7 +4343,7 @@ $effect(() => {
             <ChunkHostMount
                 chunkName="library-qa"
                 title={t(i18n, "qa.title")}
-                loadingText="正在按需加载读库有据检索问答模块…"
+                loadingText={t(i18n, "chunk.loadingLibraryQa")}
                 onBack={() => { qaOpen = false; }}
                 backLabel={t(i18n, "action.close")}
                 chunkProps={{
@@ -4657,7 +4655,7 @@ $effect(() => {
                                 <label class="glean-kcard__select" title={t(i18n, "library.selectArticle")}>
                                     <input type="checkbox" checked={selection.has(entry.id)} aria-label={t(i18n, "library.selectArticle")} onclick={(event) => event.stopPropagation()} onchange={(event) => toggleSelect(entry.id, event)} />
                                 </label>
-                                <button type="button" class="glean-kcard__t" aria-label={articleActionLabel(entry.title)} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} onclick={() => openDoc(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
+                                <button type="button" class="glean-kcard__t" aria-label={articleActionLabel(entry.title)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => openDoc(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
                                 <div class="glean-kcard__m">
                                     {#if entry.site || isWechatEntry(entry)}<span class="glean-meta-icon">{siteDisplayLabel(entry)}</span>{/if}
                                     {#if entry.minutes > 0}<span>{t(i18n, "panel.minutes", { n: entry.minutes })}</span>{/if}
@@ -4824,7 +4822,7 @@ $effect(() => {
                                             </label>
                                         {/if}
                                         <div class="glean-drow__body">
-                                            <button type="button" class="glean-drow__ti" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
+                                            <button type="button" class="glean-drow__ti" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
                                             <div class="glean-drow__meta glean-gm-row-sub">
                                                 {#if badge}
                                                     <span class="glean-badge glean-badge--match" title={badge}>{badge}</span>
@@ -4922,7 +4920,7 @@ $effect(() => {
                                         aria-current={keyboardCursorId === entry.id ? "true" : undefined}
                                     >
                                         <div class="glean-drow__body">
-                                            <button type="button" class="glean-drow__ti" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
+                                            <button type="button" class="glean-drow__ti" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
                                             <div class="glean-drow__meta glean-gm-row-sub">
                                                 <span class="glean-gm-pill glean-gm-pill--accent">{t(i18n, "candidate.pending")}</span>
                                                 <span class="glean-drow__site" title={entry.url || entry.hpath}>{entry.site || candidateEvidence(entry)}</span>
@@ -5097,7 +5095,7 @@ $effect(() => {
                             aria-current={keyboardCursorId === entry.id ? "true" : undefined}
                         >
                             <div class="glean-card__body">
-                                <button type="button" class="glean-card__title" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}（右键呼出原生菜单）`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
+                                <button type="button" class="glean-card__title" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
                                 <div class="glean-card__meta">
                                     {#if badge}<span class="glean-badge glean-badge--match" title={badge}>{badge}</span>{/if}
                                     {#if entry.kind === "clip"}
@@ -5238,7 +5236,7 @@ $effect(() => {
                 <ChunkHostMount
                     chunkName="stats-view"
                     title={t(i18n, "nav.statsAndTools")}
-                    loadingText="正在按需加载阅读统计与年度热力图…"
+                    loadingText={t(i18n, "chunk.loadingStats")}
                     onBack={() => { view = "resurface"; }}
                     chunkProps={{
                         facade,
@@ -5256,7 +5254,7 @@ $effect(() => {
         <ChunkHostMount
             chunkName="highlight-view"
             title={t(i18n, "nav.highlights")}
-            loadingText="正在按需加载摘录高亮墙与批注聚合视图…"
+            loadingText={t(i18n, "chunk.loadingHighlights")}
             onBack={() => { view = "library"; }}
             chunkProps={{ facade }}
         />

@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.3** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.4** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -25,14 +25,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.3）
+## 🚀 本次更新要点（v2026.12.4）
 
-> 2026-12-02 全生态 `2026.12.3` 紧急热修 · 跨版本混载 `lv-kit` 样式隔离与罗盘自愈版。
+> 2026-12-02 全生态 Wave 2（`2026.12.4`）UI 专项 P0 修复与底座升级版。
 
-- **跨版本混载 `lv-kit` 样式隔离与罗盘自愈**：同步 `lv-notice-kit.ts` 与 `lv-kit-compass.js` 热修，采用独立 `<style id="lv-chunk-style-...">` 标签、单调版本防降级比较与打开入口自愈重注，彻底根治跨版本插件共载抹除罗盘 CSS 故障，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **UI 专项 P0 修复**：修复导入弹窗裁切与 760px 窄屏导航真空问题，保持 `disabledInPublish: false` 与 0 `:has(`；
+- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV `isDetached` 主键分流与同加密边界/孤儿清理、诊断分离、3.9 原生闪卡图标避让、桌面块助手去延迟、端口防复位与 390px 防溢出。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.12.2 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.3**：生态 2026.12.3 紧急热修 · 跨版本混载 `lv-kit` 样式隔离与罗盘自愈。
 
 - **v2026.12.2**：生态 Wave 1B（2026.12.2）写月分片、跨窗收集箱同步恢复、读库正文问答检索与 `doc#59` 通知极简改造。
 

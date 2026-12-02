@@ -46,14 +46,14 @@
 
     const aiConfigured = $derived(isLibraryQaAiConfigured(facade.settings));
 
-    const KIND_LABELS: Record<LibraryQaEvidenceKind, string> = {
-        highlight: "摘录",
-        memo: "批注",
-        summary: "摘要",
-        note: "心得",
-        title: "标题",
-        body: "正文",
-        tag: "标签",
+    const KIND_LABEL_KEYS: Record<LibraryQaEvidenceKind, string> = {
+        highlight: "qa.kind.highlight",
+        memo: "qa.kind.memo",
+        summary: "qa.kind.summary",
+        note: "qa.kind.note",
+        title: "qa.kind.title",
+        body: "qa.kind.body",
+        tag: "qa.kind.tag",
     };
 
     onMount(() => {
@@ -294,7 +294,7 @@
                                 >
                                     {c.title}
                                 </button>
-                                <span class="glean-qa-panel__kind">{KIND_LABELS[c.evidenceKind]}</span>
+                                <span class="glean-qa-panel__kind">{t(i18n, KIND_LABEL_KEYS[c.evidenceKind])}</span>
                             </div>
                             <p class="glean-qa-panel__snippet">{c.snippet}</p>
                             <div class="glean-qa-panel__item-actions">
@@ -330,10 +330,10 @@
     .glean-qa-panel {
         margin: 8px 0 12px;
         padding: 12px 14px;
-        border: 1px solid var(--glean-color-border, var(--b3-border-color));
+        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
         border-radius: 10px;
-        background: var(--glean-color-surface, var(--b3-theme-surface));
-        color: var(--glean-color-text, var(--b3-theme-on-surface));
+        background: var(--glean-card-surface, var(--b3-theme-surface));
+        color: var(--glean-ink, var(--b3-theme-on-surface));
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -352,7 +352,7 @@
     .glean-qa-panel__subtitle {
         margin: 2px 0 0;
         font-size: 12px;
-        color: var(--glean-color-muted, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
     }
     .glean-qa-panel__form {
         display: flex;
@@ -373,7 +373,7 @@
     .glean-qa-panel__badge {
         padding: 2px 8px;
         border-radius: 999px;
-        border: 1px solid var(--glean-color-border, var(--b3-border-color));
+        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
         font-size: 11px;
         font-weight: 600;
     }
@@ -381,14 +381,14 @@
     .glean-qa-panel__hint,
     .glean-qa-panel__warn {
         font-size: 12px;
-        color: var(--glean-color-muted, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
         margin: 0;
     }
     .glean-qa-panel__ai-card {
         padding: 10px 12px;
         border-radius: 8px;
-        border: 1px solid var(--glean-color-border, var(--b3-border-color));
-        background: var(--glean-color-surface-2, var(--b3-theme-background));
+        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
+        background: var(--glean-inset-surface, var(--b3-theme-background));
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -421,8 +421,8 @@
     .glean-qa-panel__item {
         padding: 10px 12px;
         border-radius: 8px;
-        border: 1px solid var(--glean-color-border, var(--b3-border-color));
-        background: var(--glean-color-surface-2, var(--b3-theme-background));
+        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
+        background: var(--glean-inset-surface, var(--b3-theme-background));
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -445,7 +445,7 @@
         font: inherit;
         font-size: 13px;
         font-weight: 600;
-        color: var(--glean-color-text, var(--b3-theme-on-surface));
+        color: var(--glean-ink, var(--b3-theme-on-surface));
         cursor: pointer;
         text-align: left;
     }
@@ -456,8 +456,8 @@
         font-size: 11px;
         padding: 1px 6px;
         border-radius: 4px;
-        border: 1px solid var(--glean-color-border, var(--b3-border-color));
-        color: var(--glean-color-muted, var(--b3-theme-on-surface-light));
+        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
+        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
     }
     .glean-qa-panel__snippet {
         margin: 0;
@@ -478,7 +478,7 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: var(--glean-color-muted, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
     }
     .glean-qa-panel__btn-row {
         display: flex;

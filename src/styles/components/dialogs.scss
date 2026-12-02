@@ -10,13 +10,16 @@
     overflow: hidden;
 }
 
-.glean-onboarding {
+.glean-onboarding,
+.glean-import {
     overflow-y: auto !important;
+    overflow-x: hidden;
     min-height: 0;
     flex: 1 1 auto;
 
     > .glean-migrate__ops {
         margin-top: auto;
+        flex: 0 0 auto;
     }
 }
 

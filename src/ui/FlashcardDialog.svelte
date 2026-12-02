@@ -182,7 +182,7 @@
         </div>
         <span class="glean-flashcard__mode">{cardMode === "in-place" ? "IN-PLACE" : "CARD"}</span>
     </header>
-    <div class="glean-flashcard__mode-bar glean-flashcard__surface" role="group" aria-label="制卡模式">
+    <div class="glean-flashcard__mode-bar glean-flashcard__surface" role="group" aria-label={t(i18n, "flashcard.modeAria")}>
         <button
             type="button"
             class="glean-btn {cardMode === "in-place" ? "glean-btn--pri" : "glean-btn--ghost"}"

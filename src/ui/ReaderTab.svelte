@@ -3696,7 +3696,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     >{context?.title || docTitle || t(i18n, "panel.untitled")}</button>
                     {#if context}
                         <span class="glean-reader__toolbar-meta">
-                            {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title={t(i18n, "reader.authorContactHint", {name: authorPerson.name})} onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · 约 {estReadingMinutes}m{/if}
+                            {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title={t(i18n, "reader.authorContactHint", {name: authorPerson.name})} onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · {t(i18n, "reader.estMinutes", { n: estReadingMinutes })}{/if}
                         </span>
                     {:else if !contextLoading && !contextError}
                         <span class="glean-reader__toolbar-meta">{t(i18n, "reader.notInLibraryBadge")}</span>
@@ -4098,7 +4098,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             disabled={ghostreaderBusy}
                             onclick={() => void handleGhostreader("explain")}
                         >
-                            <span>✨</span> 用人话解释
+                            <span>✨</span> {t(i18n, "ghost.explainLabel")}
                         </button>
                         <button
                             type="button"
@@ -4106,7 +4106,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             disabled={ghostreaderBusy}
                             onclick={() => void handleGhostreader("arguments")}
                         >
-                            <span>🔍</span> 提炼核心论据
+                            <span>🔍</span> {t(i18n, "ghost.argumentsLabel")}
                         </button>
                         <button
                             type="button"
@@ -4114,7 +4114,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             disabled={ghostreaderBusy}
                             onclick={() => void handleGhostreader("critique")}
                         >
-                            <span>⚡</span> 批判性思考
+                            <span>⚡</span> {t(i18n, "ghost.critiqueLabel")}
                         </button>
                     </div>
                     <div class="glean-ghostreader-custom-row">
@@ -4136,7 +4136,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             disabled={ghostreaderBusy || !ghostreaderCustomQuery.trim()}
                             onclick={() => void handleGhostreader("custom", ghostreaderCustomQuery)}
                         >
-                            追问
+                            {t(i18n, "ghost.askBtn")}
                         </button>
                         <button
                             type="button"
@@ -4172,7 +4172,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </div>
                     <div class="glean-ghostreader-card__body">
                         {#if ghostreaderResult.status === "failed"}
-                            <div class="glean-ghostreader-card__error">{formatKernelErrorForUser(ghostreaderResult.error, "生成失败")}</div>
+                            <div class="glean-ghostreader-card__error">{formatKernelErrorForUser(ghostreaderResult.error, t(i18n, "ghost.failedFallback"))}</div>
                         {:else if ghostreaderBusy && !ghostreaderHasChunk}
                             <AiThinkingCard
                                 scenario="socratic"
@@ -4201,7 +4201,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             onclick={() => void handleSaveGhostreaderCallout()}
                         >
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                            {ghostreaderInserting ? "正在插入..." : "📌 存为正文便签块"}
+                            {ghostreaderInserting ? t(i18n, "ghost.inserting") : t(i18n, "ghost.saveCallout")}
                         </button>
                     </div>
                 </div>
@@ -4382,11 +4382,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
             </div>
             {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
                 <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
-                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>属性与工具</button>
+                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>{t(i18n, "reader.companionTabTools")}</button>
                     {#if aiOn}
-                        <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>AI 伴读</button>
+                        <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>{t(i18n, "reader.companionTabAi")}</button>
                     {/if}
-                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>五阶分层</button>
+                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
                 </div>
             {/if}
             {#if isWechatArticle && (companionTab === "tools" || companionTab === "all")}
@@ -4754,7 +4754,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         class:glean-reader__outline-mode-btn--active={outlineMode === "headings"}
                         onclick={() => { outlineMode = "headings"; }}
                     >
-                        文章目录 ({outline.length})
+                        {t(i18n, "reader.outlineModeHeadings")} ({outline.length})
                     </button>
                     <button
                         type="button"
@@ -4767,7 +4767,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             }
                         }}
                     >
-                        📑 划线大纲 ({docHighlights.length})
+                        {t(i18n, "reader.outlineModeHighlights")} ({docHighlights.length})
                     </button>
                 </div>
 
@@ -4804,7 +4804,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         <div class="glean-reader__outline-slice-marker" role="separator">
                                             <span class="glean-reader__outline-slice-pill">
                                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                                                <span>{slice.title} · 约 {slice.estimatedMinutes}m</span>
+                                                <span>{slice.title} · {t(i18n, "reader.estMinutes", { n: slice.estimatedMinutes })}</span>
                                             </span>
                                         </div>
                                     {/if}
@@ -4850,7 +4850,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 title={t(i18n, "reader.exportReadingNotesHint")}
                             >
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                                <span>{highlightOutlineExporting ? "正在导出..." : "导出为读书笔记"}</span>
+                                <span>{highlightOutlineExporting ? t(i18n, "reader.exportingNotes") : t(i18n, "reader.exportReadingNotes")}</span>
                             </button>
                             <button
                                 type="button"
@@ -4860,7 +4860,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 title={t(i18n, "reader.copyOutlineMdHint")}
                             >
                                 <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCopy" /></svg>
-                                <span>复制大纲</span>
+                                <span>{t(i18n, "reader.copyOutlineMd")}</span>
                             </button>
                             <button
                                 type="button"
@@ -4874,9 +4874,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         </div>
 
                         {#if highlightOutlineLoading}
-                            <div class="glean-reader__hint">正在生成划线结构化大纲...</div>
+                            <div class="glean-reader__hint">{t(i18n, "reader.highlightOutlineLoading")}</div>
                         {:else if !highlightOutlineTree || highlightOutlineTree.sections.length === 0}
-                            <div class="glean-reader__hint">本文暂无高亮划线。划词高亮后，此处将自动按章节聚合结构化大纲。</div>
+                            <div class="glean-reader__hint">{t(i18n, "reader.highlightOutlineEmpty")}</div>
                         {:else}
                             <div class="glean-highlight-outline-list">
                                 {#each highlightOutlineTree.sections as section}
@@ -4890,7 +4890,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         {:else}
                                             <div class="glean-highlight-outline-heading">
                                                 <span class="glean-highlight-outline-tag">📌</span>
-                                                <strong>前言 / 导言</strong>
+                                                <strong>{t(i18n, "reader.highlightOutlineIntro")}</strong>
                                                 <small>({section.highlights.length})</small>
                                             </div>
                                         {/if}
@@ -4925,7 +4925,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
             {#if (companionTab === "all" || companionTab === "outline") && (outline.length > 0 || outlineLoading || outlineError)}
                 {#if companionTab === "all"}
-                    <details id={outlineTitleId} class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={outlineTitleId} bind:open={outlineOpen} ontoggle={onOutlineToggle}>
+                    <details class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={outlineTitleId} bind:open={outlineOpen} ontoggle={onOutlineToggle}>
                         <summary id={outlineTitleId} class="glean-reader__section-title">
                             <span><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg> {t(i18n, "reader.outlineTitle")} ({outline.length})</span>
                             {@render outlineOps()}
@@ -4933,8 +4933,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {@render outlineBody()}
                     </details>
                 {:else}
-                    <div id={outlineTitleId} class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={outlineTitleId}>
-                        <div class="glean-reader__section-title glean-reader__section-title--flat">
+                    <div class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={outlineTitleId}>
+                        <div id={outlineTitleId} class="glean-reader__section-title glean-reader__section-title--flat">
                             <span><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg> {t(i18n, "reader.outlineTitle")} ({outline.length})</span>
                             {@render outlineOps()}
                         </div>
@@ -5575,7 +5575,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         <ChunkHostMount
             chunkName="annotation-editor"
             title={t(i18n, "annotationEditor.title")}
-            loadingText="正在按需加载批注精修工作台…"
+            loadingText={t(i18n, "chunk.loadingAnnotationEditor")}
             onBack={() => { editingAnnotation = null; }}
             backLabel={t(i18n, "action.close")}
             chunkProps={{
