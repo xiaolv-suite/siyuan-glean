@@ -46,6 +46,7 @@ const REQUIRED_LV_KIT_RESOURCES = [
     "lv-kit-ai-hub.js",
     "lv-kit-ba-store.js",
     "lv-kit-compass.js",
+    "lv-kit-compass-dock.js",
     "lv-kit-reconcile.js",
     "lv-kit-vault.js",
     "lv-sponsor-card.png",
@@ -91,7 +92,7 @@ check("icon.png ≤ 64KiB（集市限制）", fs.statSync(path.join(root, "icon.
 check("preview.png ≤ 512KiB（集市限制）", fs.statSync(path.join(root, "preview.png")).size <= 512 * 1024, `${fs.statSync(path.join(root, "preview.png")).size}B`);
 
 const distFiles = fs.readdirSync(dist, { recursive: false });
-const ALLOWED_LV_KIT_CHUNKS = /^lv-kit-(?:compass|ba-store|ai-hub|vault|reconcile)\.js$/;
+const ALLOWED_LV_KIT_CHUNKS = /^lv-kit-(?:compass|compass-dock|ba-store|ai-hub|vault|reconcile)\.js$/;
 const extraJs = distFiles.filter((name) => /\.cjs$|\.mjs$/.test(name) || (/\.js$/.test(name) && name !== "index.js" && !ALLOWED_LV_KIT_CHUNKS.test(name)));
 check("dist 无非白名单 js chunk（宿主 require shim 不解析相对路径）", extraJs.length === 0, extraJs.join(",") || "仅 index.js + lv-kit 确定性分包");
 

@@ -1,12 +1,28 @@
+<div align="center">
+
+<img src="icon.png" width="88" alt="Lv Glean Logo" />
+
 # Lv Glean (小驴拾遗)
 
-[![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml) [![CodeQL](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/codeql.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/codeql.yml) [![Latest release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-glean?label=latest%20release)](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml) [![CodeQL](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/codeql.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/codeql.yml) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) [![Latest release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-glean?label=latest%20release)](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > Organize SiYuan clippings into a library for confirmation, read-later queues, reading management, and review; eligible SiYuan inbox items can also be imported when prerequisites are met.
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-[中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
+[📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
+
+<br/>
+
+<img src="preview.png" alt="Lv Glean Preview" width="880" />
+
+</div>
+
+---
+
+![Live Demo](assets/demo-siyuan-glean.webp)
+
+> 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
 ## 🎯 Positioning & Core Philosophy
 
@@ -17,19 +33,9 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 ## ✨ Core Capabilities
 
-- **📚 Library Workbench**: Table, Kanban, and Card views with adaptive rail width (180-420px, `BL-21`); native DropZone capture & flashcard creation (`BL-25`); multi-token AND search (`BL-28`); rail item context menus (`BL-29`); 2D keyboard navigation with arrow keys and `h/j/k` (`BL-30`); lightweight virtual Kanban columns (`BL-22`); and batch diff estimations (`BL-31`).
-- **📖 Companion Reader (3-Zone Toolbar & 5 Partitioned Tabs)**: Balanced 3-zone header layout (metadata & author contact on left, mode toggle in center, search/5-tier fold/Aa typography palette/zen mode/favorites/more actions/✓→ Done & Next on right); 5 dedicated companion tabs (Outline, Notes, Fold, AI, Tools & Metadata); Zen Fullscreen Mode (`F11`, `BL-32`); TTS speech with real-time yellow pulse & smooth scroll tracking (`BL-33`); Mini Floating Pill mode (`BL-34`); 5-Tier Semantic Folded Reader (`Alt+Z`) with 1-click Markdown digest copy (`BL-35`); Quote Card custom red signature seals (`BL-38`); and multi-color Zettelkasten highlights export (`BL-39`).
-- **🐴 Lv Ecosystem Federation (Epoch 7 Standard · Protocol v1.6.0)**:
-  - **Lv Launchpad (`xiaolv-launchpad` · Phase 5)**: Top bar convergence dock saving 80% space, supporting 3-state visibility controls (pinned / docked / hidden), 4 rapid secondary actions (clip clipboard content, open unread inbox, generate AI summaries in batch, capture web page), and real-time unread count badges.
-  - **Lv Omnisearch (`lvOmnisearch` · Phase 7)**: Decentralized cross-plugin search provider integration, allowing instant search of clippings across title, summary, tags, author, and site directly from the launchpad or sibling plugins.
-  - **Lv Full Backup (`lvBackup` · Phase 4)**: Cross-ecosystem 1-click full backup facet registration (rules, tag vocabularies, notebook anchors, and clip indexes) for zero-loss migration.
-  - **Lv Diagnostics (`lvEcosystem` · Phase 4)**: Real-time health badge rendering in settings navigation & footer (e.g. `🐴 小驴全家桶协同正常 · 8 插件已联结 · 今日活动 12 项`).
-  - **Resource & Concurrency Hardening (Phase 2/3)**: Unified heartbeat clock (`lvTicker`), kernel document write queue mutex (`withDocLock`), surface and escape focus stack (`lvSurfaceStack`), shared AI credentials gateway (`lvAi`), and daily activity stream (`lvActivity`).
-  - **Lv Cards (`siyuan-lv-cards`)**: 1-click extract push to incremental learning boxes with bidirectional backlink lineage, strictly isolated from FSRS algorithms; Today's Resurface due card banner with 1-click jump to review.
-  - **Lv Contacts (`siyuan-contacts`)**: Automatic author contact recognition via protocol v2, toolbar badge navigation, 1-click contact enrollment (`ensurePerson`), and reading fact logging (`appendFact`).
-  - **Lv Common (`xiaolv-common`)**: 1-click quote and extract ingestion (`captureQuote`) into the global snippet library from both Quote Cards and Companion Notes.
-  - **Lv Checkin (`siyuan-checkin`)**: Automatic reporting of verified reading minutes (`readMinutes`, `unit: "min"`) on article completion.
-  - **Quadruple Academic Citations**: GB/T 7714-2015, BibTeX `@article`, APA 7th, and MLA 9th citation standards.
+- **📚 Library Workbench & Grounded Body Q&A**: Table, Kanban, and Card views with adaptive rail width (180-420px); grounded library Q&A over article body text (`library-qa.ts`), async `clip-sync-queue` with cross-window inbox sync recovery, native DropZone capture, multi-token AND search, 2D keyboard navigation (`←/→/↑/↓` and `h/j/k`), and batch diff estimations.
+- **📖 Companion Reader & In-Place Attribute Flashcards**: Balanced 3-zone header & 5 dedicated companion tabs (Outline, Notes, Fold, AI, Tools); selection capsule supports Quote Cards, 4-color highlights, margin notes, **Ghostreader** inline Q&A, translation, and **in-place conversion to non-intrusive attribute flashcards**; Zen Fullscreen (`F11`), TTS speech, and 5-Tier Semantic Folded Reader (`Alt+Z`).
+- **🐴 Shared `lv-kit` Ecosystem Hub & Privacy Gate**: Integrated **Lv Compass & Quick Action Dock** (20 built-in actions / 3 scene presets / short-alias direct trigger / no-code Custom Action Workshop), minimalist `lvNotify` center, `Alt+B` Block Assistant, unforgeable `callerProof` bridges (`siyuan-lv-cards`, `siyuan-contacts`, `xiaolv-common`, `siyuan-checkin`), and unified `lvAiGate` ("SiYuan Built-in AI Only" toggle & preflight destination confirmation).
 - **🎨 SiYuan Native 24×24 Vector Icon Unification**: 100% aligned with SiYuan Note's native `litheness/icon.js` vector path standards (1.7px stroke width, rounded caps and joins, unified `#iconGlean*` symbol registry).
 - **🎲 Daily Resurface & Blind-Box Roaming**: Ebbinghaus-driven resurfacing with high-rating priority boost (`BL-36`); 1-click Daily Note plan block insertion (`BL-37`); Command Palette roaming command (`cmd.roamingPick`, `BL-26`); topbar context menu (`BL-27`); and onboarding active doc capture (`BL-45`).
 - **🛠️ Slicing, Safety & Portable Config**: Custom heading level progressive slicing (`BL-40`); promotional link stripping (`BL-41`); Omnivore highlight extraction (`BL-42`); automated 7-day rolling local backups (`BL-43`); and portable JSON settings export/import (`BL-44`).
@@ -168,11 +174,11 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
   - Clean note bodies: The plugin makes zero modifications to note markdown content beyond user-created annotations. Uninstalling the plugin leaves all document attributes intact in SiYuan.
 - **Local Storage & Cross-Device Recovery**:
   - Runtime configurations (without plaintext keys), UI preferences, and the derived index live in your local workspace under `data/storage/petal/siyuan-glean`;
-  - Cross-device disaster recovery snapshots are compressed to `data/assets/xiaolv-vault-siyuan-glean.lvsnap.gz` (automatically stripping any API keys or tokens and guarding against empty-store overwrites) so reading queues, carded states, reading positions, and preferences sync seamlessly across devices;
+  - Cross-device disaster recovery (`lvSnapshotVault`) writes per-device isolated shards under `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-glean.lvsnap.gz`), automatically stripping API keys/tokens and guarding against empty-store overwrites;
   - You can export full read-only backups or standard RFC 4180 CSV / Markdown archives at any time via **Settings ➔ Data & Recovery**.
-- **Zero Telemetry & Transparent AI Routing**:
+- **Zero Telemetry & Unified AI Privacy Gate (`lvAiGate`)**:
   - The core library, reader, quote cards, heatmap stats, roaming drawer, and citations operate **100% offline** with zero telemetry or tracking;
-  - AI features are strictly opt-in and triggered only by explicit user action, defaulting to SiYuan's built-in AI or your explicitly configured endpoint (with keys stored in SiYuan's encrypted secrets vault). You can enforce "SiYuan Built-in AI Only" or revoke per-plugin shared key permissions anytime in Lv Launchpad.
+  - AI features are strictly opt-in and triggered only by explicit user action, passing through `lvAiGate` with clear destination labels (`SiYuan Built-in AI` / custom domain / local Ollama). Enabling "SiYuan Built-in AI Only" (`aiSiyuanOnly`) or revoking shared-key permissions in Lv Compass hard-blocks external AI endpoints.
 
 ## 🔌 Compatibility, Host Environments & Acceptance Boundaries
 
@@ -185,11 +191,11 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.4 (2026-12-02 Ecosystem Wave 2 Release)**:
+**v2026.12.5 (2026-12-03 Ecosystem Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **UI P0 Fixes**: Fixed import dialog clipping and 760px responsive navigation gaps while keeping `disabledInPublish: false` and zero `:has(`;
-- **Shared `lv-kit` Wave 2 Upgrade**: Synced AV `isDetached` primary-key routing & `batchReplaceAttributeViewBlocks`, diagnostic notice/error separation, SiYuan 3.9 native flashcard icon avoidance, desktop Block Assistant debounce optimization, port-change toggle guard, and 390px overflow fixes.
+- **Shared `lv-kit` Compass Quick Action Dock & Real-Host Refresh**: Integrated Lv Compass Quick Action Dock (20 actions / 3 scenes / short-alias trigger / no-code Custom Action Workshop), updated light multi-surface `preview.png` & `assets/demo-siyuan-glean.webp`, and aligned per-device Vault sharding (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`) while keeping `disabledInPublish: false` and zero `:has(`.
+- **UI P0 Fixes (v2026.12.4)**: Fixed import dialog clipping and 760px responsive navigation gaps.
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>
@@ -259,14 +265,14 @@ Full version history: [CHANGELOG.md](CHANGELOG.md)
 
 | Plugin | One-line description | GitHub repository |
 | --- | --- | --- |
-| Lv Speed Switch / 小驴雷切 | A unified workspace and context-switching platform. | [siyuan-speed-switch](https://github.com/xiaolv-suite/siyuan-speed-switch) |
-| Lv Checkin / 小驴打卡 | A local-first workspace for habits, check-ins, and reviews. | [siyuan-checkin](https://github.com/xiaolv-suite/siyuan-checkin) |
-| Lv Contacts / 小驴人脉 | Manage contacts, relationships, and related information in SiYuan. | [siyuan-contacts](https://github.com/xiaolv-suite/siyuan-contacts) |
-| Lv Glean / 小驴拾遗 | Organize clippings with reading management and later review. | [siyuan-glean](https://github.com/xiaolv-suite/siyuan-glean) |
-| Lv Exam / 小驴考试 | A local question bank, practice, mock exams, review of mistakes, and AI assistance. | [siyuan-exam](https://github.com/xiaolv-suite/siyuan-exam) |
-| Lv Home / 小驴管家 | Household and life records, due-date reminders, and task follow-up. | [siyuan-home](https://github.com/xiaolv-suite/siyuan-home) |
-| Lv Cards / 小驴闪卡 | A local-first lifecycle flashcard learning platform in SiYuan. | [siyuan-lv-cards](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| Lv Common / 小驴常用 | Quickly insert common phrases, templates, and code from SiYuan blocks. | [xiaolv-common](https://github.com/xiaolv-suite/xiaolv-common) |
+| Lv Speed Switch / 小驴雷切 | Instant tab switcher, sequential snippet stack, snippet lab, and FAB. | [siyuan-speed-switch](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+| Lv Checkin / 小驴打卡 | Local-first habit tracking, countdowns, and yearly heatmaps. | [siyuan-checkin](https://github.com/xiaolv-suite/siyuan-checkin) |
+| Lv Contacts / 小驴人脉 | One-person-one-doc PRM, offline China map, and pre-meeting briefs. | [siyuan-contacts](https://github.com/xiaolv-suite/siyuan-contacts) |
+| Lv Glean / 小驴拾遗 | Deep reading library, grounded library Q&A, and 4 academic citations. | [siyuan-glean](https://github.com/xiaolv-suite/siyuan-glean) |
+| Lv Exam / 小驴考试 | Timed mock exams, targeted wrongbook drills, and A4 dual-column printing. | [siyuan-exam](https://github.com/xiaolv-suite/siyuan-exam) |
+| Lv Home / 小驴管家 | 1-to-1 `.sy` household archive, expiry alerts, and LifeLog sync. | [siyuan-home](https://github.com/xiaolv-suite/siyuan-home) |
+| Lv Cards / 小驴闪卡 | Native FSRS flashcards, SiYuan 3.9 V2 compatibility, and authoring studio. | [siyuan-lv-cards](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| Lv Common / 小驴常用 | Native block snippets, dynamic variable forms, and safe clipboard history. | [xiaolv-common](https://github.com/xiaolv-suite/xiaolv-common) |
 
 QQ group: **871707735** for bug reports, feature requests, and discussion.
 

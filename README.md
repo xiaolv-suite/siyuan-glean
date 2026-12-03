@@ -8,29 +8,35 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.4** ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.5** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
+[![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇)
 [![Latest release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-glean?label=latest%20release)](https://github.com/xiaolv-suite/siyuan-glean/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[⬇️ 下载安装](#-安装方式) · [🚀 快速上手](#-快速上手三步跑通第一个场景) · [🖥️ 面板指南](#-各面板用途与界面指南) · [⚙️ 设置参考](#-设置项全参考分类选项默认值业务影响) · [⌨️ 快捷键](#-全键盘极速工作流与快捷键一览) · [🔒 隐私说明](#-数据存放生命周期与本地优先隐私说明)
+[📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [⬇️ 下载安装](#-安装方式) · [🚀 快速上手](#-快速上手三步跑通第一个场景) · [🖥️ 面板指南](#-各面板用途与界面指南) · [⚙️ 设置参考](#-设置项全参考分类选项默认值业务影响) · [⌨️ 快捷键](#-全键盘极速工作流与快捷键一览) · [🔒 隐私说明](#-数据存放生命周期与本地优先隐私说明)
 
 <br/>
 
-<img src="preview.png" alt="小驴拾遗界面预览" width="880" />
+<img src="preview.png" alt="小驴拾遗实机界面预览" width="880" />
 
 </div>
 
 ---
 
-## 🚀 本次更新要点（v2026.12.4）
+## 🚀 本次更新要点（v2026.12.5）
 
-> 2026-12-02 全生态 Wave 2（`2026.12.4`）UI 专项 P0 修复与底座升级版。
+> 2026-12-03 全生态（`2026.12.5`）罗盘快捷动作坞 Phase 1/2、纯浅色实机封面/轻动图与底座升级版。
 
+- **读库正文有据问答、跨窗收集箱恢复与原位制卡**：内置读库正文有据问答检索（`library-qa.ts`）、`clip-sync-queue` 异步队列与跨窗收集箱同步恢复，预览划词支持原位直转免侵入属性闪卡；
 - **UI 专项 P0 修复**：修复导入弹窗裁切与 760px 窄屏导航真空问题，保持 `disabledInPublish: false` 与 0 `:has(`；
-- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV `isDetached` 主键分流与同加密边界/孤儿清理、诊断分离、3.9 原生闪卡图标避让、桌面块助手去延迟、端口防复位与 390px 防溢出。
+- **全生态 `lv-kit` 共享底座升级**：接入**小驴罗盘与快捷动作坞**（20 项动作 / 3 套场景 / 短别名直触发 / 无代码自定义工坊）、极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 390px 防溢出。
+
+![实机演示](assets/demo-siyuan-glean.webp)
+
+> 📺 查看完整交互教程与高清视频演示：[小驴拾遗官网文档中心](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [全生态联动指南](https://docs.68298100.xyz/40-插件联动指南)
 
 <details>
 <summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
@@ -74,13 +80,13 @@
 | 插件名称 | 核心用途 | 官方集市 / 仓库 |
 | :--- | :--- | :--- |
 | **小驴打卡** | 本地优先习惯打卡、日程提醒与多维人生热力图工作台 | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
-| **小驴管家** | 家庭成员中心视角档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
-| **小驴人脉** | 一人一文档人际管理、圈层力导向关系网络与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
-| **小驴拾遗** | 剪藏文章深度消化、视线同焦伴生导读与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
-| **小驴闪卡** | 原生 FSRS 算法调度、文档内质感序号流与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与苏格拉底启发式 AI 导师 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **小驴管家** | 一物一档家庭档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **小驴人脉** | 一人一文档人际管理、离线人脉地图与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **小驴拾遗** | 剪藏文章深度消化、读库正文有据问答与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **小驴闪卡** | 原生 FSRS 算法调度、SiYuan 3.9 V2 双轨兼容与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与 A4 双栏印卷 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
 | **小驴常用** | 思源原生块级常用语、动态变量模板、片段嵌套与安全剪贴板历史 | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
-| **小驴雷切** | 毫秒级多文档穿透切换、左右双文档实时分栏对照与切片代码画板 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+| **小驴雷切** | 极速页签切换、连续切片暂存栈、片段实验室与智能悬浮球 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
 💬 **官方交流与需求反馈 QQ 群**：**871707735**（开发者实时在线，欢迎反馈问题、交流使用体验与提交新功能构想）。
 
@@ -101,9 +107,9 @@
 
 ## ✨ 核心能力体系
 
-- **📚 读库工作台（Library Workbench）**：表格、看板、卡片三大视图与自适应调宽分面侧栏（180-420px）；原生拖拽收纳制卡；支持空格多词逻辑与（AND）全文检索；导轨右键快捷菜单；全键盘二维方向键（`← / → / ↑ / ↓`）与 `h/j/k` 跨列流转；看板单列轻量虚拟化与独立分页；批量操作标签与作者变更 Diff 实时预估。
-- **📖 沉浸伴读与多模块伴生（Companion Reader）**：三区平衡顶栏（左区元数据与人脉直达、中区阅读/编辑双态切换、右区阅读控制与一键「✓→ 读完并下一篇」）；伴生栏划分「大纲」「批注」「五阶分层」「AI 伴读」「工具」5 专一导航 Tab；预览态划词胶囊支持一键「摘录为引述」、4 色高亮、批注、**Ghostreader 行内伴读**、选区翻译、金句卡片与闪卡制作；内置**文章排版优化对比弹窗**与 **AI 批处理面板**；支持禅意全屏（`F11`）、5 阶语义折叠阅读（`Alt+Z`）与浏览端语音朗读高亮跟踪。
-- **🐴 小驴生态深度联邦联动（Ecosystem Federation）**：与小驴闪卡（划线/摘要一键制卡与待复习跳转）、小驴人脉（作者档案识别与关联直达）、小驴常用（一键沉淀常用语话术）以及小驴打卡（阅读时长精准记入）全方位互通。
+- **📚 读库工作台与正文有据问答（Library Workbench & Q&A）**：表格、看板、卡片三大视图与自适应调宽分面侧栏（180-420px）；内置**读库正文有据问答检索（`library-qa.ts`）**与 `clip-sync-queue` 跨窗收集箱异步同步恢复；支持空格多词逻辑与（AND）全文检索、导轨右键快捷菜单与全键盘二维流转。
+- **📖 沉浸伴读与原位转闪卡（Companion Reader）**：三区平衡顶栏与 5 专一伴生 Tab；预览态划词胶囊支持一键「摘录为引述」、4 色高亮、批注、**Ghostreader 行内伴读**、选区翻译、金句卡片与**原位直转免侵入属性闪卡**；内置排版优化弹窗、禅意全屏（`F11`）、5 阶语义折叠阅读（`Alt+Z`）与语音朗读高亮跟踪。
+- **🐴 小驴全家桶共享底座与生态联动**：接入**小驴罗盘与快捷动作坞**（20 项动作 / 3 套场景 / 短别名直触发 / 自定义工坊）、极简统一通知中心、`Alt+B` 块助手与 `lvAiGate` 隐私闸门；与小驴闪卡（划线/摘要一键制卡）、小驴人脉（作者档案识别）、小驴常用（一键沉淀常用语）及小驴打卡（阅读时长对账）全方位互通。
 - **📱 移动端与全屏触控优化**：专为手机端打造的 100vw/100dvh 全屏阅读宿主，支持五态底部快捷条、Aa 排版滑块调节正文字号行距、手势下拉关闭与软键盘避让防误触。
 
 ---
@@ -178,7 +184,7 @@
   - `glean-index.json`：读库待读队列、归档状态、候选清单与阅读断点索引（可随时由文档属性重建）；
   - `daily-backup-index.json`：每日轮转快照索引；
   - `ai-usage.json` / `ai-batch.json`：AI 用量记录与批处理作业日志。
-- **跨机容灾快照中心**：已接入全生态共享容灾备份，按变更防抖压缩保存阅读队列、已制卡状态、断点进度与偏好至 `data/assets/xiaolv-vault-siyuan-glean.lvsnap.gz`（随思源同步与导出带走；导出前自动剥离一切 API 密钥与令牌，并设有空库防覆盖保护）。
+- **跨机容灾底座（`lvSnapshotVault`）**：已接入全生态共享容灾底座，按变更防抖压缩保存阅读队列、已制卡状态、断点进度与偏好至设备独占分片 `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`（`manifest.json` + `siyuan-glean.lvsnap.gz`，随思源工作空间同步带走；导出前自动剥离一切 API 密钥与令牌，并设有空库防覆盖保护）。
 - **批注不另存索引**：边距注记与高亮批注本身是原生思源块，随文档保存，不存在 `annotations.json` 这类跨文档索引文件。
 - **正文纯本地**：所有被拾遗管理文章均为思源原生文档，元数据通过标准块属性存储，绝不修改正文 Markdown，随工作空间自由备份。
 - **AI 外发透明与隐私可控**：无任何遥测回传。AI 摘要、翻译与伴读默认仅在手动触发时运行，优先走思源内置 AI；仅在您显式配置外部接口或授权生态共享密钥时才会向对应服务发送请求，并可在小驴罗盘一键开启「仅允许思源本体 AI」或按插件收回共享密钥授权。

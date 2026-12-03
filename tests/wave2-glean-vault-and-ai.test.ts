@@ -428,9 +428,9 @@ test("Wave2-UX-Static: 容灾设置按钮 / Aa恢复默认 / 5s撤销 / >40篇�
     assert.match(migrateSrc, /event\.isComposing \|\| event\.keyCode === 229/);
 
     // 6. README 与容灾/AI 隐私实际行为对齐
-    assert.match(readmeZh, /xiaolv-vault-siyuan-glean\.lvsnap\.gz/);
+    assert.match(readmeZh, /\/data\/storage\/petal\/xiaolv-suite\/vault\/devices\//);
     assert.match(readmeZh, /仅允许思源本体 AI/);
-    assert.match(readmeEn, /xiaolv-vault-siyuan-glean\.lvsnap\.gz/);
+    assert.match(readmeEn, /\/data\/storage\/petal\/xiaolv-suite\/vault\/devices\//);
 
     // 7. Svelte 5 编译与 CSS 零 :has( / 零 blur>=15px / 零裸 :root
     for (const [name, src] of [
