@@ -151,6 +151,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
     const speechRateId = idFor("speech-rate");
     const aiTitleId = idFor("ai-title");
     const rankTitleId = idFor("rank-title");
+    const notesTabId = idFor("tab-notes");
+    const outlineTabId = idFor("tab-outline");
+    const moreTabId = idFor("tab-more");
+    const toolsTabId = idFor("tab-tools");
+    const aiTabId = idFor("tab-ai");
+    const foldTabId = idFor("tab-fold");
+    const highlightsPanelId = idFor("highlights-panel");
+    const outlinePanelId = idFor("outline-panel");
+    const aiPanelId = idFor("ai-panel");
+    const foldPanelId = idFor("fold-panel");
 
     let docId = $state<string | null>(null);
     let docTitle = $state<string>("");
@@ -1976,6 +1986,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 questionResult = null;
                 return;
             }
+            if (ghostreaderOpen || ghostreaderResult) {
+                event.preventDefault();
+                event.stopPropagation();
+                cancelGhostreader();
+                ghostreaderOpen = false;
+                ghostreaderSnapshot = null;
+                return;
+            }
             if (excerpt || memoInputOpen) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -2751,7 +2769,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (memoDraft.trim()) void quoteExcerpt(memoDraft.trim());
     }
 
-    /** 渐进阅读快捷划词摘录到小驴闪卡（Issue #17 标准，Alt+E） */
+    /** 渐进阅读快捷划词摘录到小驴闪卡（Issue #17 标准，Alt+X） */
     async function incrementalExtractToCards(): Promise<void> {
         if (!excerpt?.text || !context || context.id !== docId || flashcardPipelineBusy) return;
         if (!hasCardsInstalled) {
@@ -3886,7 +3904,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     <div><dt><kbd>a</kbd></dt><dd>{t(i18n, "reader.shortcutLater")}</dd></div>
                     <div><dt><kbd>o</kbd></dt><dd>{t(i18n, "reader.shortcutOpenSource")}</dd></div>
                     <div><dt><kbd>x</kbd></dt><dd>{t(i18n, "reader.shortcutExcerpt")}</dd></div>
-                    <div><dt><kbd>Alt+E</kbd></dt><dd>{t(i18n, "settings.readerMode")} / {t(i18n, "reader.extractToCards")}</dd></div>
+                    <div><dt><kbd>Alt+E</kbd></dt><dd>{t(i18n, "reader.shortcutToggleMode")}</dd></div>
+                    <div><dt><kbd>Alt+X</kbd></dt><dd>{t(i18n, "reader.extractToCards")}</dd></div>
                     <div><dt><kbd>Alt+T</kbd></dt><dd>{t(i18n, "reader.extractToTask")}</dd></div>
                     <div><dt><kbd>Alt+P</kbd></dt><dd>{t(i18n, "reader.themeToggle")}</dd></div>
                     <div><dt><kbd>Alt+R / Alt+B</kbd></dt><dd>{t(i18n, "roaming.nextArticle")}</dd></div>
@@ -4356,7 +4375,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
             </div>
             <div class="glean-reader__side-nav" role="tablist" aria-label={t(i18n, "reader.companionTitle")}>
                 <button
+                    id={notesTabId}
                     type="button"
+                    role="tab"
+                    aria-selected={companionTab === "notes"}
+                    aria-controls={highlightsPanelId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--notes"
                     class:glean-reader__side-nav-btn--active={companionTab === "notes"}
                     onclick={() => { companionTab = "notes"; highlightsOpen = true; }}
@@ -4364,7 +4387,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     <span>{t(i18n, "reader.companionHighlights")}{#if docHighlights.length > 0} ({docHighlights.length}){/if}</span>
                 </button>
                 <button
+                    id={outlineTabId}
                     type="button"
+                    role="tab"
+                    aria-selected={companionTab === "outline"}
+                    aria-controls={outlinePanelId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--outline"
                     class:glean-reader__side-nav-btn--active={companionTab === "outline"}
                     onclick={() => { companionTab = "outline"; outlineOpen = true; }}
@@ -4372,7 +4399,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     <span>{t(i18n, "reader.companionOutline")}{#if outline.length > 0} ({outline.length}){/if}</span>
                 </button>
                 <button
+                    id={moreTabId}
                     type="button"
+                    role="tab"
+                    aria-selected={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
+                    aria-controls={companionTab === "ai" ? aiPanelId : companionTab === "fold" ? foldPanelId : moreToolsId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
                     class:glean-reader__side-nav-btn--active={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
                     onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { companionTab = "tools"; } }}
@@ -4382,11 +4413,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
             </div>
             {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
                 <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
-                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>{t(i18n, "reader.companionTabTools")}</button>
+                    <button id={toolsTabId} type="button" role="tab" aria-selected={companionTab === "tools"} aria-controls={moreToolsId} class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>{t(i18n, "reader.companionTabTools")}</button>
                     {#if aiOn}
-                        <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>{t(i18n, "reader.companionTabAi")}</button>
+                        <button id={aiTabId} type="button" role="tab" aria-selected={companionTab === "ai"} aria-controls={aiPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>{t(i18n, "reader.companionTabAi")}</button>
                     {/if}
-                    <button type="button" class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
+                    <button id={foldTabId} type="button" role="tab" aria-selected={companionTab === "fold"} aria-controls={foldPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
                 </div>
             {/if}
             {#if isWechatArticle && (companionTab === "tools" || companionTab === "all")}
@@ -4682,7 +4713,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {/if}
 
             {#if companionTab === "fold"}
-                <div class="glean-reader__section glean-reader__section--card glean-reader__fold-section">
+                <div id={foldPanelId} role="tabpanel" aria-labelledby={foldTabId} class="glean-reader__section glean-reader__section--card glean-reader__fold-section">
                     <FoldedReaderView
                         nodes={foldNodes}
                         globalLevel={foldGlobalLevel}
@@ -4923,7 +4954,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 {/if}
             {/snippet}
 
-            {#if (companionTab === "all" || companionTab === "outline") && (outline.length > 0 || outlineLoading || outlineError)}
+            {#if (companionTab === "all" || companionTab === "outline") && (outline.length > 0 || outlineLoading || outlineError || companionTab === "outline")}
                 {#if companionTab === "all"}
                     <details class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={outlineTitleId} bind:open={outlineOpen} ontoggle={onOutlineToggle}>
                         <summary id={outlineTitleId} class="glean-reader__section-title">
@@ -4933,7 +4964,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {@render outlineBody()}
                     </details>
                 {:else}
-                    <div class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={outlineTitleId}>
+                    <div id={outlinePanelId} role="tabpanel" class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={outlineTitleId}>
                         <div id={outlineTitleId} class="glean-reader__section-title glean-reader__section-title--flat">
                             <span><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg> {t(i18n, "reader.outlineTitle")} ({outline.length})</span>
                             {@render outlineOps()}
@@ -5246,7 +5277,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
             {#if companionTab === "all" || companionTab === "notes"}
                 {#if companionTab === "all"}
-                    <details id={highlightsTitleId} class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={highlightsTitleId} bind:open={highlightsOpen} ontoggle={onHighlightsToggle}>
+                    <details class="glean-reader__section glean-reader__section--card glean-reader__fold" aria-labelledby={highlightsTitleId} bind:open={highlightsOpen} ontoggle={onHighlightsToggle}>
                         <summary id={highlightsTitleId} class="glean-reader__section-title">
                             <span><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg> {t(i18n, "reader.highlightsTitle")} ({docHighlights.length})</span>
                             {@render highlightsOps()}
@@ -5254,8 +5285,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {@render highlightsBody()}
                     </details>
                 {:else}
-                    <div id={highlightsTitleId} class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={highlightsTitleId}>
-                        <div class="glean-reader__section-title glean-reader__section-title--flat">
+                    <div id={highlightsPanelId} role="tabpanel" class="glean-reader__section glean-reader__section--card glean-reader__tab-panel" aria-labelledby={highlightsTitleId}>
+                        <div id={highlightsTitleId} class="glean-reader__section-title glean-reader__section-title--flat">
                             <span><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg> {t(i18n, "reader.highlightsTitle")} ({docHighlights.length})</span>
                             {@render highlightsOps()}
                         </div>
@@ -5366,8 +5397,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {@render toolsBody()}
                     </details>
                 {:else}
-                    <div id={moreToolsId} class="glean-reader__section glean-reader__section--utility glean-reader__more-tools glean-reader__tab-panel" aria-labelledby={moreToolsTitleId}>
-                        <div class="glean-reader__section-title glean-reader__section-title--flat">{t(i18n, "reader.moreTools")}</div>
+                    <div id={moreToolsId} role="tabpanel" class="glean-reader__section glean-reader__section--utility glean-reader__more-tools glean-reader__tab-panel" aria-labelledby={moreToolsTitleId}>
+                        <div id={moreToolsTitleId} class="glean-reader__section-title glean-reader__section-title--flat">{t(i18n, "reader.moreTools")}</div>
                         {@render toolsBody()}
                     </div>
                 {/if}
@@ -5403,7 +5434,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 </div>
             {/if}
             {#if companionTab === "all" || companionTab === "ai"}
-                <div class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={aiTitleId}>
+                <div id={companionTab === "ai" ? aiPanelId : undefined} role={companionTab === "ai" ? "tabpanel" : undefined} class="glean-reader__section glean-reader__section--enhanced" aria-labelledby={aiTitleId}>
                     <div id={aiTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.aiTitle")}</div>
                     {#if !context && !contextLoading && !contextError}
                         <div class="glean-reader__context-state glean-reader__context-state--unfiled" role="status">

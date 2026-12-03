@@ -523,7 +523,7 @@
             <input
                 type="text"
                 class="b3-text-field glean-quote-card-seal-input"
-                maxlength="6"
+                maxlength="4"
                 placeholder={t(i18n, "quoteCard.sealPlaceholder")}
                 aria-label={t(i18n, "quoteCard.sealPlaceholder")}
                 bind:value={signature}

@@ -53,6 +53,8 @@ export interface LibraryKeyboardContext {
     nativeAction?: boolean;
     /** 插件内或宿主已有弹层/菜单打开。 */
     overlay?: boolean;
+    /** 焦点在右侧预览面板内时，跳过列表快捷键以免抢占预览单键。 */
+    previewPane?: boolean;
     /** 键盘光标是否已经落在某一行；未激活时只允许 J/K 起步。 */
     cursorActive?: boolean;
     /** 当前是否有勾选集合；决定 S/F/C 选择类键位是否可用。 */
@@ -80,7 +82,7 @@ export function resolveLibraryShortcut(
 ): LibraryKeyboardAction | null {
     if (event.isComposing || event.keyCode === 229) return null;
     if (event.ctrlKey || event.metaKey || event.altKey) return null;
-    if (context.overlay || context.textEntry) return null;
+    if (context.overlay || context.textEntry || context.previewPane) return null;
     // 大写字母通常是 Shift+字母，不作为命令；避免 Shift+E 被当成归档。
     // 特例：Shift+C 在激活光标且无勾选时触发 copyBibTeX 导出；Shift+B 随时呼出漫游盲盒
     if (event.shiftKey) {

@@ -27,9 +27,9 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 ## 🎯 Positioning & Core Philosophy
 
 1. 🛡️ **100% Data Sovereignty (Local-First)**: Article states, ratings, priorities, and tags live directly in SiYuan document attributes (`custom-clip-*`). Never sent to private cloud servers. User-modified fields are sacred and never overwritten.
-2. 🔄 **Structured Reading Lifecycle**: Progressive lifecycle triage—**Inbox** ➔ **Later** ➔ **Reading** ➔ **Done** ➔ **Archived**.
+2. 🔄 **Structured 6-Stage Reading Lifecycle**: Progressive lifecycle triage—**Inbox (Triage)** ➔ **Later** ➔ **Reading** ➔ **Reference** / **Done** ➔ **Archived**.
 3. 💡 **Deep Digestion & Knowledge Ingestion**: Companion reading, eye-level Margin Notes, 1-click Quote Card generation (Canvas 2x retina export, watermark toggle), 4 academic citation formats (GB/T 7714, BibTeX, APA, MLA 9th), and SiYuan Attribute View (AV Collection) automation.
-4. ⚡ **Keyboard-First Workflow**: Universal `/` and `Ctrl+F` search focus across all main views, single-key ratings (`1-5`), cyclic priority adjustments (`P`), block-ref copying (`Y`), citation export (`C` / `Shift+C`), and blind-box roaming (`B`).
+4. ⚡ **Keyboard-First Workflow**: Universal `/` and `Ctrl+F` search focus, direct priority keys (`1-5` / `P`), rating cycle (`M`), block-ref copying (`Y`), citation export (`C` / `Shift+C`), and blind-box roaming (`Shift+B` / `B`).
 
 ## ✨ Core Capabilities
 
@@ -58,7 +58,7 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 In just 3 minutes, transform scattered clippings into structured knowledge assets:
 
 1. **Step 1: Set Your Clipping Notebooks**
-   - Click the wheat icon in the top bar or press `Alt+P` to open plugin **Settings**;
+   - Click **Settings** in the left rail (or wheat icon in the top bar ➔ Settings) to open plugin **Settings**;
    - In **Workspace**, check the notebook(s) holding your web clippings or imported articles, then click Save.
 2. **Step 2: Scan and Confirm Clippings**
    - Press `Ctrl+Alt+G` (macOS: `⌥⌘G`) to open the **Library Workbench**;
@@ -66,21 +66,23 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
    - Click **Confirm capture** to admit articles into the library lifecycle (stored purely in document attributes without modifying note content).
 3. **Step 3: Read, Highlight, and Mark Done**
    - Click **Start reading** on any article to open the Companion Reader;
-   - Select text to generate 2x retina **Quote Cards** or press `C` to copy academic citations;
-   - When finished, press `D` (or click **Mark as done**) to move it to **Done**, updating your annual heatmap and streak records!
+   - Select text to generate 2x retina **Quote Cards** (`Alt+Q`) or extract to Lv Cards (`Alt+X`);
+   - When finished, press `M` in the Companion Reader (or `D` in the Library Workbench list) to move it to **Done**, updating your annual heatmap and streak records!
 
 ## 🖥️ Core Panels & Interface Guide
 
 | Panel Name | Access Shortcut | Purpose & Capabilities |
 | --- | --- | --- |
-| **Library Workbench** | `Ctrl+Alt+G` / `⌥⌘G`, or Left Dock icon | Central hub for all library articles. Provides Table, Kanban, and Card views; left rail for multi-faceted filters (status, queues, sites, authors, tags, favorites); bottom batch bar for bulk priority, rating, and status changes; right-side drawer preview. |
-| **Today's Resurface** | Top bar "Today's Resurface" or Command Palette | Anti-forgetting resurfacing hub. Recommends articles daily based on age, ratings, priorities, and diversity; full keyboard controls: `Enter` to read, `L` for later, `A` to archive, `P` to pin, `R` to replace; includes streak banner and blind-box roaming launcher. |
-| **Companion Reader** | Click "Start reading" in library or native capsule | Dedicated reading environment with 3-zone balanced topbar & 5 partitioned companion tabs (Outline, Notes, Fold, AI, Tools). Left area displays title & author contact badge; center hosts Read/Edit segmented toggle; right area provides search, 5-tier semantic fold, typography palette popover, Zen mode, favorites, more actions, and ✓→ Done & Next. Selection capsule supports Quote Cards (`Alt+Q`), 1-click push to Lv Cards, Lv Common ingestion, and in-article search (`Ctrl+F`). |
-| **Highlight Wall** | Top bar "Highlights" or Command Palette | Ingestion and synthesis hub. Aggregates all highlights and margin notes across the library; provides flat timeline and clustered views; 4-color filtering (yellow/red/blue/green); 1-click export to Markdown or SiYuan reading notes. |
-| **Stats & Review** | Top bar "Stats" or Command Palette | Growth and achievement tracking. Displays 365-day reading heatmap, streak records, conversion funnels (Capture ➔ Reading ➔ Done ➔ Archived); instant fuzzy search on completed items (`/`); periodic review reports in Markdown and RFC 4180 CSV. |
-| **Roaming Blind-Box Drawer** | Press `B`, or launcher in Resurface/Reader | Serendipitous reading tool. Pulls random unread articles filtered by time budget (<5m, 5-15m, >15m) or tags; supports browsing history and keyboard adjustments for priority (`P`), rating (`M`), and citations. |
-| **WeRead Guide** | WeRead badge in preview or reader | WeChat ecosystem bridge. Generates clean WeRead web links for WeChat articles to prevent external 404s, offering 1-click reading on WeRead or clean local reading in SiYuan. |
-| **Settings Modal** | Press `Alt+P` or SiYuan Settings ➔ Plugins | Global configuration hub with 8 categories: Workspace, Resurface, Reader, AI Features, AI Channel, Integration, Data & Recovery, and Maintenance. |
+| **Triage** | Left rail "Triage" | Staging queue combining candidate clippings and newly captured `Inbox` items for quick confirmation, routing to Reading List / Reference, or unregistering. |
+| **Reading List** | Left rail "Reading List" | Main workspace with segmented views (**All Unread / Reading / Later / Done**), Table & Kanban layouts, full-text search, faceted filters, and right-side preview pane. |
+| **Highlights** | Left rail "Highlights" | Cross-library highlight & margin-note wall with color/carded filters, 1-click study-note export, and batch flashcard conversion. |
+| **Reference & Archive** | Left rail "Reference & Archive" | Dual-mode long-term shelf separating zero-debt **Reference** items from **Archived** articles, with instant restore to Reading List. |
+| **Unregistered Docs** | Left rail bottom "Unregistered Docs" | Safe withdrawal log listing documents removed from Glean management (original SiYuan notes remain intact) with 1-click re-capture. |
+| **Reading Stats & Tools** | Left rail bottom "Reading Stats & Tools" | Hub combining **Reading Stats** (365-day heatmap, conversion funnel) and **Daily Picks (Resurface)** alongside Roaming, Migration, and Batch Import tools. |
+| **Companion Reader** | Click "Start reading" or "Open Reader" | 3-zone topbar & collapsible Companion Panel (Highlights, Outline, AI & Tools: Properties & Tools / AI Companion / 5-Level Fold), selection capsule, Ghostreader, and Zen mode (`F11`). |
+| **Roaming Blind-Box Drawer** | `Shift+B` (or `B` without list cursor) | Serendipitous reading drawer filtered by reading-time budget or tags. |
+| **WeRead Guide** | WeRead badge in preview or reader | WeChat ecosystem bridge generating clean WeRead web links and distraction-free SiYuan reading. |
+| **Settings Modal** | Left rail "Settings" or SiYuan Settings ➔ Plugins | Global configuration hub with Workspace, Resurface, Reader, AI Features, AI Channel, Integration, Data & Recovery, and Maintenance. |
 
 ## ⚙️ Settings Reference (Category / Option / Default / Business Impact)
 
@@ -111,36 +113,23 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 | Scope | Shortcut | Action & Business Behavior |
 | --- | --- | --- |
-| **Global / Workbench** | `Ctrl+Alt+G` / `⌥⌘G` | Open or focus the Library Workbench (customizable in SiYuan settings) |
-| **Global / Workbench** | `Alt+P` | Open plugin Settings modal |
-| **Library / Highlights / Stats / Resurface** | `/` or `Ctrl+F` / `Cmd+F` | **Universal Search**: Focus and select the search bar across all views; `Escape` clears |
+| **Global** | `Ctrl+Alt+G` / `⌥⌘G` | Open or focus the Library Workbench (customizable in SiYuan settings) |
+| **Global** | `Ctrl+Alt+R` / `⌥⌘R` | Continue reading the most recent or active `Reading` article |
+| **Library / Companion Reader** | `/` or `Ctrl+F` / `Cmd+F` | Focus library search (multi-token AND) or in-article search |
 | **Library Workbench** | `J` / `K` or `↓` / `↑` | Move active keyboard focus between articles or cards |
-| **Library Workbench** | `Enter` / `O` | Open selected article in the Companion Reader |
-| **Library Workbench** | `Space` / `X` | Toggle selection for multi-item batch operations |
-| **Workbench / Roaming** | `P` | **Cycle Priority**: Step through P0 ➔ P1 ➔ P2 ➔ P3 ➔ P4 ➔ P5 (batch-applied if selection active) |
-| **Workbench / Roaming** | `1` - `5` | **Direct Rating**: Assign 1 to 5 stars (batch-applied if selection active) |
-| **Workbench / Roaming** | `M` | **Cycle Rating**: Cycle through 1★ ➔ 2★ ➔ 3★ ➔ 4★ ➔ 5★ ➔ 0★ |
-| **Workbench / Roaming** | `Alt+F` | **Toggle Favorite**: Flip favorite star status on active or selected items |
-| **Library Workbench** | `D` | Mark selected article as **Done** |
-| **Library Workbench** | `A` | Move selected article to **Archived** |
-| **Library Workbench** | `L` | Triage selected article to **Later** queue |
-| **Library Workbench** | `Y` | Copy SiYuan block reference link with anchor title |
-| **Workbench / Roaming** | `C` | Copy Chinese standard academic citation (GB/T 7714-2015) |
-| **Workbench / Roaming** | `Shift+C` | Copy standard BibTeX entry (`@article`) |
-| **Workbench / Roaming** | `B` | Open the Roaming Blind-Box Drawer for serendipitous discovery |
-| **Today's Resurface** | `J` / `K` | Move focus between daily recommendation cards |
-| **Today's Resurface** | `Enter` | Start reading the focused recommendation |
-| **Today's Resurface** | `L` | Defer reading to later and fetch a replacement |
-| **Today's Resurface** | `A` | Archive current recommendation |
-| **Today's Resurface** | `P` | Pin current article to the top of today's picks |
-| **Today's Resurface** | `R` | Replace with another candidate |
-| **Companion Reader** | `Alt+Q` | **Make Quote Card**: Open Quote Card generator with selected text |
-| **Companion Reader** | `Space` / `Shift+Space` | Smooth page down / up in reader |
-| **Companion Reader** | `Ctrl+F` / `Cmd+F` | Activate in-article search highlight capsule |
-| **WeRead Guide** | `C` | Copy purified WeRead article short link |
-| **WeRead Guide** | `Enter` | Open article directly in WeRead web bookshelf |
-| **WeRead Guide** | `R` / `O` | Read cleanly inside SiYuan without distractions |
-| **Modals / Drawers** | `Escape` | Dismiss modal or clear search query |
+| **Library Workbench** | `Enter` / `O` | Open preview / open original source URL |
+| **Library Workbench** | `X` / `S` | Toggle item selection / select all displayed items |
+| **Library Workbench** | `P` / `1` - `5` | **Priority**: Cycle priority (`P`) or directly assign `P1` - `P5` (`1` - `5`) |
+| **Library Workbench** | `M` | **Cycle Rating**: Cycle through 1★ ➔ 2★ ➔ 3★ ➔ 4★ ➔ 5★ ➔ 0★ |
+| **Library Workbench** | `F` | **Toggle Favorite**: Flip favorite star status on active item (or filter when selection active) |
+| **Library Workbench** | `D` / `A` (`L`) / `B` / `E` | Mark **Done** (`D`), **Later** (`A`/`L`), **Reference** (`B` with cursor), or **Archive** (`E`) |
+| **Library Workbench** | `Y` / `C` / `Shift+C` | Copy block reference (`Y`), GB/T 7714 citation (`C`), or BibTeX (`Shift+C`) |
+| **Library Workbench** | `Shift+B` (or `B` without cursor) | Open the Roaming Blind-Box Drawer for serendipitous discovery |
+| **Companion Reader** | `M` | Mark current article as **Done** |
+| **Companion Reader** | `Alt+E` / `Alt+X` | Toggle Read/Edit mode (`Alt+E`) / Extract selection to Lv Cards (`Alt+X`) |
+| **Companion Reader** | `Alt+P` / `Alt+Z` / `F11` | Cycle reading theme (`Alt+P`), 5-level semantic fold (`Alt+Z`), or Zen mode (`F11`) |
+| **Companion Reader** | `Alt+Q` / `Space` / `Shift+Space` | Make Quote Card (`Alt+Q`), smooth page down/up (`Space` / `Shift+Space`) |
+| **Modals / Reader / Workbench** | `Escape` | Dismiss search, Ghostreader, selection excerpt, Zen mode, or clear cursor |
 
 ## ❓ FAQ & Troubleshooting
 
@@ -191,7 +180,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.5 (2026-12-03 Ecosystem Release)**:
+**v2026.12.6 (2026-12-03 Ecosystem Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
 - **Shared `lv-kit` Compass Quick Action Dock & Real-Host Refresh**: Integrated Lv Compass Quick Action Dock (20 actions / 3 scenes / short-alias trigger / no-code Custom Action Workshop), updated light multi-surface `preview.png` & `assets/demo-siyuan-glean.webp`, and aligned per-device Vault sharding (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`) while keeping `disabledInPublish: false` and zero `:has(`.

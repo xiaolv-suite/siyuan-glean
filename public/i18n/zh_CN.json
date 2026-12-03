@@ -1927,8 +1927,8 @@
   "library.footerHint": "高频动作直达，低频专业功能均已收纳进「···」与筛选抽屉",
   "reader.backToList": "返回清单",
   "reader.openWebpage": "原网页",
-  "reader.toggleHighlightsShow": "展开摘录",
-  "reader.toggleHighlightsHide": "收起摘录",
+  "reader.toggleHighlightsShow": "伴生栏",
+  "reader.toggleHighlightsHide": "收起伴生栏",
   "reader.companionHighlights": "本文摘录",
   "reader.companionOutline": "目录",
   "reader.companionMore": "伴读与工具",
@@ -2071,5 +2071,7 @@
   "chunk.loadFailedTitle": "${title}加载失败",
   "chunk.loadFailedDesc": "${title}加载失败：${error}。请确认插件 chunks/${chunk}.js 完整后重试。",
   "chunk.retryLoad": "重试加载",
-  "action.back": "返回"
+  "action.back": "返回",
+  "reader.shortcutToggleMode": "切换读/写模式",
+  "library.statusResuming": "续读中"
 }

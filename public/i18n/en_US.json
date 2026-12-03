@@ -1927,8 +1927,8 @@
   "library.footerHint": "Core actions upfront; advanced options tucked cleanly in 「···」 & Filters",
   "reader.backToList": "Back",
   "reader.openWebpage": "Source",
-  "reader.toggleHighlightsShow": "Highlights",
-  "reader.toggleHighlightsHide": "Hide Notes",
+  "reader.toggleHighlightsShow": "Companion",
+  "reader.toggleHighlightsHide": "Hide panel",
   "reader.companionHighlights": "Highlights",
   "reader.companionOutline": "Outline",
   "reader.companionMore": "AI & Tools",
@@ -2071,5 +2071,7 @@
   "chunk.loadFailedTitle": "Failed to load ${title}",
   "chunk.loadFailedDesc": "Failed to load ${title}: ${error}. Ensure chunks/${chunk}.js is intact and retry.",
   "chunk.retryLoad": "Retry",
-  "action.back": "Back"
+  "action.back": "Back",
+  "reader.shortcutToggleMode": "Toggle Read / Edit mode",
+  "library.statusResuming": "Resuming"
 }

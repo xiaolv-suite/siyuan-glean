@@ -2950,6 +2950,7 @@ const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", "password", 
 
 function keyboardContext(event: KeyboardEvent): LibraryKeyboardContext {
     const target = event.target instanceof Element ? event.target : null;
+    const previewPane = Boolean(target?.closest(".glean-preview-pane"));
     const field = target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
     const textEntry = Boolean(field && (!(field instanceof HTMLInputElement) || TEXT_INPUT_TYPES.has(field.type)));
     const nativeAction = Boolean(target?.closest("button, a[href], summary, [role='button'], [role='menuitem']"));
@@ -2957,6 +2958,7 @@ function keyboardContext(event: KeyboardEvent): LibraryKeyboardContext {
         textEntry,
         nativeAction,
         overlay: hasBlockingOverlay(),
+        previewPane,
         cursorActive: Boolean(keyboardEntry),
         hasSelection: selection.size > 0,
     };
@@ -3340,13 +3342,6 @@ const referenceCount = $derived(queueStats.counts.reference);
 const archivedCount = $derived(queueStats.counts.archived);
 const refArchiveCount = $derived(referenceCount + archivedCount);
 const doneCount = $derived(queueStats.counts.done);
-
-function entryProgressPct(entry: ClipIndexEntry): number {
-    if (entry.status === "done" || entry.status === "archived") return 100;
-    if (entry.readPoint) return 45;
-    if (entry.status === "reading") return 20;
-    return 0;
-}
 
 function entryDateLabel(entry: ClipIndexEntry): string {
     const raw = entry.updated || entry.time || "";
@@ -3930,6 +3925,10 @@ $effect(() => {
                             <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(); triggerRoamingRead(); }}>
                                 <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanRefresh" /></svg>
                                 {t(i18n, "roaming.button")}
+                            </button>
+                            <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(true); view = "library"; qaOpen = !qaOpen; }}>
+                                <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
+                                {t(i18n, "qa.toggleBtn")}
                             </button>
                             {#if hasGovernanceTools}
                                 <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(true); governanceToolsOpen = !governanceToolsOpen; if (governanceToolsOpen && view !== "library") view = "library"; }}>
@@ -4805,7 +4804,6 @@ $effect(() => {
                             {#each visibleRows as entry (entry.id)}
                                 {#if entry.kind === "clip"}
                                     {@const badge = matchBadge(entry)}
-                                    {@const pct = entryProgressPct(entry)}
                                     {@const dateStr = entryDateLabel(entry)}
                                     <div
                                         class="glean-drow glean-gm-row"
@@ -4833,17 +4831,16 @@ $effect(() => {
                                                 {#if entry.minutes > 0 && entry.status !== "reference"}
                                                     <span>{t(i18n, "panel.minutes", { n: entry.minutes })}</span>
                                                 {/if}
-                                                {#if pct > 0 && entry.status !== "archived" && entry.status !== "reference"}
-                                                    <span class="glean-gm-mini-progress" title={`${pct}%`}>
-                                                        <span class="glean-gm-mini-track"><span class="glean-gm-mini-fill" style="width:{pct}%;"></span></span>
-                                                        <span>{pct}%</span>
-                                                    </span>
-                                                {:else if entry.status === "inbox"}
+                                                {#if entry.status === "inbox"}
                                                     <span class="glean-gm-pill glean-gm-pill--accent">{t(i18n, "status.inbox")}</span>
                                                 {:else if entry.status === "reference"}
                                                     <span class="glean-gm-pill">{t(i18n, "status.reference")}</span>
                                                 {:else if entry.status === "done"}
                                                     <span class="glean-gm-pill glean-gm-pill--fresh">{t(i18n, "status.done")}</span>
+                                                {:else if entry.readPoint}
+                                                    <span class="glean-gm-pill glean-gm-pill--accent" title={t(i18n, "reading.resumePoint")}>{t(i18n, "library.statusResuming")}</span>
+                                                {:else if entry.status === "reading"}
+                                                    <span class="glean-gm-pill">{t(i18n, "status.reading")}</span>
                                                 {/if}
                                                 {#if dateStr}<span>{dateStr}</span>{/if}
                                                 {#if entry.status === "reference" && (entry.tags?.length || entry.aiTags?.length)}
