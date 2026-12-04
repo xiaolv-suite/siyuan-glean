@@ -26,6 +26,10 @@ export class ReadingContextCoordinator {
     private activeElement: HTMLElement | null = null;
     private activeDocId = "";
     private isDisposed = false;
+    private mobileModalObserver: MutationObserver | null = null;
+    private mobileModalRefresh: (() => void) | null = null;
+    private mobileModalTimer: number | null = null;
+    private mobileModalOpen = false;
 
     private readonly onLoaded = (event: CustomEvent<{ protyle: IProtyle }>) => {
         if (!this.isDisposed && event?.detail?.protyle) this.attach(event.detail.protyle);
@@ -37,6 +41,13 @@ export class ReadingContextCoordinator {
         if (!protyle) return;
         const element = protyle?.element;
         const previous = element instanceof HTMLElement ? this.mounted.get(element) : undefined;
+        // 手机端同一时刻只有一个原生阅读页签：切换页面时释放其他 protyle 的上下文，
+        // 避免 body 级 portal 的五态横条滞留在新页面上（桌面分屏保留多实例）。
+        if (this.facade.isMobile && element instanceof HTMLElement) {
+            for (const mountedEl of Array.from(this.mounted.keys())) {
+                if (mountedEl !== element) this.detach(mountedEl);
+            }
+        }
         this.attach(protyle);
         if (!(element instanceof HTMLElement)) return;
         const current = this.mounted.get(element);
@@ -87,6 +98,68 @@ export class ReadingContextCoordinator {
 
         for (const editor of getAllEditor()) {
             if (editor?.protyle) this.attach(editor.protyle);
+        }
+        if (this.facade.isMobile) this.installMobileModalWatch();
+    }
+
+    /**
+     * 手机端横条挂在 body 级 portal 上，不会被 protyle 或弹窗层级自然遮蔽。
+     * 思源 / 第三方插件（如小驴雷切的切片库）都用 `.b3-dialog` 打开全屏页面，
+     * 这里只在 body 直接子节点增删时轻量复查，给 body 加显式类让横条随页面退场。
+     * 不观察整棵子树，也不轮询 DOM。
+     */
+    private installMobileModalWatch(): void {
+        if (typeof document === "undefined" || !document.body) return;
+        const refresh = () => this.syncMobileModalState();
+        this.mobileModalRefresh = refresh;
+        refresh();
+        if (typeof document.addEventListener === "function") {
+            document.addEventListener("focusin", refresh, true);
+            document.addEventListener("pointerdown", refresh, true);
+        }
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            window.addEventListener("resize", refresh, { passive: true });
+        }
+        if (typeof MutationObserver !== "undefined") {
+            this.mobileModalObserver = new MutationObserver(() => {
+                refresh();
+                // 思源 Dialog 挂载后才补 b3-dialog--open，入场期间可能暂时 opacity:0；
+                // 延迟复查一次，避免弹窗已盖住页面而横条仍然可见。
+                if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+                    if (this.mobileModalTimer !== null) window.clearTimeout(this.mobileModalTimer);
+                    this.mobileModalTimer = window.setTimeout(() => {
+                        this.mobileModalTimer = null;
+                        refresh();
+                    }, 120);
+                }
+            });
+            this.mobileModalObserver.observe(document.body, { childList: true });
+        }
+    }
+
+    private hasCoveringMobileDialog(): boolean {
+        if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return false;
+        const nodes = document.querySelectorAll<HTMLElement>('dialog[open], .b3-dialog, .b3-dialog__container, [role="dialog"][aria-modal="true"]');
+        for (const node of nodes) {
+            if (!node || node.closest?.(".glean-mobile-bar-portal, .glean-reading-context, .glean-reading-context-host")) continue;
+            if (typeof node.getClientRects === "function" && node.getClientRects().length === 0) continue;
+            if (typeof getComputedStyle === "function") {
+                const style = getComputedStyle(node);
+                if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private syncMobileModalState(): void {
+        if (typeof document === "undefined" || !document.body) return;
+        const open = this.hasCoveringMobileDialog();
+        if (open === this.mobileModalOpen) return;
+        this.mobileModalOpen = open;
+        document.body.classList?.toggle?.("glean-mobile-modal-open", open);
+        if (typeof CustomEvent !== "undefined" && typeof document.dispatchEvent === "function") {
+            document.dispatchEvent(new CustomEvent("glean:mobile-modal-presence", { detail: { open } }));
         }
     }
 
@@ -139,6 +212,27 @@ export class ReadingContextCoordinator {
     dispose(): void {
         if (this.isDisposed) return;
         this.isDisposed = true;
+
+        if (this.mobileModalObserver) {
+            this.mobileModalObserver.disconnect();
+            this.mobileModalObserver = null;
+        }
+        if (this.mobileModalTimer !== null && typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+            window.clearTimeout(this.mobileModalTimer);
+        }
+        this.mobileModalTimer = null;
+        if (this.mobileModalRefresh && typeof document !== "undefined") {
+            if (typeof document.removeEventListener === "function") {
+                document.removeEventListener("focusin", this.mobileModalRefresh, true);
+                document.removeEventListener("pointerdown", this.mobileModalRefresh, true);
+            }
+            if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+                window.removeEventListener("resize", this.mobileModalRefresh);
+            }
+            document.body?.classList?.remove?.("glean-mobile-modal-open");
+        }
+        this.mobileModalRefresh = null;
+        this.mobileModalOpen = false;
 
         if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
             document.removeEventListener("glean:data-changed", this.onDataChanged);

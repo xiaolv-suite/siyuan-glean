@@ -461,3 +461,40 @@ test("v3.1 同类真机与电脑端镜像修复: back-to-top避让/移动端去�
     // 5. Desktop .glean-preview__header 100% opaque background
     assert.match(styles, /\.glean-preview__header\s*\{[^}]*background:\s*var\(--glean-card-surface\);/);
 });
+
+test("手机阅读横条跟随宿主页面：弹窗覆盖/切页退场、可收起并恢复，不跨页残留", () => {
+    const mobileBar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+    const coordinator = read("src/coordinators/reading-context.ts");
+    const zh = read("public/i18n/zh_CN.json");
+    const en = read("public/i18n/en_US.json");
+
+    // 关闭与恢复：显式按钮 + 当前文章会话级记忆 + 轻量恢复胶囊
+    assert.match(mobileBar, /glean-mobile-reading-bar__btn--dismiss/);
+    assert.match(mobileBar, /mobile\.readingBar\.dismiss/);
+    assert.match(mobileBar, /mobile\.readingBar\.restore/);
+    assert.match(mobileBar, /glean_mobile_reading_bar_dismissed:/);
+    assert.match(mobileBar, /function dismissBar\(/);
+    assert.match(mobileBar, /function restoreBar\(/);
+    assert.match(mobileBar, /glean-mobile-reading-bar-restore/);
+    assert.match(styles, /\.glean-mobile-reading-bar-restore\s*\{/);
+
+    // 宿主 protyle 被隐藏时整条 portal 退场
+    assert.match(mobileBar, /IntersectionObserver/);
+    assert.match(mobileBar, /glean-mobile-bar-portal--inactive/);
+    assert.match(styles, /\.glean-mobile-bar-portal--inactive\s*\{[\s\S]*display:\s*none\s*!important/);
+
+    // 其他页面以 .b3-dialog 全屏覆盖（如雷切切片库）时隐藏横条
+    assert.match(coordinator, /glean-mobile-modal-open/);
+    assert.match(coordinator, /b3-dialog/);
+    assert.match(coordinator, /childList:\s*true/);
+    assert.doesNotMatch(coordinator, /subtree:\s*true/);
+    assert.match(styles, /body\.glean-mobile-modal-open \.glean-mobile-bar-portal\s*\{[\s\S]*display:\s*none\s*!important/);
+    assert.match(mobileBar, /glean:mobile-modal-presence/);
+
+    // 双语键
+    assert.match(zh, /"mobile\.readingBar\.dismiss"/);
+    assert.match(zh, /"mobile\.readingBar\.restore"/);
+    assert.match(en, /"mobile\.readingBar\.dismiss"/);
+    assert.match(en, /"mobile\.readingBar\.restore"/);
+});

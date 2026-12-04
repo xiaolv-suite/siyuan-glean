@@ -26,8 +26,22 @@ registerHooks({
 const { installReadingContext, ReadingContextCoordinator } = await import("../src/ui/reading-context-controller.ts");
 const { DisposerRegistry } = await import("../src/core/disposer.ts");
 
+class FakeClassList {
+    values = new Set();
+    add(...names) { for (const name of names) this.values.add(name); }
+    remove(...names) { for (const name of names) this.values.delete(name); }
+    contains(name) { return this.values.has(name); }
+    toggle(name, force) {
+        const next = force === undefined ? !this.values.has(name) : Boolean(force);
+        if (next) this.values.add(name);
+        else this.values.delete(name);
+        return next;
+    }
+}
+
 class FakeElement {
     className = "";
+    classList = new FakeClassList();
     parentElement = null;
     children = [];
     constructor(connected = false) { this.connectedRoot = connected; }
@@ -76,7 +90,8 @@ function harness() {
             editors.push({ protyle });
             return protyle;
         },
-        start() { return installReadingContext({ pluginInstance: { eventBus: bus } }); },
+        start(options = {}) { return installReadingContext({ pluginInstance: { eventBus: bus }, ...options }); },
+        startMobile() { return this.start({ isMobile: true }); },
         onRefresh: null,
     };
     Object.assign(globalThis, {
@@ -248,4 +263,206 @@ test("ReadingContextCoordinator: 接入 Disposer 统一纳管，父级释放自�
     assert.equal(current.unmounts.length, 1);
     assert.deepEqual(first.element.children, []);
     assert.equal([...current.listeners.values()].flat().length, 0);
+});
+
+test("手机端切换 protyle 释放上一个页面的上下文，横条不跨页滞留", (t) => {
+    const current = harness();
+    const first = current.editor("20261016120000-first01");
+    const second = current.editor("20261016120000-second1");
+    const dispose = current.startMobile();
+    t.after(dispose);
+    assert.equal(current.mounts.length, 2);
+    current.bus.emit("switch-protyle", first);
+    assert.equal(current.unmounts.length, 1);
+    assert.deepEqual(second.element.children, []);
+    assert.equal(first.element.children.length, 1);
+    current.bus.emit("switch-protyle", second);
+    assert.equal(current.unmounts.length, 2);
+    assert.deepEqual(first.element.children, []);
+    assert.equal(second.element.children.length, 1);
+    assert.equal(current.mounts.length, 3);
+});
+
+function modalHarness() {
+    const busListeners = new Map();
+    const bus = {
+        on(name, handler) { busListeners.set(name, [...busListeners.get(name) ?? [], handler]); },
+        off(name, handler) { busListeners.set(name, (busListeners.get(name) ?? []).filter((current) => current !== handler)); },
+    };
+    const docListeners = new Map();
+    const winListeners = new Map();
+    const modalEvents = [];
+    const dialogs = [];
+    const pendingTimers = new Map();
+    const scheduledDelays = [];
+    const observers = [];
+    let nextTimerId = 1;
+    const body = new FakeElement(true);
+
+    const addListener = (store, type, handler) => store.set(type, [...(store.get(type) ?? []), handler]);
+    const removeListener = (store, type, handler) => store.set(type, (store.get(type) ?? []).filter((current) => current !== handler));
+
+    class FakeMutationObserver {
+        constructor(callback) { this.callback = callback; this.disconnected = false; observers.push(this); }
+        observe(target, options) { this.target = target; this.options = options; }
+        disconnect() { this.disconnected = true; }
+        trigger() { if (!this.disconnected) this.callback([], this); }
+    }
+
+    const documentFake = {
+        body,
+        createElement() { return new FakeElement(); },
+        querySelectorAll() { return dialogs.slice(); },
+        addEventListener(type, handler) { addListener(docListeners, type, handler); },
+        removeEventListener(type, handler) { removeListener(docListeners, type, handler); },
+        dispatchEvent(event) {
+            if (event?.type === "glean:mobile-modal-presence") modalEvents.push(event.detail);
+            return true;
+        },
+    };
+    const windowFake = {
+        setTimeout(handler, delay) {
+            const id = nextTimerId++;
+            scheduledDelays.push(delay);
+            const handle = setTimeout(() => {
+                pendingTimers.delete(id);
+                handler();
+            }, delay);
+            pendingTimers.set(id, handle);
+            return id;
+        },
+        clearTimeout(id) {
+            const handle = pendingTimers.get(id);
+            if (handle !== undefined) {
+                clearTimeout(handle);
+                pendingTimers.delete(id);
+            }
+        },
+        addEventListener(type, handler) { addListener(winListeners, type, handler); },
+        removeEventListener(type, handler) { removeListener(winListeners, type, handler); },
+    };
+
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+        MutationObserver: globalThis.MutationObserver,
+        getComputedStyle: globalThis.getComputedStyle,
+        HTMLElement: globalThis.HTMLElement,
+        __gleanContextController: globalThis.__gleanContextController,
+    };
+    globalThis.document = documentFake;
+    globalThis.window = windowFake;
+    globalThis.MutationObserver = FakeMutationObserver;
+    globalThis.getComputedStyle = (node) => ({
+        display: node?.style?.display ?? "flex",
+        visibility: node?.style?.visibility ?? "visible",
+        opacity: node?.style?.opacity ?? "1",
+    });
+    globalThis.HTMLElement = FakeElement;
+    globalThis.__gleanContextController = { editors: [], mount() { throw new Error("unexpected mount"); }, unmount() {} };
+
+    return {
+        body,
+        dialogs,
+        modalEvents,
+        get observer() { return observers[0] ?? null; },
+        addDialog(style = {}) {
+            const node = {
+                style: { display: "flex", visibility: "visible", opacity: "1", ...style },
+                closest: () => null,
+                getClientRects: () => [{}],
+            };
+            dialogs.push(node);
+            return node;
+        },
+        removeDialog(node) {
+            const index = dialogs.indexOf(node);
+            if (index >= 0) dialogs.splice(index, 1);
+        },
+        triggerObserver() { for (const observer of observers) observer.trigger(); },
+        pendingTimers() { return pendingTimers.size; },
+        timerDelays() { return scheduledDelays.slice(); },
+        docListenerCount(type) { return (docListeners.get(type) ?? []).length; },
+        winListenerCount(type) { return (winListeners.get(type) ?? []).length; },
+        fireDocument(type) { for (const handler of [...(docListeners.get(type) ?? [])]) handler({ type }); },
+        startMobile() { return installReadingContext({ pluginInstance: { eventBus: bus }, isMobile: true }); },
+        restore() {
+            for (const handle of pendingTimers.values()) clearTimeout(handle);
+            pendingTimers.clear();
+            const restore = (key, value) => {
+                if (value === undefined) delete globalThis[key];
+                else globalThis[key] = value;
+            };
+            restore("document", previous.document);
+            restore("window", previous.window);
+            restore("MutationObserver", previous.MutationObserver);
+            restore("getComputedStyle", previous.getComputedStyle);
+            restore("HTMLElement", previous.HTMLElement);
+            restore("__gleanContextController", previous.__gleanContextController);
+        },
+    };
+}
+
+test("手机端 modal watcher：opacity:0 入场先不隐藏，120ms 复查后遮挡，移除 dialog 恢复", async (t) => {
+    const current = modalHarness();
+    const dispose = current.startMobile();
+    t.after(() => { dispose(); current.restore(); });
+    const dialog = current.addDialog({ opacity: "0" });
+    current.triggerObserver();
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), false);
+    assert.equal(current.pendingTimers(), 1);
+    assert.equal(current.timerDelays().length, 1);
+    assert.ok(current.timerDelays()[0] >= 100, `弹窗入场复查延迟必须 >=100ms，实际 ${current.timerDelays()[0]}ms`);
+    assert.deepEqual(current.modalEvents, []);
+    dialog.style.opacity = "0.4";
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), true);
+    assert.equal(current.pendingTimers(), 0);
+    assert.deepEqual(current.modalEvents, [{ open: true }]);
+    current.removeDialog(dialog);
+    current.triggerObserver();
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), false);
+    assert.deepEqual(current.modalEvents, [{ open: true }, { open: false }]);
+});
+
+test("手机端 modal watcher：启动时已有可见弹窗立即隐藏，pointerdown 复查恢复", (t) => {
+    const current = modalHarness();
+    const dialog = current.addDialog({ opacity: "1" });
+    const dispose = current.startMobile();
+    t.after(() => { dispose(); current.restore(); });
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), true);
+    assert.deepEqual(current.modalEvents, [{ open: true }]);
+    current.removeDialog(dialog);
+    current.fireDocument("pointerdown");
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), false);
+    assert.deepEqual(current.modalEvents, [{ open: true }, { open: false }]);
+});
+
+test("手机端 modal watcher：dispose 清理 observer、pending timer、body 类与全部监听", async (t) => {
+    const current = modalHarness();
+    const dispose = current.startMobile();
+    t.after(() => current.restore());
+    const visible = current.addDialog({ opacity: "1" });
+    current.triggerObserver();
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), true);
+    const pending = current.addDialog({ opacity: "0" });
+    current.triggerObserver();
+    assert.ok(current.pendingTimers() >= 1);
+    assert.ok(current.docListenerCount("glean:data-changed") >= 1);
+    assert.ok(current.docListenerCount("focusin") >= 1);
+    assert.ok(current.docListenerCount("pointerdown") >= 1);
+    assert.ok(current.winListenerCount("resize") >= 1);
+    assert.ok(current.observer);
+    dispose();
+    assert.equal(current.observer.disconnected, true);
+    assert.equal(current.pendingTimers(), 0);
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), false);
+    assert.equal(current.docListenerCount("glean:data-changed"), 0);
+    assert.equal(current.docListenerCount("focusin"), 0);
+    assert.equal(current.docListenerCount("pointerdown"), 0);
+    assert.equal(current.winListenerCount("resize"), 0);
+    visible.style.opacity = "1";
+    pending.style.opacity = "1";
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    assert.equal(current.body.classList.contains("glean-mobile-modal-open"), false);
 });

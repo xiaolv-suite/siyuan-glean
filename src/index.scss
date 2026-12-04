@@ -15070,6 +15070,51 @@ body.b3-theme-dark .glean-panel--mobile,
     display: contents;
 }
 
+/* 宿主 protyle 已离开可视页（被其他原生页签隐藏）时整体退场 */
+.glean-mobile-bar-portal--inactive {
+    display: none !important;
+}
+
+/* 其他插件/思源的 .b3-dialog 全屏页覆盖时，body 级 portal 横条必须随之隐藏，
+   避免横条出现在雷切切片库、拾遗工作台等非阅读页面上 */
+body.glean-mobile-modal-open .glean-mobile-bar-portal {
+    display: none !important;
+}
+
+/* 关闭横条后的轻量恢复入口 */
+.glean-mobile-reading-bar-restore {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--glean-mobile-bar-bottom, 0px) + max(12px, env(safe-area-inset-bottom, 12px)));
+    z-index: 35;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 7px 13px;
+    border: 1px solid var(--glean-border-soft);
+    border-radius: var(--glean-radius-pill);
+    background: color-mix(in srgb, var(--b3-theme-surface, var(--glean-card-surface)) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+    color: var(--glean-color-action);
+    font-size: 12px;
+    font-weight: 600;
+    touch-action: manipulation;
+    transition: transform 0.12s ease;
+
+    svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+    }
+
+    &:active {
+        transform: scale(0.96);
+    }
+}
+
 .glean-mobile-reading-bar {
     position: fixed;
     bottom: var(--glean-mobile-bar-bottom, 0px);
@@ -15183,9 +15228,19 @@ body.b3-theme-dark .glean-panel--mobile,
             letter-spacing: -0.5px;
         }
     }
+
+    &--dismiss {
+        min-width: 40px;
+        color: var(--glean-ink-3);
+
+        svg {
+            width: 16px;
+            height: 16px;
+        }
+    }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 430px) {
     .glean-mobile-reading-bar {
         padding-inline: 4px;
         gap: 1px;
@@ -15194,8 +15249,20 @@ body.b3-theme-dark .glean-panel--mobile,
         gap: 1px;
     }
     .glean-mobile-reading-bar__btn {
-        min-width: 40px;
+        min-width: 38px;
         padding-inline: 2px;
+    }
+    .glean-mobile-reading-bar__btn--dismiss {
+        min-width: 34px;
+    }
+}
+
+@media (max-width: 340px) {
+    .glean-mobile-reading-bar__btn {
+        min-width: 34px;
+    }
+    .glean-mobile-reading-bar__btn--dismiss {
+        min-width: 30px;
     }
 }
 

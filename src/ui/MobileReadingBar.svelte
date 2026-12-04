@@ -70,6 +70,81 @@
     let bubbleTimer: number | null = null;
     let longPressed = false;
 
+    const BAR_DISMISS_KEY_PREFIX = "glean_mobile_reading_bar_dismissed:";
+
+    function readBarDismissed(id: string): boolean {
+        if (!id || typeof window === "undefined") return false;
+        try {
+            return window.sessionStorage.getItem(`${BAR_DISMISS_KEY_PREFIX}${id}`) === "1";
+        } catch {
+            return false;
+        }
+    }
+
+    function writeBarDismissed(id: string, value: boolean): void {
+        if (!id || typeof window === "undefined") return;
+        try {
+            const key = `${BAR_DISMISS_KEY_PREFIX}${id}`;
+            if (value) window.sessionStorage.setItem(key, "1");
+            else window.sessionStorage.removeItem(key);
+        } catch {}
+    }
+
+    // 首帧后即按会话记忆决定是否收起。
+    let dismissed = $state(false);
+    let ownerVisible = $state(true);
+
+    // 关闭只对当前文章本次会话生效；切到另一篇仍按预期出现，恢复入口始终可点。
+    $effect(() => {
+        dismissed = readBarDismissed(docId);
+    });
+
+    // 横条宿主的 protyle 若被隐藏（切到其他原生页签），整个 portal 主动退场，
+    // 避免固定定位的横条滞留在非阅读页面上。
+    $effect(() => {
+        const target = protyleElement;
+        if (!target || typeof window === "undefined") {
+            ownerVisible = true;
+            return;
+        }
+        const update = () => {
+            try {
+                syncOwnerVisible(Boolean(target.isConnected && target.getClientRects().length > 0));
+            } catch {
+                syncOwnerVisible(true);
+            }
+        };
+        update();
+        let observer: IntersectionObserver | null = null;
+        if (typeof IntersectionObserver !== "undefined") {
+            observer = new IntersectionObserver((entries) => {
+                const entry = entries[entries.length - 1];
+                if (entry) syncOwnerVisible(entry.isIntersecting || entry.intersectionRatio > 0);
+            }, { threshold: 0 });
+            observer.observe(target);
+        }
+        window.addEventListener("resize", update);
+        document.addEventListener("focusin", update);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", update);
+            document.removeEventListener("focusin", update);
+        };
+    });
+
+    // 其他页面（如雷切切片库）以全屏弹窗覆盖时，关闭本地浮层，避免焦点陷阱与视觉串页。
+    $effect(() => {
+        if (typeof document === "undefined") return;
+        const onModalPresence = (event: Event) => {
+            if (!(event as CustomEvent<{ open?: boolean }>).detail?.open) return;
+            typographyOpen = false;
+            moreOpen = false;
+            activeBubble = null;
+        };
+        document.addEventListener("glean:mobile-modal-presence", onModalPresence);
+        return () => document.removeEventListener("glean:mobile-modal-presence", onModalPresence);
+    });
+
     $effect(() => {
         const open = typographyOpen;
         const el = typographySheetEl;
@@ -409,6 +484,30 @@
         moreOpen = !moreOpen;
     }
 
+    function closeOverlays() {
+        typographyOpen = false;
+        moreOpen = false;
+        activeBubble = null;
+    }
+
+    function syncOwnerVisible(value: boolean) {
+        ownerVisible = value;
+        if (!value) closeOverlays();
+    }
+
+    function dismissBar() {
+        lvLaunchpad.haptic(10);
+        closeOverlays();
+        dismissed = true;
+        writeBarDismissed(docId, true);
+    }
+
+    function restoreBar() {
+        lvLaunchpad.haptic(10);
+        dismissed = false;
+        writeBarDismissed(docId, false);
+    }
+
     async function handleMoreSyncMetaCallout() {
         if (disabled || syncingCallout || !onSyncMetaCallout) return;
         lvLaunchpad.haptic(10);
@@ -523,9 +622,25 @@
 
 <div
     class="glean-mobile-bar-portal glean-reading-context-host"
+    class:glean-mobile-bar-portal--inactive={!ownerVisible}
     style:--glean-mobile-bar-bottom="{nativeBarOffset}px"
     use:portalToBody
 >
+{#if dismissed}
+    {#if !keyboardHidden}
+    <!-- 关闭后的恢复入口：只占一枚轻量胶囊，不遮挡正文与原生底栏 -->
+    <button
+        type="button"
+        class="glean-mobile-reading-bar-restore"
+        title={t(i18n, "mobile.readingBar.restore")}
+        aria-label={t(i18n, "mobile.readingBar.restore")}
+        use:domEvents={{ click: () => restoreBar() }}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanWheat" /></svg>
+        <span>{t(i18n, "mobile.readingBar.restore")}</span>
+    </button>
+    {/if}
+{:else}
 <!-- Aa 排版调节浮层（毛玻璃底部弹层） -->
 {#if typographyOpen}
     {@const typographyBackdrop = { down: false }}
@@ -814,5 +929,15 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none!important;stroke:currentColor!important;" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="none"/><circle cx="12" cy="12" r="1.5" fill="none"/><circle cx="19" cy="12" r="1.5" fill="none"/></svg>
         <span>{t(i18n, "mobile.readingBar.more")}</span>
     </button>
+    <button
+        type="button"
+        class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--dismiss"
+        title={t(i18n, "mobile.readingBar.dismiss")}
+        aria-label={t(i18n, "mobile.readingBar.dismiss")}
+        use:domEvents={{ click: () => dismissBar() }}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
+    </button>
 </aside>
+{/if}
 </div>
