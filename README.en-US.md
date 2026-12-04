@@ -178,13 +178,13 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 - **Real-Environment Acceptance**:
   - Automated tests and architectural gates pass 100%. Device-specific touch behaviors, external AI integrations, and real-environment acceptance boundaries are detailed in the [capability matrix](docs/CAPABILITY-MATRIX.md) and [known blockers](docs/BLOCKERS.md).
 
-## 📝 Recent Updates
+## 📖 Recent Updates
 
-**v2026.12.6 (2026-12-03 Ecosystem Release)**:
+**v2026.12.7 (2026-12-05 Maintenance Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Shared `lv-kit` Compass Quick Action Dock & Real-Host Refresh**: Integrated Lv Compass Quick Action Dock (20 actions / 3 scenes / short-alias trigger / no-code Custom Action Workshop), updated light multi-surface `preview.png` & `assets/demo-siyuan-glean.webp`, and aligned per-device Vault sharding (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`) while keeping `disabledInPublish: false` and zero `:has(`.
-- **UI P0 Fixes (v2026.12.4)**: Fixed import dialog clipping and 760px responsive navigation gaps.
+- **Mobile Reading Bar Source Context (topic#52)**: Shows on source reading pages, hides on page switches, yields to dialogs, and restores on close, with sessionStorage state, observer delay gates, and dispose cleanup;
+- **Shared `lv-kit` Notice Mobile Avoidance (topic#50)**: Cleared desktop inline right/bottom offsets and avoidance markers on narrow screens while keeping the desktop avoidance branch intact.
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>

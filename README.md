@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.6** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.7** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,13 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.6）
+## 🚀 本次更新要点（v2026.12.7 · 2026-12-05 移动阅读横条版）
 
-> 2026-12-03 全生态（`2026.12.6`）`doc#68` 10 项读库/伴读器精修与底座罗盘 Phase 3 版。
-
-- **读库正文有据问答、跨窗收集箱恢复与原位制卡**：内置读库正文有据问答检索（`library-qa.ts`）、`clip-sync-queue` 异步队列与跨窗收集箱同步恢复，预览划词支持原位直转免侵入属性闪卡；
-- **UI 专项 P0 修复**：修复导入弹窗裁切与 760px 窄屏导航真空问题，保持 `disabledInPublish: false` 与 0 `:has(`；
-- **全生态 `lv-kit` 共享底座升级**：接入**小驴罗盘与快捷动作坞**（20 项动作 / 3 套场景 / 短别名直触发 / 无代码自定义工坊）、极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 390px 防溢出。
+- **移动阅读横条来源页显示（topic#52）**：来源阅读页显示、切页隐藏、弹窗遮挡与关闭恢复，补齐 sessionStorage、观察器延迟门禁与 dispose 清理；
+- **全生态 `lv-kit` 通知卡片移动端避让（topic#50）**：窄屏下清理桌面端偏移与避让标记，桌面分支保持原避让行为。
 
 ![实机演示](assets/demo-siyuan-glean.webp)
 
