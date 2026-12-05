@@ -180,7 +180,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 - **Real-Environment Acceptance**:
   - Automated tests and architectural gates pass 100%. Device-specific touch behaviors, external AI integrations, and real-environment acceptance boundaries are detailed in the [capability matrix](docs/CAPABILITY-MATRIX.md) and [known blockers](docs/BLOCKERS.md).
 
-## 📖 Recent Updates
+## 📝 Recent Updates
 
 **v2026.12.7 (2026-12-05 Maintenance Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
