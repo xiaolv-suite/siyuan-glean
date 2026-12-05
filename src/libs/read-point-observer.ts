@@ -2,6 +2,13 @@ import { readingViewport } from "./reading-position.ts";
 
 const BLOCK_ID_PATTERN = /^\d{14}-[a-z0-9]{7}$/;
 
+/** 断点恢复最长冻结窗口；超过后无论 DOM 是否就绪都必须解冻，避免永久停止写回。 */
+export const READ_POINT_RESTORE_TIMEOUT_MS = 4000;
+
+export function shouldReleaseRestoreFreeze(startedAt: number, now = Date.now()): boolean {
+    return now - startedAt >= READ_POINT_RESTORE_TIMEOUT_MS;
+}
+
 export interface ReadPointObserverOptions {
     host: HTMLElement | null;
     docId: string;
