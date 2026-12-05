@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createReadPointObserver, scrollAndPulseReadPoint } from "../src/libs/read-point-observer.ts";
+import { readFileSync } from "node:fs";
+import {
+    READ_POINT_RESTORE_TIMEOUT_MS,
+    createReadPointObserver,
+    scrollAndPulseReadPoint,
+    shouldReleaseRestoreFreeze,
+} from "../src/libs/read-point-observer.ts";
+import { createReadPointSaveScheduler } from "../src/libs/read-point-save-scheduler.ts";
 import { ATTR, parseClipAttrs, serializePatch } from "../src/domain/schema.ts";
 
 // Node 测试环境无 matchMedia：打桩为「未开启减弱动态」，走平滑滚动分支
@@ -300,4 +307,81 @@ test("Zero-Touch 编辑态红线：.protyle-wysiwyg 内 [data-node-id] 不写脉
     } finally {
         (globalThis as any).document = origDocument;
     }
+});
+
+test("快速滚屏只写回最后一次断点：getBlockAttrs 不随每个经过块触发", async () => {
+    const saves: string[] = [];
+    const scheduler = createReadPointSaveScheduler({
+        delayMs: 20,
+        save: (_docId, blockId) => { saves.push(blockId); },
+    });
+    try {
+        scheduler.schedule("20261027120000-root001", "20261027120000-blk0001");
+        scheduler.schedule("20261027120000-root001", "20261027120000-blk0002");
+        scheduler.schedule("20261027120000-root001", "20261027120000-blk0003");
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        assert.deepEqual(saves, ["20261027120000-blk0003"]);
+    } finally {
+        scheduler.dispose();
+    }
+});
+
+test("恢复冻结期间丢弃写回，解冻后下一次滚动恢复调度", async () => {
+    const saves: string[] = [];
+    let frozen = true;
+    const scheduler = createReadPointSaveScheduler({
+        delayMs: 20,
+        isFrozen: () => frozen,
+        save: (_docId, blockId) => { saves.push(blockId); },
+    });
+    try {
+        scheduler.schedule("20261027120000-root001", "20261027120000-blk0001");
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        assert.deepEqual(saves, [], "冻结中不得触发 getBlockAttrs 写回");
+
+        frozen = false;
+        scheduler.schedule("20261027120000-root001", "20261027120000-blk0002");
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        assert.deepEqual(saves, ["20261027120000-blk0002"]);
+    } finally {
+        scheduler.dispose();
+    }
+});
+
+test("dispose 冲刷待写回，文档切换或卸载后丢弃", async () => {
+    const saves: string[] = [];
+    const scheduler = createReadPointSaveScheduler({
+        delayMs: 1200,
+        save: (_docId, blockId) => { saves.push(blockId); },
+    });
+    scheduler.schedule("20261027120000-root001", "20261027120000-blk0001");
+    scheduler.dispose(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(saves, ["20261027120000-blk0001"]);
+
+    let current = true;
+    const dropped: string[] = [];
+    const switched = createReadPointSaveScheduler({
+        delayMs: 10,
+        isCurrent: () => current,
+        save: (_docId, blockId) => { dropped.push(blockId); },
+    });
+    current = false;
+    switched.schedule("20261027120000-root001", "20261027120000-blk0002");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    switched.dispose(true);
+    assert.deepEqual(dropped, [], "切换文档后不得写旧断点");
+});
+
+test("断点恢复超时必须无条件解冻，不能因 DOM 未就绪永久停写", () => {
+    assert.equal(READ_POINT_RESTORE_TIMEOUT_MS, 4000);
+    const startedAt = 1_000;
+    assert.equal(shouldReleaseRestoreFreeze(startedAt, startedAt + 3999), false);
+    assert.equal(shouldReleaseRestoreFreeze(startedAt, startedAt + 4000), true);
+    assert.equal(shouldReleaseRestoreFreeze(startedAt, startedAt + 10_000), true);
+
+    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    assert.match(reader, /createReadPointSaveScheduler\(\{[\s\S]*?delayMs:\s*1200/);
+    assert.match(reader, /if \(shouldReleaseRestoreFreeze\(startedAt\)\)[\s\S]*?writeFrozen = false;[\s\S]*?restoreWriteFrozen = false;/);
+    assert.doesNotMatch(reader, /Date\.now\(\) - startedAt >= 4000/);
 });

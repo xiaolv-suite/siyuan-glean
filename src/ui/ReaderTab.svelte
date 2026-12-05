@@ -96,9 +96,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
         createReadPointObserver,
         isInWysiwygEditor,
         scrollAndPulseReadPoint,
+        shouldReleaseRestoreFreeze,
         showDetachedPulseOverlay,
         type ReadPointObserverHandle,
     } from "../libs/read-point-observer";
+    import { createReadPointSaveScheduler } from "../libs/read-point-save-scheduler";
     import { saveReadPoint } from "../services/clip-store";
     import { pickRoamingArticle } from "../domain/roaming";
     import { openRoamingDialog } from "./roaming-dialog";
@@ -2460,23 +2462,21 @@ import { aiFailureKey } from "../libs/ai-feedback";
             readPointHandle.disconnect();
         }
         let lastSavedReadPoint = initialReadPoint ?? "";
-        let pendingReadPointBlockId: string | null = null;
-        let readPointSaveTimer: number | null = null;
+        // 快速滚屏时把连续块变化合并为停止滚动后的一次写回；恢复冻结期间不写。
+        const readPointSaver = createReadPointSaveScheduler({
+            delayMs: 1200,
+            isFrozen: () => disposed || writeFrozen,
+            isCurrent: (targetDocId) => !disposed && mounted && docId === targetDocId,
+            save: (targetDocId, blockId) => {
+                if (blockId === lastSavedReadPoint) return;
+                void saveReadPoint(facade.pluginInstance, targetDocId, blockId).then((ok) => {
+                    if (ok) lastSavedReadPoint = blockId;
+                });
+            },
+        });
         const scheduleReadPointSave = (targetDocId: string, blockId: string) => {
             if (disposed || !blockId || blockId === lastSavedReadPoint) return;
-            pendingReadPointBlockId = blockId;
-            if (readPointSaveTimer !== null) {
-                window.clearTimeout(readPointSaveTimer);
-            }
-            readPointSaveTimer = window.setTimeout(() => {
-                readPointSaveTimer = null;
-                const toSave = pendingReadPointBlockId;
-                pendingReadPointBlockId = null;
-                if (disposed || !mounted || docId !== targetDocId || !toSave || toSave === lastSavedReadPoint) return;
-                void saveReadPoint(facade.pluginInstance, targetDocId, toSave).then((ok) => {
-                    if (ok) lastSavedReadPoint = toSave;
-                });
-            }, 1200);
+            readPointSaver.schedule(targetDocId, blockId);
         };
         readPointHandle = createReadPointObserver({
             host,
@@ -2518,14 +2518,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     }, 900);
                     return true;
                 }
-                if (Date.now() - startedAt >= 4000) {
+                if (shouldReleaseRestoreFreeze(startedAt)) {
+                    // DOM 超时仍未就绪也必须解冻，否则写回会永久停摆。
                     clearRestoreWatchers();
-                    if (isModeDomReady()) {
-                        readPointRestoredDocId = currentDocId;
-                        modeSwitchAnchorId = null;
-                        writeFrozen = false;
-                        restoreWriteFrozen = false;
-                    }
+                    readPointRestoredDocId = currentDocId;
+                    modeSwitchAnchorId = null;
+                    writeFrozen = false;
+                    restoreWriteFrozen = false;
                     return true;
                 }
                 return false;
@@ -2551,19 +2550,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
 
         return () => {
+            // 先让调度器在仍「当前文档」时冲刷待写回，再标记卸载。
+            readPointSaver.dispose(!writeFrozen);
             disposed = true;
             restoreWriteFrozen = false;
             clearRestoreWatchers();
-            if (readPointSaveTimer !== null) {
-                window.clearTimeout(readPointSaveTimer);
-                readPointSaveTimer = null;
-                if (!writeFrozen && pendingReadPointBlockId && pendingReadPointBlockId !== lastSavedReadPoint) {
-                    const flushBlockId = pendingReadPointBlockId;
-                    lastSavedReadPoint = flushBlockId;
-                    void saveReadPoint(facade.pluginInstance, currentDocId, flushBlockId);
-                }
-            }
-            pendingReadPointBlockId = null;
             if (settleTimer !== null) {
                 window.clearTimeout(settleTimer);
             }
