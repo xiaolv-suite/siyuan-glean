@@ -30,6 +30,10 @@ const DIST = path.join(REPO, "dist");
 const PLUGIN_ID = "siyuan-glean";
 const HOST = "127.0.0.1";
 
+// Node 侧 E2E 需要本地加载 public/lv-kit-*.js（无 DOM），显式开启；
+// 普通单测保持默认 null 安全降级，避免浏览器 chunk 副作用。
+process.env.XIAOLV_E2E_NODE_CHUNKS = "1";
+
 const compiledSvelteCache = new Map();
 function compileSvelteServer(source, filename) {
     const out = compile(source, { filename, generate: "server" });
@@ -124,20 +128,8 @@ async function choosePort() {
 function copyDistToWorkspace(workspace) {
     const dst = path.join(workspace, "data", "plugins", PLUGIN_ID);
     fs.mkdirSync(dst, { recursive: true });
-    for (const entry of fs.readdirSync(DIST, { withFileTypes: true })) {
-        if (!entry.isFile()) continue;
-        if (/\.(js|css|json|png)$/i.test(entry.name)) {
-            fs.copyFileSync(path.join(DIST, entry.name), path.join(dst, entry.name));
-        }
-    }
-    const i18nSrc = path.join(DIST, "i18n");
-    if (fs.existsSync(i18nSrc)) {
-        const i18nDst = path.join(dst, "i18n");
-        fs.mkdirSync(i18nDst, { recursive: true });
-        for (const f of fs.readdirSync(i18nSrc)) {
-            fs.copyFileSync(path.join(i18nSrc, f), path.join(i18nDst, f));
-        }
-    }
+    // 12.9 起设置/统计等 UI 走 dist/chunks/*.js；必须递归复制，只拷顶层会 404。
+    fs.cpSync(DIST, dst, { recursive: true, force: true });
 
     const manifest = JSON.parse(fs.readFileSync(path.join(DIST, "plugin.json"), "utf8"));
     const petalsPath = path.join(workspace, "data", "storage", "petal", "petals.json");
@@ -207,6 +199,28 @@ function createPluginAdapter(base, token) {
 
 async function prepareGleanWorkspace(run) {
     copyDistToWorkspace(run.wsDir);
+}
+
+async function pressEscape(page) {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send("Input.dispatchKeyEvent", {
+            type: "rawKeyDown",
+            key: "Escape",
+            code: "Escape",
+            windowsVirtualKeyCode: 27,
+            nativeVirtualKeyCode: 27,
+        });
+        await cdp.send("Input.dispatchKeyEvent", {
+            type: "keyUp",
+            key: "Escape",
+            code: "Escape",
+            windowsVirtualKeyCode: 27,
+            nativeVirtualKeyCode: 27,
+        });
+    } finally {
+        await cdp.detach().catch(() => {});
+    }
 }
 
 async function runNativeSiYuanBrowserSuite({
@@ -452,11 +466,23 @@ async function runNativeSiYuanBrowserSuite({
         await page.screenshot({ path: path.join(outDir, "04-topbar-reopened-workbench.png") });
 
         // 5. 设置弹窗：验证跨插件样式零污染（<html> 零内联/全局 --lv-brand）+ 切页销毁监听 + 单次真 Esc
+        await page.waitForFunction(
+            () => window.siyuan?.ws?.app?.plugins?.some((x) => x?.name === "siyuan-glean" && typeof x?.openSettings === "function"),
+            { timeout: 10000 },
+        );
+        await page.waitForFunction(() => Boolean(window.siyuanGlean), { timeout: 15000 });
+        // 关闭工作台遗留的 native popover，避免第一次 Esc 被顶层浮层先消费。
+        await page.evaluate(() => {
+            document.querySelectorAll(":popover-open").forEach((el) => {
+                try { el.hidePopover?.(); } catch { /* ignore */ }
+            });
+        });
         await page.evaluate(() => {
             const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-glean");
             p?.openSettings();
         });
-        await page.locator(".glean-settings").first().waitFor({ state: "visible", timeout: 10000 });
+        const settingsView = page.locator(".glean-settings").first();
+        await settingsView.waitFor({ state: "visible", timeout: 10000 });
 
         // 点击非默认主题色板并核验仅作用域生效，绝不污染 <html> 或兄弟插件
         const paletteCards = page.locator(".glean-settings .glean-palette-card");
@@ -529,7 +555,10 @@ async function runNativeSiYuanBrowserSuite({
         await page.screenshot({ path: path.join(outDir, "05-settings-reset-confirm.png") });
 
         // 第 1 次真 Esc：单次收起确认条，主弹窗保持打开
-        await page.keyboard.press("Escape");
+        const cancelResetBtn = page.locator(".glean-settings__close-confirm .glean-btn--ghost").first();
+        await page.bringToFront();
+        await cancelResetBtn.focus();
+        await pressEscape(page);
         await new Promise((r) => setTimeout(r, 400));
         const confirmCount = await page.locator(".glean-settings__close-confirm").count();
         const dialogCount = await page.locator(".glean-settings").count();
@@ -538,7 +567,7 @@ async function runNativeSiYuanBrowserSuite({
         await page.screenshot({ path: path.join(outDir, "06-settings-after-first-esc.png") });
 
         // 第 2 次真 Esc：关闭设置弹窗
-        await page.keyboard.press("Escape");
+        await pressEscape(page);
         await new Promise((r) => setTimeout(r, 400));
         const dialogCountAfter2ndEsc = await page.locator(".glean-settings").count();
         assert.equal(dialogCountAfter2ndEsc, 0, "第 2 次按 Escape 必须关闭空闲态设置主弹窗");
@@ -1156,7 +1185,7 @@ async function main() {
         const { resolveLibraryShortcut } = await import(pathToFileURL(path.join(REPO, "src/domain/library-keyboard.ts")).href);
 
         const plugin = createPluginAdapter(base, token);
-        const nbData = await client.apiChecked("/api/notebook/createNotebook", { name: `siyuan-glean-smoke-${Date.now()}` });
+        const nbData = await client.apiChecked("/api/notebook/createNotebook", { name: `glean-smoke-${Date.now()}` });
         const notebookId = nbData.notebook.id;
         const settings = {
             ...DEFAULT_SETTINGS,

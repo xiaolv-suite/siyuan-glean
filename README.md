@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.8** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.9** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,12 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.8）｜2026-12-07 移动阅读横条版
+## 🚀 本次更新要点（v2026.12.9）｜2026-12-08 维护版
 
-- **阅读动作条可收纳（topic#71）**：默认收起为手柄，可展开/收起/关闭；手柄 44px、动作条 48px 热区。
-- **滚动语义（topic#71）**：下滑隐藏、上滑/停止/回顶恢复，展开态与浮层例外不隐藏。
-- **首点冻结修复（topic#71）**：修正底栏高度错位导致的首次点击失效。
-- **手机端尺度统一（topic#75）**：390×844 下正文、按钮与触控热区统一收敛，触控目标 ≥44px。
+- **lv-kit 阶段 0 契约与罗盘提示同步（topic#90）**：同步生态桥契约、罗盘同步提示与手机端尺度回归测试。
+- **维护版说明**：本版无用户可见 UI 变化，桌面与 390×844 移动端布局保持不变。
 
 ![实机演示](assets/demo-siyuan-glean.webp)
 

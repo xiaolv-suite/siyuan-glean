@@ -217,7 +217,7 @@ function handleResetConfirmKeydown(event: KeyboardEvent): void {
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
 
     if (confirmResetOpen) {
         if (event.key === "Escape") {
