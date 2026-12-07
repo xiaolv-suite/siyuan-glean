@@ -16,22 +16,15 @@ import { createServer } from "node:net";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const ENV_SHARED_SANDBOX = process.env.XIAOLV_E2E_SHARED_SANDBOX;
-const DEFAULT_SHARED_SANDBOX = path.resolve(
-    import.meta.dirname,
-    "..",
-    "..",
-    "..",
-    "scripts",
-    "e2e",
-    "shared",
-    "hermetic-sandbox.mjs",
-);
-const FALLBACK_SHARED_SANDBOX = path.join(process.env.XIAOLV_E2E_ROOT || "D:\\思源插件", "scripts", "e2e", "shared", "hermetic-sandbox.mjs");
-const SHARED_SANDBOX_PATH = ENV_SHARED_SANDBOX
-    ? path.resolve(ENV_SHARED_SANDBOX)
-    : (fs.existsSync(DEFAULT_SHARED_SANDBOX) ? DEFAULT_SHARED_SANDBOX : FALLBACK_SHARED_SANDBOX);
-
+const SHARED_SANDBOX_CANDIDATES = [
+    process.env.XIAOLV_E2E_SHARED_SANDBOX,
+    process.env.XIAOLV_E2E_ROOT
+        ? path.join(process.env.XIAOLV_E2E_ROOT, "scripts", "e2e", "shared", "hermetic-sandbox.mjs")
+        : null,
+    path.join("D:\\思源插件", "scripts", "e2e", "shared", "hermetic-sandbox.mjs"),
+].filter(Boolean).map((candidate) => path.resolve(candidate));
+const SHARED_SANDBOX_PATH = SHARED_SANDBOX_CANDIDATES.find((candidate) => fs.existsSync(candidate))
+    || SHARED_SANDBOX_CANDIDATES[0];
 export async function loadSharedSandbox(sharedPath = SHARED_SANDBOX_PATH) {
     if (!fs.existsSync(sharedPath)) {
         throw new Error(`[SANDBOX-MISSING] Wave 0-B shared hermetic-sandbox.mjs not found: ${sharedPath}`);

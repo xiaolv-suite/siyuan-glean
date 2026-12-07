@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.7**
+**Current version: v2026.12.8**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -182,11 +182,13 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.7 (2026-12-05 Maintenance Release)**:
+**v2026.12.8 (2026-12-07 Maintenance Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Mobile Reading Bar Source Context (topic#52)**: Shows on source reading pages, hides on page switches, yields to dialogs, and restores on close, with sessionStorage state, observer delay gates, and dispose cleanup;
-- **Shared `lv-kit` Notice Mobile Avoidance (topic#50)**: Cleared desktop inline right/bottom offsets and avoidance markers on narrow screens while keeping the desktop avoidance branch intact.
+- **Collapsible reading action bar (topic#71)**: collapses to a handle by default with expand/collapse/close; 44px handle and 48px action targets;
+- **Scroll semantics (topic#71)**: hides on scroll down, restores on scroll up/stop/top, with exceptions while expanded or over a popover;
+- **First-tap freeze fix (topic#71)**: fixed the first tap on the capsule being lost due to bottom-bar height misalignment;
+- **Unified mobile scale (topic#75)**: body text, buttons and touch targets normalized at 390×844 with ≥44px touch targets.
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>

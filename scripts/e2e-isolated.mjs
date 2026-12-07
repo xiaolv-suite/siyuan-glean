@@ -871,6 +871,11 @@ async function runNativeSiYuanBrowserSuite({
             p?.openReadingDocument?.(id);
         }, fulltextDocId);
         const mobileBarLoc = mobilePage.locator(".glean-mobile-reading-bar").first();
+        const mobileCapsule = mobilePage.locator(".glean-mobile-reading-bar-capsule").first();
+        // topic#71：手机端动作条默认收起为胶囊，先展开再核验整行避让与热区。
+        if (await mobileCapsule.isVisible().catch(() => false)) {
+            await mobileCapsule.click();
+        }
         await mobileBarLoc.waitFor({ state: "visible", timeout: 15000 });
         await mobilePage.waitForTimeout(400);
         const mobileOverlapCheck = await mobilePage.evaluate(() => {
@@ -902,11 +907,16 @@ async function runNativeSiYuanBrowserSuite({
         await mobilePage.screenshot({ path: path.join(outDir, "15a-mobile-reading-bar-fixed.png") });
         const mobileRefBtn = mobilePage.locator('.glean-mobile-reading-bar button[aria-label*="参考"]').first();
         await mobileRefBtn.click();
-        await mobilePage.locator('.glean-mobile-reading-bar button[aria-label*="参考"][aria-pressed="true"]').first().waitFor({ state: "visible", timeout: 10000 });
+        // 动作执行后动作条自动收起为胶囊（topic#71）。
+        await mobileCapsule.waitFor({ state: "visible", timeout: 10000 });
         const attrAfterMobileRef = await readClip(fulltextDocId);
         assert.equal(attrAfterMobileRef.status, "reference", `移动端点击「参考备查」后状态应落盘为 reference，实测 ${attrAfterMobileRef.status}`);
         // 恢复原 reading 状态以便后续逻辑
         await writeClip(plugin, fulltextDocId, { status: "reading" }, { forceStatus: true });
+        if (await mobileCapsule.isVisible().catch(() => false)) {
+            await mobileCapsule.click();
+        }
+        await mobileBarLoc.waitFor({ state: "visible", timeout: 10000 });
         await mobilePage.locator(".glean-mobile-reading-bar__btn--aa").first().click();
         const aaSheetLoc = mobilePage.locator(".glean-mobile-typography-sheet").first();
         await aaSheetLoc.waitFor({ state: "visible", timeout: 5000 });
@@ -921,6 +931,36 @@ async function runNativeSiYuanBrowserSuite({
         assert.equal(aaHitCheck, true, "Aa 排版浮层滑块必须位于最顶层且不被 #mobileBottomBar 遮挡");
         await mobilePage.screenshot({ path: path.join(outDir, "15-mobile-reading-bar-aa-fixed.png") });
         await mobilePage.keyboard.press("Escape");
+        await mobilePage.waitForTimeout(250);
+
+        // topic#10065：胶囊/收起柄视觉可变小，但 44px 实际热区上下边缘必须仍命中自身。
+        const handleHitCheck = await mobilePage.evaluate(() => {
+            const handle = document.querySelector(".glean-mobile-reading-bar__collapse");
+            if (!handle) return { ok: false, reason: "no-collapse-handle" };
+            const r = handle.getBoundingClientRect();
+            const hitAt = (y) => {
+                const hit = document.elementFromPoint(r.left + r.width / 2, y);
+                return Boolean(hit && (hit === handle || handle.contains(hit)));
+            };
+            return { ok: r.height >= 44 && hitAt(r.top + 2) && hitAt(r.bottom - 2), height: Math.round(r.height) };
+        });
+        assert.equal(handleHitCheck.ok, true, `收起柄实际热区必须 >=44px 且上下边缘命中自身: ${JSON.stringify(handleHitCheck)}`);
+        await mobilePage.locator(".glean-mobile-reading-bar__collapse").first().click();
+        const capsuleLoc = mobilePage.locator(".glean-mobile-reading-bar-capsule").first();
+        await capsuleLoc.waitFor({ state: "visible", timeout: 5000 });
+        const capsuleHitCheck = await mobilePage.evaluate(() => {
+            const capsule = document.querySelector(".glean-mobile-reading-bar-capsule");
+            if (!capsule) return { ok: false, reason: "no-capsule" };
+            const r = capsule.getBoundingClientRect();
+            const cy = r.top + r.height / 2;
+            const hitAt = (y) => {
+                const hit = document.elementFromPoint(r.left + r.width / 2, y);
+                return Boolean(hit && (hit === capsule || capsule.contains(hit)));
+            };
+            // 视觉高度可 40，但中心上下各 22px（44px 范围）都必须命中胶囊自身。
+            return { ok: hitAt(cy - 22) && hitAt(cy + 22) && hitAt(cy), visualHeight: Math.round(r.height) };
+        });
+        assert.equal(capsuleHitCheck.ok, true, `胶囊 44px 范围上下边缘必须命中自身: ${JSON.stringify(capsuleHitCheck)}`);
 
         const mobileUnhandled = await mobilePage.evaluate(() => window.__unhandledRejections || []);
         assert.equal(mobileUnhandled.length, 0, `移动端未处理 Promise 拒绝必须为 0: ${JSON.stringify(mobileUnhandled)}`);

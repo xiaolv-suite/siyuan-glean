@@ -4,7 +4,7 @@
      * 单手流转状态（稍后/进行/读完/归档），触控目标 ≥44px，毛玻璃，safe-area 适配，
      * 内置 Aa 排版字号/行距调节弹层（偏好持久化），对接 mobile-viewport 键盘避让。
      */
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import type { GleanFacade } from "../types";
     import type { ClipStatus } from "../domain/schema";
     import { t } from "../libs/i18n";
@@ -60,9 +60,13 @@
     let barEl = $state<HTMLElement | null>(null);
     let keyboardHidden = $state(false);
     let nativeBarOffset = $state(0);
+    // 原生底栏首次挂载会从临时高度（如 86px）落到实际高度（58px）；稳定前不接点击，避免首点丢失。
+    let nativeBarReady = $state(false);
     let baselineViewportHeight = typeof window !== "undefined" ? Math.max(window.innerHeight || 0, window.visualViewport?.height ?? 0) : 0;
     let lastViewportWidth = typeof window !== "undefined" ? (window.innerWidth || 0) : 0;
     let pointerActive = false;
+    // 一次点击从 pointerdown 到 click 完成期间冻结位置；释放后再留 300ms 冷却，避免 down/up 间位移吃掉首点。
+    let pointerFreezeUntil = 0;
     let syncNotice = $state("");
     let syncNoticeTimer: number | null = null;
     let activeBubble = $state<{ state: string; label: string; desc: string; x: number; y: number } | null>(null);
@@ -70,33 +74,57 @@
     let bubbleTimer: number | null = null;
     let longPressed = false;
 
-    const BAR_DISMISS_KEY_PREFIX = "glean_mobile_reading_bar_dismissed:";
-
-    function readBarDismissed(id: string): boolean {
-        if (!id || typeof window === "undefined") return false;
-        try {
-            return window.sessionStorage.getItem(`${BAR_DISMISS_KEY_PREFIX}${id}`) === "1";
-        } catch {
-            return false;
-        }
-    }
-
-    function writeBarDismissed(id: string, value: boolean): void {
-        if (!id || typeof window === "undefined") return;
-        try {
-            const key = `${BAR_DISMISS_KEY_PREFIX}${id}`;
-            if (value) window.sessionStorage.setItem(key, "1");
-            else window.sessionStorage.removeItem(key);
-        } catch {}
-    }
-
-    // 首帧后即按会话记忆决定是否收起。
+    // 彻底关闭只对本次挂载的阅读会话生效；重进阅读页会重新以收起胶囊出现。
     let dismissed = $state(false);
     let ownerVisible = $state(true);
 
-    // 关闭只对当前文章本次会话生效；切到另一篇仍按预期出现，恢复入口始终可点。
+    // 手机阅读页动作条默认收起为紧凑胶囊；只有用户主动展开时才显示整行。
+    let expanded = $state(false);
+    let capsuleEl = $state<HTMLButtonElement | null>(null);
+    let collapseHandleEl = $state<HTMLButtonElement | null>(null);
+
+    // 下滑阅读时隐藏交互胶囊，上滑/停止/回顶恢复；展开态与浮层打开时不隐藏。
+    let scrollHidden = $state(false);
+    let scrollRaf = 0;
+    let scrollIdleTimer: number | null = null;
+    let pendingScrollTop = 0;
+    let lastScrollTop = 0;
+    let scrollAccum = 0;
+
+    // 重新进入阅读页（docId 变化/组件重挂载）默认收起且清除关闭态；
+    // ✕ 只在本次阅读会话内彻底关闭，重进后胶囊应重新出现。
     $effect(() => {
-        dismissed = readBarDismissed(docId);
+        void docId;
+        dismissed = false;
+        expanded = false;
+        scrollAccum = 0;
+        scrollHidden = false;
+        closeOverlays();
+    });
+
+    // 阅读区滚动：下滑隐藏胶囊，上滑/回到顶部/停止 450ms 恢复。
+    // 绑定实际滚动容器 + window（protyle 可能是滚动容器本身，也可能是其内部 .protyle-content），rAF 节流。
+    $effect(() => {
+        void protyleElement;
+        if (typeof window === "undefined" || typeof document === "undefined") return;
+        lastScrollTop = initialReaderScrollTop();
+        pendingScrollTop = lastScrollTop;
+        scrollAccum = 0;
+        scrollHidden = false;
+        const scroller = resolveReaderScrollElement();
+        scroller?.addEventListener("scroll", handleReaderScroll, { passive: true });
+        // 兜底：protyle 内部若还有别的滚动容器，捕获阶段仍能收到 scroll（scroll 不冒泡，但会走捕获）。
+        protyleElement?.addEventListener("scroll", handleReaderScroll, { capture: true, passive: true });
+        window.addEventListener("scroll", handleReaderScroll, { passive: true });
+        return () => {
+            scroller?.removeEventListener("scroll", handleReaderScroll);
+            protyleElement?.removeEventListener("scroll", handleReaderScroll, { capture: true });
+            window.removeEventListener("scroll", handleReaderScroll);
+            if (scrollRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(scrollRaf);
+            scrollRaf = 0;
+            if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
+            scrollIdleTimer = null;
+        };
     });
 
     // 横条宿主的 protyle 若被隐藏（切到其他原生页签），整个 portal 主动退场，
@@ -306,10 +334,14 @@
     // 显式在所属 .protyle 切换状态类，替代 CSS :has(.glean-mobile-reading-bar)
     $effect(() => {
         const target = resolveTargetProtyle();
-        if (!target) return;
+        // ✕ 彻底关闭后正文恢复原样：不保留胶囊留白，也不挂阅读条状态类。
+        if (!target || dismissed) return;
         target.classList.add("glean-protyle--has-mobile-bar");
-        const measuredBarH = barEl?.offsetHeight || 68;
-        const bottomPad = Math.max(108, measuredBarH + 36, nativeBarOffset > 0 ? nativeBarOffset + 88 : 108);
+        // 收起态只留 40px 胶囊，正文底部留白同步回收；展开态按整行实际高度计算。
+        const measuredBarH = expanded ? (barEl?.offsetHeight || 68) : 0;
+        const bottomPad = expanded
+            ? Math.max(108, measuredBarH + 36, nativeBarOffset > 0 ? nativeBarOffset + 88 : 108)
+            : (nativeBarOffset > 0 ? nativeBarOffset + 56 : 64);
         target.style.setProperty("--glean-protyle-mobile-bottom-pad", `${bottomPad}px`);
         return () => {
             target.classList.remove("glean-protyle--has-mobile-bar");
@@ -451,6 +483,8 @@
         try {
             await onSetStatus(targetStatus);
             lvLaunchpad.haptic(10);
+            // 动作执行后回到紧凑胶囊，避免整行持续占用阅读空间。
+            void collapseBar(true);
         } catch (err) {
             console.warn("[glean] 流转状态失败:", err);
         } finally {
@@ -467,6 +501,7 @@
         if (onArchive) {
             lvLaunchpad.haptic(10);
             onArchive();
+            void collapseBar(true);
         } else {
             void handleStateClick("archived");
         }
@@ -474,12 +509,14 @@
 
     function toggleTypography() {
         lvLaunchpad.haptic(10);
+        setScrollHidden(false);
         moreOpen = false;
         typographyOpen = !typographyOpen;
     }
 
     function toggleMore() {
         lvLaunchpad.haptic(10);
+        setScrollHidden(false);
         typographyOpen = false;
         moreOpen = !moreOpen;
     }
@@ -490,22 +527,145 @@
         activeBubble = null;
     }
 
+    function setScrollHidden(value: boolean): void {
+        if (scrollHidden === value) return;
+        scrollHidden = value;
+        if (value && capsuleEl && document.activeElement === capsuleEl) capsuleEl.blur();
+    }
+
+    function scheduleScrollIdleShow(): void {
+        if (typeof window === "undefined") return;
+        if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = window.setTimeout(() => {
+            scrollIdleTimer = null;
+            setScrollHidden(false);
+        }, 450);
+    }
+
+    function initialReaderScrollTop(): number {
+        const scroller = resolveReaderScrollElement();
+        if (scroller) return scroller.scrollTop;
+        return typeof window !== "undefined" ? window.scrollY : 0;
+    }
+
+    function resolveReaderScrollElement(): HTMLElement | null {
+        const root = protyleElement;
+        if (!root) return null;
+        const candidates = [root, ...root.querySelectorAll<HTMLElement>(".protyle-content, .protyle-wysiwyg")];
+        for (const node of candidates) {
+            const style = getComputedStyle(node);
+            if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node;
+        }
+        return root;
+    }
+
+    function isReaderScrollTarget(target: EventTarget | null): boolean {
+        if (!protyleElement || target === document) return true;
+        if (!(target instanceof Node)) return false;
+        return target === protyleElement || protyleElement.contains(target);
+    }
+
+    function processReaderScroll(): void {
+        scrollRaf = 0;
+        const top = pendingScrollTop;
+        const delta = top - lastScrollTop;
+        lastScrollTop = top;
+        // 展开动作条或 Aa/更多浮层打开时，任何滚动都不隐藏，避免操作中被藏。
+        if (expanded || typographyOpen || moreOpen) {
+            setScrollHidden(false);
+            return;
+        }
+        if (top <= 2) {
+            setScrollHidden(false);
+            scrollAccum = 0;
+            return;
+        }
+        if (delta > 0) {
+            scrollAccum = Math.max(0, scrollAccum) + delta;
+            if (scrollAccum >= 12) {
+                setScrollHidden(true);
+                scrollAccum = 0;
+            }
+        } else if (delta < 0) {
+            scrollAccum = Math.min(0, scrollAccum) + delta;
+            if (scrollAccum <= -8) {
+                setScrollHidden(false);
+                scrollAccum = 0;
+            }
+        }
+        scheduleScrollIdleShow();
+    }
+
+    function handleReaderScroll(event: Event): void {
+        if (!isReaderScrollTarget(event.target)) return;
+        const target = event.target instanceof HTMLElement ? event.target : document.scrollingElement;
+        pendingScrollTop = Math.max(0, target?.scrollTop ?? (typeof window !== "undefined" ? window.scrollY : 0));
+        if (scrollRaf) return;
+        if (typeof requestAnimationFrame !== "function") {
+            processReaderScroll();
+            return;
+        }
+        scrollRaf = requestAnimationFrame(() => processReaderScroll());
+    }
+
+    function currentStatusMeta() {
+        const flow = flowStates.find((item) => item.key === status);
+        if (flow) return flow;
+        if (status === "archived") {
+            return { key: "archived", labelKey: "status.archived", shortLabelKey: "mobile.readingBar.archived", icon: "iconGleanArchive" };
+        }
+        // 待分拣（inbox）沿用状态名与拾遗入口图标，避免胶囊显示成“在读/归档”。
+        return { key: "inbox", labelKey: "status.inbox", shortLabelKey: "status.inbox", icon: "iconGleanWheat" };
+    }
+
+    async function expandBar(): Promise<void> {
+        lvLaunchpad.haptic(10);
+        pointerActive = false;
+        pointerFreezeUntil = 0;
+        if (!keyboardHidden) nativeBarOffset = computeNativeBottomBarOffset();
+        setScrollHidden(false);
+        expanded = true;
+        await tick();
+        collapseHandleEl?.focus();
+    }
+
+    async function collapseBar(restoreFocus = true): Promise<void> {
+        if (!expanded) return;
+        setScrollHidden(false);
+        expanded = false;
+        closeOverlays();
+        await tick();
+        if (restoreFocus) capsuleEl?.focus();
+    }
+
+    // 展开时 Esc 收起动作条；若 Aa/更多 浮层正在使用，先让浮层自己处理 Esc。
+    $effect(() => {
+        if (!expanded || typeof window === "undefined") return;
+        const onKey = (event: KeyboardEvent) => {
+            if (event.isComposing || event.keyCode === 229) return;
+            if (event.key !== "Escape" || typographyOpen || moreOpen) return;
+            event.preventDefault();
+            event.stopPropagation();
+            void collapseBar(true);
+        };
+        window.addEventListener("keydown", onKey, true);
+        return () => window.removeEventListener("keydown", onKey, true);
+    });
+
     function syncOwnerVisible(value: boolean) {
         ownerVisible = value;
-        if (!value) closeOverlays();
+        if (!value) {
+            closeOverlays();
+            expanded = false;
+        }
     }
 
     function dismissBar() {
         lvLaunchpad.haptic(10);
         closeOverlays();
+        expanded = false;
+        // 彻底关闭本次阅读会话的阅读条：不保留胶囊/恢复入口，重进阅读页才重新出现。
         dismissed = true;
-        writeBarDismissed(docId, true);
-    }
-
-    function restoreBar() {
-        lvLaunchpad.haptic(10);
-        dismissed = false;
-        writeBarDismissed(docId, false);
     }
 
     async function handleMoreSyncMetaCallout() {
@@ -539,6 +699,16 @@
         return false;
     }
 
+    function isPointerFrozen(): boolean {
+        return pointerActive || (typeof performance !== "undefined" && performance.now() < pointerFreezeUntil);
+    }
+
+    function releasePointer(): void {
+        pointerActive = false;
+        const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        pointerFreezeUntil = now + 300;
+    }
+
     // 真机教训审计：改实时读取 document.activeElement 重算，不依赖焦点移除时缺失的 focusout；并覆盖 Android WebView adjustResize
     function recomputeKeyboardState() {
         if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -564,7 +734,7 @@
 
         const shouldHide = viewportKeyboardOpen || hasInputFocus;
         keyboardHidden = shouldHide;
-        if (!pointerActive) {
+        if (!isPointerFrozen()) {
             nativeBarOffset = shouldHide ? 0 : computeNativeBottomBarOffset();
         }
     }
@@ -618,6 +788,103 @@
             if (saveTimer !== null) clearTimeout(saveTimer);
         };
     });
+    // 原生底栏落位时序：首次测量可能读到 86px 临时高度，随后回落到 58px。
+    // ResizeObserver + 100/400ms 两次延迟重测，稳定后（最后变更 180ms）才允许胶囊接收点击。
+    $effect(() => {
+        if (typeof window === "undefined" || typeof document === "undefined") return;
+        let cancelled = false;
+        let readyTimer: number | null = null;
+        let observer: ResizeObserver | null = null;
+        let observedBar: HTMLElement | null = null;
+        let samplerRaf = 0;
+        let lastBarKey = "";
+
+        const settle = () => {
+            if (cancelled || isPointerFrozen()) return;
+            nativeBarReady = false;
+            if (readyTimer !== null) window.clearTimeout(readyTimer);
+            readyTimer = window.setTimeout(() => {
+                readyTimer = null;
+                if (cancelled) return;
+                recomputeKeyboardState();
+                nativeBarReady = true;
+            }, 180);
+        };
+
+        const barRectKey = (bar: HTMLElement | null): string => {
+            if (!bar || bar.getClientRects().length === 0) return "none";
+            const rect = bar.getBoundingClientRect();
+            return `${Math.round(rect.top)}:${Math.round(rect.height)}`;
+        };
+
+        // 底栏除了改尺寸，还会在 400ms 后再做位移（scroll / auto-hide）。尺寸观察器看不到，
+        // 因此挂载后 2.5s 内逐帧比对 top/height，并常驻监听滚动/visualViewport 位移。
+        const sampleBarPosition = () => {
+            if (cancelled) return;
+            const bar = observedBar ?? document.getElementById("mobileBottomBar") ?? document.querySelector<HTMLElement>(".mobile-bottom-bar");
+            const key = barRectKey(bar);
+            if (key === lastBarKey) return;
+            lastBarKey = key;
+            if (isPointerFrozen()) return;
+            recomputeKeyboardState();
+            settle();
+        };
+
+        const startSampler = () => {
+            if (typeof requestAnimationFrame !== "function") return;
+            const startedAt = performance.now();
+            const loop = () => {
+                samplerRaf = 0;
+                if (cancelled) return;
+                sampleBarPosition();
+                if (performance.now() - startedAt < 2500) samplerRaf = requestAnimationFrame(loop);
+            };
+            samplerRaf = requestAnimationFrame(loop);
+        };
+
+        const attachObserver = () => {
+            const bar = document.getElementById("mobileBottomBar") ?? document.querySelector<HTMLElement>(".mobile-bottom-bar");
+            if (bar === observedBar) return;
+            observer?.disconnect();
+            observedBar = bar;
+            lastBarKey = barRectKey(bar);
+            if (bar && typeof ResizeObserver !== "undefined") {
+                observer = new ResizeObserver(() => {
+                    recomputeKeyboardState();
+                    settle();
+                });
+                observer.observe(bar);
+            }
+        };
+
+        recomputeKeyboardState();
+        attachObserver();
+        settle();
+        startSampler();
+        const timer100 = window.setTimeout(() => {
+            recomputeKeyboardState();
+            attachObserver();
+            settle();
+        }, 100);
+        const timer400 = window.setTimeout(() => {
+            recomputeKeyboardState();
+            attachObserver();
+            settle();
+        }, 400);
+        window.addEventListener("scroll", sampleBarPosition, { capture: true, passive: true });
+        window.visualViewport?.addEventListener("scroll", sampleBarPosition, { passive: true });
+
+        return () => {
+            cancelled = true;
+            observer?.disconnect();
+            window.clearTimeout(timer100);
+            window.clearTimeout(timer400);
+            if (readyTimer !== null) window.clearTimeout(readyTimer);
+            if (samplerRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(samplerRaf);
+            window.removeEventListener("scroll", sampleBarPosition, { capture: true });
+            window.visualViewport?.removeEventListener("scroll", sampleBarPosition);
+        };
+    });
 </script>
 
 <div
@@ -627,19 +894,7 @@
     use:portalToBody
 >
 {#if dismissed}
-    {#if !keyboardHidden}
-    <!-- 关闭后的恢复入口：只占一枚轻量胶囊，不遮挡正文与原生底栏 -->
-    <button
-        type="button"
-        class="glean-mobile-reading-bar-restore"
-        title={t(i18n, "mobile.readingBar.restore")}
-        aria-label={t(i18n, "mobile.readingBar.restore")}
-        use:domEvents={{ click: () => restoreBar() }}
-    >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanWheat" /></svg>
-        <span>{t(i18n, "mobile.readingBar.restore")}</span>
-    </button>
-    {/if}
+    <!-- 本次阅读会话已彻底关闭：不渲染整行、胶囊或恢复入口；重进阅读页由 docId/挂载重置。 -->
 {:else}
 <!-- Aa 排版调节浮层（毛玻璃底部弹层） -->
 {#if typographyOpen}
@@ -832,20 +1087,46 @@
 {/if}
 
 <!-- 手机阅读五态快捷悬浮条（主条） -->
+{#if expanded}
+{#if !keyboardHidden}
+<div
+    class="glean-mobile-reading-bar-backdrop"
+    role="presentation"
+    aria-hidden="true"
+    use:domEvents={{ click: () => void collapseBar(false) }}
+></div>
+{/if}
 <aside
     bind:this={barEl}
+    id="glean-mobile-reading-bar"
     class="glean-mobile-reading-bar"
     class:glean-mobile-reading-bar--hidden={keyboardHidden}
+    class:glean-mobile-reading-bar--scroll-hidden={scrollHidden}
+    class:glean-mobile-reading-bar--native-pending={!nativeBarReady}
+    aria-hidden={scrollHidden || !nativeBarReady}
+    inert={scrollHidden || !nativeBarReady}
     aria-label={t(i18n, "mobile.readingBar.title")}
     use:domEvents={{
         pointerdown: (e: Event) => { pointerActive = true; e.stopPropagation(); },
-        pointerup: () => { pointerActive = false; },
-        pointercancel: () => { pointerActive = false; },
+        pointerup: () => releasePointer(),
+        pointercancel: () => releasePointer(),
         touchstart: (e: Event) => { e.stopPropagation(); },
         click: (e: Event) => { e.stopPropagation(); },
     }}
 >
     <!-- 左侧返回读库入口 -->
+    <button
+        type="button"
+        bind:this={collapseHandleEl}
+        class="glean-mobile-reading-bar__collapse"
+        aria-label={t(i18n, "mobile.readingBar.collapse")}
+        aria-expanded="true"
+        aria-controls="glean-mobile-reading-bar"
+        title={t(i18n, "mobile.readingBar.collapse")}
+        use:domEvents={{ click: () => void collapseBar(true) }}
+    >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
     <button
         type="button"
         class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--home"
@@ -939,5 +1220,33 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanClose" /></svg>
     </button>
 </aside>
+{:else if !keyboardHidden}
+    {@const current = currentStatusMeta()}
+    <button
+        type="button"
+        bind:this={capsuleEl}
+        class="glean-mobile-reading-bar-capsule"
+        class:glean-mobile-reading-bar-capsule--scroll-hidden={scrollHidden}
+        class:glean-mobile-reading-bar-capsule--native-pending={!nativeBarReady}
+        aria-hidden={scrollHidden || !nativeBarReady}
+        inert={scrollHidden || !nativeBarReady}
+        aria-expanded="false"
+        aria-controls="glean-mobile-reading-bar"
+        aria-label={`${t(i18n, "mobile.readingBar.expand")} · ${t(i18n, current.shortLabelKey)}`}
+        title={t(i18n, "mobile.readingBar.expand")}
+        use:domEvents={{
+            pointerdown: () => { pointerActive = true; },
+            pointerup: () => releasePointer(),
+            pointercancel: () => releasePointer(),
+            click: () => void expandBar(),
+        }}
+    >
+        <span class="glean-mobile-reading-bar-capsule__state">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#${current.icon}`} /></svg>
+            <span>{t(i18n, current.shortLabelKey)}</span>
+        </span>
+        <svg class="glean-mobile-reading-bar-capsule__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+{/if}
 {/if}
 </div>

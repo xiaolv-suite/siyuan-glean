@@ -7,6 +7,32 @@ import { registerHooks } from "node:module";
 import { compile } from "svelte/compiler";
 
 const require = createRequire(import.meta.url);
+// lv-notice-kit 以模块级快照（const DOC）判断 DOM 能力：测试在各用例里才安装 fake DOM，
+// 若导入时没有 document，chunk 桥接会拿到 undefined document，AI 等待卡片与通知 Hub 全部降级。
+// 这里在导入前放置最小 document 哨兵并保留为基线；用例仍可各自替换 window/document，
+// 纯 Node 降级用例也仍因 window 不存在而走 getNodeHub。
+const hadDocumentAtImport = typeof globalThis.document !== "undefined";
+if (!hadDocumentAtImport) {
+    globalThis.document = {
+        createElement: () => ({
+            style: {},
+            dataset: {},
+            setAttribute() {},
+            appendChild() {},
+            addEventListener() {},
+            removeEventListener() {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+        }),
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        removeEventListener() {},
+    };
+}
 require("../public/lv-kit-ai-hub.js");
 
 registerHooks({

@@ -39,6 +39,15 @@ test("mobile more menu provides a reachable statistics view", () => {
     assert.match(source, /t\(i18n, "nav\.statsAndTools"\)/);
 });
 
+test("topic#75 mobile scale: nav 44, topbar title 15, body not compressed", () => {
+    const styles = read("src/index.scss");
+    assert.match(styles, /\.glean-panel--mobile\s*\{[^}]*--lv-m-text-body:\s*14\.5px;[^}]*--lv-m-text-topbar:\s*15px;[^}]*--lv-m-control:\s*44px;/s);
+    assert.match(styles, /\.glean-mobile-nav__item\s*\{[^}]*min-height:\s*var\(--lv-m-control, 44px\);[^}]*height:\s*var\(--lv-m-control, 44px\);[^}]*padding:\s*2px var\(--glean-space-1\);/s);
+    assert.match(styles, /\.glean-mobile-topbar__title\s*\{[^}]*font-size:\s*var\(--lv-m-text-topbar, 15px\) !important;/s);
+    assert.match(styles, /--glean-mobile-nav-space:\s*calc\(58px \+/);
+});
+
+
 test("mobile stats navigation returns focus after removing the More menu", () => {
     const source = read("src/ui/DockPanel.svelte");
     assert.match(source, /function closeMobileMore\(returnFocus = false\)/);
@@ -462,22 +471,22 @@ test("v3.1 同类真机与电脑端镜像修复: back-to-top避让/移动端去�
     assert.match(styles, /\.glean-preview__header\s*\{[^}]*background:\s*var\(--glean-card-surface\);/);
 });
 
-test("手机阅读横条跟随宿主页面：弹窗覆盖/切页退场、可收起并恢复，不跨页残留", () => {
+test("手机阅读横条跟随宿主页面：弹窗覆盖/切页退场、✕ 彻底关闭且不跨页残留", () => {
     const mobileBar = read("src/ui/MobileReadingBar.svelte");
     const styles = read("src/index.scss");
     const coordinator = read("src/coordinators/reading-context.ts");
     const zh = read("public/i18n/zh_CN.json");
     const en = read("public/i18n/en_US.json");
 
-    // 关闭与恢复：显式按钮 + 当前文章会话级记忆 + 轻量恢复胶囊
+    // 关闭：显式按钮 + 本次阅读会话内彻底关闭，不保留恢复胶囊或会话存储
     assert.match(mobileBar, /glean-mobile-reading-bar__btn--dismiss/);
     assert.match(mobileBar, /mobile\.readingBar\.dismiss/);
-    assert.match(mobileBar, /mobile\.readingBar\.restore/);
-    assert.match(mobileBar, /glean_mobile_reading_bar_dismissed:/);
     assert.match(mobileBar, /function dismissBar\(/);
-    assert.match(mobileBar, /function restoreBar\(/);
-    assert.match(mobileBar, /glean-mobile-reading-bar-restore/);
-    assert.match(styles, /\.glean-mobile-reading-bar-restore\s*\{/);
+    assert.doesNotMatch(mobileBar, /mobile\.readingBar\.restore/);
+    assert.doesNotMatch(mobileBar, /glean_mobile_reading_bar_dismissed:/);
+    assert.doesNotMatch(mobileBar, /function restoreBar\(/);
+    assert.doesNotMatch(mobileBar, /glean-mobile-reading-bar-restore/);
+    assert.doesNotMatch(styles, /\.glean-mobile-reading-bar-restore\s*\{/);
 
     // 宿主 protyle 被隐藏时整条 portal 退场
     assert.match(mobileBar, /IntersectionObserver/);
@@ -493,8 +502,155 @@ test("手机阅读横条跟随宿主页面：弹窗覆盖/切页退场、可收�
     assert.match(mobileBar, /glean:mobile-modal-presence/);
 
     // 双语键
-    assert.match(zh, /"mobile\.readingBar\.dismiss"/);
-    assert.match(zh, /"mobile\.readingBar\.restore"/);
-    assert.match(en, /"mobile\.readingBar\.dismiss"/);
-    assert.match(en, /"mobile\.readingBar\.restore"/);
+    assert.match(zh, /"mobile\.readingBar\.dismiss": "关闭阅读条"/);
+    assert.match(en, /"mobile\.readingBar\.dismiss": "Close reading bar"/);
+    assert.doesNotMatch(zh, /"mobile\.readingBar\.restore"/);
+    assert.doesNotMatch(en, /"mobile\.readingBar\.restore"/);
+});
+
+test("topic#71: 手机阅读动作条默认收起为胶囊，展开/外部/Esc 可收起，桌面不回归", () => {
+    const bar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+    const zh = read("public/i18n/zh_CN.json");
+    const en = read("public/i18n/en_US.json");
+
+    assert.match(bar, /let expanded = \$state\(false\)/, "default collapsed");
+    assert.match(bar, /glean-mobile-reading-bar-capsule/, "capsule entry");
+    assert.match(bar, /glean-mobile-reading-bar-backdrop/, "expanded backdrop");
+    assert.match(bar, /async function expandBar\(/, "expand transition");
+    assert.match(bar, /async function collapseBar\(/, "collapse transition");
+    assert.match(bar, /aria-expanded="false"/, "capsule reports collapsed");
+    assert.match(bar, /aria-expanded="true"/, "expanded handle reports open");
+    assert.match(bar, /event\.key !== "Escape"/, "Esc collapses");
+    assert.match(bar, /void collapseBar\(true\)/, "action collapses back");
+    assert.match(bar, /void collapseBar\(false\)/, "backdrop collapse");
+
+    assert.match(styles, /\.glean-mobile-reading-bar-capsule\s*\{[\s\S]*?min-height:\s*40px/, "capsule 40px");
+    assert.match(styles, /\.glean-mobile-reading-bar-backdrop\s*\{[\s\S]*?z-index:\s*34/, "backdrop below bar");
+    assert.match(styles, /\.glean-mobile-reading-bar__collapse\s*\{/, "collapse handle");
+
+    assert.match(zh, /"mobile\.readingBar\.expand"/);
+    assert.match(zh, /"mobile\.readingBar\.collapse"/);
+    assert.match(en, /"mobile\.readingBar\.expand"/);
+    assert.match(en, /"mobile\.readingBar\.collapse"/);
+});
+
+test("topic#10043: ✕ 彻底关闭（无胶囊/整行/恢复入口），重进阅读页恢复收起胶囊；Esc 仍只收起", () => {
+    const bar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+    const zh = read("public/i18n/zh_CN.json");
+
+    // dismissed 分支必须什么都不渲染；胶囊/整行都在 {:else} 内，点 ✕ 后节点不存在而非 display:none。
+    assert.match(bar, /\{#if dismissed\}\s*<!--[\s\S]*?-->\s*\{:else\}/, "关闭态不得保留胶囊/恢复入口");
+
+    const dismissFn = bar.slice(bar.indexOf("function dismissBar"), bar.indexOf("async function handleMoreSyncMetaCallout"));
+    assert.ok(dismissFn.length > 0);
+    assert.match(dismissFn, /dismissed = true;/, "✕ 必须进入彻底关闭态");
+    assert.doesNotMatch(dismissFn, /sessionStorage|writeBarDismissed|restoreBar/, "关闭不得写会话存储或保留恢复胶囊");
+
+    // 重进阅读页（docId 变化/组件重挂载）必须清除关闭态并回到收起胶囊。
+    assert.match(bar, /\$effect\(\(\) => \{\s*void docId;\s*dismissed = false;\s*expanded = false;/, "重进后应重置为收起胶囊");
+    assert.doesNotMatch(bar, /glean_mobile_reading_bar_dismissed:/);
+    assert.doesNotMatch(bar, /function restoreBar\(/);
+
+    // 关闭后正文恢复原样：不再挂阅读条状态类/底部胶囊留白。
+    assert.match(bar, /if \(!target \|\| dismissed\) return;/);
+
+    // Esc 只收起，不触发关闭。
+    const escBlock = bar.slice(bar.indexOf("const onKey = (event: KeyboardEvent)"), bar.indexOf("window.addEventListener(\"keydown\", onKey, true);"));
+    assert.ok(escBlock.length > 0);
+    assert.doesNotMatch(escBlock, /dismissBar/);
+
+    // ✕ 与收起柄语义区分：✕ 使用明确的“关闭阅读条”文案。
+    assert.match(bar, /class="glean-mobile-reading-bar__btn glean-mobile-reading-bar__btn--dismiss"[\s\S]*?aria-label=\{t\(i18n, "mobile\.readingBar\.dismiss"\)\}/);
+    assert.match(zh, /"mobile\.readingBar\.dismiss": "关闭阅读条"/);
+    assert.doesNotMatch(styles, /reading-bar-restore/);
+});
+
+test("topic#10065: 胶囊与收起柄实际热区 ≥44px（视觉可保持 40/24），390 边缘命中", () => {
+    const styles = read("src/index.scss");
+    const e2e = read("scripts/e2e-isolated.mjs");
+
+    const capsuleStart = styles.indexOf(".glean-mobile-reading-bar-capsule {");
+    const capsuleEnd = styles.indexOf(".glean-mobile-reading-bar-capsule__state", capsuleStart);
+    assert.ok(capsuleStart >= 0 && capsuleEnd > capsuleStart);
+    const capsuleBlock = styles.slice(capsuleStart, capsuleEnd);
+    assert.match(capsuleBlock, /min-height:\s*40px/, "胶囊视觉高度保持 40px");
+    assert.match(capsuleBlock, /&::after\s*\{[\s\S]*?inset:\s*-4px;/, "胶囊用伪元素向外扩 4px（40+8=48px 热区）");
+
+    const collapseStart = styles.indexOf(".glean-mobile-reading-bar__collapse {");
+    const collapseEnd = styles.indexOf(".glean-mobile-reading-bar__divider", collapseStart);
+    assert.ok(collapseStart >= 0 && collapseEnd > collapseStart);
+    const collapseBlock = styles.slice(collapseStart, collapseEnd);
+    assert.match(collapseBlock, /top:\s*-44px;/, "收起柄按钮整体上移，不压住动作行");
+    assert.match(collapseBlock, /height:\s*44px;/, "收起柄按钮本体 44px");
+    assert.match(collapseBlock, /&::before\s*\{[\s\S]*?height:\s*24px;/, "可见收起柄仍为 24px");
+
+    // 真机 E2E：390 下用 elementFromPoint 检查 44px 范围上下边缘命中自身，防止只改静态样式。
+    assert.match(e2e, /handleHitCheck/);
+    assert.match(e2e, /r\.height >= 44 && hitAt\(r\.top \+ 2\) && hitAt\(r\.bottom - 2\)/);
+    assert.match(e2e, /capsuleHitCheck/);
+    assert.match(e2e, /hitAt\(cy - 22\) && hitAt\(cy \+ 22\)/);
+});
+
+test("topic#10250: 阅读下滑隐藏胶囊、上滑/停止/回顶恢复；展开与浮层不隐藏，reduced-motion 直接切换", () => {
+    const bar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+
+    // 滚动方向与阈值：rAF 节流、下滑累计 12px 隐藏、上滑 8px 恢复、停止 450ms 恢复。
+    assert.match(bar, /let scrollHidden = \$state\(false\)/);
+    assert.match(bar, /requestAnimationFrame\(\(\) => processReaderScroll\(\)\)/);
+    assert.match(bar, /scrollAccum >= 12/);
+    assert.match(bar, /scrollAccum <= -8/);
+    assert.match(bar, /scrollIdleTimer = window\.setTimeout\([\s\S]*?\}, 450\)/);
+    assert.match(bar, /scroller\?\.addEventListener\("scroll", handleReaderScroll, \{ passive: true \}\)/);
+    assert.match(bar, /protyleElement\?\.addEventListener\("scroll", handleReaderScroll, \{ capture: true, passive: true \}\)/);
+    assert.match(bar, /window\.addEventListener\("scroll", handleReaderScroll, \{ passive: true \}\)/);
+    assert.match(bar, /resolveReaderScrollElement/);
+
+    // 展开态/Aa/更多打开时任何滚动都不隐藏；操作入口也会主动清除隐藏。
+    assert.match(bar, /if \(expanded \|\| typographyOpen \|\| moreOpen\) \{[\s\S]*?setScrollHidden\(false\)/);
+    assert.match(bar, /async function expandBar\(\): Promise<void> \{[\s\S]*?setScrollHidden\(false\)/);
+    assert.match(bar, /function toggleTypography\(\) \{[\s\S]*?setScrollHidden\(false\)/);
+    assert.match(bar, /function toggleMore\(\) \{[\s\S]*?setScrollHidden\(false\)/);
+
+    // 胶囊/整行都有滚动隐藏类，隐藏时 inert + aria-hidden，避免键盘聚焦或误触。
+    assert.match(bar, /class:glean-mobile-reading-bar-capsule--scroll-hidden=\{scrollHidden\}/);
+    assert.match(bar, /class:glean-mobile-reading-bar--scroll-hidden=\{scrollHidden\}/);
+    assert.match(bar, /aria-hidden=\{scrollHidden \|\| !nativeBarReady\}/);
+    assert.match(bar, /inert=\{scrollHidden \|\| !nativeBarReady\}/);
+
+    // 视觉：胶囊下移淡出、整行下移；reduced-motion 不做动画。
+    const capsuleBlock = styles.slice(styles.indexOf(".glean-mobile-reading-bar-capsule {"), styles.indexOf(".glean-mobile-reading-bar-backdrop"));
+    assert.match(capsuleBlock, /&--scroll-hidden \{[\s\S]*?opacity: 0;[\s\S]*?transform: translateY\(18px\);/);
+    const barBlock = styles.slice(styles.indexOf(".glean-mobile-reading-bar {"), styles.indexOf(".glean-mobile-reading-bar__collapse {"));
+    assert.match(barBlock, /&--scroll-hidden \{[\s\S]*?opacity: 0;[\s\S]*?pointer-events: none;/);
+    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.glean-mobile-reading-bar-capsule,[\s\S]*?\.glean-mobile-reading-bar \{[\s\S]*?transition: none !important;/);
+});
+
+test("topic#10293: 原生底栏 86→58 落位期间胶囊不接点击，稳定后再显示并重测位置", () => {
+    const bar = read("src/ui/MobileReadingBar.svelte");
+    const styles = read("src/index.scss");
+
+    assert.match(bar, /let nativeBarReady = \$state\(false\)/);
+    assert.match(bar, /new ResizeObserver\(\(\) => \{[\s\S]*?recomputeKeyboardState\(\);[\s\S]*?settle\(\);/);
+    assert.match(bar, /\}, 100\);/);
+    assert.match(bar, /\}, 400\);/);
+    assert.match(bar, /\}, 180\);/);
+    assert.match(bar, /observer\.observe\(bar\)/);
+    assert.match(bar, /document\.getElementById\("mobileBottomBar"\)/);
+
+    // 稳定前隐藏且不接收点击；稳定后恢复显示。
+    assert.match(bar, /class:glean-mobile-reading-bar-capsule--native-pending=\{!nativeBarReady\}/);
+    assert.match(bar, /class:glean-mobile-reading-bar--native-pending=\{!nativeBarReady\}/);
+    assert.match(bar, /aria-hidden=\{scrollHidden \|\| !nativeBarReady\}/);
+    assert.match(bar, /inert=\{scrollHidden \|\| !nativeBarReady\}/);
+    assert.match(styles, /&--native-pending \{[\s\S]*?visibility: hidden;[\s\S]*?pointer-events: none;/);
+
+    // 手势期间冻结位置：pointerdown→pointerup/click 不应用偏移更新，释放后 300ms 冷却。
+    assert.match(bar, /let pointerFreezeUntil = 0/);
+    assert.match(bar, /pointerFreezeUntil = now \+ 300/);
+    assert.match(bar, /if \(!isPointerFrozen\(\)\) \{[\s\S]*?nativeBarOffset = shouldHide \? 0 : computeNativeBottomBarOffset\(\);/);
+    assert.match(bar, /pointerup: \(\) => releasePointer\(\)/);
+    assert.match(bar, /pointerdown: \(\) => \{ pointerActive = true; \}/);
 });

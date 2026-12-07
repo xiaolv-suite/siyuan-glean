@@ -4,6 +4,31 @@ import { createRequire, registerHooks } from "node:module";
 import type { UnifiedAiGatewayBridge } from "../src/services/ai-gateway.ts";
 
 const require = createRequire(import.meta.url);
+// lv-notice-kit 以模块级快照（const DOC）判断 DOM 能力：测试在各用例里才安装 fake DOM，
+// 若导入时没有 document，通知 Hub 会降级为 Node 单例，window.__LV_NOTICE_HUB__ 永远不出现。
+// 导入前放置最小 document 哨兵并保留为基线；纯 Node 降级用例仍因 window 不存在走 getNodeHub。
+const hadDocumentAtImport = typeof globalThis.document !== "undefined";
+if (!hadDocumentAtImport) {
+    (globalThis as any).document = {
+        createElement: () => ({
+            style: {},
+            dataset: {},
+            setAttribute() {},
+            appendChild() {},
+            addEventListener() {},
+            removeEventListener() {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+        }),
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        removeEventListener() {},
+    };
+}
 require("../public/lv-kit-ai-hub.js");
 
 // Node 测试环境没有思源运行时；仅在本测试进程为端点传输提供替身。

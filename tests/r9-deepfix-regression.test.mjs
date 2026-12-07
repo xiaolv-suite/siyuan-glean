@@ -179,6 +179,10 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
             if (stmt.includes(`id = '${docId}'`)) {
                 return { code: 0, data: [{ id: docId, content: "测试文章", hpath: "/测试文章", box: "nb-1", updated: "20261125131000" }] };
             }
+            if (stmt.includes("count(1) as cnt")) {
+                // 今日日记探针的同日文档计数查询：首次建档应为 0，返回 id 行会被判为 same-day-count-failed
+                return { code: 0, data: [{ cnt: 0 }] };
+            }
             if (stmt.includes(dailyId) && stmt.includes("🐴 小驴记录")) {
                 return { code: 0, data: [{ id: headingId, type: "h", subtype: "h4", content: "🐴 小驴记录" }] };
             }
@@ -249,6 +253,10 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
             }
             if (stmt.includes(`id = '${docId2}'`)) {
                 return { code: 0, data: [{ id: docId2, content: "文章二", hpath: "/文章二", box: "nb-1", updated: "20261126020000" }] };
+            }
+            if (stmt.includes("count(1) as cnt")) {
+                // 今日日记探针的同日文档计数查询：已存在 1 篇今日日记，不能返回 id 行
+                return { code: 0, data: [{ cnt: 1 }] };
             }
             if (stmt.includes("custom-dailynote-") || stmt.includes("daily note")) {
                 return { code: 0, data: [{ id: dailyId }] };
