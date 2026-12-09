@@ -1,0 +1,178 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "path";
+import { defineConfig, type Plugin } from "vite";
+import { viteStaticCopy } from "vite-plugin-static-copy";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import zipPack from "vite-plugin-zip-pack";
+import fg from "fast-glob";
+
+
+const env = process.env;
+const isSrcmap = env.VITE_SOURCEMAP === "inline";
+const isDev = env.NODE_ENV === "development";
+const outputDir = isDev ? "dev" : "dist";
+const ALLOWED_CHUNKS = [
+    "stats-view",
+    "highlight-view",
+    "quote-card",
+    "settings",
+    "migrate",
+    "import-dialog",
+    "ai-batch",
+    "onboarding",
+    "roaming-dialog",
+    "library-qa",
+    "annotation-editor",
+    "lifecycle-dialogs",
+];
+const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHUNK! : "";
+
+const pluginManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "plugin.json"), "utf8"));
+const packageImageTargets = [
+    ["icon", "icon.png"],
+    ["preview", "preview.png"],
+].flatMap(([field, legacyName]) => {
+    const fileName = pluginManifest[field] || (existsSync(legacyName) ? legacyName : "");
+    return fileName ? [{ src: `./${fileName}`, dest: "./" }] : [];
+});
+
+console.log("isDev=>", isDev);
+console.log("isSrcmap=>", isSrcmap);
+console.log("outputDir=>", outputDir);
+if (chunkTarget) console.log("chunkTarget=>", chunkTarget);
+
+export default defineConfig(chunkTarget ? {
+    resolve: {
+        alias: {
+            "@": resolve(import.meta.dirname, "src"),
+        },
+    },
+    publicDir: false,
+    plugins: [svelte(), externalizeGleanNoticeKit()],
+    define: {
+        "process.env.DEV_MODE": JSON.stringify(isDev),
+        "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
+        "__LV_VERSION__": JSON.stringify(pluginManifest.version),
+    },
+    build: {
+        outDir: outputDir,
+        emptyOutDir: false,
+        minify: true,
+        sourcemap: isSrcmap ? "inline" : false,
+        lib: {
+            entry: resolve(import.meta.dirname, `src/chunks/${chunkTarget}.ts`),
+            name: `lvGleanChunk_${chunkTarget.replace(/[^a-zA-Z0-9_]/g, "_")}`,
+            fileName: () => `chunks/${chunkTarget}.js`,
+            formats: ["iife"],
+            cssFileName: chunkTarget,
+        },
+        rollupOptions: {
+            external: ["siyuan", "process", "lv-glean-notice-kit"],
+            output: {
+                entryFileNames: `chunks/${chunkTarget}.js`,
+                assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
+                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit" },
+            },
+        },
+    },
+} : {
+    resolve: {
+        alias: {
+            "@": resolve(import.meta.dirname, "src"),
+        }
+    },
+
+    publicDir: "public",
+
+    plugins: [
+        svelte(),
+        viteStaticCopy({
+            targets: [
+                ...packageImageTargets,
+                { src: "./README*.md", dest: "./" },
+                { src: "./plugin.json", dest: "./" },
+            ],
+        }),
+    ],
+
+    define: {
+        "process.env.DEV_MODE": JSON.stringify(isDev),
+        "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
+        "__LV_VERSION__": JSON.stringify(pluginManifest.version),
+    },
+
+    build: {
+        outDir: outputDir,
+        emptyOutDir: false,
+        minify: true,
+        sourcemap: isSrcmap ? "inline" : false,
+
+        lib: {
+            entry: resolve(import.meta.dirname, "src/index.ts"),
+            fileName: () => "index.js",
+            cssFileName: "index",
+            formats: ["cjs"],
+        },
+        rollupOptions: {
+            plugins: isDev ? [
+                                watchExternalFiles([
+                    "public/i18n/**",
+                    "./README*.md",
+                    "./plugin.json"
+                ])
+            ] : [
+                /* zip 条目 mtime 必须是真实构建时间：若被固定为 1980 纪元，
+                   集市包会被 WebDAV 同步按 mtime 判旧而回滚用户已装的新版
+                   （siyuan-speed-switch 0.23.1 实故）。vite-plugin-zip-pack
+                   直接采用 dist 文件落盘时间，满足该约束。 */
+                zipPack({
+                    inDir: "./dist",
+                    outDir: "./",
+                    outFileName: "package.zip"
+                })
+            ],
+
+            external: ["siyuan", "process"],
+
+            // 思源插件装载器只加载 index.js 单文件：主入口动态 import 必须内联；
+            // 低频重型视图通过独立确定性 IIFE chunk 在运行时按需加载。
+            output: {
+                codeSplitting: false,
+                entryFileNames: "[name].js",
+                assetFileNames: (assetInfo) => assetInfo.name ?? "asset",
+            },
+        },
+    },
+});
+
+function externalizeGleanNoticeKit(): Plugin {
+    const targetAbs = resolve(import.meta.dirname, "src/libs/lv-notice-kit.ts").replace(/\\/g, "/");
+    return {
+        name: "externalize-glean-notice-kit",
+        enforce: "pre",
+        resolveId(source, importer) {
+            if (source === "@/libs/lv-notice-kit") {
+                return { id: "lv-glean-notice-kit", external: true };
+            }
+            if (importer && (source.endsWith("/lv-notice-kit") || source.endsWith("/lv-notice-kit.ts"))) {
+                const resolved = resolve(dirname(importer), source).replace(/\\/g, "/");
+                if (resolved === targetAbs || `${resolved}.ts` === targetAbs) {
+                    return { id: "lv-glean-notice-kit", external: true };
+                }
+            }
+            return null;
+        },
+    };
+}
+
+function watchExternalFiles(patterns: string[]): Plugin {
+    return {
+        name: "watch-external",
+        async buildStart() {
+            const files = await fg(patterns);
+            for (const file of files) {
+                this.addWatchFile(file);
+            }
+        }
+    };
+}
