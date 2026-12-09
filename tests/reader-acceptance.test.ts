@@ -169,6 +169,7 @@ test("阅读页签后台刷新保留当前上下文，首读和失败重试仍�
         readingTimerDocId: "current", readingTimerExpectedRaw: null, readingTimerExpectedLocation: null,
         readingTimer: {}, createReadingTimer: () => ({}),
         facade: { recordRecentReading() {} }, console: { debug() {} },
+        resolveResumePosition: () => null,
         readClipContext: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
     };
     const loadSource = transpileModule(reader.slice(start, end), { compilerOptions: { target: ScriptTarget.ESNext } }).outputText;

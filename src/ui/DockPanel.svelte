@@ -24,7 +24,7 @@ import WorkbenchPreview from "./WorkbenchPreview.svelte";
 import { applyRailGroupToggle, syncAccordionRailGroups, toggleAllRailGroups, normalizeRailGroups, DEFAULT_RAIL_WIDTH, MIN_RAIL_WIDTH, MAX_RAIL_WIDTH, clampRailWidth, type RailGroupKey, type RailGroupPrefs, type RailGroups } from "../domain/library-rail";
 import { createRailBadgeDebouncer, reconcileRailFacets } from "../domain/library-rail-badges.ts";
 import LibraryBatchBar from "./LibraryBatchBar.svelte";
-import { librarySelectionScope, addDisplayedSelection, retainFilteredSelection } from "../domain/library-selection";
+import { librarySelectionScope, addDisplayedSelection, retainFilteredSelection, isSelectableLibraryId } from "../domain/library-selection";
 import { moveLibraryCursor, resolveLibraryShortcut, moveKanbanCursor2D, moveKanbanCursorVertical, cyclePriorityValue, cycleRatingValue, type LibraryKeyboardAction, type LibraryKeyboardContext } from "../domain/library-keyboard";
 import LibraryFilters from "./LibraryFilters.svelte";
 import ActionPopover from "./ActionPopover.svelte";
@@ -2658,6 +2658,10 @@ function toggleSelect(id: string, event: Event) {
 }
 
 function toggleSelection(id: string) {
+    if (!isSelectableLibraryId(index.clips, id)) {
+        showMessage(t(i18n, "msg.candidateNeedsCapture"), 3000);
+        return;
+    }
     const next = new Set(selection);
     if (next.has(id)) {
         next.delete(id);
@@ -2692,8 +2696,14 @@ async function batchApply(status: ClipStatus) {
 
 async function applySelectedStatus(status: ClipStatus) {
     if (selection.size === 0) return;
-    const ids = [...selection];
+    // 防御：候选不得通过批量状态写变成半成品 clip；只处理已收录条目。
+    const ids = [...selection].filter((id) => isSelectableLibraryId(index.clips, id));
     const total = ids.length;
+    if (total === 0) {
+        selection = new Set();
+        return;
+    }
+    selection = new Set(ids);
     const prevStatusMap = new Map<string, ClipStatus>();
     for (const id of ids) {
         const prev = index.clips[id]?.status;
@@ -3147,9 +3157,9 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
         return;
     }
     if (entry.kind === "candidate") {
-        // 候选没有五态：Enter/O 查看证据，X 可勾选，其余状态动作不适用。
+        // 候选没有五态，也不能进批量选择：Enter/O 查看证据；X 明确提示先收录。
         if (action.type === "activate" || action.type === "openDocument") selectPreview(entry.id);
-        if (action.type === "toggleSelect") toggleSelection(entry.id);
+        if (action.type === "toggleSelect") showMessage(t(i18n, "msg.candidateNeedsCapture"), 3000);
         return;
     }
     switch (action.type) {

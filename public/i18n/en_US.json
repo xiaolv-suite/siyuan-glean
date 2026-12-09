@@ -2076,5 +2076,6 @@
   "chunk.retryLoad": "Retry",
   "action.back": "Back",
   "reader.shortcutToggleMode": "Toggle Read / Edit mode",
-  "library.statusResuming": "Resuming"
+  "library.statusResuming": "Resuming",
+  "msg.candidateNeedsCapture": "Capture this candidate before using batch actions"
 }

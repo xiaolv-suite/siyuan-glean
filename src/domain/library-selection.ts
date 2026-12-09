@@ -1,3 +1,8 @@
+/** 只有已收录的 clip 能进入批量状态/选择；待分拣候选必须先显式收录。 */
+export function isSelectableLibraryId(clips: Record<string, unknown> | null | undefined, id: string): boolean {
+    return Boolean(clips && Object.prototype.hasOwnProperty.call(clips, id));
+}
+
 /** Selection is a session set; rendering and filters only describe its scope. */
 export function librarySelectionScope(
     selection: ReadonlySet<string>,

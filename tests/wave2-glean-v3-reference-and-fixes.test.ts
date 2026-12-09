@@ -249,7 +249,7 @@ test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与
 
     const mobileBar = read("src/ui/MobileReadingBar.svelte");
     assert.match(mobileBar, /persistLocalReadingPosition\(true\)/);
-    assert.match(mobileBar, /writeClip\(facade\.pluginInstance,\s*docId,\s*\{\s*readingPosition:\s*currentPos\s*\}/);
+    assert.match(mobileBar, /writeClip\(facade\.pluginInstance,\s*docId,\s*\{\s*readingPosition:\s*currentPos,\s*readPoint:\s*currentPos\.blockId\s*\}/);
 
     const indexScss = read("src/index.scss");
     assert.match(indexScss, /\.protyle\.glean-protyle--has-mobile-bar \.protyle-preview[\s\S]*?padding-bottom:\s*calc\(var\(--glean-protyle-mobile-bottom-pad,\s*84px\) \+ env\(safe-area-inset-bottom, 12px\)\)/);

@@ -53,6 +53,23 @@ export function estimateReadingPercentage(scrollTop: number, scrollHeight: numbe
 }
 
 /**
+ * 统一解析桌面/移动端共用的续读位置：
+ * - 优先使用 `readingPosition`（JSON 书签，带时间戳，桌面/移动端新链路都写它）；
+ * - 旧数据只有 `readPoint`（纯块 ID、无时间戳）时，构造一个 epoch 兜底位置，
+ *   让移动端仍能恢复块级断点；后续 saveReadPoint 会回填为正式 readingPosition。
+ * 两字段同时存在时以结构化书签为准；saveReadPoint 双写保证时间戳持续刷新。
+ */
+export function resolveResumePosition(
+    context: { readingPosition?: unknown; readPoint?: string } | null | undefined
+): ReadingPosition | null {
+    const structured = parseReadingPosition(context?.readingPosition);
+    if (structured) return structured;
+    const legacy = typeof context?.readPoint === "string" ? context.readPoint.trim() : "";
+    if (!/^\d{14}-[a-z0-9]{7}$/.test(legacy)) return null;
+    return { version: 1, blockId: legacy, offset: 0, at: new Date(0).toISOString() };
+}
+
+/**
  * 双向跨端阅读进度对齐（Mobile Spec v1 深化）：
  * 对比移动端与桌面端或多端同步回来的阅读断点，以较晚时间戳（最新产生）的断点为准。
  */

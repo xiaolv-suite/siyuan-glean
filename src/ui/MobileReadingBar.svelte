@@ -12,7 +12,7 @@
     import { lvLaunchpad } from "../libs/notice";
     import { loadUiPrefs, saveUiPrefs, type MobileReaderAppearance, DEFAULT_MOBILE_READER_APPEARANCE } from "../services/prefs";
     import { isMobileKeyboardOpen } from "../domain/mobile-viewport";
-    import { parseReadingPosition, resolveLatestReadingPosition, estimateReadingPercentage, type ReadingPosition } from "../domain/reading-position";
+    import { parseReadingPosition, resolveLatestReadingPosition, resolveResumePosition, estimateReadingPercentage, type ReadingPosition } from "../domain/reading-position";
     import { captureReadingPosition, restoreReadingPosition, readingViewport } from "../libs/reading-position";
     import { readClipContext, writeClip } from "../services/clip-store";
 
@@ -208,7 +208,7 @@
             try {
                 const ctx = await readClipContext(targetDocId);
                 if (cancelled || docId !== targetDocId) return;
-                const remotePos = ctx?.readingPosition ?? null;
+                const remotePos = resolveResumePosition(ctx);
                 let localPos: ReadingPosition | null = null;
                 try {
                     const localRaw = localStorage.getItem(`glean_pos_${targetDocId}`);
@@ -257,7 +257,7 @@
                 try {
                     localStorage.setItem(`glean_pos_${docId}`, JSON.stringify(currentPos));
                 } catch {}
-                void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos }).catch(() => undefined);
+                void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos, readPoint: currentPos.blockId }).catch(() => undefined);
             }
         } catch {}
     });
@@ -396,7 +396,7 @@
                 const now = Date.now();
                 if (syncRemote || now - lastRemotePosSyncAt >= 5000) {
                     lastRemotePosSyncAt = now;
-                    void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos }).catch(() => undefined);
+                    void writeClip(facade.pluginInstance, docId, { readingPosition: currentPos, readPoint: currentPos.blockId }).catch(() => undefined);
                 }
             }
         } catch {}

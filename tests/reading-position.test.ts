@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estimateReadingPercentage, estimateReadingRatio, parseReadingPosition, serializeReadingPosition } from "../src/domain/reading-position.ts";
+import { estimateReadingPercentage, estimateReadingRatio, parseReadingPosition, serializeReadingPosition, resolveResumePosition } from "../src/domain/reading-position.ts";
 
 const position = { version: 1, blockId: "20261004120000-aaaaaaa", offset: 125, at: "2026-10-04T04:00:00.000Z" } as const;
 
@@ -51,4 +51,14 @@ test("estimateReadingRatio & estimateReadingPercentage：在真实滚动视口�
     // 3. 非法数值边界：安全返回 null
     assert.equal(estimateReadingPercentage(0, 0, 0), null);
     assert.equal(estimateReadingPercentage(Number.NaN, 1000, 200), null);
+});
+
+test("resolveResumePosition 优先结构化书签，旧 readPoint 回退为块级断点", () => {
+    const structured = { version: 1, blockId: "20261004120000-bbbbbbb", offset: 42, at: "2026-10-04T04:00:00.000Z" } as const;
+    assert.deepEqual(resolveResumePosition({ readingPosition: structured, readPoint: "20261004120000-ccccccc" }), structured);
+    assert.deepEqual(resolveResumePosition({ readPoint: "20261004120000-ddddddd" }), {
+        version: 1, blockId: "20261004120000-ddddddd", offset: 0, at: "1970-01-01T00:00:00.000Z",
+    });
+    assert.equal(resolveResumePosition({ readingPosition: { bad: true }, readPoint: "bad" }), null);
+    assert.equal(resolveResumePosition(null), null);
 });

@@ -355,6 +355,17 @@ test("批量状态动作只报告真正写成功的文档 ID，供打卡桥避�
     assert.equal(index.clips.last.status, "done");
 });
 
+test("batch status rejects unregistered candidates without creating half-written clips", async () => {
+    const h = harness();
+    h.add("candidate-only", "box-1", { "custom-clip-url": "https://example.com/candidate" });
+    const result = await batchSetStatusDetailed(h.plugin as never, ["candidate-only"], "reading");
+    assert.equal(result.ok, 0);
+    assert.deepEqual(result.succeeded, []);
+    assert.equal(h.attrs.get("candidate-only")?.["custom-clip-status"], undefined);
+    assert.equal(h.attrs.get("candidate-only")?.["custom-clip-url"], "https://example.com/candidate");
+    assert.equal(h.writes.length, 0);
+});
+
 test("编辑器上下文只显示已收录文档，并在属性被外部修改后读到新状态", async () => {
     const h = harness();
     h.add("normal", "box-1", {});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { ScriptTarget, transpileModule } from "typescript";
-import { addDisplayedSelection, librarySelectionScope, retainFilteredSelection } from "../src/domain/library-selection.ts";
+import { addDisplayedSelection, isSelectableLibraryId, librarySelectionScope, retainFilteredSelection } from "../src/domain/library-selection.ts";
 
 const dock = readFileSync(new URL("../src/ui/DockPanel.svelte", import.meta.url), "utf8");
 const bar = readFileSync(new URL("../src/ui/LibraryBatchBar.svelte", import.meta.url), "utf8");
@@ -136,11 +136,12 @@ function batchHarness(initial = ["a", "b"]) {
             pending.push(write);
             return write.promise;
         },
-        reload: async () => {}, index: { clips: {} },
+        reload: async () => {}, index: { clips: { a: {}, b: {}, c: {} }, candidates: {} },
         statusFailureKey: (kind: string) => `failure.${kind}`,
         writeFailureMessage: (_error: unknown, fallback: string) => fallback,
         t: (_i18n: unknown, key: string, data?: Record<string, unknown>) => ({ key, data }), i18n: {},
         showMessage: (message: { key: string; data?: Record<string, unknown> }) => messages.push(message),
+        isSelectableLibraryId,
         console: { warn() {} },
     };
     const controls = runInNewContext(`${transpile(dock.slice(start, end))}; ({ toggleSelect, batchApply })`, state) as {
@@ -342,4 +343,26 @@ test("LibraryBatchBar 批量优先级、评分与智能星标切换支持（T-35
     assert.match(rawDock, /batchSetPriority/);
     assert.match(rawDock, /batchSetRating/);
     assert.match(rawDock, /allSelectedAreFavorite = \$derived\.by/);
+});
+
+test("只有已收录 clip 可进入批量选择，候选与空索引均拒绝", () => {
+    assert.equal(isSelectableLibraryId({ a: {} }, "a"), true);
+    assert.equal(isSelectableLibraryId({ a: {} }, "candidate-a"), false);
+    assert.equal(isSelectableLibraryId({}, "a"), false);
+    assert.equal(isSelectableLibraryId(null, "a"), false);
+});
+
+test("候选不能通过 X 进入批量选择，批量状态也只提交 clips", async () => {
+    const current = batchHarness();
+    current.state.index.candidates["candidate-x"] = {};
+    current.toggle("candidate-x");
+    assert.deepEqual([...current.state.selection], ["a", "b"]);
+    assert.equal(current.messages[0]?.key, "msg.candidateNeedsCapture");
+
+    current.state.selection = new Set(["a", "candidate-x"]);
+    const run = current.controls.batchApply("archived");
+    assert.deepEqual(current.writes, [{ ids: ["a"], status: "archived" }]);
+    current.pending[0].resolve(writeResult(["a"]));
+    await run;
+    assert.deepEqual([...current.state.selection], []);
 });

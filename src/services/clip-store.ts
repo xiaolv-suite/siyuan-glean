@@ -326,11 +326,18 @@ export async function saveReadPoint(plugin: Plugin, docId: string, blockId: stri
     }
     try {
         const currentAttrs = await getBlockAttrs(docId).catch(() => null);
-        if (currentAttrs && currentAttrs[ATTR.readPoint] === blockId) {
+        const current = parseClipAttrs(currentAttrs ?? {});
+        if (current.readPoint === blockId && current.readingPosition?.blockId === blockId) {
             rememberReadPoint(plugin, docId, blockId);
             return true;
         }
-        await writeClip(plugin, docId, { readPoint: blockId });
+        const position: ReadingPosition = {
+            version: 1,
+            blockId,
+            offset: current.readingPosition?.blockId === blockId ? current.readingPosition.offset : 0,
+            at: new Date().toISOString(),
+        };
+        await writeClip(plugin, docId, { readPoint: blockId, readingPosition: position });
         rememberReadPoint(plugin, docId, blockId);
         return true;
     } catch (e) {
@@ -359,6 +366,8 @@ export interface WriteClipOptions {
     force?: boolean;
     /** 仅覆盖已有状态，用于显式收录或状态动作；其余手填字段继续保护。 */
     forceStatus?: boolean;
+    /** 批量状态动作专用：未收录候选禁止仅靠 status 变成 clip。 */
+    forbidStatusOnUnregistered?: boolean;
 }
 
 export interface WriteClipResult {
@@ -707,6 +716,9 @@ async function writeClipUnlocked(
         if ((ial[ATTR.author] ?? "") !== options.expectedAuthor || !attrs.status || attrs.internal) throw new AuthorEditError("changed");
     }
     const serialized = serializePatch(patch);
+    if (options.forbidStatusOnUnregistered && ATTR.status in serialized && !parseClipAttrs(ial).status) {
+        throw new Error("unregistered-status");
+    }
 
     const skippedKeys: string[] = [];
     if (!options.force) {
@@ -1092,7 +1104,7 @@ export async function batchSetStatusDetailed(
             // 标记读完同时记录完成时间（D-0028）：归档/恢复不抹除，再次标记读完覆盖。
             const patch: Partial<ClipAttrs> = { status };
             if (status === "done") patch.doneTime = siyuanTimestamp();
-            const result = await writeClip(plugin, docId, patch, { forceStatus: true });
+            const result = await writeClip(plugin, docId, patch, { forceStatus: true, forbidStatusOnUnregistered: true });
             succeeded.push(docId);
             if (result.indexSyncFailed) indexSyncFailed.push(docId);
         } catch (error) {

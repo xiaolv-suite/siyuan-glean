@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.9**
+**Current version: v2026.12.10**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -182,11 +182,11 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.9 (2026-12-08 Maintenance Release)**:
+**v2026.12.10 (2026-12-09 Walkthrough Fix Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **lv-kit phase-0 contract & Compass sync hint (topic#90)**: synced the ecosystem bridge contract, Lv Compass sync hint, and mobile-scale regression tests;
-- **Maintenance release**: no user-visible UI changes; desktop and 390×844 mobile layouts remain unchanged.
+- **Candidate batch-action guard**: pending candidates can no longer be turned into half-empty articles by batch status actions; capture them explicitly first.
+- **Unified cross-device resume**: desktop and mobile share one reading-position resolver and dual-write both attributes, so long reads resume on the other device.
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>

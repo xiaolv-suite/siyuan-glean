@@ -29,7 +29,7 @@ registerHooks({
     },
 });
 
-const { readReadingPosition, saveReadingPosition, readReadingMinutes, saveReadingMinutes, addReadingMinutes, verifyReadingBlock, ClipRestoreError } = await import("../src/services/clip-store.ts");
+const { readReadingPosition, saveReadingPosition, saveReadPoint, readReadingMinutes, saveReadingMinutes, addReadingMinutes, verifyReadingBlock, ClipRestoreError } = await import("../src/services/clip-store.ts");
 const { captureReadingPosition, restoreReadingPosition, readingViewport } = await import("../src/libs/reading-position.ts");
 const docId = "20261004120000-aaaaaaa";
 const otherDocId = "20261004120000-bbbbbbb";
@@ -658,4 +658,20 @@ test("UI 编译无警告，ReaderTab 不监听滚动/卸载写入或展示百分
     const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
     assert.match(reader, /<ReadingPositionControls[\s\S]*?\{facade\}[\s\S]*?\{docId\}[\s\S]*?host=\{protyleHost\}/);
     assert.match(reader, /onPositionChange=\{\(snap\) => \{[\s\S]*?currentBookmarkBlockId = snap\?\.position\?\.blockId \?\? null;/);
+});
+
+test("saveReadPoint dual-writes legacy readPoint and structured readingPosition", async () => {
+    const fixture = harness();
+    const ok = await saveReadPoint(fixture.plugin, docId, blockId);
+    assert.equal(ok, true);
+    const current = fixture.attrs.get(docId);
+    assert.equal(current["custom-lv-read-point"], blockId);
+    const parsed = JSON.parse(current[positionKey]);
+    assert.equal(parsed.blockId, blockId);
+    assert.equal(parsed.offset, 0);
+    assert.match(parsed.at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.deepEqual(fixture.writes().map((call) => call.body.attrs), [{
+        "custom-lv-read-point": blockId,
+        [positionKey]: JSON.stringify(parsed),
+    }]);
 });

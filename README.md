@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.9** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.10** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,10 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.9）｜2026-12-08 维护版
+## 🚀 本次更新要点（v2026.12.10）｜2026-12-09 走查修复版
 
-- **lv-kit 阶段 0 契约与罗盘提示同步（topic#90）**：同步生态桥契约、罗盘同步提示与手机端尺度回归测试。
-- **维护版说明**：本版无用户可见 UI 变化，桌面与 390×844 移动端布局保持不变。
+- **候选批量选择守卫**：待分拣候选不能再被批量状态写成半成品文章，必须先显式收录。
+- **跨端续读统一**：桌面与手机共用同一阅读位置解析并双写属性，换端打开长文可从上次位置接续。
 
 ![实机演示](assets/demo-siyuan-glean.webp)
 

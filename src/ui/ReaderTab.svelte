@@ -22,6 +22,7 @@
     import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
     import { fulltextBodyState } from "../domain/content";
+    import { resolveResumePosition } from "../domain/reading-position";
     import { canCountReading, createReadingTimer, readingTimerMinutes, setReadingTimerActive, type ReadingTimerState } from "../domain/reading-timer";
     import { hasSourceAction, resolveCarrier, sourceUrlForCarrier } from "../domain/carrier";
     import { isWechatUrl, cleanWechatArticleUrl, extractWechatAuthor, displayWechatAuthor, cleanWechatNoise, repairWechatContent } from "../domain/wechat";
@@ -902,7 +903,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     readingTimer = createReadingTimer(next.readMinutes ?? 0);
                 }
                 if (next) {
-                    currentBookmarkBlockId = next.readingPosition?.blockId ?? null;
+                    currentBookmarkBlockId = resolveResumePosition(next)?.blockId ?? null;
                     facade.recordRecentReading(id, next.title);
                     if (typeof loadAuthorArticles === "function") {
                         void loadAuthorArticles(next.author, next.location?.hpath);
@@ -2411,7 +2412,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         let settleTimer: number | null = null;
         let restoreMutationObserver: MutationObserver | null = null;
         const switchAnchor = untrack(() => modeSwitchAnchorId);
-        const initialReadPoint = switchAnchor ?? untrack(() => context?.readPoint);
+        const initialReadPoint = switchAnchor ?? untrack(() => resolveResumePosition(context)?.blockId ?? null);
         const needsRestore = Boolean(initialReadPoint && (switchAnchor !== null || readPointRestoredDocId !== currentDocId));
         // 在断点恢复完成（或用户真实主动滚动）前，严格冻结写入，防止首屏或切模式 scrollTop=0 反向覆写 custom-lv-read-point
         let writeFrozen = needsRestore;
@@ -3415,7 +3416,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     function setMode(next: "read" | "edit"): void {
         if (mode === next) return;
-        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? context?.readPoint ?? null;
+        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? resolveResumePosition(context)?.blockId ?? null;
         modeSwitchAnchorId = capturedAnchor;
         if (capturedAnchor) currentBookmarkBlockId = capturedAnchor;
         const switchDocId = docId;

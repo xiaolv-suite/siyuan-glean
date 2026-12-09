@@ -2076,5 +2076,6 @@
   "chunk.retryLoad": "重试加载",
   "action.back": "返回",
   "reader.shortcutToggleMode": "切换读/写模式",
-  "library.statusResuming": "续读中"
+  "library.statusResuming": "续读中",
+  "msg.candidateNeedsCapture": "候选需先收录后才能批量操作"
 }
