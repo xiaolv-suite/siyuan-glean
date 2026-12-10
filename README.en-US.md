@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.10**
+**Current version: v2026.12.11**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -67,7 +67,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
    - Click **Organize clippings** in the top bar to inspect candidates detected from source URLs;
    - Click **Confirm capture** to admit articles into the library lifecycle (stored purely in document attributes without modifying note content).
 3. **Step 3: Read, Highlight, and Mark Done**
-   - Click **Start reading** on any article to open the Companion Reader;
+   - Click **Open Reader** in the preview pane or the native reading bar (or enable **Open reading in a tab** in Settings, then click **Start reading**) to open the Companion Reader;
    - Select text to generate 2x retina **Quote Cards** (`Alt+Q`) or extract to Lv Cards (`Alt+X`);
    - When finished, press `M` in the Companion Reader (or `D` in the Library Workbench list) to move it to **Done**, updating your annual heatmap and streak records!
 
@@ -81,7 +81,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 | **Reference & Archive** | Left rail "Reference & Archive" | Dual-mode long-term shelf separating zero-debt **Reference** items from **Archived** articles, with instant restore to Reading List. |
 | **Unregistered Docs** | Left rail bottom "Unregistered Docs" | Safe withdrawal log listing documents removed from Glean management (original SiYuan notes remain intact) with 1-click re-capture. |
 | **Reading Stats & Tools** | Left rail bottom "Reading Stats & Tools" | Hub combining **Reading Stats** (365-day heatmap, conversion funnel) and **Daily Picks (Resurface)** alongside Roaming, Migration, and Batch Import tools. |
-| **Companion Reader** | Click "Start reading" or "Open Reader" | 3-zone topbar & collapsible Companion Panel (Highlights, Outline, AI & Tools: Properties & Tools / AI Companion / 5-Level Fold), selection capsule, Ghostreader, and Zen mode (`F11`). |
+| **Companion Reader** | "Open Reader" in preview / native reading bar, or "Start reading" with **Open reading in a tab** enabled | 3-zone topbar & collapsible Companion Panel (Highlights, Outline, AI & Tools: Properties & Tools / AI Companion / 5-Level Fold), selection capsule, Ghostreader, and Zen mode (`F11`). |
 | **Roaming Blind-Box Drawer** | `Shift+B` (or `B` without list cursor) | Serendipitous reading drawer filtered by reading-time budget or tags. |
 | **WeRead Guide** | WeRead badge in preview or reader | WeChat ecosystem bridge generating clean WeRead web links and distraction-free SiYuan reading. |
 | **Settings Modal** | Left rail "Settings" or SiYuan Settings ➔ Plugins | Global configuration hub with Workspace, Resurface, Reader, AI Features, AI Channel, Integration, Data & Recovery, and Maintenance. |
@@ -94,7 +94,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 | **Workspace** | `snapshotOnCapture` | `false` (Off) | Automatically downloads and archives HTML/text web snapshots when articles are captured. |
 | **Resurface** | `resurface.dailyCount` | `3` | Number of daily resurfaced articles. Recommended: 3 to 5 articles to keep a lightweight, sustainable pace. |
 | **Resurface** | `resurface.includeDoneHighlights` | `false` (Off) | Allows completed articles with highlights to resurface for review and spaced repetition. |
-| **Reader** | `reader.openInTab` | `false` (Off) | Opens the Companion Reader in a dedicated SiYuan editor tab rather than an overlay. |
+| **Reader** | `reader.openInTab` | `false` (Off) | When on, **Start reading** opens the embedded-editor Companion Reader tab (article on the left, companion panel on the right); when off (default), it keeps SiYuan's native tab and you enter the Companion Reader with **Open Reader**. |
 | **Reader** | `reader.defaultMode` | `"read"` (Reader) | Initial mode when opening articles: `"read"` for companion reading with margin notes; `"edit"` for native Protyle editing. |
 | **AI Features** | `ai.enrichMode` | `"manual"` (Manual) | AI processing strategy. `"off"` disables AI; `"manual"` only runs when explicitly requested; `"auto"` triggers on capture. |
 | **AI Features** | `ai.enrichDailyCap` | `20` | Daily safety limit for AI API calls to prevent unintended token consumption. |
@@ -182,11 +182,15 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.10 (2026-12-09 Walkthrough Fix Release)**:
+**v2026.12.11 (2026-12-10 Walkthrough Fix Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Candidate batch-action guard**: pending candidates can no longer be turned into half-empty articles by batch status actions; capture them explicitly first.
-- **Unified cross-device resume**: desktop and mobile share one reading-position resolver and dual-write both attributes, so long reads resume on the other device.
+- **Write-switch guard (P1)**: with the write switch off, trusted ecosystem callers cannot write either; `getOverview.writable` matches real capability.
+- **Source return**: plugin URL `action=open` supports block targeting, `openReader` validates SiYuan IDs, and invalid doc/block IDs are rejected.
+- **Highlight→Cards fallback**: when Cards is missing, copy Markdown to the clipboard; rejected/unsupported/not_ready no longer overwrite the clipboard or report success.
+- **identity alignment**: requestId carries sourceDocId and tags to match the Cards identity.
+- **WeChat Reading Markdown**: auto-detected and parsed; the import whitelist no longer rejects it.
+- **Ecosystem base (lv-kit)**: the daily activity digest now writes native SiYuan refs `((blockId "anchor"))` instead of raw Markdown-link text; today's activity is persisted per day so a restart does not reset it; the omnisearch provider timeout is raised to 2.5s with timeouts counted separately; the restore wizard now states that it overwrites from the chosen snapshot and backs up local data first.
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>
@@ -249,8 +253,6 @@ Full version history: [CHANGELOG.md](CHANGELOG.md)
 </details>
 
 👉 Full version history: [CHANGELOG.md](CHANGELOG.md).
-
-
 
 ## The Lv plugin family
 

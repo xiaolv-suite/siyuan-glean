@@ -11,7 +11,15 @@ interface ModalFocusOptions {
 }
 
 const scopes: ModalScope[] = [];
-const escapeHandlers: Array<{ root: HTMLElement; handle: (event: KeyboardEvent) => boolean }> = [];
+interface EscapeScope { root: HTMLElement; handle: (event: KeyboardEvent) => boolean; }
+
+/**
+ * 懒加载 chunk（settings/import-dialog/…）会各自打包一份本模块；若注册表只存在模块作用域，
+ * index 里的 libs/dialog 调 consumeModalEscape 时看不到 chunk 注册的处理器，
+ * Esc 会先被 lvSurfaceStack 消费并把弹窗保持打开（confirm 条永远关不掉）。
+ * 注册表挂在 globalThis 上，让 index 与所有 chunk 在模块求值时共享同一个数组。
+ */
+const escapeHandlers: EscapeScope[] = ((globalThis as { __lvGleanEsc?: EscapeScope[] }).__lvGleanEsc ??= []);
 
 function dispatchEscape(event: KeyboardEvent, container?: HTMLElement): boolean {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return false;
@@ -28,7 +36,8 @@ function dispatchEscape(event: KeyboardEvent, container?: HTMLElement): boolean 
 
 export function installEscapeHandler(root: HTMLElement, handle: (event: KeyboardEvent) => boolean): () => void {
     const scope = { root, handle };
-    escapeHandlers.push(scope);
+    const registry = escapeHandlers;
+    registry.push(scope);
     const onKey = (event: KeyboardEvent) => {
         if (!dispatchEscape(event)) return;
         event.preventDefault();
@@ -40,8 +49,8 @@ export function installEscapeHandler(root: HTMLElement, handle: (event: Keyboard
         if (disposed) return;
         disposed = true;
         document.removeEventListener("keydown", onKey, true);
-        const position = escapeHandlers.indexOf(scope);
-        if (position >= 0) escapeHandlers.splice(position, 1);
+        const position = registry.indexOf(scope);
+        if (position >= 0) registry.splice(position, 1);
     };
 }
 

@@ -419,8 +419,14 @@ test("制卡持久化：仅生态桥真实创建成功时写 custom-lv-glean-car
     const originalWindow = (globalThis as { window?: unknown }).window;
     const originalNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 
-    // 1) 降级复制 Markdown：不写入 custom-lv-glean-carded
-    (globalThis as { window?: unknown }).window = { addEventListener() {}, removeEventListener() {} };
+    // 1) 闪卡未安装（unavailable）：复制 Markdown 兜底，不写入 custom-lv-glean-carded
+    const fallbackPlugin = { name: "siyuan-glean", loadData: async () => null, saveData: async () => {} };
+    (globalThis as { window?: unknown }).window = {
+        siyuan: { ws: { app: { plugins: [fallbackPlugin] } } },
+        addEventListener() {},
+        removeEventListener() {},
+    };
+    initGleanBridgeCallerProof(fallbackPlugin);
     Object.defineProperty(globalThis, "navigator", {
         value: { clipboard: { writeText: async () => {} } },
         configurable: true,

@@ -7177,8 +7177,10 @@ svg.glean-empty__mascot,
     .glean-lib--preview > .glean-preview-pane { --glean-preview-rail-width: 0px; }
 }
 @container (max-width: 550px) {
-    .glean-lib--preview > .glean-lib__main, .glean-lib--preview > .glean-preview-separator { display: none; }
-    .glean-lib--preview > .glean-preview-pane { flex-basis: 100% !important; min-width: 0; }
+    /* 网格速览表（.glean-gm-lib-sheet）在 ≤640 已整栏隐藏速览，这里再隐藏列表就会出现空白；
+       仅保留给旧 flex 布局。 */
+    .glean-lib--preview:not(.glean-gm-lib-sheet) > .glean-lib__main, .glean-lib--preview:not(.glean-gm-lib-sheet) > .glean-preview-separator { display: none; }
+    .glean-lib--preview:not(.glean-gm-lib-sheet) > .glean-preview-pane { flex-basis: 100% !important; min-width: 0; }
 }
 
 @container (max-width: 380px) {
@@ -18275,6 +18277,15 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
         &.glean-lib--preview {
             grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 64fr) minmax(0, 36fr);
+        }
+    }
+
+    /* 速览「加宽 / 恢复标准宽度」：网格布局下改列宽，flex-basis 对网格项无效。 */
+    &.glean-lib--preview.glean-lib--widen {
+        grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+
+        &.glean-lib--has-facet-rail {
+            grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 40fr) minmax(0, 60fr);
         }
     }
 }

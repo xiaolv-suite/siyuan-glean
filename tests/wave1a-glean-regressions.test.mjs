@@ -424,11 +424,16 @@ test("R5-1..7: 离线队列读失败防覆盖、灾备不改写 AI custom、导�
         await assert.rejects(host.siyuanGlean.setClipStatus(targetDoc, "done", { callerPlugin: registeredHomePlugin }), /disabled/, "缺少宿主 plugins 注册表时必须 fail-closed 拒绝");
         assert.equal(setAttrWrites, 0);
 
-        // 真实在册 Plugin 实例放行（setClipStatus 与 ingestClip 统一守门）
+        // 关闭写门时，即使在册真实 Plugin 实例也不例外（D-0001 / docs/BRIDGE.md:50）
         globalThis.window = { siyuan: { ws: { app: { plugins: [registeredHomePlugin] } } } };
+        await assert.rejects(host.siyuanGlean.setClipStatus(targetDoc, "done", { callerPlugin: registeredHomePlugin, callerPluginId: "siyuan-home", protocol: 1, apiVersion: 1 }), /disabled/, "受信 caller 也不得绕过关闭写门");
+        assert.equal(setAttrWrites, 0, "关闭写门时受信 caller 不得写属性");
+        await assert.rejects(host.siyuanGlean.ingestClip({ docId: targetDoc, callerPluginId: "siyuan-home" }), /disabled/, "ingestClip 亦不得凭裸 callerPluginId 放行");
+
+        // 开启写门后才放行（setClipStatus 与 ingestClip 统一守门）
+        bridgeFacade.settings = normalizeSettings({ integration: { bridgeWriteEnabled: true } });
         await host.siyuanGlean.setClipStatus(targetDoc, "done", { callerPlugin: registeredHomePlugin, callerPluginId: "siyuan-home", protocol: 1, apiVersion: 1 });
         assert.equal(setAttrWrites, 1);
-        await assert.rejects(host.siyuanGlean.ingestClip({ docId: targetDoc, callerPluginId: "siyuan-home" }), /disabled/, "ingestClip 亦不得凭裸 callerPluginId 放行");
         const ingestOk = await host.siyuanGlean.ingestClip({ docId: targetDoc, callerPlugin: registeredHomePlugin, protocol: 1, apiVersion: 1 });
         assert.equal(ingestOk.ok, true);
 

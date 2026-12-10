@@ -661,14 +661,10 @@ function handleResurfaceShortcut(event: KeyboardEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const textEntry = Boolean(target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
     const nativeAction = Boolean(target?.closest("button, a[href], summary, [role='button']"));
-    const action = resolveLibraryShortcut(event, {
-        textEntry,
-        nativeAction,
-        overlay: hasBlockingOverlay(),
-        cursorActive: Boolean(cursorId),
-    });
-    // H 换一篇作为今日拾遗特色快捷键，仅在光标激活且未在输入控件中时接管
-    if (!action && !textEntry && Boolean(cursorId) && (event.key === "h" || event.key === "H")) {
+    // H 换一篇必须在键位仲裁之前接管：有光标时 `h` 会被解析成横向列移动，
+    // 永远到不了下面的 action 判断（今日拾遗是单列，横向移动无意义）。
+    if (!textEntry && !hasBlockingOverlay() && Boolean(cursorId) && (event.key === "h" || event.key === "H")
+        && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const pick = activePick;
         if (pick && !actingId && !undoingId) {
             const slot = picks.indexOf(pick);
@@ -680,15 +676,20 @@ function handleResurfaceShortcut(event: KeyboardEvent): void {
         }
         return;
     }
-    // B 漫游盲盒：在今日拾遗中按下 B / b 键即可快速唤起漫游盲盒展台
-    if (!action && !textEntry && (event.key === "b" || event.key === "B")) {
-        if (onStartRoaming) {
-            event.preventDefault();
-            event.stopPropagation();
-            onStartRoaming();
-            return;
-        }
+    // B 漫游盲盒：无键盘光标时直接唤起漫游（有光标时 B 维持读库「参考备查」语义）。
+    if (!textEntry && !hasBlockingOverlay() && !cursorId && (event.key === "b" || event.key === "B")
+        && !event.ctrlKey && !event.metaKey && !event.altKey && onStartRoaming) {
+        event.preventDefault();
+        event.stopPropagation();
+        onStartRoaming();
+        return;
     }
+    const action = resolveLibraryShortcut(event, {
+        textEntry,
+        nativeAction,
+        overlay: hasBlockingOverlay(),
+        cursorActive: Boolean(cursorId),
+    });
     // S 离线快照：在今日拾遗中按下 S / s 键查看或补拍当前卡片的离线快照（优先级高于读库勾选）
     if (!textEntry && Boolean(cursorId) && (event.key === "s" || event.key === "S") && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const pick = activePick;
@@ -717,6 +718,18 @@ function handleResurfaceShortcut(event: KeyboardEvent): void {
     const pick = activePick;
     if (!pick || actingId || undoingId) return;
     switch (action.type) {
+        case "roaming":
+            // B / Shift+B（无光标）唤起漫游盲盒；此键在 library-keyboard 里恒有返回值，
+            // 必须在这里接住，否则卡片下方「B 漫游」提示是空按键。
+            if (onStartRoaming) {
+                event.preventDefault();
+                event.stopPropagation();
+                onStartRoaming();
+            }
+            break;
+        case "moveCol":
+            // 今日拾遗是单列卡片流，无横向列可移动。
+            break;
         case "activate":
         case "startReading":
             event.preventDefault();

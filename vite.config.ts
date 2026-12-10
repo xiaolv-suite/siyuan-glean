@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
@@ -49,7 +49,7 @@ export default defineConfig(chunkTarget ? {
         },
     },
     publicDir: false,
-    plugins: [svelte(), externalizeGleanNoticeKit()],
+    plugins: [svelte(), externalizeGleanNoticeKit(), ensureChunkCss(chunkTarget)],
     define: {
         "process.env.DEV_MODE": JSON.stringify(isDev),
         "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
@@ -146,6 +146,23 @@ export default defineConfig(chunkTarget ? {
         },
     },
 });
+
+function ensureChunkCss(chunkName: string): Plugin {
+    return {
+        name: "ensure-glean-chunk-css",
+        apply: "build",
+        closeBundle() {
+            // chunk-loader 会给每个分包注入 chunks/<name>.css；若该分包组件没有 <style> 块
+            // （如 roaming-dialog，样式全写在 src/index.scss），Vite 不产出 CSS，浏览器就 404。
+            // 补齐一个空样式文件，维持「每个分包都有 CSS」的加载契约，避免夜里用户控制台报错。
+            if (isDev) return;
+            const file = resolve(import.meta.dirname, outputDir, "chunks", `${chunkName}.css`);
+            if (existsSync(file)) return;
+            mkdirSync(dirname(file), { recursive: true });
+            writeFileSync(file, `/* ${chunkName}: 样式位于 src/index.scss（全局），本文件仅满足分包 CSS 加载契约。 */\n`, "utf8");
+        },
+    };
+}
 
 function externalizeGleanNoticeKit(): Plugin {
     const targetAbs = resolve(import.meta.dirname, "src/libs/lv-notice-kit.ts").replace(/\\/g, "/");

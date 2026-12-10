@@ -215,6 +215,11 @@
 
     function statusAction(status: ClipStatus): void {
         const id = entry.id;
+        // 归档是带后处理选项的显式动作（D-0032）：与行内、键盘、看板保持一致，统一走归档对话框。
+        if (status === "archived") {
+            facade.openArchiveDialog?.(id);
+            return;
+        }
         const title = entry.title;
         const readMins = attrs?.readMinutes || attrs?.minutes || (entry.kind === "clip" ? entry.minutes : undefined);
         void process(async () => {

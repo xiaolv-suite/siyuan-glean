@@ -170,7 +170,7 @@ async function onFileChosen(event: Event) {
     const file = input.files?.[0];
     if (!file || busy) return;
     const fileName = (file.name || "").toLowerCase();
-    const validExts = [".html", ".htm", ".csv", ".json", ".txt"];
+    const validExts = [".html", ".htm", ".csv", ".json", ".txt", ".md", ".markdown"];
     const isSupported = validExts.some((ext) => fileName.endsWith(ext));
     if (!isSupported) {
         showMessage(t(i18n, "import.unsupportedExtension"), 3000);
@@ -376,7 +376,7 @@ $effect(() => {
 
 <div class="glean-migrate glean-import" bind:this={rootEl} class:glean-import--busy={busy} data-phase={phase} aria-labelledby={titleId} aria-describedby={descId} aria-busy={busy}>
     <!-- 保持同一文件控件：导入/完成/暂停切换不能遗留被卸载的绑定或失去下一次选择。 -->
-    <input bind:this={fileInput} type="file" accept=".html,.htm,.csv,.json,.txt" class="glean-hidden-file-input" disabled={busy} onchange={(event) => void onFileChosen(event)} />
+    <input bind:this={fileInput} type="file" accept=".html,.htm,.csv,.json,.txt,.md,.markdown" class="glean-hidden-file-input" disabled={busy} onchange={(event) => void onFileChosen(event)} />
     <div class="glean-dlg-head glean-import__head">
         <div class="glean-brand__mark glean-dlg-head__mark">
             <svg aria-hidden="true"><use href="#iconGleanWheat" /></svg>

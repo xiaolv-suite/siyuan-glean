@@ -293,3 +293,23 @@ test("workbenchPopup consumeModalEscape：输入框/行内编辑优先消费 Esc
     disposeHandler();
     assert.equal(current.listeners.get("keydown")?.length, 0);
 });
+
+test("跨 chunk Esc：共享注册表让 index 的 consumeModalEscape 看到 chunk 里的处理器（设置确认条回归）", async () => {
+    const current = harness();
+    const chunkCopy = await import("../src/libs/modal-focus.ts?copy=glean-chunk-regression");
+    const indexCopy = await import("../src/libs/modal-focus.ts?copy=glean-index-regression");
+    const rootEl = new FakeElement();
+    let closed = 0;
+    const registry = (globalThis as unknown as { __lvGleanEsc: unknown[] }).__lvGleanEsc;
+    const before = registry.length;
+    const dispose = chunkCopy.installEscapeHandler(rootEl as unknown as HTMLElement, () => { closed += 1; return true; });
+    try {
+        assert.equal(registry.length, before + 1, "chunk 注册的处理器必须写入共享注册表");
+        assert.equal(indexCopy.consumeModalEscape(rootEl as unknown as HTMLElement), "consume", "index 侧的弹窗必须能消费 chunk 注册的局部 Esc");
+        assert.equal(closed, 1);
+    } finally {
+        dispose();
+        assert.equal(registry.length, before, "卸载后注册表必须回到安装前长度");
+    }
+    assert.equal(current.listeners.get("keydown")?.length, 0);
+});

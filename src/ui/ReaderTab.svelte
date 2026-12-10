@@ -380,6 +380,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
     function toggleFoldReader(): void {
         if (sidebarCollapsed || immersive) {
             sidebarCollapsed = false;
+            sidebarTouched = true;
+            // 与手动开合伴生栏同一持久化口径，否则重开阅读器又按旧偏好收起。
+            void saveUiPrefs(facade.pluginInstance, { readerSidebarCollapsed: false }).catch(() => undefined);
             immersive = false;
         }
         companionTab = companionTab === "fold" ? "outline" : "fold";
@@ -559,6 +562,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }).catch(() => undefined);
         const root = readerRoot;
         root?.addEventListener("keydown", onReaderKey);
+        // 打开阅读页签即把焦点交给阅读器，让 README 与按钮提示里的快捷键首按即生效；
+        // 仅在存在阅读内容时执行，避免空页签抢焦点。
+        void tick().then(() => {
+            if (!mounted || !docId || !readerRoot) return;
+            if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+            readerRoot.focus({ preventScroll: true });
+        });
         const checkShortHeight = () => {
             isShortViewport = typeof window !== "undefined" && window.innerHeight < 600;
             if (isShortViewport && outlineOpen && highlightsOpen) {
@@ -1423,12 +1433,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         try {
             const payload = buildHighlightFlashcardPayload({
                 highlightText: hl.text,
-                contextText: hl.text,
+                // 与摘录墙（HighlightView.push）保持同一载荷口径：同一划线跨入口制卡
+                // 才能得到相同 identity，闪卡才会复用旧卡而不是 request-conflict。
+                contextText: hl.source?.content || hl.source?.markdown || hl.text,
                 sourceBlockId,
                 sourceDocId,
                 sourceTitle: context?.title || docTitle || t(i18n, "panel.untitled"),
                 deckName: facade.settings?.integration?.flashcardDeck,
-                docTags: context?.tags || [],
+                docTags: hl.tags || [],
             });
             const res = await dispatchHighlightToFlashcard(facade, payload);
             if ((context && context.id !== sourceDocId) || (!context && docId !== sourceDocId)) return;
@@ -1893,6 +1905,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void incrementalExtractToCards();
                 return;
             }
+            event.preventDefault();
+            event.stopPropagation();
+            showMessage(t(i18n, "flashcard.noSelection"), 2500);
+            return;
         }
         if (event.altKey && (event.key === "p" || event.key === "P")) {
             event.preventDefault();
@@ -1907,6 +1923,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void extractToHorizonTask();
                 return;
             }
+            event.preventDefault();
+            event.stopPropagation();
+            showMessage(t(i18n, "reader.excerptHint"), 2500);
+            return;
         }
         if (event.altKey && (event.key === "r" || event.key === "R" || event.key === "b" || event.key === "B")) {
             event.preventDefault();
@@ -2298,6 +2318,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 }
             }
             if (memoInputOpen || selectionBarLock || ghostreaderOpen) return;
+            // 焦点落在伴生栏/工具条（而非正文）时保留摘录：点击「本文摘录」「AI 伴读」
+            // 等侧栏控件会让浏览器折叠选区，若在这里清空，选区提问和摘录卡将永远拿不到内容。
+            const activeEl = document.activeElement;
+            if (activeEl instanceof HTMLElement && readerRoot?.contains(activeEl) && !protyleHost?.contains(activeEl)) return;
             if (excerpt !== null || excerptRange !== null) {
                 excerpt = null;
                 excerptRange = null;
@@ -3670,7 +3694,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 <button
                     type="button"
                     class="glean-icon-btn glean-reader__toolbar-back"
-                    title="{t(i18n, 'reading.backToLibrary')} (Esc)"
+                    title={t(i18n, "reading.backToLibrary")}
                     aria-label={t(i18n, "reading.backToLibrary")}
                     onclick={backToLibrary}
                 >
@@ -4352,7 +4376,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         {/if}
     </div>
     {#if docId}
-        <aside id={sidebarId} class="glean-reader__side" hidden={sidebarCollapsed || immersive} aria-labelledby={sidebarTitleId}>
+        <aside id={sidebarId} class="glean-reader__side" hidden={sidebarCollapsed || immersive} aria-labelledby={sidebarTitleId} onpointerdown={lockSelectionBar}>
             <div id={sidebarTitleId} class="glean-reader__title">
                 <span>{t(i18n, "reader.companionTitle")}</span>
                 <button

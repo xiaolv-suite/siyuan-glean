@@ -19,7 +19,7 @@ export interface InboxSyncHost {
     readonly i18n: I18nBundle;
     readonly settings: GleanSettings;
     currentDocId: () => string;
-    openReadingDocument: (docId: string) => void;
+    openReadingDocument: (docId: string, focusBlockId?: string) => void;
     notifyDataChanged: () => void;
     openPanel: (view?: string) => void;
     openSettings: () => void;
@@ -219,7 +219,12 @@ export class InboxSyncCoordinator {
                 this.plugin.openSettings();
             } else if (action === "open") {
                 const id = parsed.searchParams.get("id")?.trim();
-                if (id && /^[\w-]+$/.test(id)) this.plugin.openReadingDocument(id);
+                const block = parsed.searchParams.get("block")?.trim();
+                if (id && /^[\w-]+$/.test(id)) {
+                    // block：来源回流定位（例如闪卡/人脉回跳到拾遗原文的具体划线块）。
+                    const focusBlockId = block && /^\d{14}-[0-9a-z]{7}$/.test(block) ? block : undefined;
+                    this.plugin.openReadingDocument(id, focusBlockId);
+                }
             } else if (action === "capture") {
                 void this.addCurrentDocToLibrary();
             }

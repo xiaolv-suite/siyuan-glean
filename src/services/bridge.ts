@@ -111,6 +111,12 @@ export interface GleanBridge {
     getClip(id: string): Promise<GleanBridgeClip | null>;
     setClipStatus(id: string, status: ClipStatus, callerContext?: GleanBridgeCallerContext): Promise<void>;
     ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }>;
+    /**
+     * 来源回流（生态导航）：在拾遗阅读页/原生查看器中打开文章并定位到指定块。
+     * 只做只读导航，不写数据，因此不要求写入授权；调用方仍需先确认 docId 是已收录文章
+     * （getClip 非空），避免把普通笔记误开成阅读页。
+     */
+    openReader(docId: string, focusBlockId?: string): void;
     getOverview(): GleanBridgeOverview;
 }
 
@@ -121,7 +127,7 @@ interface BridgeHost {
     LvGlean?: unknown;
 }
 
-type BridgeFacade = Pick<GleanFacade, "pluginInstance" | "settings" | "notifyDataChanged">;
+type BridgeFacade = Pick<GleanFacade, "pluginInstance" | "settings" | "notifyDataChanged" | "openReadingDocument">;
 type ClipMeta = Pick<GleanBridgeClip, "id" | "title" | "hpath" | "box" | "updated">;
 
 declare global {
@@ -213,28 +219,12 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
         if (callerContext?.apiVersion !== undefined && callerContext.apiVersion !== 1) {
             throw new Error("Unsupported Glean bridge apiVersion");
         }
-        if (facade.settings.integration.bridgeWriteEnabled === true) return;
-        const callerPlugin = callerContext?.callerPlugin;
-        const hostPlugins = typeof window !== "undefined"
-            ? (window as unknown as { siyuan?: { ws?: { app?: { plugins?: unknown } } } })?.siyuan?.ws?.app?.plugins
-            : undefined;
-        const callerName = typeof callerPlugin?.name === "string" ? callerPlugin.name : "";
-        const claimedId = typeof callerContext?.callerPluginId === "string" ? callerContext.callerPluginId.trim() : "";
-        const idMatches = callerContext?.callerPluginId === undefined || (Boolean(claimedId) && claimedId === callerName);
-        if (
-            callerPlugin
-            && typeof callerPlugin === "object"
-            && !Array.isArray(callerPlugin)
-            && Array.isArray(hostPlugins)
-            && hostPlugins.includes(callerPlugin)
-            && typeof callerPlugin.loadData === "function"
-            && typeof callerPlugin.saveData === "function"
-            && LVGLEAN_TRUSTED_ECOSYSTEM_PLUGINS.has(callerName)
-            && idMatches
-        ) {
-            return;
+        // 写开关是唯一门控（D-0001 / docs/BRIDGE.md:50 / DATA-CONTRACT.md:406）：
+        // 关闭并保存即撤销写能力，受信生态插件也不再是例外；否则 getOverview().writable
+        // 会报只读而实际仍可写，形成知情同意缺口。
+        if (facade.settings.integration.bridgeWriteEnabled !== true) {
+            throw new Error("Glean bridge writes are disabled");
         }
-        throw new Error("Glean bridge writes are disabled");
     }
 
     function run<Result>(operation: () => Promise<Result>): Promise<Result> {
@@ -263,6 +253,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
         "getClip",
         "setClipStatus",
         "ingestClip",
+        "openReader",
         "whenReady",
         "getOverview",
     ] as const;
@@ -315,6 +306,14 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             assertReadable();
             validateDocumentId(id);
             return run(() => readDocument(id));
+        },
+        openReader(docId: string, focusBlockId?: string): void {
+            assertActive();
+            validateDocumentId(docId);
+            if (focusBlockId !== undefined && focusBlockId !== "") {
+                validateDocumentId(focusBlockId);
+            }
+            facade.openReadingDocument(docId, focusBlockId || undefined);
         },
         async setClipStatus(id: string, status: ClipStatus, callerContext?: GleanBridgeCallerContext): Promise<void> {
             assertWritable(callerContext);

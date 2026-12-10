@@ -34,6 +34,7 @@ const REQUIRED_CHUNK_FILES = [
     "chunks/onboarding.js",
     "chunks/onboarding.css",
     "chunks/roaming-dialog.js",
+    "chunks/roaming-dialog.css",
     "chunks/library-qa.js",
     "chunks/library-qa.css",
     "chunks/annotation-editor.js",

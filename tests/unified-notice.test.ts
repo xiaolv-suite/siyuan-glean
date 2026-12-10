@@ -548,7 +548,10 @@ test("第三阶段今日活动流：lvActivity 广播、查询与 Daily Note 汇
         assert.ok(md.includes("小驴全家桶 · 今日活动汇编"));
         assert.ok(md.includes("[拾遗]"));
         assert.ok(md.includes("剪藏《小驴全家桶统一架构设计》"));
-        assert.ok(md.includes("siyuan://blocks/20261103120000-clip01"));
+        assert.ok(
+            /\(\(20261103120000-clip01 "[^"]*"\)\)/.test(md) || md.includes("siyuan://blocks/20261103120000-clip01"),
+            "今日活动汇编应包含可点击的思源块引用（((id \"锚文本\"))，兼容旧 siyuan://blocks/ 形式）",
+        );
     } finally {
         unsub();
         globalThis.window = originalWindow;

@@ -111,6 +111,7 @@ function harness({ enabled = false, host = {} } = {}) {
     const failures = new Map();
     const controls = { beforeRequest: null, saveError: null };
     let notifications = 0;
+    const opened = [];
     const plugin = {
         async loadData(name) { return structuredClone(files.get(name)); },
         async saveData(name, value) {
@@ -122,6 +123,7 @@ function harness({ enabled = false, host = {} } = {}) {
         pluginInstance: plugin,
         settings: normalizeSettings({ integration: { bridgeWriteEnabled: enabled } }),
         notifyDataChanged() { notifications += 1; },
+        openReadingDocument(docId, focusBlockId) { opened.push([docId, focusBlockId]); },
     };
     function add(index, ial = {}, meta = {}) {
         const id = documentId(index);
@@ -181,7 +183,7 @@ function harness({ enabled = false, host = {} } = {}) {
         return { code: 0, data: structuredClone(data) };
     };
     const dispose = installBridge(facade, "1.2.3", host);
-    return { docs, attrs, files, calls, failures, controls, plugin, facade, host, add, dispose, bridge: host.siyuanGlean, notifications: () => notifications };
+    return { docs, attrs, files, calls, failures, controls, plugin, facade, host, add, dispose, opened, bridge: host.siyuanGlean, notifications: () => notifications };
 }
 
 function attributeWrites(context) {
@@ -354,6 +356,29 @@ test("写开关默认关闭但读取始终可用，保存开启和关闭影响�
     await assert.rejects(context.bridge.setClipStatus(id, "done"), /disabled/);
     assert.equal(attributeWrites(context).length, 1);
     assert.equal((await context.bridge.getClip(id)).status, "reading");
+});
+
+test("写开关关闭时受信生态 caller 也不能写状态；getOverview.writable 与真实写能力一致", async () => {
+    const trustedPlugin = { name: "siyuan-checkin", loadData: async () => null, saveData: async () => {} };
+    const previousWindow = globalThis.window;
+    globalThis.window = { siyuan: { ws: { app: { plugins: [trustedPlugin] } } } };
+    try {
+        const caller = { callerPlugin: trustedPlugin, callerPluginId: "siyuan-checkin", protocol: 1, apiVersion: 1 };
+        const disabled = harness();
+        const disabledId = disabled.add(1);
+        assert.equal(disabled.bridge.getOverview().writable, false);
+        await assert.rejects(disabled.bridge.setClipStatus(disabledId, "done", caller), /disabled/);
+        assert.equal(attributeWrites(disabled).length, 0, "关闭写开关时受信 caller 也不得写属性");
+        assert.equal(disabled.attrs.get(disabledId)["custom-clip-status"], "later");
+
+        const enabled = harness({ enabled: true });
+        const enabledId = enabled.add(2);
+        assert.equal(enabled.bridge.getOverview().writable, true);
+        await enabled.bridge.setClipStatus(enabledId, "done", caller);
+        assert.equal(enabled.attrs.get(enabledId)["custom-clip-status"], "done");
+    } finally {
+        globalThis.window = previousWindow;
+    }
 });
 
 test("开启后只接受五态并通过真实 clip-store 显式写入、同步索引及完成时间", async () => {
@@ -571,6 +596,7 @@ test("插件生命周期从 manifest 注册版本，设置加载后可用，卸�
             "getClip",
             "setClipStatus",
             "ingestClip",
+            "openReader",
             "whenReady",
             "getOverview",
         ]);
@@ -588,6 +614,25 @@ test("插件生命周期从 manifest 注册版本，设置加载后可用，卸�
         context.dispose();
         assert.throws(() => bridge.getOverview(), /unloaded/);
         await assert.rejects(bridge.whenReady(), /unloaded/);
+    });
+
+    test("来源回流：openReader 校验思源 ID 并转交阅读页定位", async () => {
+        const context = harness();
+        const docId = context.add(1);
+        const blockId = documentId(2);
+
+        assert.throws(() => context.bridge.openReader("not-a-doc-id"), /Invalid document ID/);
+        assert.throws(() => context.bridge.openReader(docId, "heading-1"), /Invalid document ID/);
+        assert.equal(context.opened.length, 0);
+
+        context.bridge.openReader(docId, blockId);
+        assert.deepEqual(context.opened.at(-1), [docId, blockId]);
+
+        context.bridge.openReader(docId);
+        assert.deepEqual(context.opened.at(-1), [docId, undefined]);
+
+        context.dispose();
+        assert.throws(() => context.bridge.openReader(docId), /unloaded/);
     });
 
     test("Epoch 6: 桥接多别名挂载 (siyuanGlean, xiaolvGlean, lvGlean, LvGlean) 与清理", async () => {

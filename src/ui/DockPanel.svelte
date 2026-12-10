@@ -515,6 +515,7 @@ function openBucket(bucket: NavBucket, sub?: ListSubFilter | ArchivedSubFilter):
     selectedTimeSource = "";
     selectedContentType = "";
     selectedReadingTimeTier = "all";
+    selectedFavoriteOnly = false;
     keyword = "";
 }
 
@@ -1432,8 +1433,7 @@ function computeBatchDiff(mode: "tag" | "author", text: string): { update: numbe
         const clip = index.clips[id];
         if (!clip) continue;
         if (mode === "tag") {
-            const has = (clip.aiTags ?? []).some((t) => t.toLocaleLowerCase() === raw.toLocaleLowerCase()) ||
-                        (clip.tags ?? []).some((t) => t.toLocaleLowerCase() === raw.toLocaleLowerCase());
+            const has = (clip.aiTags ?? []).some((t) => t.toLocaleLowerCase() === raw.toLocaleLowerCase());
             if (has) skip++;
             else update++;
         } else if (mode === "author") {
@@ -2821,13 +2821,21 @@ async function exportMarkdown(entry: ClipIndexEntry): Promise<void> {
     }
 }
 
+/** 速览栏是否真的可见：容器 ≤640 时 CSS 会整栏隐藏（index.scss），此时标题动作应退回打开文档。 */
+function previewPaneUsable(): boolean {
+    if (facade.isMobile) return true;
+    if (!previewEnabled || !isTabCanvas) return false;
+    const width = previewSplit?.clientWidth ?? (typeof window !== "undefined" ? window.innerWidth : 0);
+    return width > 640;
+}
+
 function articleActionLabel(title: string, preview = false): string {
-    const key = preview && previewEnabled && (isTabCanvas || facade.isMobile) ? "preview.title" : "action.openDoc";
+    const key = preview && previewPaneUsable() ? "preview.title" : "action.openDoc";
     return `${t(i18n, key)}: ${title || t(i18n, "panel.untitled")}`;
 }
 
 function selectPreview(id: string): void {
-    if (!previewEnabled || (!isTabCanvas && !facade.isMobile)) { openDoc(id); return; }
+    if (!previewPaneUsable()) { openDoc(id); return; }
     previewReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     previewRevision += 1;
     previewId = id;
@@ -3940,6 +3948,10 @@ $effect(() => {
                                 <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
                                 {t(i18n, "qa.toggleBtn")}
                             </button>
+                            <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(); view = "library"; batchMode = !batchMode; }}>
+                                <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanCheck" /></svg>
+                                {t(i18n, "library.batchActions")}{batchMode ? " ✓" : ""}
+                            </button>
                             {#if hasGovernanceTools}
                                 <button type="button" class="glean-mobile-more__item" role="menuitem" onclick={() => { closeMobileMore(true); governanceToolsOpen = !governanceToolsOpen; if (governanceToolsOpen && view !== "library") view = "library"; }}>
                                     <svg class="glean-mobile-more__icon" aria-hidden="true"><use href="#iconGleanInbox" /></svg>
@@ -4132,7 +4144,7 @@ $effect(() => {
                     </p>
                 </div>
                 <div class="glean-gm-header-right">
-                    {#if navBucket === "list"}
+                    {#if navBucket === "list" && layoutMode !== "kanban"}
                         <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.readingList")}>
                             <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "active"} aria-pressed={!authorTimeline && listSubFilter === "active"} onclick={() => selectReadingListSub("active")}>{t(i18n, "library.bucketAllUnread")} ({readingListCount})</button>
                             <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} aria-pressed={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
@@ -4153,7 +4165,7 @@ $effect(() => {
                             {t(i18n, "preview.enabled")}{previewEnabled ? " ✓" : ""}
                         </button>
                         {#if layoutMode === "list"}
-                            <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={facetRailOpen} onclick={() => { facetRailOpen = !facetRailOpen; }}>
+                            <button type="button" class="glean-btn glean-btn--ghost" aria-pressed={facetRailOpen} onclick={() => { facetRailOpen = !facetRailOpen; if (facetRailOpen && railCollapsed) { railCollapsed = false; void saveUiPrefs(facade.pluginInstance, { railCollapsed: false }); } }}>
                                 {t(i18n, "rail.title")}{facetRailOpen ? " ✓" : ""}
                             </button>
                         {/if}
@@ -4224,7 +4236,6 @@ $effect(() => {
                         <option value="priority">{t(i18n, "action.sortPriority")}</option>
                         <option value="rating">{t(i18n, "library.sortRating")}</option>
                         <option value="title">{t(i18n, "library.sortTitle")}</option>
-                        <option value="session">{t(i18n, "library.sortSession")}</option>
                     </select>
                     <button
                         type="button"
@@ -4512,24 +4523,24 @@ $effect(() => {
                     </span>
                 </div>
             {/if}
+            {#if currentViewWechatWithoutAuthor.length > 0}
+                <div class="glean-quota glean-wechat-banner" role="status">
+                    <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
+                    <span class="glean-banner__text">{t(i18n, "wechat.unrecognizedBanner", { n: currentViewWechatWithoutAuthor.length })}</span>
+                    <button
+                        type="button"
+                        class="glean-cap-btn glean-cap-btn--pri"
+                        disabled={wechatScanning}
+                        aria-busy={wechatScanning}
+                        onclick={() => void startBatchWechatScan()}
+                    >
+                        {wechatScanning ? wechatScanProgressText : t(i18n, "wechat.startAutoRecognize")}
+                    </button>
+                </div>
+            {/if}
             {#if governanceToolsOpen}
                 {#if facade.settings.cloudInboxEnabled}
                     <InboxSection {facade} onMutated={() => void reload()} />
-                {/if}
-                {#if currentViewWechatWithoutAuthor.length > 0}
-                    <div class="glean-quota glean-wechat-banner" role="status">
-                        <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                        <span class="glean-banner__text">{t(i18n, "wechat.unrecognizedBanner", { n: currentViewWechatWithoutAuthor.length })}</span>
-                        <button
-                            type="button"
-                            class="glean-cap-btn glean-cap-btn--pri"
-                            disabled={wechatScanning}
-                            aria-busy={wechatScanning}
-                            onclick={() => void startBatchWechatScan()}
-                        >
-                            {wechatScanning ? wechatScanProgressText : t(i18n, "wechat.startAutoRecognize")}
-                        </button>
-                    </div>
                 {/if}
                 {#if governanceDetailsVisible}
                     {#if governanceCueCount > 1}
@@ -4708,7 +4719,8 @@ $effect(() => {
             <div
                 class="glean-lib glean-gm-lib-sheet"
                 class:glean-lib--preview={previewEnabled}
-                class:glean-lib--has-facet-rail={facetRailOpen}
+                class:glean-lib--widen={previewWiden}
+                class:glean-lib--has-facet-rail={facetRailOpen && !railCollapsed}
                 style="--glean-rail-w: {railWidth}px; --glean-preview-rail-width: {facetRailOpen && !railCollapsed ? railWidth : 0}px;"
                 bind:this={previewSplit}
             >

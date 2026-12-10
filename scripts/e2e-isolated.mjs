@@ -678,12 +678,26 @@ async function runNativeSiYuanBrowserSuite({
             const blocks = Array.from(wysiwyg.querySelectorAll(':scope > [data-node-id], :scope [data-node-id]'));
             if (blocks.length === 0) return { error: "no blocks found" };
 
-            // 静态计算样式：所有内容块不得为纵向滚动容器 (overflowY 必须严格为 visible)
+            // 纵向滚动守门：所有内容块不得成为纵向滚动容器。
+            // 不能直接断言 overflowY === "visible"：代码块/宽表格按设计允许横向滚动
+            // （src/index.scss:15741 的 `overflow-x: auto !important`），而 CSS Overflow 规范规定
+            // 一轴为 visible、另一轴为 auto/scroll/hidden 时，visible 的计算值会变成 auto。
+            // 因此真正要禁止的是「纵向可滚动或被裁切」：overflow-y 非 visible 且内容高度超过可视高度
+            // （scrollHeight > clientHeight，容忍 1px 取整），或显式 overflow-y: scroll 常驻滚动条。
             const invalidStyles = [];
             for (const b of blocks) {
                 const style = window.getComputedStyle(b);
-                if (style.overflowY !== "visible") {
-                    invalidStyles.push({ id: b.getAttribute("data-node-id"), type: b.getAttribute("data-type"), overflowY: style.overflowY });
+                const overflowY = style.overflowY;
+                const verticallyOverflows = b.scrollHeight > b.clientHeight + 1;
+                if (overflowY === "scroll" || ((overflowY === "auto" || overflowY === "hidden") && verticallyOverflows)) {
+                    invalidStyles.push({
+                        id: b.getAttribute("data-node-id"),
+                        type: b.getAttribute("data-type"),
+                        overflowX: style.overflowX,
+                        overflowY,
+                        scrollHeight: b.scrollHeight,
+                        clientHeight: b.clientHeight,
+                    });
                 }
             }
 
@@ -727,7 +741,7 @@ async function runNativeSiYuanBrowserSuite({
 
         assert.ok(blockMetrics.blockCount >= 3, `编辑态内容块数量必须 >= 3，实测 ${blockMetrics.blockCount}`);
         assert.ok(blockMetrics.imageBlockCount >= 1, `编辑态必须包含真实图片块，实测 ${blockMetrics.imageBlockCount}`);
-        assert.equal(blockMetrics.invalidStyles.length, 0, `所有内容块 overflow-y 必须严格为 visible，违规块: ${JSON.stringify(blockMetrics.invalidStyles)}`);
+        assert.equal(blockMetrics.invalidStyles.length, 0, `所有内容块不得成为纵向滚动容器（overflow-y 非 visible 且内容溢出，或常驻纵向滚动条），违规块: ${JSON.stringify(blockMetrics.invalidStyles)}`);
         assert.ok(blockMetrics.maxJitter <= 0.5, `连续采样 1 秒内容块尺寸与位置振幅必须 <= 0.5px（零抖动），实测最大振幅: ${blockMetrics.maxJitter}px`);
 
         // ② 工具栏/按钮/徽章/标签文字与边框垂直居中偏差 <= 1.5px 硬断言
@@ -902,6 +916,10 @@ async function runNativeSiYuanBrowserSuite({
         const mobileBarLoc = mobilePage.locator(".glean-mobile-reading-bar").first();
         const mobileCapsule = mobilePage.locator(".glean-mobile-reading-bar-capsule").first();
         // topic#71：手机端动作条默认收起为胶囊，先展开再核验整行避让与热区。
+        // 打开文章是异步的：主条/胶囊尚未挂载时 isVisible() 为 false，会跳过一次展开点击并卡在下面的 waitFor，
+        // 因此先等任一形态出现（attached），再决定是否点击胶囊展开。
+        await mobilePage.locator(".glean-mobile-reading-bar, .glean-mobile-reading-bar-capsule").first().waitFor({ state: "attached", timeout: 15000 });
+        await mobilePage.waitForTimeout(250);
         if (await mobileCapsule.isVisible().catch(() => false)) {
             await mobileCapsule.click();
         }
@@ -959,8 +977,12 @@ async function runNativeSiYuanBrowserSuite({
         });
         assert.equal(aaHitCheck, true, "Aa 排版浮层滑块必须位于最顶层且不被 #mobileBottomBar 遮挡");
         await mobilePage.screenshot({ path: path.join(outDir, "15-mobile-reading-bar-aa-fixed.png") });
-        await mobilePage.keyboard.press("Escape");
-        await mobilePage.waitForTimeout(250);
+        // 关闭 Aa 浮层：无头浏览器里后台移动页签收不到真实键盘事件（window capture 探针无 keydown，
+        // page.keyboard/CDP rawKeyDown 均不达），这里用浮层自带的关闭按钮做真实点击；
+        // Esc 分层关闭浮层的契约由 tests/modal-escape.test.ts 与桌面「设置」步骤的真实 Esc 覆盖。
+        await mobilePage.locator(".glean-mobile-typography-sheet__close").first().click();
+        await mobilePage.locator(".glean-mobile-typography-sheet").first().waitFor({ state: "detached", timeout: 5000 });
+        await mobilePage.waitForTimeout(200);
 
         // topic#10065：胶囊/收起柄视觉可变小，但 44px 实际热区上下边缘必须仍命中自身。
         const handleHitCheck = await mobilePage.evaluate(() => {
