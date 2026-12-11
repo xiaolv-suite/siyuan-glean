@@ -372,6 +372,8 @@ async function loadCheckinItems(): Promise<void> {
 }
 
 function toggleNotebook(id: string) {
+    // 3.9 加密本准入：加密笔记本不接受剪藏/属性写入，禁止设为读库锚点。
+    if (notebooks.find((notebook) => notebook.id === id)?.encrypted === true) return;
     anchorNotebooks = anchorNotebooks.includes(id)
         ? anchorNotebooks.filter((item) => item !== id)
         : [...anchorNotebooks, id];
@@ -875,10 +877,14 @@ async function openVaultRestoreWizard() {
                         class="glean-nb"
                         class:glean-nb--on={anchorNotebooks.includes(notebook.id)}
                         aria-pressed={anchorNotebooks.includes(notebook.id)}
+                        disabled={notebook.encrypted === true}
+                        title={notebook.encrypted === true ? t(i18n, "settings.anchorNotebookEncrypted") : undefined}
                         onclick={() => toggleNotebook(notebook.id)}
                     >
                         {#if anchorNotebooks.includes(notebook.id)}
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCheck" /></svg>
+                        {:else if notebook.encrypted === true}
+                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanShield" /></svg>
                         {/if}
                         <span>{notebook.name}</span>
                     </button>
@@ -1849,6 +1855,16 @@ async function openVaultRestoreWizard() {
         border-color: color-mix(in srgb, var(--glean-color-action) 52%, var(--glean-border-soft));
         background: var(--glean-primary-soft);
         color: var(--glean-color-action);
+    }
+
+    /* 加密笔记本：3.9 起拒绝剪藏/属性写入，禁止设为读库锚点（不误导为可写目标） */
+    .glean-settings .glean-nb:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .glean-settings .glean-nb:disabled:hover {
+        transform: none;
     }
 
     /* 本组件作为尺寸容器：窄容器（移动端 / 窄 Dock）时导航降级为顶部横向 tab */

@@ -13,6 +13,7 @@ import { getGleanBridgeCallerProof } from "./bridge-caller-proof.ts";
 import { extractDeliveryKey } from "../domain/extract-delivery.ts";
 import { DEFAULT_FLASHCARD_DECK_NAME, formatFlashcardMarkdown, type HighlightFlashcardPayload } from "../domain/highlight-pipeline.ts";
 import { markHighlightCarded } from "./clip-store.ts";
+import { assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook.ts";
 
 export interface PipelineDispatchResult {
     success: boolean;
@@ -46,6 +47,20 @@ export async function dispatchHighlightToFlashcard(
     payload: HighlightFlashcardPayload
 ): Promise<PipelineDispatchResult> {
     const i18n = facade.i18n;
+
+    // 3.9 加密本准入：来源块/文档在加密本内时不派发制卡请求，给出可读提示后返回。
+    try {
+        await assertOwnersWritable([
+            payload.sourceBlockId,
+            payload.sourceDocId ?? "",
+        ].filter(Boolean));
+    } catch (error) {
+        if (error instanceof EncryptedNotebookError) {
+            showMessage(t(i18n, "pipeline.cardEncryptedNotebook", { name: error.notebookName }), 3600);
+            return { success: false, mode: "failed" };
+        }
+        // 判定失败放行，交给闪卡端与内核兜底
+    }
 
     const targetDeckName = (
         payload.deckName

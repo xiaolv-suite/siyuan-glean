@@ -179,9 +179,9 @@ test("插入摘录先校验目标块 ID，合法 ID 才调用内核", async () =
     await assert.rejects(insertQuoteExcerpt("bad-id", "文字"), /ID 无效/);
     assert.equal(calls.length, 0);
     assert.equal(await insertQuoteExcerpt(validBlockId, "文字"), "20261004120002-ccccccc");
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].route, "/api/block/insertBlock");
-    assert.equal(calls[0].body.previousID, validBlockId);
+    const inserts = calls.filter((call) => call.route === "/api/block/insertBlock");
+    assert.equal(inserts.length, 1);
+    assert.equal(inserts[0].body.previousID, validBlockId);
 });
 
 test("插入摘录支持附加 memo 个人思考批注", async () => {

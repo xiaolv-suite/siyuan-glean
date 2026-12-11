@@ -2999,3 +2999,6 @@ T-3416 承接方向五（有依据的阅读 AI）与同类产品对标（Readwis
 
 ## D-0425（2026-11-09）收藏晚回执不得跨文章回滚（T-3547）
 收藏写入绑定原文docId及会话generation，切文后晚成功/晚失败不改当前投影。预览状态与映射用相同翻译键，内部枚举保留数据用途。当前状态统一指向CURRENT-STATUS，旧交接仅历史。
+
+## D-0426（2026-12-10）加密笔记本写入口前置拦截（思源 3.9）
+3.9 起加密笔记本内统一拒绝闪卡/标签/资源写入。拾遗在 `services/encrypted-notebook.ts` 建立唯一判定：`lsNotebooks` 的 `encrypted/unlocked/state`、块/文档归属（`blocks.box`）与 `/<box>/assets/` 路径三类入口，30s 缓存、失败放行且不缓存坏结果。剪藏写回（clip-store）、原位制卡/闪卡宿主、批量导入（新增 `encrypted` 失败原因）、快照资源落盘、高亮转卡与摘录插入/导出在入口拒绝并给可读提示（i18n `flashcard.save.encryptedNotebook`、`import.progress.error.encrypted`、`pipeline.cardEncryptedNotebook`、`settings.anchorNotebookEncrypted`）；读库锚点选择禁用加密本。只读、搜索与阅读回顾不变。

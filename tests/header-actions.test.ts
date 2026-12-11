@@ -184,9 +184,10 @@ test("mobile resurface exposes prototype quick actions through parent navigation
     assert.match(resurface, /<section class="glean-resurface__quick" aria-labelledby=\{quickActionsTitleId\}>/);
     assert.match(resurface, /<h2 id=\{quickActionsTitleId\} class="glean-resurface__quick-title">/);
     assert.ok(resurface.indexOf('<section class="glean-resurface__quick"') > resurface.indexOf('<div class="glean-surf">'));
-    assert.match(dock, /onQuickCapture=\{quickCapture\}/);
-    assert.match(dock, /onQuickSearch={openLibrarySearchFromHome}/);
-    assert.match(dock, /onQuickCandidates={openCandidateQueue}/);
+    // 今日拾遗已按需分包，快捷入口回调改经 chunkProps 逐项透传，语义与直连 props 等价
+    assert.match(dock, /onQuickCapture: quickCapture/);
+    assert.match(dock, /onQuickSearch: openLibrarySearchFromHome/);
+    assert.match(dock, /onQuickCandidates: openCandidateQueue/);
     assert.match(styles, /\.glean-resurface__quick-action\s*\{[\s\S]*min-height: 44px/);
     assert.match(styles, /\.glean-resurface__quick-title\s*\{[\s\S]*font-weight:\s*700/);
 });
@@ -313,7 +314,8 @@ test("local day rollover refreshes today's gleaning and statistics without polli
     assert.match(dock, /document\.addEventListener\("visibilitychange"/);
     assert.match(dock, /dayRefreshTimer = window\.setTimeout/);
     assert.match(dock, /window\.clearTimeout\(dayRefreshTimer\)/);
-    assert.match(dock, /<ResurfaceView[\s\S]*?\{currentTime\}/);
+    // 今日拾遗已按需分包（与统计回顾共用「统计与工具」分包），仍必须随日切拿到 currentTime 重算
+    assert.match(dock, /view: "resurface"[\s\S]*?currentTime/);
     assert.match(resurface, /computeDailyFromIndex\(index, facade\.settings, currentTime\)/);
     assert.match(dock, /chunkName="stats-view"[\s\S]*?currentTime/);
     assert.match(stats, /now: currentTime/);

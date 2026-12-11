@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.11**
+**Current version: v2026.12.12**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -182,15 +182,15 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 
 ## 📝 Recent Updates
 
-**v2026.12.11 (2026-12-10 Walkthrough Fix Release)**:
+**v2026.12.12 (2026-12-11 Encrypted-Notebook Writes & Offline Draft Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 
-- **Write-switch guard (P1)**: with the write switch off, trusted ecosystem callers cannot write either; `getOverview.writable` matches real capability.
-- **Source return**: plugin URL `action=open` supports block targeting, `openReader` validates SiYuan IDs, and invalid doc/block IDs are rejected.
-- **Highlight→Cards fallback**: when Cards is missing, copy Markdown to the clipboard; rejected/unsupported/not_ready no longer overwrite the clipboard or report success.
-- **identity alignment**: requestId carries sourceDocId and tags to match the Cards identity.
-- **WeChat Reading Markdown**: auto-detected and parsed; the import whitelist no longer rejects it.
-- **Ecosystem base (lv-kit)**: the daily activity digest now writes native SiYuan refs `((blockId "anchor"))` instead of raw Markdown-link text; today's activity is persisted per day so a restart does not reset it; the omnisearch provider timeout is raised to 2.5s with timeouts counted separately; the restore wizard now states that it overwrites from the chosen snapshot and backs up local data first.
+- **Encrypted-notebook admission covers every write path**: clipping, excerpts, the highlight pipeline, import, snapshot asset writes and highlight→Cards all stop with a readable prompt on a locked notebook.
+- **Import progress shows the real reason**: hitting an encrypted notebook during a batch import is no longer "unknown error"; the progress panel groups by cause.
+- **Tier-5 "offline draft" label**: Q&A and guided reading fall back to a local rule draft when AI is unavailable and label it "offline draft · not AI", so it is never mistaken for an AI answer.
+- **Reading anchor excludes encrypted notebooks**: the anchor picker in settings filters out encrypted and locked notebooks.
+- **Data contract update (D-0426)**: the import-progress reason gains an `encrypted` value; rolling back shows it as unknown, which is expected.
+- **Ecosystem base (lv-kit)**: AI routing moves to protocol v2 with one shared router instance per page; the overall wait is now a real hard budget instead of open-ended waiting; a new read-only destination preflight shows each plugin's real first hop and whether data leaves the device; tier 5 is fixed to the "offline rule draft" label; tier copy drops over-promises (tier 4 documents ~45s per call and a 100/day cap).
 
 <details>
 <summary>View Historical Releases (v2026.12.3 and earlier)</summary>

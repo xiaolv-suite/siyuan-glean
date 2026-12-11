@@ -63,7 +63,8 @@ test("no-cache initial sync failure has one inline alert and retry surface", () 
 test("today's gleaning distinguishes first sync, failed sync, and a real empty library", () => {
     const dock = read("src/ui/DockPanel.svelte");
     const view = read("src/ui/ResurfaceView.svelte");
-    assert.match(dock, /\{loading\}[\s\S]*\{loadError\}[\s\S]*onRetry=\{\(\) => void reload\(\)\}/);
+    // 今日拾遗已按需分包：loading / loadError / onRetry 仍按同一顺序经 chunkProps 透传给该视图
+    assert.match(dock, /view: "resurface"[\s\S]*?loading,[\s\S]*?loadError,[\s\S]*?onRetry: \(\) => void reload\(\)/);
     assert.match(view, /if loading && !index\.updatedAt/);
     assert.match(view, /else if loadError && !index\.updatedAt/);
     assert.match(view, /resurface\.loading/);

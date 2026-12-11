@@ -41,6 +41,8 @@
     let aiAnswer = $state("");
     let aiError = $state("");
     let aiDestination = $state("");
+    let aiOfflineDraft = $state(false);
+    let aiDraftHint = $state("");
     let aiAbortController = $state.raw<AbortController | null>(null);
     let disposed = false;
 
@@ -99,6 +101,8 @@
         aiAnswer = "";
         aiError = "";
         aiDestination = "";
+        aiOfflineDraft = false;
+        aiDraftHint = "";
         searchError = "";
         searching = true;
         try {
@@ -133,6 +137,8 @@
         aiBusy = true;
         aiError = "";
         aiAnswer = "";
+        aiOfflineDraft = false;
+        aiDraftHint = "";
         const ctrl = new AbortController();
         aiAbortController = ctrl;
         try {
@@ -143,6 +149,14 @@
             if (res.ok && res.answer) {
                 aiAnswer = res.answer;
                 aiDestination = res.destinationLabel || "";
+                aiOfflineDraft = false;
+                aiDraftHint = "";
+            } else if (res.offlineDraft && res.answer) {
+                // 第 5 级离线草稿：可见但不冒充 AI 成功，显式标注来源
+                aiAnswer = res.answer;
+                aiDestination = res.destinationLabel || "";
+                aiOfflineDraft = true;
+                aiDraftHint = res.message || t(i18n, "qa.offlineDraftHint");
             } else {
                 aiError = res.message || t(i18n, "qa.aiFailed");
             }
@@ -267,13 +281,27 @@
                         onCancel={cancelAiSynthesis}
                     />
                 {:else if aiAnswer}
-                    <div class="glean-qa-panel__ai-card" role="region" aria-label={t(i18n, "qa.aiAnswerLabel")}>
+                    <div
+                        class="glean-qa-panel__ai-card"
+                        class:is-offline-draft={aiOfflineDraft}
+                        role="region"
+                        aria-label={t(i18n, "qa.aiAnswerLabel")}
+                        data-ai-offline-draft={aiOfflineDraft ? "true" : undefined}
+                    >
                         <div class="glean-qa-panel__ai-head">
                             <strong>{t(i18n, "qa.aiAnswerLabel")}</strong>
+                            {#if aiOfflineDraft}
+                                <span class="glean-qa-panel__badge is-warn" data-ai-offline-draft-tag>
+                                    ⚠️ {t(i18n, "qa.offlineDraftTag")}
+                                </span>
+                            {/if}
                             {#if aiDestination}
                                 <span class="glean-qa-panel__hint">{aiDestination}</span>
                             {/if}
                         </div>
+                        {#if aiOfflineDraft && aiDraftHint}
+                            <p class="glean-qa-panel__hint" data-ai-offline-draft-hint>{aiDraftHint}</p>
+                        {/if}
                         <div class="glean-qa-panel__ai-body">{aiAnswer}</div>
                     </div>
                 {:else if aiError}
@@ -377,6 +405,11 @@
         font-size: 11px;
         font-weight: 600;
     }
+    .glean-qa-panel__badge.is-warn {
+        border-color: color-mix(in srgb, #d97706 45%, transparent);
+        background: color-mix(in srgb, #f59e0b 16%, var(--b3-theme-background));
+        color: color-mix(in srgb, #b45309 85%, var(--b3-theme-on-background));
+    }
     .glean-qa-panel__meta,
     .glean-qa-panel__hint,
     .glean-qa-panel__warn {
@@ -392,6 +425,10 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
+    }
+    .glean-qa-panel__ai-card.is-offline-draft {
+        border-color: color-mix(in srgb, #d97706 42%, var(--glean-border-soft, var(--b3-border-color)));
+        box-shadow: inset 3px 0 0 #d97706;
     }
     .glean-qa-panel__ai-head {
         display: flex;

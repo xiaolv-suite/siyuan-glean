@@ -58,6 +58,7 @@ import {
     type GleanIndex,
 } from "./index-store";
 import { loadSettings, normalizeSettings, type GleanSettings } from "./settings";
+import { assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook";
 import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 export interface DocMeta {
@@ -81,10 +82,25 @@ export interface ScanPreview {
     };
 }
 
-/** 读单篇属性（强类型视图） */
-export async function readClip(docId: string): Promise<ClipAttrs> {
+/** 读单篇属性（强类型视图） */export async function readClip(docId: string): Promise<ClipAttrs> {
     const ial = await getBlockAttrs(docId);
     return parseClipAttrs(ial);
+}
+
+/**
+ * 3.9 加密本写入口卫兵：目标文档/块落在加密笔记本内时抛可读错误，
+ * 而不是把内核 `Conf.Language(313)` 原样抛给用户。
+ * 判定失败（清单/归属读取异常）时放行，由内核做最终校验。
+ */
+async function assertWriteTargetAllowed(...blockIDs: string[]): Promise<void> {
+    const ids = blockIDs.map((id) => String(id ?? "").trim()).filter(Boolean);
+    if (!ids.length) return;
+    try {
+        await assertOwnersWritable(ids);
+    } catch (error) {
+        if (error instanceof EncryptedNotebookError) throw error;
+        // 其它异常（离线/查询失败）保持旧行为：交给内核兜底
+    }
 }
 
 /**
@@ -106,6 +122,7 @@ export async function readHighlightColor(blockId: string): Promise<string> {
 /** 设置或清除引述块颜色标记与金句收集属性。仅允许 schema 规定的颜色值。 */
 export async function writeHighlightColor(blockId: string, color: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
+    await assertWriteTargetAllowed(blockId);
     const value = (CLIP_HIGHLIGHT_COLORS as readonly string[]).includes(color) ? color : "";
     await setBlockAttrs(
         blockId,
@@ -119,6 +136,7 @@ export async function writeHighlightColor(blockId: string, color: string): Promi
 /** 标记引述金句块属性（符合 Issue #17 联动官方多维数据库建议） */
 export async function markGleanHighlight(blockId: string, color?: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
+    await assertWriteTargetAllowed(blockId);
     const patch: Record<string, string | null> = {
         [ATTR.gleanHighlight]: "true",
     };
@@ -139,6 +157,7 @@ export async function markHighlightCarded(blockId: string): Promise<void> {
 /** 原位属性制卡：向已有正文块写入制卡属性（严禁篡改原文 Markdown）。 */
 export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<string, string | null>): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) throw new Error("块 ID 无效");
+    await assertWriteTargetAllowed(blockId);
     await setBlockAttrs(blockId, attrs);
     scheduleVaultAutoBackup();
 }
@@ -160,6 +179,7 @@ export async function readBlockCardedState(blockId: string): Promise<{ carded: b
 /** 统一封装批注块扩展属性写入（tags / memo / replies / whale 双向写回），遵守 clip-store 单点属性写边界。 */
 export async function writeAnnotationAttrs(blockId: string, attrs: Record<string, string | null>): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
+    await assertWriteTargetAllowed(blockId);
     await setBlockAttrs(blockId, attrs);
     scheduleVaultAutoBackup();
 }
@@ -167,6 +187,7 @@ export async function writeAnnotationAttrs(blockId: string, attrs: Record<string
 /** 为指定块写入思源原生 memo 属性（备注一等公民） */
 export async function writeBlockMemo(blockId: string, memo: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
+    await assertWriteTargetAllowed(blockId);
     const trimmed = memo.trim();
     await setBlockAttrs(blockId, { memo: trimmed ? trimmed : null });
 }
@@ -702,6 +723,8 @@ async function writeClipUnlocked(
     patch: ClipPatch,
     options: WriteClipOptions = {}
 ): Promise<WriteClipResult> {
+    // 3.9 加密本准入：剪藏/标签/状态写回前先确认目标文档所在笔记本。
+    await assertWriteTargetAllowed(docId);
     if (options.expectedLocation) {
         const meta = await fetchDocMeta(docId);
         if (meta.box !== options.expectedLocation.box || meta.hpath !== options.expectedLocation.hpath) throw new ClipRestoreError("changed");

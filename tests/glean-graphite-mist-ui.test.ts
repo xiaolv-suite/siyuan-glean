@@ -63,7 +63,10 @@ test("DockPanel 石墨清雾 4 主入口、底部收口与原有功能合理化�
     assert.match(dock, /<LibraryRailGroup/);
     assert.match(dock, /<WorkbenchPreview/);
     assert.match(dock, /chunkName="stats-view"/);
-    assert.match(dock, /<ResurfaceView/);
+    // 今日拾遗与统计回顾同属「统计与工具」工具中心的两页，共用同一个按需加载分包；
+    // 主包不再静态引入 ResurfaceView（发布体积门禁，见 tests/v4-slim-glean-chunks-qa.test.mjs）。
+    assert.match(dock, /chunkName="stats-view"[\s\S]*?view: "resurface"/);
+    assert.doesNotMatch(dock, /import ResurfaceView from/);
     assert.match(dock, /<LibraryBatchBar/);
     assert.match(dock, /chunkName="ai-batch"/);
     assert.match(dock, /openUnregisterDialog/);

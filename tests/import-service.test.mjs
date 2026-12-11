@@ -115,6 +115,10 @@ function harness({ createEmpty = false, cacheFallback = false } = {}) {
             case "/api/attr/batchGetBlockAttrs":
                 data = Object.fromEntries(body.ids.filter((id) => attrs.has(id)).map((id) => [id, attrs.get(id)]));
                 break;
+            case "/api/notebook/lsNotebooks":
+                // 3.9 加密本准入读清单（只读尽力而为；本夹具无加密本）
+                data = { notebooks: [{ id: notebookId, name: "读库" }] };
+                break;
             case "/api/query/sql": {
                 if (failures.query) {
                     callback({ code: -1, msg: "query failed" });

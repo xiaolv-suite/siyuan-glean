@@ -32,7 +32,6 @@ import AuthorEditor from "./AuthorEditor.svelte";
 import { libraryFilterChips, removeLibraryFilter, type FilterChipKey } from "../domain/library-filter-chips.ts";
 import { nextPreviewId, normalizePreviewRatio } from "../domain/workbench-preview.ts";
 import InboxSection from "./InboxSection.svelte";
-import ResurfaceView from "./ResurfaceView.svelte";
 import { archiveStaleCandidates, setSurfacePinned } from "../services/resurface-service";
 import { computeDailyFromIndex } from "../services/resurface-service";
 import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref, saveUiPrefs, setDefaultSavedViewPref, TagAliasConflictError, upsertSavedViewPref, upsertTagAliasPref } from "../services/prefs";
@@ -5236,20 +5235,27 @@ $effect(() => {
                 </div>
             </header>
             {#if view === "resurface"}
-                <ResurfaceView
-                    {facade}
-                    {index}
-                    {currentTime}
-                    {loading}
-                    {loadError}
-                    onRetry={() => void reload()}
-                    embedded
-                    onMutated={() => void reload()}
-                    onQuickCapture={quickCapture}
-                    onQuickSearch={openLibrarySearchFromHome}
-                    onQuickCandidates={openCandidateQueue}
-                    onStartRoaming={triggerRoamingRead}
-                    {quickCaptureBusy}
+                <ChunkHostMount
+                    chunkName="stats-view"
+                    title={t(i18n, "stats.tabResurface")}
+                    loadingText={t(i18n, "chunk.loadingResurface")}
+                    onBack={() => { view = "stats"; }}
+                    chunkProps={{
+                        view: "resurface",
+                        facade,
+                        index,
+                        currentTime,
+                        loading,
+                        loadError,
+                        onRetry: () => void reload(),
+                        embedded: true,
+                        onMutated: () => void reload(),
+                        onQuickCapture: quickCapture,
+                        onQuickSearch: openLibrarySearchFromHome,
+                        onQuickCandidates: openCandidateQueue,
+                        onStartRoaming: triggerRoamingRead,
+                        quickCaptureBusy,
+                    }}
                 />
             {:else}
                 <ChunkHostMount
@@ -5258,6 +5264,7 @@ $effect(() => {
                     loadingText={t(i18n, "chunk.loadingStats")}
                     onBack={() => { view = "resurface"; }}
                     chunkProps={{
+                        view: "stats",
                         facade,
                         index,
                         currentTime,

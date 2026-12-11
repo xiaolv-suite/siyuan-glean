@@ -17,6 +17,7 @@ import { ImportProgressError, isImportFingerprint, isImportId, normalizeImportFo
 import { isInternalDocument } from "../domain/candidate-policy";
 import { fingerprintImportSource, readImportProgress, saveImportProgress, withImportLock } from "./import-progress";
 import { evaluateAutoTriage } from "../domain/auto-triage";
+import { assertNotebookWritable, EncryptedNotebookError } from "./encrypted-notebook";
 
 export interface ImportPreviewRow {
     title: string;
@@ -177,6 +178,13 @@ export async function runImport(
     return withImportLock(plugin, async () => {
         if (!isImportFingerprint(options.fingerprint)) throw new ImportProgressError("file");
         if (!isImportId(options.notebookId)) throw new ImportProgressError("target");
+        // 3.9 加密本准入：目标笔记本是加密本时立即停止，避免写第一个文档就被内核拒绝。
+        try {
+            await assertNotebookWritable(options.notebookId);
+        } catch (error) {
+            if (error instanceof EncryptedNotebookError) throw new ImportProgressError("encrypted");
+            // 判定失败放行给内核兜底
+        }
         const folder = normalizeImportFolder(options.folder);
         const keyedRows = await Promise.all(rows.map(async (row) => {
             const url = normalizeUrl(row.url);

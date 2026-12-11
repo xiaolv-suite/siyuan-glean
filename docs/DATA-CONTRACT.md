@@ -338,6 +338,7 @@ UI 默认 Top8，其余项汇总显示项数和计数之和，可展开查看全
 | AI | `/api/ai/chatGPT` 请求 **`{msg: string}`**（单字符串，apicontract.AIMessageRequest）→ data 为字符串；`chatGPTWithAction {ids, action}`；`editor/lsActions`（NoBody→{id,name,action}[]）/`saveAction {id?,name,action}`/`removeAction {id}`；无模型配置时非 0 code，调用方静默降级 |
 | 嵌入状态 | `/api/ai/embeddingStat` → `{total, indexed, pending, failed, ignoredByLen, ignoredByConfig, enabled}` |
 | 笔记本/文档 | `notebook/lsNotebooks` `filetree/createDocWithMd`（支持 `tags` 参数，落根块 IAL） `export/exportMdContent {id, yfm?, addTitle?, refMode?} → {hPath, content}`；排版整理固定 `yfm:false, addTitle:false, refMode:2`（隔离实证见 §3.4） |
+| 加密笔记本准入（3.9） | `lsNotebooks` 条目带 `encrypted/unlocked/state`：命中加密本的剪藏、标签、资源与制卡写入在入口拒绝并给可读提示（`services/encrypted-notebook.ts`）；只读/搜索不受影响。判定读取失败时放行交给内核兜底，不缓存坏结果 |
 | 插件装载 | `/api/petal/loadPetals`；隔离内核测试前需 `/api/setting/setBazaar {trust:true}`（桌面集市信任门槛） |
 | 插件检查点只读 | `/api/file/getFile {path:"/data/storage/petal/<pluginName>/<filename>"}`：HTTP 200 直接返回文件正文；仅 HTTP 202 + JSON `code:404,data:null` 确认为文件缺失。禁止按统一 `code=0` 信封解析正文，详见 §5.1 专用适配边界 |
 | 收集箱（后置） | `/api/inbox/getShorthands|getShorthand|removeShorthands`；事件 `open-menu-inbox` |

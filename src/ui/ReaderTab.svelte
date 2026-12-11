@@ -4206,7 +4206,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         📌 {ghostreaderResult.sourceText}
                     </div>
                     <div class="glean-ghostreader-card__body">
-                        {#if ghostreaderResult.status === "failed"}
+                        {#if ghostreaderResult.offlineDraft && ghostreaderResult.answer}
+                            <span class="glean-ghostreader-card__offline-tag" data-ghost-offline-draft-tag>
+                                ⚠️ {t(i18n, "ghost.offlineDraftTag")}
+                            </span>
+                            <div class="glean-ghostreader-card__text" data-ghost-offline-draft>{ghostreaderResult.answer}</div>
+                            <p class="glean-ghostreader-card__offline-hint">{t(i18n, "ghost.offlineDraftHint")}</p>
+                        {:else if ghostreaderResult.status === "failed"}
                             <div class="glean-ghostreader-card__error">{formatKernelErrorForUser(ghostreaderResult.error, t(i18n, "ghost.failedFallback"))}</div>
                         {:else if ghostreaderBusy && !ghostreaderHasChunk}
                             <AiThinkingCard

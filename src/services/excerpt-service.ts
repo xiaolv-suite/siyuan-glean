@@ -10,6 +10,7 @@ import { escapeDomText } from "../domain/flashcard";
 import { buildQuoteBlockDom, clampExcerpt, EXCERPT_MAX_LENGTH } from "../domain/reader";
 import { quoteExportMarkdown, type QuoteEntry } from "../domain/quotes";
 import { siyuanTimestamp } from "../domain/schema";
+import { assertNotebookWritable, assertOwnersWritable } from "./encrypted-notebook";
 
 const BLOCK_ID_PATTERN = /^\d{14}-[0-9a-z]{7}$/;
 const quoteExportFlights = new Map<string, Promise<string>>();
@@ -210,6 +211,8 @@ export async function insertQuoteExcerpt(
     options?: { normalizeListAnchor?: boolean },
 ): Promise<string> {
     if (typeof blockId !== "string" || !BLOCK_ID_PATTERN.test(blockId)) throw new Error("摘录块 ID 无效");
+    // 3.9 加密本准入：摘录要写回原文所在块之后，加密本内一律拒绝。
+    await assertOwnersWritable([blockId]);
     return withDocLock(blockId, async () => {
         const rawQuote = clampExcerpt(text).slice(0, EXCERPT_MAX_LENGTH);
         const trimmedMemo = memo?.trim() ? memo.trim().slice(0, EXCERPT_MAX_LENGTH) : "";
@@ -229,6 +232,8 @@ export async function insertQuoteExcerpt(
 export async function exportQuotesToDoc(entries: QuoteEntry[], notebookId: string, retryKey = ""): Promise<string> {
     if (entries.length === 0) throw new Error("当前没有可导出的摘录");
     if (!notebookId.trim()) throw new Error("导出笔记本无效");
+    // 3.9 加密本准入：汇总笔记要写进目标笔记本，加密本内一律拒绝。
+    await assertNotebookWritable(notebookId);
     const now = new Date();
     const fingerprint = JSON.stringify(entries);
     const recoveredOperation = retryKey ? null : [...uncertainQuoteExports.values()].find((operation) => operation.notebookId === notebookId && operation.fingerprint === fingerprint);

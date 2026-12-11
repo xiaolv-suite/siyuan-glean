@@ -7,6 +7,7 @@ import { exportDocHtml, putFile } from "../api/assets";
 import { snapshotAssetPath } from "../domain/snapshot";
 import { ATTR, parseClipAttrs } from "../domain/schema";
 import { readClipAttributeSnapshot, registerAutoSnapshotHook, writeClip, type WriteClipOptions } from "./clip-store";
+import { assertAssetPathWritable } from "./encrypted-notebook";
 
 const snapshotFlights = new WeakMap<object, Map<string, Promise<{ path: string; created: boolean }>>>();
 
@@ -31,6 +32,8 @@ async function snapshotClipOnce(plugin: Plugin, docId: string, options: Pick<Wri
     const currentPath = before.attrs[ATTR.snapshot] ?? "";
     if (currentPath) return { path: currentPath, created: false };
     const path = snapshotAssetPath(before.meta.box, docId);
+    // 3.9 加密本准入：快照要写进 <笔记本>/assets；加密本一律拒绝资源落盘。
+    await assertAssetPathWritable(path);
     const exported = await exportDocHtml(docId);
     const html = exported?.content ?? "";
     if (!html) throw new Error("快照导出为空");

@@ -240,7 +240,12 @@ export async function executeGhostreader(
         const policyBlockedEntry = aiResponse.fallbackHistory?.find((h) =>
             /仅允许思源本体 AI|未被授权读取生态共享 AI Key|目标域名已偏离/.test(h?.error || "")
         );
-        const answer = (accumulated || aiResponse.content || "").trim() || "暂无解读内容";
+        const rawAnswer = (accumulated || aiResponse.content || "").trim();
+        const answer = rawAnswer || "暂无解读内容";
+        // 第 5 级离线草稿：只读展示并标注来源，禁当 AI 成功、禁止保存为便签/记账
+        const offlineDraft = !aiResponse.ok
+            && Boolean(rawAnswer)
+            && (aiResponse.isFallback === true || aiResponse.provider === "rule_fallback");
         if (aiResponse.ok && plugin && aiResponse.provider !== "rule_fallback") {
             try {
                 await recordAiUsage(plugin);
@@ -258,7 +263,8 @@ export async function executeGhostreader(
             answer,
             timestamp,
             status: aiResponse.ok ? "ready" : "failed",
-            ...(!aiResponse.ok && policyBlockedEntry ? { skipped: "permission" as const, error: policyBlockedEntry.error } : (aiResponse.error ? { error: formatKernelErrorForUser(aiResponse.error, "AI 伴读请求失败") } : {})),
+            ...(offlineDraft ? { offlineDraft: true } : {}),
+            ...(!aiResponse.ok && policyBlockedEntry ? { skipped: "permission" as const, error: policyBlockedEntry.error } : (!offlineDraft && aiResponse.error ? { error: formatKernelErrorForUser(aiResponse.error, "AI 伴读请求失败") } : {})),
         };
     } catch (error) {
         if (error instanceof LvAiPolicyBlockedError) {

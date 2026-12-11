@@ -83,8 +83,8 @@ function harness() {
                 const id = body.stmt.includes(hostId) ? hostId : docId;
                 return { code: 0, data: id === docId && !state.sourceExists ? [] : [{ id, type: id === docId ? state.sourceType : "d", title: "来源文章", content: "来源文章", box: "test-box", hpath: "/来源文章", updated: "20261004120000" }] };
             }
-            case "/api/riff/getRiffDecks": return state.deckFailure ? { code: 1, msg: "private deck error" } : { code: 0, data: [...state.decks] };
-            case "/api/riff/createRiffDeck": {
+            case "/api/notebook/lsNotebooks": return { code: 0, data: { notebooks: [{ id: "test-box", name: "读库" }] } };
+            case "/api/riff/getRiffDecks": return state.deckFailure ? { code: 1, msg: "private deck error" } : { code: 0, data: [...state.decks] };            case "/api/riff/createRiffDeck": {
                 const deck = { id: "created-deck", name: body.name };
                 state.decks.push(deck);
                 return { code: 0, data: deck };

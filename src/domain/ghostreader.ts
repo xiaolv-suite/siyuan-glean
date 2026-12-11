@@ -53,6 +53,8 @@ export interface GhostreaderResult {
     timestamp: string;
     status: "streaming" | "ready" | "failed";
     error?: string;
+    /** true=answer 是第 5 级本地规则离线草稿（非 AI 生成）：可读但不可保存为便签 */
+    offlineDraft?: boolean;
 }
 
 /**

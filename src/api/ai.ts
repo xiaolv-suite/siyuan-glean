@@ -22,6 +22,18 @@ export async function chatGPT(msg: string, options: { signal?: AbortSignal } = {
     if (res.ok && !res.isFallback && res.provider !== "rule_fallback" && res.content) {
         return res.content;
     }
+    // 第 5 级离线草稿：不悄悄丢弃，也不当成功返回——把草稿挂在错误对象上，
+    // 需要展示的调用方可以读取 offlineDraft 并标注「离线草稿 · 非 AI 生成」。
+    if (res.content?.trim() && (res.isFallback === true || res.provider === "rule_fallback")) {
+        const err = new Error(formatKernelErrorForUser(res.error || "思源内置 AI 通道暂不可用")) as Error & {
+            offlineDraft?: string;
+            provider?: string;
+        };
+        err.name = "GleanOfflineDraftError";
+        err.offlineDraft = res.content;
+        err.provider = res.provider;
+        throw err;
+    }
     throw new Error(formatKernelErrorForUser(res.error || "思源内置 AI 通道暂不可用"));
 }
 

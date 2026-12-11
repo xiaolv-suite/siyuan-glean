@@ -13,12 +13,14 @@ export const kernelErrorKind = (error) => {
     const kind = error && error.kind;
     return ["permission", "network", "timeout", "protocol", "kernel", "aborted", "superseded"].includes(kind) ? kind : "kernel";
 };
+export const listAllNotebookAccess = (...args) => globalThis.__gleanTestApi.listAllNotebookAccess(...args);
 `;
 const apiUrl = `data:text/javascript,${encodeURIComponent(apiStub)}`;
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
-        if (specifier === "../api/client" && context.parentURL?.endsWith("/services/clip-store.ts")) {
+        const parent = context.parentURL ?? "";
+        if (specifier === "../api/client" && (parent.endsWith("/services/clip-store.ts") || parent.endsWith("/services/encrypted-notebook.ts"))) {
             return { url: apiUrl, shortCircuit: true };
         }
         if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
@@ -73,6 +75,10 @@ function harness() {
         },
     };
     (globalThis as Record<string, unknown>).__gleanTestApi = {
+        // 3.9 加密本准入：本夹具无加密笔记本，直接空清单（不触发额外 SQL）
+        async listAllNotebookAccess() {
+            return [];
+        },
         async getBlockAttrs(id: string) {
             const gate = getAttrsGate;
             if (gate && gate.remaining > 0) {

@@ -122,6 +122,8 @@ export async function dispatchUnifiedAiChat(
     policyReason?: string;
     destinationLabel?: string;
     source?: "gateway" | "custom" | "siyuan";
+    /** true=text 是第 5 级本地规则离线草稿（非 AI 生成），调用方只能展示并标注，禁止当成功写入/记账 */
+    offlineDraft?: boolean;
 }> {
     if (options.signal?.aborted) {
         return { ok: false, aborted: true };
@@ -319,6 +321,18 @@ export async function dispatchUnifiedAiChat(
             return { ok: true, text: "", destinationLabel: siyuanDest.label, source: "siyuan" };
         }
         const failure = classifyAiFailure(new Error(siyuanErr));
+        // 第 5 级离线草稿：不丢弃、不当成功——原样返回并显式标记，同时保留失败分类，
+        // 让富化等写数据流程仍按原语义跳过，UI 才能标注「离线草稿 · 非 AI 生成」。
+        if (res.content?.trim() && (res.isFallback === true || res.provider === "rule_fallback")) {
+            return {
+                ok: false,
+                offlineDraft: true,
+                text: res.content,
+                ...(failure ? { failure } : {}),
+                destinationLabel: siyuanDest.label,
+                source: "siyuan",
+            };
+        }
         return { ok: false, ...(failure ? { failure } : {}), destinationLabel: siyuanDest.label, source: "siyuan" };
     } catch (error) {
         if (options.signal?.aborted) {

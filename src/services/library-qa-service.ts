@@ -31,10 +31,12 @@ export interface LocalLibraryQaRunResult extends LibraryQaResult {
 
 export interface LibraryQaAiSynthesisResult {
     ok: boolean;
-    status: "synthesized" | "insufficient" | "unconfigured" | "cap" | "aborted" | "failed";
+    status: "synthesized" | "offline" | "insufficient" | "unconfigured" | "cap" | "aborted" | "failed";
     answer?: string;
     message?: string;
     destinationLabel?: string;
+    /** true=answer 是第 5 级本地规则离线草稿（非 AI 生成），UI 必须标注且不得当作 AI 成功 */
+    offlineDraft?: boolean;
 }
 
 export function isLibraryQaAiConfigured(settings: GleanSettings): boolean {
@@ -154,6 +156,7 @@ export async function synthesizeLibraryQaWithAi(
             aborted?: boolean;
             policyReason?: string;
             destinationLabel?: string;
+            offlineDraft?: boolean;
         }>;
     } = {},
 ): Promise<LibraryQaAiSynthesisResult> {
@@ -200,6 +203,17 @@ export async function synthesizeLibraryQaWithAi(
 
     if (res.aborted) {
         return { ok: false, status: "aborted", message: "已取消 AI 综合总结。" };
+    }
+    // 第 5 级离线草稿：展示但不冒充 AI 成功，也不计入 AI 用量/额度。
+    if (res.offlineDraft === true && res.text?.trim()) {
+        return {
+            ok: false,
+            status: "offline",
+            offlineDraft: true,
+            answer: res.text.trim(),
+            message: "在线 AI 暂不可用，以下为本地规则生成的离线草稿（非 AI 生成），请自行核对。",
+            destinationLabel: res.destinationLabel,
+        };
     }
     if (!res.ok || !res.text?.trim()) {
         return {

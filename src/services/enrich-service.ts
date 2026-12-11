@@ -144,7 +144,7 @@ export async function callLLM(
     settings: GleanSettings,
     msg: string,
     options: { priority?: "high" | "low"; signal?: AbortSignal } = { priority: "low" }
-): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; policyReason?: string; aborted?: boolean }> {
+): Promise<{ ok: boolean; text?: string; failure?: AiCallFailure; policyReason?: string; aborted?: boolean; offlineDraft?: boolean }> {
     const res = await dispatchUnifiedAiChat(plugin, settings, msg, options);
     return {
         ok: res.ok,
@@ -152,6 +152,7 @@ export async function callLLM(
         ...(res.failure ? { failure: res.failure } : {}),
         ...(res.policyReason ? { policyReason: res.policyReason } : {}),
         ...(res.aborted ? { aborted: true } : {}),
+        ...(res.offlineDraft ? { offlineDraft: true } : {}),
     };
 }
 

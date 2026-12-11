@@ -13,6 +13,7 @@ import {
 } from "../domain/flashcard";
 import { ATTR } from "../domain/schema";
 import { writeClip, writeInPlaceFlashcardAttrs } from "./clip-store";
+import { assertNotebookWritable, assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook";
 import { withDocLock } from "../libs/notice.ts";
 import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent, recordAiUsage, type AiCallFailure } from "./enrich-service";
 import { resolveGleanRootPrefix, type GleanSettings } from "./settings";
@@ -37,7 +38,7 @@ export interface FlashcardSession {
     cancelled: boolean;
 }
 
-export type FlashcardSaveReason = FlashcardValidation | "noBlockId" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed";
+export type FlashcardSaveReason = FlashcardValidation | "noBlockId" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed" | "encryptedNotebook";
 export interface FlashcardSaveOutcome {
     ok: boolean;
     mode?: FlashcardMode;
@@ -45,6 +46,8 @@ export interface FlashcardSaveOutcome {
     cardBlockId?: string;
     hostDocId?: string;
     deckId?: string;
+    /** reason="encryptedNotebook" 时命中的加密笔记本名称，供 UI 提示定位。 */
+    notebookName?: string;
 }
 
 export type QuestionCardReason = "off" | "cap" | "invalid" | "error" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | AiCallFailure;
@@ -187,6 +190,8 @@ export async function ensureFlashcardDeck(settings: GleanSettings, plugin: Plugi
 async function prepareFlashcardDeck(settings: GleanSettings, plugin: Plugin): Promise<DeckContext> {
     const notebookId = settings.anchorNotebooks[0];
     if (!notebookId) throw new Error("请先设置读库笔记本");
+    // 3.9 加密本准入：卡片宿主文档要写在读库笔记本里，加密本一律拒绝。
+    await assertNotebookWritable(notebookId);
 
     const decks = await getRiffDecks();
     let deck = decks.find((item) => item.name === DECK_NAME);
@@ -293,7 +298,11 @@ export async function confirmFlashcard(
                 const context = await ensureFlashcardDeck(settings, plugin);
                 session.deckId = context.deckId;
                 session.hostDocId = context.hostDocId;
-            } catch {
+            } catch (error) {
+                // 加密笔记本单独给出可读原因（内核 3.9 起拒绝闪卡/资源写入）
+                if (error instanceof EncryptedNotebookError) {
+                    return { ok: false, reason: "encryptedNotebook", notebookName: error.notebookName };
+                }
                 return { ok: false, reason: "setupFailed" };
             }
             if (session.cancelled) return { ok: false, reason: "cancelled" };
@@ -392,6 +401,15 @@ export async function confirmInPlaceFlashcard(
     if (frontIssue) return { ok: false, mode: "in-place", reason: frontIssue };
 
     const blockId = session.source.blockId!;
+    // 3.9 加密本准入：原位制卡会写块属性并登记 Riff，来源块在加密本内时直接拒绝。
+    try {
+        await assertOwnersWritable([blockId]);
+    } catch (error) {
+        if (error instanceof EncryptedNotebookError) {
+            return { ok: false, mode: "in-place", reason: "encryptedNotebook", notebookName: error.notebookName };
+        }
+        // 判定失败放行，交给内核兜底
+    }
     session.busy = true;
     try {
         const sourceIssue = await verifySource(session.source);

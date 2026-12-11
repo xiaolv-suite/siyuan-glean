@@ -133,7 +133,7 @@
             }
             const result = outcome.ok
                 ? t(i18n, cardMode === "in-place" ? "flashcard.inPlaceDone" : "flashcard.done")
-                : t(i18n, `flashcard.save.${outcome.reason ?? "setupFailed"}`, { id: outcome.cardBlockId ?? outcome.hostDocId ?? "" });
+                : t(i18n, `flashcard.save.${outcome.reason ?? "setupFailed"}`, { id: outcome.cardBlockId ?? outcome.hostDocId ?? "", name: outcome.notebookName ?? "" });
             if (outcome.ok) {
                 if (source.blockId && cardMode !== "in-place") {
                     await markHighlightCarded(source.blockId).catch(() => undefined);

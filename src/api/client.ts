@@ -641,15 +641,47 @@ export interface NotebookMeta {
     id: string;
     name: string;
     closed?: boolean;
+    /** 3.9 加密笔记本标记（lsNotebooks 原始字段，未加密时不返回） */
+    encrypted?: boolean;
+    unlocked?: boolean;
+    state?: string;
+}
+
+interface RawNotebookMeta {
+    id: string;
+    name: string;
+    closed?: boolean;
+    encrypted?: unknown;
+    unlocked?: unknown;
+    state?: unknown;
+}
+
+/** lsNotebooks 原始条目 → 准入视图（3.9 起带 encrypted/unlocked/state，仅保留布尔/字符串形态） */
+export function toNotebookMeta(raw: RawNotebookMeta): NotebookMeta {
+    const out: NotebookMeta = { id: raw.id, name: raw.name };
+    if (typeof raw.closed === "boolean") out.closed = raw.closed;
+    if (raw.encrypted === true) out.encrypted = true;
+    if (raw.unlocked === true) out.unlocked = true;
+    if (typeof raw.state === "string" && raw.state.trim()) out.state = raw.state.trim();
+    return out;
 }
 
 export async function listNotebooks(): Promise<NotebookMeta[]> {
-    const data = await kernelPost<{ notebooks: NotebookMeta[] }>("/api/notebook/lsNotebooks", {}, {
+    const data = await kernelPost<{ notebooks: RawNotebookMeta[] }>("/api/notebook/lsNotebooks", {}, {
         requestKey: "all",
         retryable: true,
         retry: { attempts: 2, delayMs: 150, maxDelayMs: 300 },
     });
-    return (data?.notebooks ?? []).filter((notebook) => !notebook.closed);
+    return (data?.notebooks ?? []).map(toNotebookMeta).filter((notebook) => !notebook.closed);
+}
+
+/** 全量笔记本准入清单（含已关闭笔记本）：加密本前置拦截用，与 listNotebooks 共用同一端点。
+ *  只读尽力而为：不重试、不占 UI 的 requestKey，失败时由调用方放行给内核兜底。 */
+export async function listAllNotebookAccess(): Promise<NotebookMeta[]> {
+    const data = await kernelPost<{ notebooks: RawNotebookMeta[] }>("/api/notebook/lsNotebooks", {}, {
+        retryable: false,
+    });
+    return (data?.notebooks ?? []).map(toNotebookMeta);
 }
 
 /** 导出文档为 markdown（迁移器读正文用；返回 content 已含正文 markdown） */
