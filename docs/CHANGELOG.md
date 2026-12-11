@@ -1,5 +1,14 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.13 - 2026-12-11
+
+### 生态 2026.12.13 · 统一版本号与生态同步
+> 全生态 8 款插件同步晋级 `2026.12.13`；本版仅统一版本号与版本事实源，本仓无功能改动。
+
+- **统一版本号**：`package.json`、`plugin.json`、`PLUGIN_VERSION` 与中英文 README、根目录与 docs 下的 CHANGELOG 顶部条目统一为 `2026.12.13`。
+- **功能承接**：本仓功能与 `2026.12.12` 一致，未修改业务行为、用户 Markdown 或数据结构。
+- **发布门禁**：`pnpm check`、`pnpm build`、`pnpm test`、`scripts/check-release.mjs` 与 `tests/release-candidate.test.ts` 全部通过后进入统一发布。
+
 ## v2026.12.12 - 2026-12-11
 
 ### 生态 2026.12.12 · 加密本写入口全覆盖与离线草稿标注

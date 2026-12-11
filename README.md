@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.12** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.13** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.12）｜2026-12-11 加密本写入口与离线草稿版
+## 🚀 本次更新要点（v2026.12.13）｜统一版本号与生态同步
+
+> 本版为统一版本号与生态同步，本仓无功能改动；功能承接 2026.12.12。
+
+### 2026.12.12 功能承接
 
 - **加密本准入覆盖全部写入口**：剪藏、摘录、高亮管线、导入、快照资源落盘与高亮转闪卡，在加密（未解锁）笔记本上一律给出可读提示并停止写入。
 - **导入进度显示真实原因**：批量导入遇到加密本不再是「未知错误」，进度面板按原因分类展示。

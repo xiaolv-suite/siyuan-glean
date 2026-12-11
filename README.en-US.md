@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.12**
+**Current version: v2026.12.13**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -181,6 +181,13 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
   - Automated tests and architectural gates pass 100%. Device-specific touch behaviors, external AI integrations, and real-environment acceptance boundaries are detailed in the [capability matrix](docs/CAPABILITY-MATRIX.md) and [known blockers](docs/BLOCKERS.md).
 
 ## 📝 Recent Updates
+
+**v2026.12.13 (Unified Version & Ecosystem Sync Release)**:
+This release is a unified version number and ecosystem sync; this plugin has no functional changes. Features carry over from 2026.12.12.
+Full version history: [CHANGELOG.md](CHANGELOG.md)
+
+- **Version alignment**: `package.json`, `plugin.json`, `PLUGIN_VERSION`, both READMEs and the changelog top entry are unified at `2026.12.13`.
+- **No behavioral changes**: business behavior, user Markdown and data structures are unchanged from `2026.12.12`.
 
 **v2026.12.12 (2026-12-11 Encrypted-Notebook Writes & Offline Draft Release)**:
 Full version history: [CHANGELOG.md](CHANGELOG.md)
