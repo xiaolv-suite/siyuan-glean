@@ -1,8 +1,6 @@
 <script lang="ts">
-    import AuthorEditor from "./AuthorEditor.svelte";
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
-    import AiThinkingCard from "./AiThinkingCard.svelte";
     import { isFindShortcut } from "../domain/reader-search";
     /**
      * 内嵌阅读页签（D-0029/T-1730）：左 = 真实思源编辑器（Protyle 实例），右 = 伴生栏。
@@ -15,7 +13,6 @@
     import { exportMdContent, formatKernelErrorForUser, querySql } from "../api/client";
     import type { ProtyleController } from "../libs/protyle-controller";
     import ProtyleHost from "./ProtyleHost.svelte";
-    import ReadingPositionControls from "./ReadingPositionControls.svelte";
     import { onMount, tick, untrack } from "svelte";
     import { SvelteSet } from "svelte/reactivity";
     import type { GleanFacade } from "../types";
@@ -43,6 +40,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         markHighlightCarded,
         readBlockCardedState,
         type ReadingClipContext,
+        type ReadingPositionSnapshot,
     } from "../services/clip-store";
     import { hasCardedBlockAttrs, readInPlaceCardQuestion } from "../domain/flashcard";
     import { snapshotClip } from "../services/snapshot-service";
@@ -60,7 +58,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { articleQuestionEnabled, clearReaderMarkdownCache, insertAiCalloutToDocument, readerAiEnabled, readerArticleQuestion, readerSummarize, readerTranslate, saveReaderSummary } from "../services/reader-ai";
     import { syncMetaCalloutToDocument } from "../services/meta-callout-service";
     import ClipStatusActions from "./ClipStatusActions.svelte";
-    import ClipRankControls from "./ClipRankControls.svelte";
     import ActionPopover from "./ActionPopover.svelte";
     import { openFormattingDialog } from "./formatting-dialog";
     import { loadUiPrefs, saveUiPrefs } from "../services/prefs";
@@ -107,7 +104,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { openRoamingDialog } from "./roaming-dialog";
     import { formatCitation, citationSuccessKey, type CitationFormat } from "../domain/citation";
     import { sendQuoteToExamDraftSafely } from "../services/exam-bridge";
-    import FoldedReaderView from "./FoldedReaderView.svelte";
     import { loadDocumentFoldNodes, enrichFoldNodesWithAi } from "../services/folded-reader-service";
     import { applyGlobalFoldLevel, toggleNodeFold, type FoldLevel, type FoldNode } from "../domain/folded-reader";
     import { estimateReadingPercentage } from "../domain/reading-position";
@@ -4215,12 +4211,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {:else if ghostreaderResult.status === "failed"}
                             <div class="glean-ghostreader-card__error">{formatKernelErrorForUser(ghostreaderResult.error, t(i18n, "ghost.failedFallback"))}</div>
                         {:else if ghostreaderBusy && !ghostreaderHasChunk}
-                            <AiThinkingCard
-                                scenario="socratic"
+                            <ChunkHostMount
+                                chunkName="reader-dialogs"
                                 title={`Ghostreader · ${ghostreaderResult.actionLabel}`}
-                                compact
-                                signal={ghostreaderAbort?.signal}
-                                onCancel={cancelGhostreader}
+                                loadingText={t(i18n, "chunk.loadingDefault")}
+                                {i18n}
+                                chunkProps={{
+                                    kind: "ai-thinking",
+                                    scenario: "socratic",
+                                    title: `Ghostreader · ${ghostreaderResult.actionLabel}`,
+                                    compact: true,
+                                    signal: ghostreaderAbort?.signal,
+                                    onCancel: cancelGhostreader,
+                                }}
                             />
                         {:else}
                             <div class="glean-ghostreader-card__text">{ghostreaderResult.answer}</div>
@@ -4654,13 +4657,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         />
                     </div>
                     <div class="glean-reader__rank-row" style="margin-top: 8px;">
-                        <ClipRankControls
+                        <ChunkHostMount
+                            chunkName="reader-dialogs"
+                            title={t(i18n, "action.rankActions")}
+                            loadingText={t(i18n, "chunk.loadingDefault")}
                             {i18n}
-                            priority={context.priority}
-                            rating={context.rating}
-                            disabled={statusBusy}
-                            onPriority={(value) => void setPriority(value)}
-                            onRating={(value) => void setRating(value)}
+                            chunkProps={{
+                                kind: "rank-controls",
+                                i18n,
+                                priority: context.priority,
+                                rating: context.rating,
+                                disabled: statusBusy,
+                                onPriority: (value: number) => void setPriority(value),
+                                onRating: (value: number) => void setRating(value),
+                            }}
                         />
                     </div>
                 </div>
@@ -4722,13 +4732,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 </div>
 
                 {#if context.id === docId}
-                    <ReadingPositionControls
-                        {facade}
-                        {docId}
-                        host={protyleHost}
-                        instanceId={idFor("reading-position")}
-                        onPositionChange={(snap) => {
-                            currentBookmarkBlockId = snap?.position?.blockId ?? null;
+                    <ChunkHostMount
+                        chunkName="reader-dialogs"
+                        title={t(i18n, "reading.position.title")}
+                        loadingText={t(i18n, "chunk.loadingDefault")}
+                        {i18n}
+                        chunkProps={{
+                            kind: "reading-position",
+                            facade,
+                            docId,
+                            host: protyleHost,
+                            instanceId: idFor("reading-position"),
+                            onPositionChange: (snap: ReadingPositionSnapshot | null) => {
+                                currentBookmarkBlockId = snap?.position?.blockId ?? null;
+                            },
                         }}
                     />
                 {/if}
@@ -4736,28 +4753,35 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
             {#if companionTab === "fold"}
                 <div id={foldPanelId} role="tabpanel" aria-labelledby={foldTabId} class="glean-reader__section glean-reader__section--card glean-reader__fold-section">
-                    <FoldedReaderView
-                        nodes={foldNodes}
-                        globalLevel={foldGlobalLevel}
+                    <ChunkHostMount
+                        chunkName="reader-dialogs"
+                        title={t(i18n, "foldReader.title")}
+                        loadingText={t(i18n, "chunk.loadingDefault")}
                         {i18n}
-                        loading={foldLoading}
-                        aiBusy={foldAiBusy}
-                        aiEnriched={foldAiEnriched}
-                        aiSignal={foldAiAbort?.signal}
-                        onRunAiEnrich={runFoldAiEnrich}
-                        onCancelAiEnrich={cancelFoldAiEnrich}
-                        onLevelChange={(lvl) => {
-                            foldGlobalLevel = lvl;
-                            foldNodes = applyGlobalFoldLevel(foldNodes, lvl);
-                        }}
-                        onJumpToBlock={(blockId) => {
-                            const jumped = scrollAndPulseReadPoint(protyleHost, blockId);
-                            if (!jumped && /^\d{14}-[a-z0-9]{7}$/.test(blockId)) {
-                                void openTab({ app: facade.pluginInstance.app, doc: { id: blockId }, keepCursor: false });
-                            }
-                        }}
-                        onToggleNode={(nodeId) => {
-                            foldNodes = foldNodes.map((n) => n.id === nodeId ? toggleNodeFold(n) : n);
+                        chunkProps={{
+                            kind: "folded",
+                            nodes: foldNodes,
+                            globalLevel: foldGlobalLevel,
+                            i18n,
+                            loading: foldLoading,
+                            aiBusy: foldAiBusy,
+                            aiEnriched: foldAiEnriched,
+                            aiSignal: foldAiAbort?.signal,
+                            onRunAiEnrich: runFoldAiEnrich,
+                            onCancelAiEnrich: cancelFoldAiEnrich,
+                            onLevelChange: (lvl: FoldLevel) => {
+                                foldGlobalLevel = lvl;
+                                foldNodes = applyGlobalFoldLevel(foldNodes, lvl);
+                            },
+                            onJumpToBlock: (blockId: string) => {
+                                const jumped = scrollAndPulseReadPoint(protyleHost, blockId);
+                                if (!jumped && /^\d{14}-[a-z0-9]{7}$/.test(blockId)) {
+                                    void openTab({ app: facade.pluginInstance.app, doc: { id: blockId }, keepCursor: false });
+                                }
+                            },
+                            onToggleNode: (nodeId: string) => {
+                                foldNodes = foldNodes.map((n) => n.id === nodeId ? toggleNodeFold(n) : n);
+                            },
                         }}
                     />
                 </div>
@@ -5336,7 +5360,20 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {/each}
                         </div>
                     </div>
-                    {#if context?.id === docId}<AuthorEditor {facade} {docId} onSaved={() => { if (docId) return loadContext(docId); }} />{/if}
+                    {#if context?.id === docId}
+                        <ChunkHostMount
+                            chunkName="reader-dialogs"
+                            title={t(i18n, "author.label")}
+                            loadingText={t(i18n, "chunk.loadingDefault")}
+                            {i18n}
+                            chunkProps={{
+                                kind: "author",
+                                facade,
+                                docId,
+                                onSaved: () => { if (docId) return loadContext(docId); },
+                            }}
+                        />
+                    {/if}
                     {#if context && speechSupported}
                         <div class="glean-reader__section glean-reader__section--utility glean-reader__speech" aria-labelledby={speechTitleId}>
                             <div id={speechTitleId} class="glean-reader__section-title" role="heading" aria-level="3">{t(i18n, "reader.speechTitle")}</div>
@@ -5519,12 +5556,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {/if}
                         </div>
                     {#if aiBusy}
-                        <AiThinkingCard
-                            scenario={aiBusy === "translate" ? "transform" : aiBusy === "question" ? "socratic" : aiBusy === "related" ? "doc-judge" : "general"}
+                        <ChunkHostMount
+                            chunkName="reader-dialogs"
                             title={aiBusyMessage()}
-                            compact
-                            signal={aiAbort?.signal}
-                            onCancel={cancelAiTask}
+                            loadingText={t(i18n, "chunk.loadingDefault")}
+                            {i18n}
+                            chunkProps={{
+                                kind: "ai-thinking",
+                                scenario: aiBusy === "translate" ? "transform" : aiBusy === "question" ? "socratic" : aiBusy === "related" ? "doc-judge" : "general",
+                                title: aiBusyMessage(),
+                                compact: true,
+                                signal: aiAbort?.signal,
+                                onCancel: cancelAiTask,
+                            }}
                         />
                     {/if}
                     {#if aiResult}

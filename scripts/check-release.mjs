@@ -41,6 +41,10 @@ const REQUIRED_CHUNK_FILES = [
     "chunks/annotation-editor.css",
     "chunks/lifecycle-dialogs.js",
     "chunks/lifecycle-dialogs.css",
+    "chunks/reader-dialogs.js",
+    "chunks/reader-dialogs.css",
+    "chunks/workbench-preview.js",
+    "chunks/workbench-preview.css",
 ];
 
 const REQUIRED_LV_KIT_RESOURCES = [

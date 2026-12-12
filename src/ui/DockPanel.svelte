@@ -20,7 +20,6 @@ import { filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryIt
 import { loadIndex, type ClipIndexEntry, type CandidateEntry, type GleanIndex } from "../services/index-store";
 import ChunkHostMount from "./ChunkHostMount.svelte";
 import LibraryRailGroup from "./LibraryRailGroup.svelte";
-import WorkbenchPreview from "./WorkbenchPreview.svelte";
 import { applyRailGroupToggle, syncAccordionRailGroups, toggleAllRailGroups, normalizeRailGroups, DEFAULT_RAIL_WIDTH, MIN_RAIL_WIDTH, MAX_RAIL_WIDTH, clampRailWidth, type RailGroupKey, type RailGroupPrefs, type RailGroups } from "../domain/library-rail";
 import { createRailBadgeDebouncer, reconcileRailFacets } from "../domain/library-rail-badges.ts";
 import LibraryBatchBar from "./LibraryBatchBar.svelte";
@@ -28,10 +27,8 @@ import { librarySelectionScope, addDisplayedSelection, retainFilteredSelection, 
 import { moveLibraryCursor, resolveLibraryShortcut, moveKanbanCursor2D, moveKanbanCursorVertical, cyclePriorityValue, cycleRatingValue, type LibraryKeyboardAction, type LibraryKeyboardContext } from "../domain/library-keyboard";
 import LibraryFilters from "./LibraryFilters.svelte";
 import ActionPopover from "./ActionPopover.svelte";
-import AuthorEditor from "./AuthorEditor.svelte";
 import { libraryFilterChips, removeLibraryFilter, type FilterChipKey } from "../domain/library-filter-chips.ts";
 import { nextPreviewId, normalizePreviewRatio } from "../domain/workbench-preview.ts";
-import InboxSection from "./InboxSection.svelte";
 import { archiveStaleCandidates, setSurfacePinned } from "../services/resurface-service";
 import { computeDailyFromIndex } from "../services/resurface-service";
 import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref, saveUiPrefs, setDefaultSavedViewPref, TagAliasConflictError, upsertSavedViewPref, upsertTagAliasPref } from "../services/prefs";
@@ -1941,6 +1938,20 @@ $effect(() => {
 });
 
 let previewWiden = $state(false);
+/** 每行「更多操作」浮层的开合状态：只有打开时才懒加载作者编辑器分包。 */
+let entryPopoverOpen = $state<Record<string, boolean>>({});
+
+/** 行重新挂载时清掉上一次的开合状态，避免列表切回后浮层自动弹开。 */
+function resetEntryPopover(_node: HTMLElement, entryId: string) {
+    entryPopoverOpen[entryId] = false;
+    return {
+        update(nextId: string) {
+            if (nextId === entryId) return;
+            entryId = nextId;
+            entryPopoverOpen[entryId] = false;
+        },
+    };
+}
 
 function currentSavedFilter() {
     return {
@@ -4539,7 +4550,13 @@ $effect(() => {
             {/if}
             {#if governanceToolsOpen}
                 {#if facade.settings.cloudInboxEnabled}
-                    <InboxSection {facade} onMutated={() => void reload()} />
+                    <ChunkHostMount
+                        chunkName="workbench-preview"
+                        title={t(i18n, "inbox.title")}
+                        loadingText={t(i18n, "chunk.loadingDefault")}
+                        {i18n}
+                        chunkProps={{ kind: "inbox", facade, onMutated: () => void reload() }}
+                    />
                 {/if}
                 {#if governanceDetailsVisible}
                     {#if governanceCueCount > 1}
@@ -4829,6 +4846,7 @@ $effect(() => {
                                     <div
                                         class="glean-drow glean-gm-row"
                                         data-glean-clip-id={entry.id}
+                                        use:resetEntryPopover={entry.id}
                                         class:glean-drow--selected={selection.has(entry.id)}
                                         class:glean-drow--preview={previewId === entry.id}
                                         class:is-selected={previewId === entry.id}
@@ -4890,7 +4908,12 @@ $effect(() => {
                                                 <button type="button" class="glean-btn glean-gm-btn glean-gm-btn--primary" disabled={Boolean(statusActionId)} onclick={(event) => { event.stopPropagation(); void startReading(entry); }}>{primaryActionLabel(entry)}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost glean-drow__done-btn" disabled={Boolean(statusActionId) || entry.status === "done"} title={t(i18n, "action.markDoneHint")} onclick={(event) => { event.stopPropagation(); void setStatus(entry, "done"); }}>{t(i18n, "action.markDone")}</button>
                                             {/if}
-                                            <ActionPopover label={t(i18n, "library.moreActions")} compact>
+                                            <ActionPopover
+                                                label={t(i18n, "library.moreActions")}
+                                                compact
+                                                open={entryPopoverOpen[entry.id] ?? false}
+                                                onOpenChange={(open) => { entryPopoverOpen[entry.id] = open; }}
+                                            >
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => openDoc(entry.id)}>{t(i18n, "library.enterReader")}</button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { selectPreview(entry.id); fullPreviewMode = true; }}>{t(i18n, "library.previewProtyleToggle")}</button>
                                                 {#if hasSourceAction(entry.contentType, entry.url)}
@@ -4904,7 +4927,15 @@ $effect(() => {
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => facade.openUnregisterDialog?.(entry.id)}>{t(i18n, "action.unregister")}</button>
                                                 <div class="glean-gm-popover-sep"></div>
-                                                <AuthorEditor {facade} docId={entry.id} onSaved={reload} />
+                                                {#if entryPopoverOpen[entry.id]}
+                                                    <ChunkHostMount
+                                                        chunkName="reader-dialogs"
+                                                        title={t(i18n, "author.label")}
+                                                        loadingText={t(i18n, "chunk.loadingDefault")}
+                                                        {i18n}
+                                                        chunkProps={{ kind: "author", facade, docId: entry.id, onSaved: reload }}
+                                                    />
+                                                {/if}
                                                 {#if isWechatEntry(entry) && !displayWechatAuthor(entry.author)}
                                                     <button type="button" class="glean-btn glean-btn--ghost" disabled={Boolean(statusActionId)} onclick={() => void recognizeSingleWechatAuthor(entry)}>{t(i18n, "wechat.recognizeSingle")}</button>
                                                 {/if}
@@ -4982,7 +5013,23 @@ $effect(() => {
                                     <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" onclick={closePreview}>{t(i18n, "preview.close")}</button>
                                 </div>
                                 {#key previewId}
-                                    <WorkbenchPreview {facade} entry={previewEntry} widen={previewWiden} onToggleWiden={() => { previewWiden = !previewWiden; }} onClose={closePreview} onProcessed={processedCallback(previewId, previewRevision)} onRefresh={reload} onFilterAuthor={selectAuthor} />
+                                    <ChunkHostMount
+                                        chunkName="workbench-preview"
+                                        title={t(i18n, "preview.title")}
+                                        loadingText={t(i18n, "chunk.loadingDefault")}
+                                        {i18n}
+                                        chunkProps={{
+                                            kind: "preview",
+                                            facade,
+                                            entry: previewEntry,
+                                            widen: previewWiden,
+                                            onToggleWiden: () => { previewWiden = !previewWiden; },
+                                            onClose: closePreview,
+                                            onProcessed: processedCallback(previewId, previewRevision),
+                                            onRefresh: reload,
+                                            onFilterAuthor: selectAuthor,
+                                        }}
+                                    />
                                 {/key}
                             {:else}
                                 <div class="glean-gm-preview-card">
@@ -5289,7 +5336,21 @@ $effect(() => {
     {#if facade.isMobile && previewEntry && view === "library"}
         <div class="glean-preview-sheet" bind:this={previewDialog} role="dialog" aria-modal="true" aria-label={t(i18n, "preview.title")} tabindex="-1">
             {#key previewId}
-                <WorkbenchPreview {facade} entry={previewEntry} onClose={closePreview} onProcessed={processedCallback(previewId, previewRevision)} onRefresh={reload} onFilterAuthor={selectAuthor} />
+                <ChunkHostMount
+                    chunkName="workbench-preview"
+                    title={t(i18n, "preview.title")}
+                    loadingText={t(i18n, "chunk.loadingDefault")}
+                    {i18n}
+                    chunkProps={{
+                        kind: "preview",
+                        facade,
+                        entry: previewEntry,
+                        onClose: closePreview,
+                        onProcessed: processedCallback(previewId, previewRevision),
+                        onRefresh: reload,
+                        onFilterAuthor: selectAuthor,
+                    }}
+                />
             {/key}
         </div>
     {/if}

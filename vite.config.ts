@@ -25,6 +25,8 @@ const ALLOWED_CHUNKS = [
     "library-qa",
     "annotation-editor",
     "lifecycle-dialogs",
+    "reader-dialogs",
+    "workbench-preview",
 ];
 const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHUNK! : "";
 

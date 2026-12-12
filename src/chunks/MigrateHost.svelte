@@ -5,7 +5,7 @@
     type DialogProps = ComponentProps<typeof MigrateDialog>;
     let { initialProps }: { initialProps: DialogProps } = $props();
     // svelte-ignore state_referenced_locally
-    let currentProps = $state<DialogProps>({ ...initialProps });
+    let currentProps = $state.raw<DialogProps>({ ...initialProps });
 
     export function updateProps(nextProps: DialogProps): void {
         currentProps = { ...nextProps };

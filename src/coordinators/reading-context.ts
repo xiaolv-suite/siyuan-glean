@@ -7,7 +7,8 @@ import { getAllEditor, type IProtyle } from "siyuan";
 import { mount, unmount } from "svelte";
 import type { GleanFacade } from "../types.ts";
 import type { IDisposerRegistry } from "../core/disposer.ts";
-import ReadingContext from "../ui/ReadingContext.svelte";
+import { t } from "../libs/i18n.ts";
+import ChunkHostMount from "../ui/ChunkHostMount.svelte";
 
 export interface MountedContext {
     docId: string;
@@ -205,7 +206,18 @@ export class ReadingContextCoordinator {
         const target = document.createElement("div");
         target.className = "glean-reading-context-host";
         element.prepend(target);
-        const instance = mount(ReadingContext, { target, props: { facade: this.facade, docId } });
+        // 3.9 阅读上下文随 workbench-preview 分包懒加载；主入口不再静态携带
+        // ReadingContext / MobileReadingBar 及其依赖。
+        const instance = mount(ChunkHostMount, {
+            target,
+            props: {
+                chunkName: "workbench-preview",
+                title: t(this.facade.i18n, "reading.contextLabel"),
+                loadingText: t(this.facade.i18n, "chunk.loadingDefault"),
+                i18n: this.facade.i18n,
+                chunkProps: { kind: "reading-context", facade: this.facade, docId },
+            },
+        });
         this.mounted.set(element, { docId, target, instance });
     }
 

@@ -150,7 +150,8 @@ test("FoldedReaderView 交互、键盘流、无障碍与双栏联动契约守门
 test("ReaderTab 接入 5 阶语义折叠伴生栏与 Alt+Z 快捷键联动契约", () => {
     const readerCode = fs.readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
 
-    assert.match(readerCode, /import FoldedReaderView from "\.\/FoldedReaderView\.svelte"/);
+    assert.match(readerCode, /chunkName="reader-dialogs"/);
+    assert.match(readerCode, /kind: "folded"/);
     assert.match(readerCode, /loadDocumentFoldNodes/);
     assert.match(readerCode, /companionTab === "fold"/);
     assert.match(readerCode, /toggleFoldReader/);

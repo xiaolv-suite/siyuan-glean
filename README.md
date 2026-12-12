@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.13** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.14** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,18 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.13）｜统一版本号与生态同步
+## 🚀 本次更新要点（v2026.12.14）｜主包瘦身、读库双分包与 3.9 闪卡 V2
 
-> 本版为统一版本号与生态同步，本仓无功能改动；功能承接 2026.12.12。
+> 本版完成 Wave 1：主包降到 1.14 MB 目标以内，读库弹窗与工作台预览拆成确定性分包，闪卡 API 支持 3.9 V2。
 
-### 2026.12.12 功能承接
+### 2026.12.14 本版要点
 
-- **加密本准入覆盖全部写入口**：剪藏、摘录、高亮管线、导入、快照资源落盘与高亮转闪卡，在加密（未解锁）笔记本上一律给出可读提示并停止写入。
-- **导入进度显示真实原因**：批量导入遇到加密本不再是「未知错误」，进度面板按原因分类展示。
-- **第 5 级「离线草稿」标注**：问答与伴读在没有可用 AI 时给本地规则草稿，并在界面上标注「离线草稿·非 AI 生成」，不会被误当成 AI 回答。
-- **读库锚点不再可选加密本**：设置里选择读库锚点时过滤掉加密与未解锁笔记本。
-- **数据契约更新（D-0426）**：导入进度原因新增 `encrypted` 取值；回退到旧版本时该原因会显示为未知，属预期。
-- **生态底座（lv-kit）**：AI 路由升级为协议 v2，同页多个插件复用同一路由实例；等待总时长改为真正的硬中断，不再出现远超预期的空白等待；新增只读去向预检，各插件统一显示真实首个通道与是否离开本机；第 5 级固定为「离线规则草稿」并如实标注；五级通道文案去掉过度承诺（T4 标注约 45 秒/次与每日 100 次上限）。
+- **主包瘦身 -162.6 KB**：`index.js` 1,296,921 → 1,134,280 B（-162,641 B），低于 1,140,000 B 目标；对 1,344,032 B 硬门禁余量 209,752 B（隔离构建副本实测，正式 `dist` 由 WO-09 重建复核）。
+- **两个新分包**：`reader-dialogs` 与 `workbench-preview`，均为确定性 IIFE、0 require、0 `:has(`；`vite.config.ts`、`package.json`、`plugin.json`、`scripts/check-release.mjs`、`src/libs/chunk-loader.ts`、`tests/v4-slim-glean-chunks-qa.test.mjs` 六处清单同步。
+- **阅读与工作台按需挂载**：ReaderTab 的 AiThinkingCard / ClipRankControls / ReadingPositionControls / FoldedReaderView / AuthorEditor / AiThinking，以及 DockPanel 的 InboxSection / AuthorEditor / WorkbenchPreview 改走分包懒挂载。
+- **3.9 闪卡 V2 真接线**：Active 时走 `listEntities` / `mutateEntities` / `createQuickSources` + `setReviewSetMemberships`（带 `createdAt`）；Preparing / Legacy / LegacyDiverged / 404 回退旧 riff，V2 缓存失效。
+- **3.9 加密本共享守卫**：`src/services/encrypted-notebook.ts` 委托 `src/libs/lv-encrypted-notebook.ts`，保留 `assertNotebookWritable` / `assertOwnersWritable` 等全部旧导出与本地错误子类。
+- **Host 状态优化**：全部 Host 组件（含既有 11 个）改为 `$state.raw`，减少大对象深度代理。
+- **验证口径**：真实仓 `pnpm run check` 0 error / 0 warning；定向 `flashcard-service` + `encrypted-notebook` 60/60，其余相关 193/193；隔离副本主包 1,134,280 B、`reader-dialogs.js` 292,462 B、`workbench-preview.js` 403,162 B、`package.zip` 2,191,368 B，全量 2057/2057。正式 `dist` 与 6807 真机验证由 WO-09 构建后复核。
 
 ![实机演示](assets/demo-siyuan-glean.webp)
 

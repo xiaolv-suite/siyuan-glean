@@ -484,12 +484,12 @@ test("全仓 15 处 AI/语义检索入口全部接入标准 .lv-ai-thinking 与 
     }
 
     const reader = read("src/ui/ReaderTab.svelte");
-    assert.match(reader, /scenario="socratic"[\s\S]{0,300}onCancel=\{cancelGhostreader\}/);
+    assert.match(reader, /scenario: "socratic"[\s\S]{0,300}onCancel: cancelGhostreader/);
     assert.doesNotMatch(reader, /正在深度思考与剖析\.\.\./);
-    assert.match(reader, /<AiThinkingCard[\s\S]{0,360}onCancel=\{cancelAiTask\}/);
+    assert.match(reader, /kind: "ai-thinking"[\s\S]{0,420}onCancel: cancelAiTask/);
     assert.match(reader, /runTranslate[\s\S]{0,600}companionTab\s*=\s*"ai"/);
     assert.match(reader, /runTranslate[\s\S]{0,700}withLvAiWait/);
-    assert.match(reader, /onCancelAiEnrich=\{cancelFoldAiEnrich\}/);
+    assert.match(reader, /onCancelAiEnrich: cancelFoldAiEnrich/);
 
     const folded = read("src/ui/FoldedReaderView.svelte");
     assert.match(folded, /\{#if aiBusy\}[\s\S]{0,300}<AiThinkingCard[\s\S]{0,300}onCancel=\{onCancelAiEnrich\}/);

@@ -18858,14 +18858,26 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 4px;
+}
+
+/* 导入入口文案较长：允许在 460px 弹层内收缩换行，避免被 overflow-x:hidden 裁切。 */
+.glean-gm-modal__foot > .glean-btn:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
 }
 
 .glean-gm-modal__foot-right {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+    margin-left: auto;
 }
 
 /* Dock 窄侧栏子状态切换条 & 移动端适配 */

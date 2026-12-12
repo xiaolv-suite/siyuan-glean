@@ -2,14 +2,19 @@ import { svelteDialog } from "../libs/dialog";
 import { createDialogSingleton } from "../libs/dialog-singleton";
 import { t } from "../libs/i18n";
 import type { GleanFacade } from "../types";
-import FormattingDialog from "./FormattingDialog.svelte";
+import LazyDialogChunkHost from "./LazyDialogChunkHost.svelte";
 
 const openFormattingSingleton = createDialogSingleton(
     (args: { facade: GleanFacade; docId: string }, onClose: () => void) => svelteDialog({
         title: t(args.facade.i18n, "formatting.title"),
         closeLabel: t(args.facade.i18n, "action.close"),
-        component: FormattingDialog,
-        props: { facade: args.facade, docId: args.docId },
+        component: LazyDialogChunkHost,
+        props: {
+            chunkName: "reader-dialogs",
+            title: t(args.facade.i18n, "formatting.title"),
+            loadingText: t(args.facade.i18n, "chunk.loadingDialogDefault"),
+            chunkProps: { kind: "formatting", facade: args.facade, docId: args.docId },
+        },
         width: "min(960px, 94vw)",
         height: "min(850px, 88vh)",
         callback: onClose,

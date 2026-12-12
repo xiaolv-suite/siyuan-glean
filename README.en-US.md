@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.13**
+**Current version: v2026.12.14**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -181,6 +181,18 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
   - Automated tests and architectural gates pass 100%. Device-specific touch behaviors, external AI integrations, and real-environment acceptance boundaries are detailed in the [capability matrix](docs/CAPABILITY-MATRIX.md) and [known blockers](docs/BLOCKERS.md).
 
 ## 📝 Recent Updates
+
+**v2026.12.14 (Main-Bundle Slimming, Reader Chunks & 3.9 Flashcard V2)**:
+Wave 1 closes out with the main bundle below the 1.14 MB target, reader dialogs and workbench preview split into deterministic chunks, and the flashcard API wired to 3.9 V2.
+Full version history: [CHANGELOG.md](CHANGELOG.md)
+
+- **Main bundle -162.6 KB**: `index.js` drops from 1,296,921 to 1,134,280 B (-162,641 B), below the 1,140,000 B target and with 209,752 B of headroom against the 1,344,032 B hard gate (measured in an isolated build copy; the real `dist` is rebuilt by WO-09).
+- **Two new chunks**: `reader-dialogs` and `workbench-preview`, both deterministic IIFEs with 0 require and 0 `:has(`; the six manifests (`plugin.json`, `vite.config.ts`, `check-release`, `chunk-loader`, `package.json`, slim QA test) stay in sync.
+- **Lazy reader and workbench mounts**: ReaderTab's AiThinkingCard / ClipRankControls / ReadingPositionControls / FoldedReaderView / AuthorEditor / AiThinking and DockPanel's InboxSection / AuthorEditor / WorkbenchPreview now mount through chunks.
+- **3.9 flashcard V2**: Active hosts use `listEntities` / `mutateEntities` / `createQuickSources` + `setReviewSetMemberships` (with `createdAt`); Preparing / Legacy / LegacyDiverged / 404 fall back to legacy riff, and the V2 cache is invalidated.
+- **3.9 encrypted-notebook shared guard**: `src/services/encrypted-notebook.ts` delegates to `src/libs/lv-encrypted-notebook.ts` while keeping `assertNotebookWritable` / `assertOwnersWritable` and the local error subclasses.
+- **Host state**: every Host component (including the existing eleven) uses `$state.raw`.
+- **Verification**: real repo `pnpm run check` 0 errors / 0 warnings; targeted `flashcard-service` + `encrypted-notebook` 60/60 and 193/193 related tests; the isolated copy builds a 1,134,280 B main bundle, 292,462 B `reader-dialogs.js`, 403,162 B `workbench-preview.js`, a 2,191,368 B `package.zip`, and passes 2057/2057. The real `dist` and 6807 on-device checks remain with WO-09.
 
 **v2026.12.13 (Unified Version & Ecosystem Sync Release)**:
 This release is a unified version number and ecosystem sync; this plugin has no functional changes. Features carry over from 2026.12.12.

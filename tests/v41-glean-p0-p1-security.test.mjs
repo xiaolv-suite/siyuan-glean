@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -44,6 +45,7 @@ const {
     removePendingClip,
 } = await import("../src/services/clip-sync-queue.ts");
 const { captureUrlToTriage } = await import("../src/services/clip-store.ts");
+const { assertNotebookWritable, clearEncryptedNotebookCache } = await import("../src/services/encrypted-notebook.ts");
 const { ensureLibraryAnchor, LIBRARY_DOC_TITLE } = await import("../src/services/library-db.ts");
 const { createStarterArticles } = await import("../src/services/starter-service.ts");
 const { exportHighlightOutlineAsDoc } = await import("../src/services/highlight-outline-service.ts");
@@ -651,4 +653,85 @@ test("Item 6 [P1]: chunk-loader 运行时白名单、同源 baseCandidates 约�
         if (prevWin === undefined) delete globalThis.window;
         else globalThis.window = prevWin;
     }
+});
+
+test("走查 P1-1: captureUrlToTriage 目标为锁定加密本时 0 次 createDocWithMd + 中文加密本提示", async () => {
+    clearEncryptedNotebookCache();
+    let createCalls = 0;
+    globalThis.__gleanV41SecPost = async (route) => {
+        if (route === "/api/notebook/lsNotebooks") {
+            return { code: 0, data: { notebooks: [{ id: "enc-box", name: "私密本", encrypted: true, state: "Locked", closed: true }] } };
+        }
+        if (route === "/api/query/sql") return { code: 0, data: [] };
+        if (route === "/api/filetree/createDocWithMd") {
+            createCalls += 1;
+            return { code: 0, data: "20261212000001-doc0001" };
+        }
+        return { code: 0, data: null };
+    };
+    try {
+        const res = await captureUrlToTriage(
+            makePlugin(),
+            { ...DEFAULT_SETTINGS, anchorNotebooks: ["enc-box"], rootPath: "/" },
+            "https://example.com/enc-locked",
+            "锁定加密本",
+        );
+        assert.equal(res.ok, false);
+        assert.equal(res.errorKey, "import.progress.error.encrypted");
+        const zh = JSON.parse(readFileSync(new URL("../public/i18n/zh_CN.json", import.meta.url), "utf8"));
+        assert.match(zh["import.progress.error.encrypted"], /加密笔记本/);
+        assert.match(zh["import.progress.error.encrypted"], /普通笔记本/);
+        assert.equal(createCalls, 0, "锁定加密本必须在任何 createDocWithMd 之前 fail-closed");
+    } finally {
+        clearEncryptedNotebookCache();
+        delete globalThis.__gleanV41SecPost;
+    }
+});
+
+test("走查 P1-1: 普通本通过加密本守卫并继续原有 createDocWithMd 链路", async () => {
+    clearEncryptedNotebookCache();
+    let createCalls = 0;
+    globalThis.__gleanV41SecPost = async (route) => {
+        if (route === "/api/notebook/lsNotebooks") {
+            return { code: 0, data: { notebooks: [{ id: "nb-normal", name: "普通本", closed: false }] } };
+        }
+        if (route === "/api/query/sql") return { code: 0, data: [] };
+        if (route === "/api/filetree/createDocWithMd") {
+            createCalls += 1;
+            return { code: 0, data: "not-a-block-id" };
+        }
+        if (route === "/api/filetree/getIDsByHPath") return { code: 0, data: [] };
+        return { code: 0, data: null };
+    };
+    try {
+        await assertNotebookWritable("nb-normal");
+        const res = await captureUrlToTriage(
+            makePlugin(),
+            { ...DEFAULT_SETTINGS, anchorNotebooks: ["nb-normal"], rootPath: "/" },
+            "https://example.com/normal",
+            "普通本",
+        );
+        assert.equal(createCalls, 1, "普通本必须继续原有 createDocWithMd 链路，不得被加密本守卫误伤");
+        assert.notEqual(res.errorKey, "import.progress.error.encrypted");
+    } finally {
+        clearEncryptedNotebookCache();
+        delete globalThis.__gleanV41SecPost;
+    }
+});
+
+test("走查 P2-1: 收录弹层 footer 允许换行，按钮不再被 overflow-x:hidden 裁切（静态）", () => {
+    const dock = readFileSync(new URL("../src/ui/DockPanel.svelte", import.meta.url), "utf8");
+    const styles = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
+    assert.match(styles, /\.glean-gm-modal__foot\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
+    assert.match(styles, /\.glean-gm-modal__foot-right\s*\{[\s\S]*?margin-left:\s*auto;/);
+    assert.match(dock, /class="glean-gm-modal__foot"[\s\S]{0,1200}capture\.urlSubmit/);
+});
+
+test("走查 P2-2: ActionPopover 不再 bind:open 到可能 undefined 的行内状态（props_invalid_value 回归）", () => {
+    const dock = readFileSync(new URL("../src/ui/DockPanel.svelte", import.meta.url), "utf8");
+    const popover = readFileSync(new URL("../src/ui/ActionPopover.svelte", import.meta.url), "utf8");
+    assert.doesNotMatch(dock, /bind:open=\{entryPopoverOpen\[/);
+    assert.match(dock, /open=\{entryPopoverOpen\[entry\.id\] \?\? false\}/);
+    assert.match(dock, /onOpenChange=\{\(open\) => \{ entryPopoverOpen\[entry\.id\] = open; \}\}/);
+    assert.match(popover, /onOpenChange\?: \(open: boolean\) => void;/);
 });

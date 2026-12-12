@@ -15,7 +15,7 @@
 
     let { initialProps }: { initialProps: LifecycleDialogHostProps } = $props();
     // svelte-ignore state_referenced_locally
-    let currentProps = $state<LifecycleDialogHostProps>({ ...initialProps });
+    let currentProps = $state.raw<LifecycleDialogHostProps>({ ...initialProps });
 
     export function updateProps(nextProps: LifecycleDialogHostProps): void {
         currentProps = { ...nextProps };

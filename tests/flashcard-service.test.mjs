@@ -17,6 +17,7 @@ registerHooks({
 });
 
 const { createFlashcardSession, cancelFlashcardSession, confirmFlashcard, draftQuestionCard, questionCardEnabled, ensureFlashcardDeck, loadFlashcardRecovery, resumeFlashcardRecovery, saveFlashcardRecovery, clearFlashcardRecovery } = await import("../src/services/flashcard-service.ts");
+const { getRiffDecks, createRiffDeck, addRiffCards, clearFlashcardV2DetectionCache } = await import("../src/api/riff.ts");
 const { createFlashcardRecovery } = await import("../src/domain/flashcard-recovery.ts");
 const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
 const { enqueueEnrich, usageToday } = await import("../src/services/enrich-service.ts");
@@ -40,7 +41,8 @@ function deferred() {
     return { promise, resolve };
 }
 
-function harness() {
+function harness(options = {}) {
+    clearFlashcardV2DetectionCache();
     const calls = [];
     const files = new Map();
     const attrs = new Map([[docId, { "custom-clip-status": "later", "custom-clip-author": "手填作者", "custom-clip-url": "https://example.test", "custom-clip-priority": "5", "custom-clip-rating": "4", tags: "用户标签" }], [hostId, { "custom-clip-status": "reading", "custom-clip-author": "用户" }]]);
@@ -52,6 +54,8 @@ function harness() {
         sourceExists: true, sourceType: "d", blockExists: true, blockRoot: docId,
         deckFailure: false, insertFailure: false, emptyTransaction: false, riffFailure: false, modelFailure: false,
         answer: '{"front":"这段引文的证据是什么？","back":"证据来自这段引文。"}',
+        v2State: null, v2Decks: [{ id: "v2-deck", name: "拾遗卡片" }], v2EmptyCards: false, v2NestedCards: false,
+        ...options,
     };
     const hooks = {};
     const plugin = {
@@ -96,6 +100,23 @@ function harness() {
                 if (state.insertFailure) throw new Error("private transport error sk-secret");
                 return { code: 0, data: state.emptyTransaction ? [] : [{ doOperations: [{ id: "20261004120000-ddddddd" }] }] };
             case "/api/riff/addRiffCards": return state.riffFailure ? { code: 1, msg: "private riff error sk-secret" } : { code: 0, data: { id: body.deckID, name: "拾遗卡片" } };
+            case "/api/flashcard/getMigrationStatus":
+                if (!state.v2State) throw new Error(`未模拟端点：${route}`);
+                return { code: 0, data: { state: state.v2State } };
+            case "/api/flashcard/listEntities":
+                return { code: 0, data: { entities: state.v2Decks.map((deck) => ({ entityID: deck.id, payload: { ...deck } })) } };
+            case "/api/flashcard/mutateEntities": {
+                const revisions = (body.mutations ?? []).map((mutation) => {
+                    state.v2Decks.push({ id: mutation.entityID, name: String(mutation.payload?.name ?? "") });
+                    return { entityID: mutation.entityID };
+                });
+                return { code: 0, data: { revisions } };
+            }
+            case "/api/flashcard/createQuickSources":
+                if (state.v2EmptyCards) return { code: 0, data: { sourceIDs: [] } };
+                if (state.v2NestedCards) return { code: 0, data: { cards: [{ card: { id: "v2-card" } }] } };
+                return { code: 0, data: { sourceIDs: ["v2-source"], cardIDs: ["v2-card"] } };
+            case "/api/flashcard/setReviewSetMemberships": return { code: 0, data: {} };
             case "/api/ai/chatGPT": return state.modelFailure ? { code: 1, msg: "private model error sk-secret" } : { code: 0, data: state.answer };
             default: throw new Error(`未模拟端点：${route}`);
         }
@@ -491,4 +512,69 @@ test("预览组件无编译警告，所有 UI 制卡入口统一进入预览，�
         assert.match(entry, /makeQuoteCardPreview\(/);
         assert.doesNotMatch(entry, /import \{ makeQuoteCard \}.*flashcard-service/);
     }
+});
+
+test("3.9 闪卡 V2 Active：牌组与入组直连 flashcard 实体 API，不再写旧 riff（正向）", async () => {
+    const fixture = harness({ v2State: "Active" });
+
+    const decks = await getRiffDecks();
+    assert.deepEqual(decks.map((deck) => deck.id), ["v2-deck"]);
+    assert.equal(fixture.count("/api/flashcard/listEntities"), 1);
+    assert.equal(fixture.count("/api/riff/getRiffDecks"), 0);
+
+    const created = await createRiffDeck("新卡组");
+    assert.match(created.id, /^\d{14}-[0-9a-z]{7}$/);
+    const mutation = fixture.calls.find((call) => call.route === "/api/flashcard/mutateEntities").body;
+    assert.equal(mutation.mutations[0].entityType, "reviewSet");
+    assert.equal(mutation.mutations[0].payload.name, "新卡组");
+    assert.equal(fixture.count("/api/riff/createRiffDeck"), 0);
+
+    await addRiffCards("v2-deck", [blockId]);
+    const quick = fixture.calls.find((call) => call.route === "/api/flashcard/createQuickSources").body;
+    assert.equal(typeof quick.createdAt, "number");
+    assert.deepEqual(quick.blockIDs, [blockId]);
+    const membership = fixture.calls.find((call) => call.route === "/api/flashcard/setReviewSetMemberships").body;
+    assert.equal(membership.reviewSetID, "v2-deck");
+    assert.deepEqual(membership.cardIDs, ["v2-card"]);
+    assert.equal(membership.mode, "include");
+    assert.equal(fixture.count("/api/riff/addRiffCards"), 0);
+});
+
+test("3.9 闪卡 V2 createQuickSources 返回嵌套 cards 时仍能提取卡片并入组（正向）", async () => {
+    const fixture = harness({ v2State: "Active", v2NestedCards: true });
+    await addRiffCards("v2-deck", [blockId]);
+    const membership = fixture.calls.find((call) => call.route === "/api/flashcard/setReviewSetMemberships").body;
+    assert.deepEqual(membership.cardIDs, ["v2-card"]);
+});
+
+test("3.9 闪卡非 Active：Legacy/Preparing/LegacyDiverged 只走旧 riff，零 V2 写入（负向）", async () => {    for (const state of ["Legacy", "Preparing", "LegacyDiverged"]) {
+        const fixture = harness({ v2State: state });
+        const decks = await getRiffDecks();
+        assert.equal(decks[0].id, "test-deck");
+        await addRiffCards("test-deck", [blockId]);
+        assert.equal(fixture.count("/api/riff/getRiffDecks"), 1);
+        assert.equal(fixture.count("/api/riff/addRiffCards"), 1);
+        assert.equal(fixture.count("/api/flashcard/listEntities"), 0);
+        assert.equal(fixture.count("/api/flashcard/createQuickSources"), 0);
+        assert.equal(fixture.count("/api/flashcard/setReviewSetMemberships"), 0);
+    }
+});
+
+test("3.8 无 /api/flashcard 路由：探测失败不阻断旧牌组链路（负向）", async () => {
+    const fixture = harness();
+    const decks = await getRiffDecks();
+    assert.equal(decks[0].id, "test-deck");
+    assert.equal(fixture.count("/api/riff/getRiffDecks"), 1);
+    assert.equal(fixture.count("/api/flashcard/listEntities"), 0);
+    await addRiffCards("test-deck", [blockId]);
+    assert.equal(fixture.count("/api/riff/addRiffCards"), 1);
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), 0);
+});
+
+test("3.9 闪卡 V2 Active 但 createQuickSources 无卡片 ID：失败关闭，绝不回退旧写入（负向）", async () => {
+    const fixture = harness({ v2State: "Active", v2EmptyCards: true });
+    await assert.rejects(() => addRiffCards("v2-deck", [blockId]), /未返回卡片 ID/);
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
+    assert.equal(fixture.count("/api/flashcard/setReviewSetMemberships"), 0);
+    assert.equal(fixture.count("/api/riff/addRiffCards"), 0);
 });

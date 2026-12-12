@@ -921,7 +921,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     assert.match(freshFoldedReader, /e\.key === "5"/);
     assert.match(freshFoldedReader, /onJumpToBlock\?\.?\(node\.blockId\)/);
 
-    assert.match(freshReaderTab, /FoldedReaderView/);
+    assert.match(freshReaderTab, /kind: "folded"/);
     assert.match(freshReaderTab, /glean-reader__toolbar-fold/);
     assert.match(freshReaderTab, /companionTab === "fold"/);
     assert.match(freshReaderTab, /toggleFoldReader/);

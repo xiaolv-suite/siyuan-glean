@@ -283,6 +283,13 @@ function invalidateAfterSuccessfulKernelWrite(route: string, body: Record<string
         case "/api/riff/addRiffCards":
             invalidateReadFlights("/api/riff/getRiffDecks", () => true);
             break;
+        // 3.9 闪卡 V2：卡组/卡片写成功后淘汰同一在途的 reviewSet 列表读取，
+        // 避免之后的操作复用迁移前的旧响应。
+        case "/api/flashcard/mutateEntities":
+        case "/api/flashcard/createQuickSources":
+        case "/api/flashcard/setReviewSetMemberships":
+            invalidateReadFlights("/api/flashcard/listEntities", () => true);
+            break;
         default:
             break;
     }

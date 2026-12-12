@@ -9,7 +9,7 @@
 
     let { initialProps }: { initialProps: PanelProps } = $props();
     // svelte-ignore state_referenced_locally
-    let currentProps = $state<PanelProps>({ ...initialProps });
+    let currentProps = $state.raw<PanelProps>({ ...initialProps });
     // svelte-ignore state_referenced_locally
     let localOpen = $state(Boolean(initialProps.open));
 

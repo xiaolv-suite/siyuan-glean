@@ -61,7 +61,7 @@ test("DockPanel 石墨清雾 4 主入口、底部收口与原有功能合理化�
     // 3. 原有专业功能全部合理收纳、零硬删
     assert.match(dock, /<LibraryFilters/);
     assert.match(dock, /<LibraryRailGroup/);
-    assert.match(dock, /<WorkbenchPreview/);
+    assert.match(dock, /chunkName="workbench-preview"[\s\S]*?kind: "preview"/);
     assert.match(dock, /chunkName="stats-view"/);
     // 今日拾遗与统计回顾同属「统计与工具」工具中心的两页，共用同一个按需加载分包；
     // 主包不再静态引入 ResurfaceView（发布体积门禁，见 tests/v4-slim-glean-chunks-qa.test.mjs）。

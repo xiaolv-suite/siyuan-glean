@@ -7,6 +7,7 @@
         compact?: boolean;
         id?: string;
         open?: boolean;
+        onOpenChange?: (open: boolean) => void;
         triggerClass?: string;
         bodyClass?: string;
     }
@@ -16,6 +17,7 @@
         compact = false,
         id: customId,
         open = $bindable(false),
+        onOpenChange,
         triggerClass = "",
         bodyClass = "",
     }: Props = $props();
@@ -53,6 +55,7 @@
             // ignore when popover is already closed or unsupported
         }
         open = false;
+        onOpenChange?.(false);
         if (restore) trigger?.focus({ preventScroll: true });
     }
 
@@ -143,6 +146,6 @@
 <button type="button" class={`glean-btn glean-btn--ghost glean-action-popover__trigger ${triggerClass}`.trim()} class:glean-action-popover__trigger--compact={compact} bind:this={trigger} aria-label={label} aria-controls={id} aria-expanded={open} aria-haspopup="dialog" popovertarget={id} onclick={(event) => { event.stopPropagation(); position(); }}>
     {#if compact}<span class="glean-action-popover__trigger-icon" aria-hidden="true">⋯</span><span class="glean-action-popover__trigger-label">{label}</span>{:else}{label}{/if}
 </button>
-<div {id} class={`glean-action-popover__body ${bodyClass}`.trim()} bind:this={root} popover="auto" role="dialog" aria-label={label} aria-modal="false" tabindex="-1" style:left={`${left}px`} style:top={`${top}px`} style:max-height={maxHeight !== null ? `${maxHeight}px` : undefined} style:overflow-y={maxHeight !== null ? "auto" : undefined} ontoggle={(event) => { open = event.newState === "open"; if (open) position(); }}>
+<div {id} class={`glean-action-popover__body ${bodyClass}`.trim()} bind:this={root} popover="auto" role="dialog" aria-label={label} aria-modal="false" tabindex="-1" style:left={`${left}px`} style:top={`${top}px`} style:max-height={maxHeight !== null ? `${maxHeight}px` : undefined} style:overflow-y={maxHeight !== null ? "auto" : undefined} ontoggle={(event) => { const next = event.newState === "open"; const changed = next !== open; open = next; if (next) position(); if (changed) onOpenChange?.(next); }}>
     {@render children()}
 </div>

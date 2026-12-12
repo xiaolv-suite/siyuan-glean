@@ -27,6 +27,7 @@ registerHooks({
 const {
     buildGleanChunkBaseCandidates,
     invalidateGleanChunk,
+    isApprovedGleanChunkName,
     loadGleanChunk,
 } = await import("../src/libs/chunk-loader.ts");
 const {
@@ -63,6 +64,8 @@ function ensureWindowShim() {
             "library-qa",
             "annotation-editor",
             "lifecycle-dialogs",
+            "reader-dialogs",
+            "workbench-preview",
         ]) {
             invalidateGleanChunk(k);
         }
@@ -71,8 +74,15 @@ function ensureWindowShim() {
     };
 }
 
-test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒绝注样式、支持失败重试恢复", async () => {
-    const restore = ensureWindowShim();
+test("WO-02 新分包 reader-dialogs/workbench-preview 已进入白名单，未批准名称仍被拒绝", () => {
+    for (const name of ["reader-dialogs", "workbench-preview"]) {
+        assert.equal(isApprovedGleanChunkName(name), true, `${name} 必须在 APPROVED_GLEAN_CHUNK_NAMES 中`);
+    }
+    assert.equal(isApprovedGleanChunkName("../../evil"), false);
+    assert.equal(isApprovedGleanChunkName("reader-dialogs/../../evil"), false);
+});
+
+test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒绝注样式、支持失败重试恢复", async () => {    const restore = ensureWindowShim();
     try {
         const tried = [];
         const cssTried = [];
@@ -143,16 +153,14 @@ test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒�
     }
 });
 
-test("v4 拾遗产物体积与发布门禁：dist/index.js 净瘦身 >= 400 KB、全部分包 0 require 且 0 :has(", () => {
+test("v4 拾遗产物体积与发布门禁：dist/index.js <= 1,140,000 B、全部分包 0 require 且 0 :has(", () => {
     const distDir = join(ROOT, "dist");
     if (!existsSync(distDir)) return;
 
     const indexJsSize = statSync(join(distDir, "index.js")).size;
-    // 基线 1,744,515 B；目标净瘦身 >= 400 KB (<= 1,344,032 B)。
-    // 上限含 +32 B 校准：其中 26 B 是 plugin.json 新增的 `chunks/roaming-dialog.css` 资源路径，
-    // 随 plugin.json 默认导入被打进 index.js（该文件必须是分包 CSS 加载契约的一部分，发布合规必需，
-    // 不属于代码膨胀；空 CSS 分包用于消除 roaming-dialog 的 404）。
-    assert.ok(indexJsSize <= 1_344_032, `dist/index.js (${indexJsSize} B) 必须 <= 1,344,032 B（净瘦身 >= 400 KB）`);
+    // 基线 1,296,921 B；WO-02 拆出 reader-dialogs / workbench-preview 后实测 <= 1,140,000 B
+    // （安全余量 >= 200 KB）。上限含 plugin.json 新增分包资源路径随默认导入打进 index.js 的少量字节。
+    assert.ok(indexJsSize <= 1_140_000, `dist/index.js (${indexJsSize} B) 必须 <= 1,140,000 B（安全余量 >= 200 KB）`);
 
     const plugin = JSON.parse(readFileSync(join(ROOT, "plugin.json"), "utf8"));
     const resources = Array.isArray(plugin.publish?.resources) ? plugin.publish.resources : [];
@@ -169,6 +177,8 @@ test("v4 拾遗产物体积与发布门禁：dist/index.js 净瘦身 >= 400 KB�
         "chunks/library-qa.js",
         "chunks/annotation-editor.js",
         "chunks/lifecycle-dialogs.js",
+        "chunks/reader-dialogs.js",
+        "chunks/workbench-preview.js",
     ]) {
         assert.ok(resources.includes(req), `publish.resources 缺少 ${req}`);
         assert.ok(existsSync(join(distDir, req)), `缺失产物 ${req}`);

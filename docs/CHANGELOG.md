@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.14 - 2026-12-11
+
+### 生态 2026.12.14 · 主包瘦身、读库双分包与 3.9 闪卡 V2
+> 承接 `v2026.12.13` 统一 CalVer 序列，全生态 8 款插件同步晋级 `2026.12.14`；本版为 Wave 1 功能版。
+
+- **主包瘦身**：`index.js` 1,296,921 → 1,134,280 B（-162,641 B），低于 1,140,000 B 目标；对 1,344,032 B 硬门禁余量 209,752 B（隔离构建副本实测，正式 `dist` 由 WO-09 重建复核）。
+- **新增两个确定性 IIFE 分包**：`reader-dialogs`（292,462 B + 22,793 B CSS）与 `workbench-preview`（403,162 B + 9,488 B CSS），均为 0 require、0 `:has(`；`vite.config.ts`、`package.json`、`plugin.json`、`scripts/check-release.mjs`、`src/libs/chunk-loader.ts`、`tests/v4-slim-glean-chunks-qa.test.mjs` 六处清单同步。
+- **阅读与工作台按需挂载**：ReaderTab 的 AiThinkingCard / ClipRankControls / ReadingPositionControls / FoldedReaderView / AuthorEditor / AiThinking 改 `ChunkHostMount`；DockPanel 的 InboxSection / AuthorEditor / WorkbenchPreview 与阅读上下文改分包懒挂载。
+- **3.9 闪卡 V2 真接线**：探测 `getMigrationStatus`；仅 Active 走 `listEntities` / `mutateEntities` / `createQuickSources` + `setReviewSetMemberships`（带 `createdAt`）；Preparing / Legacy / LegacyDiverged / 404 回退旧 riff；V2 缓存失效。
+- **3.9 加密本共享守卫**：`src/services/encrypted-notebook.ts` 委托 `src/libs/lv-encrypted-notebook.ts`，保留 `assertNotebookWritable` / `assertOwnersWritable` 等全部旧导出与本地 `EncryptedNotebookError` 子类。
+- **Host 状态优化**：全部 Host 组件（含既有 11 个）改为 `$state.raw`。
+- **验证口径**：真实仓 `pnpm run check` 0 error / 0 warning；定向 `flashcard-service` + `encrypted-notebook` 60/60，其余相关 193/193；隔离副本全量 2057/2057、v4-slim 5/5、`check-release` 24 个分包 0 require / 0 `:has(`；正式仓未 build、未改 `dist`/`package.zip`，未做 6807 真机验证。
+
 ## v2026.12.13 - 2026-12-11
 
 ### 生态 2026.12.13 · 统一版本号与生态同步

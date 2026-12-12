@@ -7,6 +7,7 @@ registerHooks({
         if (specifier === "siyuan") return { url: "glean-context-controller:siyuan", shortCircuit: true };
         if (specifier === "svelte") return { url: "glean-context-controller:svelte", shortCircuit: true };
         if (specifier.endsWith("/ReadingContext.svelte")) return { url: "glean-context-controller:component", shortCircuit: true };
+        if (specifier.endsWith("/ChunkHostMount.svelte")) return { url: "glean-context-controller:chunk-host", shortCircuit: true };
         return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {
@@ -19,6 +20,7 @@ registerHooks({
             source: "export const mount = (...args) => globalThis.__gleanContextController.mount(...args); export const unmount = (...args) => globalThis.__gleanContextController.unmount(...args);",
         };
         if (url === "glean-context-controller:component") return { format: "module", source: "export default {};", shortCircuit: true };
+        if (url === "glean-context-controller:chunk-host") return { format: "module", source: "export default {};", shortCircuit: true };
         return nextLoad(url, context);
     },
 });
@@ -90,7 +92,7 @@ function harness() {
             editors.push({ protyle });
             return protyle;
         },
-        start(options = {}) { return installReadingContext({ pluginInstance: { eventBus: bus }, ...options }); },
+        start(options = {}) { return installReadingContext({ i18n: {}, pluginInstance: { eventBus: bus }, ...options }); },
         startMobile() { return this.start({ isMobile: true }); },
         onRefresh: null,
     };
@@ -120,6 +122,8 @@ test("普通长文重复分段加载保持原挂载，不请求属性刷新或�
         current.bus.emit("loaded-protyle-static", protyle);
     }
     assert.equal(current.mounts.length, 1);
+    assert.equal(current.mounts[0].props.chunkName, "workbench-preview");
+    assert.equal(current.mounts[0].props.chunkProps.kind, "reading-context");
     assert.equal(current.unmounts.length, 0);
     assert.deepEqual(current.refreshes, []);
     assert.deepEqual(protyle.element.children, [target]);
@@ -217,7 +221,7 @@ test("真实根文档切换、目标丢失和编辑器销毁各自只重建必�
     assert.equal(current.mounts.length, 2);
     assert.equal(current.unmounts.length, 1);
     assert.equal(firstTarget.isConnected, false);
-    assert.equal(current.mounts[1].props.docId, protyle.block.rootID);
+    assert.equal(current.mounts[1].props.chunkProps.docId, protyle.block.rootID);
     assert.deepEqual(current.refreshes, []);
     protyle.element.children[0].remove();
     current.bus.emit("loaded-protyle-static", protyle);
@@ -255,7 +259,7 @@ test("ReadingContextCoordinator: 接入 Disposer 统一纳管，父级释放自�
     const first = current.editor("20261016120000-first01");
     const disposer = new DisposerRegistry();
     const coordinator = new ReadingContextCoordinator({
-        facade: { pluginInstance: { eventBus: current.bus } },
+        facade: { i18n: {}, pluginInstance: { eventBus: current.bus } },
         disposer,
     });
     assert.equal(current.mounts.length, 1);
@@ -385,7 +389,7 @@ function modalHarness() {
         docListenerCount(type) { return (docListeners.get(type) ?? []).length; },
         winListenerCount(type) { return (winListeners.get(type) ?? []).length; },
         fireDocument(type) { for (const handler of [...(docListeners.get(type) ?? [])]) handler({ type }); },
-        startMobile() { return installReadingContext({ pluginInstance: { eventBus: bus }, isMobile: true }); },
+        startMobile() { return installReadingContext({ i18n: {}, pluginInstance: { eventBus: bus }, isMobile: true }); },
         restore() {
             for (const handle of pendingTimers.values()) clearTimeout(handle);
             pendingTimers.clear();

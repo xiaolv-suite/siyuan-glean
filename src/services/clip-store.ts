@@ -58,7 +58,7 @@ import {
     type GleanIndex,
 } from "./index-store";
 import { loadSettings, normalizeSettings, type GleanSettings } from "./settings";
-import { assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook";
+import { assertNotebookWritable, assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook";
 import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
 
 export interface DocMeta {
@@ -1568,6 +1568,15 @@ export async function captureUrlToTriage(
     const hubNb = openNbs.find((n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || ""));
     const targetNotebook = settings.anchorNotebooks[0] || hubNb?.id || openNbs[0]?.id || "";
     if (!targetNotebook) return { ok: false, errorKey: "capture.noAnchorNotebook" };
+    // 3.9 加密本准入：目标落点是锁定/加密本时必须在任何 createDocWithMd 之前 fail-closed，
+    // 否则内核会连续拒绝并只显示英文锁定错误。判定失败（清单读取异常）仍放行给内核兜底。
+    try {
+        await assertNotebookWritable(targetNotebook);
+    } catch (error) {
+        if (error instanceof EncryptedNotebookError) {
+            return { ok: false, errorKey: "import.progress.error.encrypted" };
+        }
+    }
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
