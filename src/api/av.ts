@@ -67,22 +67,53 @@ export interface AvRenderResult {
     view: { columns: AvColumn[]; rows: AvRow[] };
 }
 
-export async function renderView(avId: string, dbBlockId: string, createIfNotExist = false): Promise<AvRenderResult> {
-    // 事务落库存在异步滞后，调用方需要行数据时应自行重试（av-spike 实证）
+/**
+ * 单页行数。`pageSize: -1` 在 3.9 内核只返回默认页（50 行），超过 50 篇剪藏的读库
+ * 会被静默截断——对账时把已绑定文档当成未绑定，于是反复重绑（0 截断/0 重绑的根因）。
+ * 固定 200/页 + 显式翻页既避开默认页，也让常见库一次请求读完。
+ */
+const AV_PAGE_SIZE = 200;
+/** 防御：内核忽略 page 时不会无限翻页（200 × 25 = 5000 行足够任何个人读库）。 */
+const AV_MAX_PAGES = 25;
+
+async function renderViewPage(avId: string, dbBlockId: string, page: number, createIfNotExist: boolean): Promise<AvRenderResult> {
     const body = {
         id: avId,
         blockID: dbBlockId,
         query: "",
-        pageSize: -1,
+        page,
+        pageSize: AV_PAGE_SIZE,
         createIfNotExist,
     };
-    if (createIfNotExist) return kernelPost<AvRenderResult>("/api/av/renderAttributeView", body);
     return kernelPost<AvRenderResult>("/api/av/renderAttributeView", body, {
-        requestKey: `view:${avId}:${dbBlockId}`,
-        latestKey: `view:${avId}:${dbBlockId}`,
+        requestKey: `view:${avId}:${dbBlockId}:p${page}`,
+        latestKey: `view:${avId}:${dbBlockId}:p${page}`,
         retryable: true,
         retry: { attempts: 2, delayMs: 200, maxDelayMs: 400 },
     });
+}
+
+export async function renderView(avId: string, dbBlockId: string, createIfNotExist = false): Promise<AvRenderResult> {
+    // 事务落库存在异步滞后，调用方需要行数据时应自行重试（av-spike 实证）
+    const first = await renderViewPage(avId, dbBlockId, 1, createIfNotExist);
+    if (createIfNotExist) return first;
+    const rows = Array.isArray(first?.view?.rows) ? [...first.view.rows] : [];
+    if (rows.length < AV_PAGE_SIZE) return first;
+    const seen = new Set(rows.map((row) => row.id));
+    for (let page = 2; page <= AV_MAX_PAGES; page += 1) {
+        const next = await renderViewPage(avId, dbBlockId, page, false);
+        const nextRows = Array.isArray(next?.view?.rows) ? next.view.rows : [];
+        let added = 0;
+        for (const row of nextRows) {
+            if (!row?.id || seen.has(row.id)) continue;
+            seen.add(row.id);
+            rows.push(row);
+            added += 1;
+        }
+        // 内核已忽略 page（没有新行）或已到最后一页（短页）：两种都停止，绝不重复累加。
+        if (added === 0 || nextRows.length < AV_PAGE_SIZE) break;
+    }
+    return { ...first, view: { ...first.view, rows } };
 }
 
 /** 建字段。keyIcon 在 v3.8.5 必传（空串即可，官方文档漏写）。 */

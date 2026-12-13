@@ -37,7 +37,13 @@ function parseRecoveryMap(raw: unknown): Record<string, InboxRecovery> {
     if (raw === null || raw === undefined || raw === "") return {};
     let input = raw;
     if (typeof raw === "string") {
-        input = JSON.parse(raw);
+        // 存档可能被截断/手改：JSON.parse 失败必须变成可识别的「存档无效」，
+        // 不能把 SyntaxError 冒泡到调用方当成网络/读取故障（那会让收集箱永远重试同一份坏档）。
+        try {
+            input = JSON.parse(raw);
+        } catch {
+            throw new InboxRecoveryError("invalid");
+        }
     }
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid inbox recovery store");
     const out: Record<string, InboxRecovery> = {};

@@ -34,6 +34,7 @@ let pendingRemoval = $state<Record<string, string>>({});
 let pendingCapture = $state<Record<string, string>>({});
 let unknownRecovery = $state<Record<string, boolean>>({});
 let recoveryMap = $state<Record<string, InboxRecovery>>({});
+let refreshSeq = 0;
 
 function applyRecoveries(map: Record<string, InboxRecovery>) {
     recoveryMap = { ...map };
@@ -58,6 +59,9 @@ function clearRecoverySlot(shorthandId: string) {
 
 function recoveryMessage(error: unknown): string {
     if (!(error instanceof InboxRecoveryError)) {
+        // 加密本等写入口卫兵抛的是可读中文错误（notebookName），直接展示而不是降级成通用失败。
+        const readable = (error as { notebookName?: unknown } | null)?.notebookName;
+        if (typeof readable === "string" && error instanceof Error && error.message.trim()) return error.message;
         console.warn("[glean] 收集箱操作失败:", error);
         return t(i18n, "msg.actionFailed");
     }
@@ -82,6 +86,8 @@ function rememberRecovery(checkpoint: InboxRecovery | undefined) {
 }
 
 async function refresh() {
+    // 代际守卫：设置变更/窗口同步会连续触发刷新，晚到的旧响应不得覆盖新状态与恢复记录。
+    const seq = ++refreshSeq;
     if (!facade.settings.cloudInboxEnabled) {
         available = false;
         checked = true;
@@ -90,20 +96,24 @@ async function refresh() {
     }
     try {
         const status = await checkInbox(1);
+        if (seq !== refreshSeq) return;
         available = status.available;
         items = status.page?.shorthands ?? [];
         currentPage = 1;
         hasMore = Boolean(status.page?.hasMore);
         try {
-            applyRecoveries(await loadAllInboxRecoveries(facade.pluginInstance));
+            const recoveries = await loadAllInboxRecoveries(facade.pluginInstance);
+            if (seq !== refreshSeq) return;
+            applyRecoveries(recoveries);
         } catch (error) {
+            if (seq !== refreshSeq) return;
             applyRecoveries({});
             showMessage(recoveryMessage(error), 5000);
         }
     } catch {
-        available = false;
+        if (seq === refreshSeq) available = false;
     } finally {
-        checked = true;
+        if (seq === refreshSeq) checked = true;
     }
 }
 

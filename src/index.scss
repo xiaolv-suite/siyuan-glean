@@ -16173,7 +16173,9 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         font-size: 18px !important;
         font-variant-numeric: tabular-nums !important;
     }
-    :is(.b3-text-field, .b3-select, input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    // iOS 聚焦缩放守卫：只作用于拾遗自己的容器，绝不再命中思源本体/其它插件的输入框。
+    // （历史上这里是根级 :is(input, select, textarea)，移动端会把全站输入框强制改成 16px。）
+    :is(.glean-dialog-container, .glean-tab-root, .glean-dock-root, .glean-mobile-fullscreen-dialog, .glean-reader, .glean-library, .glean-settings, .glean-action-popover__body) :is(.b3-text-field, .b3-select, input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
         font-size: 16px !important;
     }
 }

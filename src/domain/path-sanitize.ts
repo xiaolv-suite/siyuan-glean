@@ -3,6 +3,8 @@
  * 统一拦截非法字符、`%`、控制字符、换行、`.`/`..` 与清洗后空段。
  */
 
+import { joinHPath, splitHPath } from "./hpath.ts";
+
 const ILLEGAL_SEGMENT_CHARS_RE = /[/\\:<>|?*"~%\p{Cc}\p{Cf}\u2028\u2029\r\n]+/gu;
 
 /**
@@ -26,16 +28,24 @@ export function sanitizeDocTitleSegment(raw: string, fallback = "未命名文档
 /**
  * 按路径段清洗笔记本内根前缀路径（返回 `""` 或 `/seg1/seg2`）。
  * 跳过空段、`.`、`..` 及清洗后为空的段。
+ * 段切分走 hpath 转义规则：标题里的 `\/` 是字面斜杠，不是目录分隔符。
  */
 export function sanitizeRootPrefix(rawPath: string | undefined, defaultPrefix = ""): string {
     const text = String(rawPath ?? "").trim();
     if (!text) return defaultPrefix;
-    const segments = text
-        .replace(/\\/g, "/")
-        .split("/")
-        .map((seg) => sanitizeDocTitleSegment(seg, "", 80))
+    const segments = splitHPath(text)
+        .map((seg) => sanitizeExistingPathSegment(seg))
         .filter((seg) => seg.length > 0 && seg !== "." && seg !== "..");
-    return segments.length > 0 ? `/${segments.join("/")}` : defaultPrefix;
+    return segments.length > 0 ? joinHPath(segments) : defaultPrefix;
+}
+
+/** 已存在路径段的清洗：保留标题内的 `/`、`\`（3.9 合法，由 joinHPath 重新转义），
+ *  只剔除内核不接受的结构字符/控制字符，避免把「A/B」写成「A B」落到别的目录。 */
+function sanitizeExistingPathSegment(raw: string): string {
+    return String(raw ?? "")
+        .replace(/[:<>|?*"~%\p{Cc}\p{Cf}\u2028\u2029\r\n]+/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
 /**

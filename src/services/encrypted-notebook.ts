@@ -12,7 +12,7 @@
  * - 读/搜索不受影响：本模块只提供写入口卫兵。
  * - 加密本即使已解锁也一律拒绝写入（跨接口读写与 `?box=` 资源语义不稳定）。
  */
-import { listAllNotebookAccess, querySql, type NotebookMeta } from "../api/client";
+import { listAllNotebookAccess, querySql, registerDocWriteGuard, type NotebookMeta } from "../api/client";
 import {
     EncryptedNotebookError as SharedEncryptedNotebookError,
     createBlockNotebookLookup,
@@ -109,6 +109,10 @@ export async function assertNotebookWritable(notebookID: string): Promise<void> 
     const hit = await checkEncryptedNotebooks([notebookID]);
     if (hit.notebookIDs.length) throw new EncryptedNotebookError(hit.names[0] || hit.notebookIDs[0]);
 }
+
+// 中央兜底：建文档统一走 api/client.createDocWithMd，把本仓唯一的加密本判定注册进去，
+// 漏加前置守卫的调用方也会在写第一个文档前被拦住（错误类型与文案和其它入口一致）。
+registerDocWriteGuard((notebookID) => notebookID ? assertNotebookWritable(notebookID) : undefined);
 
 /** 写入口卫兵：文档/块落在加密本内时抛 EncryptedNotebookError。 */
 export async function assertOwnersWritable(ids: readonly string[]): Promise<void> {

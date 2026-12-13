@@ -12,6 +12,7 @@ import { normalizeUrl } from "../domain/url";
 import { advanceInboxRecovery, createInboxRecovery, normalizeInboxFolder, type InboxRecovery } from "../domain/inbox-recovery";
 import { captureClip, findClipUrlConflict, readClipAttributeSnapshot, type DocMeta, writeClip } from "./clip-store";
 import { InboxRecoveryError, loadInboxRecovery, markInboxUnknown, saveInboxRecovery, clearInboxRecovery } from "./inbox-recovery";
+import { assertNotebookWritable } from "./encrypted-notebook";
 export { InboxRecoveryError } from "./inbox-recovery";
 
 /** 收集箱可用性探测：available=false 时 UI 整块隐藏。 */
@@ -87,6 +88,9 @@ async function migrateShorthandUnlocked(
     options: { notebookId: string; folder?: string; allowDuplicate?: boolean; senderId?: string }
 ): Promise<MigrateResult> {
     const folder = normalizeInboxFolder(options.folder?.trim() || "收集箱");
+    // 3.9 加密本前置守卫：必须在写检查点之前判定，否则一次拒绝会把单槽位恢复记录
+    // 推进到 create-unknown，之后所有条目都被当成「创建结果未知」而无法重试。
+    await assertNotebookWritable(options.notebookId);
     const title = shorthand.shorthandTitle || shorthand.shorthandURL || "未命名收集";
     const markdownTitle = sanitizeMarkdownHeading(title);
     let recovery: InboxRecovery | undefined = (await loadInboxRecovery(plugin, shorthand.oId)) ?? undefined;

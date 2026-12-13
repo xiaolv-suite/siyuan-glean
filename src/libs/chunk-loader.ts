@@ -149,6 +149,14 @@ export function buildGleanChunkBaseCandidates(): string[] {
     return [...new Set(candidates)];
 }
 
+/** 分包是否已经加载完成：弹层据此跳过「加载中」首帧，避免每次打开都闪一下骨架。 */
+export function isGleanChunkLoaded(name: GleanChunkName): boolean {
+    if (typeof window === "undefined" || !isApprovedGleanChunkName(name)) return false;
+    if (pending[name]) return false;
+    if (window.__lvChunks?.[name]) return true;
+    return Boolean(verifiedLoadedMounts.get(window)?.has(name));
+}
+
 export function invalidateGleanChunk(name: GleanChunkName): void {
     delete pending[name];
     if (typeof window !== "undefined") {

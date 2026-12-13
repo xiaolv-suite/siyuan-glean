@@ -784,7 +784,19 @@ async function ensureNotebookAndParentMetadata(notebookId: string, hPath: string
 /** 创建文档（同路径会再建新文档，不幂等——调用方先查重，人脉 D-0007 同款结论）。返回文档 ID。
  * 思源 3.8.9+ 新建笔记本或自动补建多级父目录时，若父级或笔记本 document_metadata 尚未就绪会返回前置拒止 "document metadata is not ready"（未发生目标文档写入），对此按需打开已关闭笔记本并确保父目录就绪后再创建。
  */
+/**
+ * 中央加密本写入口卫兵：所有建文档最终都走 createDocWithMd，把「目标笔记本是否加密」
+ * 的判定注册到这里，任何漏加前置守卫的调用方也会在写第一个文档前失败，而不是写到一半。
+ * 注册方（services/encrypted-notebook）自己持有缓存并抛可读错误；未注册时放行给内核兜底。
+ */
+export type DocWriteGuard = (notebookId: string) => Promise<void> | void;
+let docWriteGuard: DocWriteGuard | null = null;
+export function registerDocWriteGuard(guard: DocWriteGuard | null): void {
+    docWriteGuard = guard;
+}
+
 export async function createDocWithMd(notebookId: string, hPath: string, markdown: string, tags?: string): Promise<string> {
+    if (docWriteGuard) await docWriteGuard(notebookId);
     const payload = { notebook: notebookId, path: hPath, markdown, ...(tags ? { tags } : {}) };
     for (let attempt = 0; attempt < 10; attempt += 1) {
         try {

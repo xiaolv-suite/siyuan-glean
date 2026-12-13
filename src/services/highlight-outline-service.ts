@@ -9,6 +9,7 @@
 import type { Plugin } from "siyuan";
 import { querySql, createDocWithMd, listHighlightDocuments, newNodeId } from "../api/client";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
+import { parentHPath } from "../domain/hpath.ts";
 import { fetchDocOutline } from "./outline";
 import { listDocHighlights } from "./highlights";
 import { writeClip } from "./clip-store";
@@ -73,9 +74,7 @@ export async function exportHighlightOutlineAsDoc(
         const box = targetNotebookId || originalDoc?.box;
         if (!box) return { ok: false, error: "未找到目标笔记本" };
 
-        const hpath = originalDoc?.hpath || "";
-        const lastSlash = hpath.lastIndexOf("/");
-        const parent = sanitizeRootPrefix(lastSlash > 0 ? hpath.slice(0, lastSlash) : "", "");
+        const parent = sanitizeRootPrefix(parentHPath(originalDoc?.hpath || ""), "");
         const safeTitle = sanitizeDocTitleSegment(tree.docTitle, "阅读大纲", 80);
         const targetHpath = `${parent}/[划线大纲] ${safeTitle} ${newNodeId()}`;
 

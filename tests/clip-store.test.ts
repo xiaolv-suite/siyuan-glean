@@ -14,6 +14,7 @@ export const kernelErrorKind = (error) => {
     return ["permission", "network", "timeout", "protocol", "kernel", "aborted", "superseded"].includes(kind) ? kind : "kernel";
 };
 export const listAllNotebookAccess = (...args) => globalThis.__gleanTestApi.listAllNotebookAccess(...args);
+export const registerDocWriteGuard = () => {};
 `;
 const apiUrl = `data:text/javascript,${encodeURIComponent(apiStub)}`;
 

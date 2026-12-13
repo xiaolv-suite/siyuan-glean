@@ -9,6 +9,7 @@
 
 import { ATTR, CLIP_STATUSES, siteFromUrl } from "./schema.ts";
 import { normalizeUrl } from "./url.ts";
+import { splitHPath } from "./hpath.ts";
 
 export const CANDIDATE_EVIDENCE = [
     "url-attribute",
@@ -112,8 +113,7 @@ function templateUrl(markdown: string | undefined): { url: string; evidence: Can
 /** 插件生成的宿主文档识别。规则刻意收窄，避免误伤用户普通文章。 */
 export function isInternalDocument(meta: CandidateDocMeta): boolean {
     const title = (meta.title ?? "").trim();
-    const hpath = (meta.hpath ?? "").replace(/\\/g, "/");
-    const pathParts = hpath.split("/").filter(Boolean);
+    const pathParts = splitHPath(meta.hpath);
     // 统计周报固定写入 /读库周报/<日期>；数据库、闪卡宿主固定为根路径。
     if (pathParts.includes("读库周报")) return true;
     if (title === "读库数据库" && (pathParts.length === 0 || pathParts.at(-1) === title)) return true;

@@ -40,6 +40,7 @@ import { installEcosystemBridges } from "./bootstrap/ecosystem.ts";
 import { GLEAN_SVG_ICONS } from "./bootstrap/icons.ts";
 import { clearGleanBridgeCallerProof, initGleanBridgeCallerProof } from "./services/bridge-caller-proof.ts";
 import { addRecentReading, type RecentReadingEntry } from "./domain/recent-reading.ts";
+import { docTitleFromHPath } from "./domain/hpath.ts";
 import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
@@ -349,7 +350,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         }
         if (!cleanTitle && !existing?.title && /^\d{14}-[0-9a-z]{7}$/.test(cleanId)) {
             void import("./services/clip-store.ts").then(({ fetchDocMeta }) => fetchDocMeta(cleanId)).then((meta) => {
-                const resolved = (meta?.title || meta?.hpath?.split("/").filter(Boolean).pop() || "").trim();
+                const resolved = (meta?.title || docTitleFromHPath(meta?.hpath, "")).trim();
                 if (this.loaded && resolved && !this.recentReadings.find((entry) => entry.id === cleanId)?.title) {
                     this.recordRecentReading(cleanId, resolved);
                 }

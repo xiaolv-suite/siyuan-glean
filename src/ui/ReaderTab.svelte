@@ -2,6 +2,7 @@
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
     import { isFindShortcut } from "../domain/reader-search";
+    import { joinHPath, splitHPath } from "../domain/hpath.ts";
     /**
      * 内嵌阅读页签（D-0029/T-1730）：左 = 真实思源编辑器（Protyle 实例），右 = 伴生栏。
      * 页签打开文档是"打开动作"，不写五态（D-0021）；伴生栏动作与三画布共用同一服务，
@@ -2669,9 +2670,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             // 1. 同专栏/同一系列目录下的文章（hpath 共享上级目录且层级深度 >= 2）
             let nextSeries: Array<{ id: string; title: string }> = [];
             if (hpath) {
-                const parts = hpath.split("/").filter(Boolean);
+                const parts = splitHPath(hpath);
                 if (parts.length >= 2) {
-                    const parentHpath = "/" + parts.slice(0, -1).join("/");
+                    const parentHpath = joinHPath(parts.slice(0, -1));
                     nextSeries = allClips
                         .filter((c) => c && c.id !== targetDocId && typeof c.hpath === "string" && c.hpath.startsWith(parentHpath + "/"))
                         .sort((a, b) => (a.hpath || "").localeCompare(b.hpath || "") || (a.time || "").localeCompare(b.time || ""))
@@ -3200,13 +3201,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const targetGeneration = sessionGeneration;
         const resultToSave = ghostreaderResult;
         const resultDocId = ghostreaderResultDocId;
-        if (!(await ensureWritableDoc())) return;
-        if (!currentSession(targetDocId, targetGeneration) || resultDocId !== targetDocId) {
-            showMessage(t(i18n, "msg.ghostreaderStale"), 3200, "error");
-            return;
-        }
+        // 先占位再 await：ensureWritableDoc 期间连点第二次必须在插入前被挡住（防双击重插）。
         ghostreaderInserting = true;
         try {
+            if (!(await ensureWritableDoc())) return;
+            if (!currentSession(targetDocId, targetGeneration) || resultDocId !== targetDocId) {
+                showMessage(t(i18n, "msg.ghostreaderStale"), 3200, "error");
+                return;
+            }
             const res = await insertGhostreaderCallout(targetDocId, resultToSave, resultToSave.sourceBlockId);
             if (!mounted || !currentSession(targetDocId, targetGeneration)) return;
             if (res.ok) {

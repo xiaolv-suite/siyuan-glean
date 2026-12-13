@@ -118,12 +118,18 @@ async function createV2RiffDeck(name: string): Promise<RiffDeck> {
 }
 
 async function addV2RiffCards(deckID: string, blockIDs: string[]): Promise<RiffDeck> {
+    // V2 反查去重：同一块被重复点「制卡」（双击/连点/批量里重复出现）只允许生成一张卡，
+    // 否则 createQuickSources 会按入参逐个建卡，setReviewSetMemberships 再把这些副本全部收进卡组。
+    const uniqueBlockIDs = [...new Set((Array.isArray(blockIDs) ? blockIDs : [])
+        .map((id) => String(id ?? "").trim())
+        .filter(Boolean))];
+    if (uniqueBlockIDs.length === 0) throw new Error("闪卡 V2 缺少可用来源块");
     const created = await kernelPost<{
         cardIDs?: unknown[];
         cards?: Array<{ id?: unknown; cardID?: unknown; card?: { id?: unknown; cardID?: unknown } }>;
     }>("/api/flashcard/createQuickSources", {
         operationID: v2Op(),
-        blockIDs,
+        blockIDs: uniqueBlockIDs,
         // 3.9 createQuickSources 的必填字段：缺失会被内核拒绝。
         createdAt: Date.now(),
     }, { retryable: false });

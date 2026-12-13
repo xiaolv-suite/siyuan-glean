@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, onMount, tick } from "svelte";
-    import { invalidateGleanChunk, loadGleanChunk, type GleanChunkName } from "../libs/chunk-loader";
+    import { invalidateGleanChunk, isGleanChunkLoaded, loadGleanChunk, type GleanChunkName } from "../libs/chunk-loader";
     import { t, type I18nBundle } from "../libs/i18n";
 
     interface Props {
@@ -32,7 +32,9 @@
     const effectiveLoadingText = $derived(loadingText ?? t(resolvedI18n, "chunk.loadingDialogDefault"));
 
     let mountTarget: HTMLDivElement | undefined = $state();
-    let loading = $state(true);
+    // 已加载过的分包直接挂载首帧，跳过「加载中」骨架（重复打开弹层不再闪屏）。
+    // svelte-ignore state_referenced_locally
+    let loading = $state(!isGleanChunkLoaded(chunkName));
     let errorMsg = $state("");
     let alive = true;
     let loadSeq = 0;
@@ -51,7 +53,7 @@
         if (forceRetry) {
             invalidateGleanChunk(chunkName);
         }
-        loading = true;
+        loading = forceRetry || !isGleanChunkLoaded(chunkName);
         errorMsg = "";
         try {
             const mod = await loadGleanChunk(chunkName);

@@ -158,8 +158,14 @@ function harness() {
                 return { code: 0, data: structuredClone(result.slice(offset, offset + limit)) };
             }
             case "/api/av/renderAttributeView": {
-                assert.deepEqual(body, { id: avId, blockID: dbBlockId, query: "", pageSize: -1, createIfNotExist: false });
-                const rendered = structuredClone({ view: { columns, rows: [...rows.values()] } });
+                assert.equal(body.id, avId);
+                assert.equal(body.blockID, dbBlockId);
+                assert.equal(body.query, "");
+                assert.equal(body.pageSize, 200);
+                const page = Number(body.page ?? 1);
+                assert.ok(page >= 1);
+                const allRows = [...rows.values()];
+                const rendered = structuredClone({ view: { columns, rows: allRows.slice((page - 1) * 200, page * 200) } });
                 const data = controls.onRender ? await controls.onRender(rendered) : rendered;
                 return { code: 0, data };
             }
@@ -383,8 +389,40 @@ test("超过 50 篇分批绑定，行 itemID 不冒充文档 ID，数量逐篇�
     assertSourcesUnchanged(fixture, before);
 });
 
-for (const cellMode of ["apply", "ackLost", "reject", "ignore"]) {
-    test(`状态写 ${cellMode} 只有 AV 实际读回匹配才计 synced，读回重试不重发写入`, async () => {
+test("超过 200 篇：分页读全 AV 行，已绑定文章 0 截断 0 重绑", async () => {
+    const fixture = harness();
+    const ids = [];
+    for (let index = 0; index < 120; index += 1) {
+        const id = `20261004140000-${index.toString(36).padStart(7, "0")}`;
+        ids.push(id);
+        fixture.add(id);
+        fixture.addRow(id);
+    }
+    const before = sourceSnapshot(fixture);
+    const result = await bindAllClipsToLibrary(fixture.plugin, fixture.settings);
+    // 120 篇已在库（第 121 篇 firstId 未绑定）：旧 pageSize:-1 只看到 50 行 → 会重绑 70+ 篇。
+    assert.equal(result.bound, 1);
+    assert.deepEqual(result.boundDocIds, [firstId]);
+    assert.equal(result.existingDocIds.length, 120);
+    assert.equal(fixture.bindingCalls().length, 1);
+    assert.deepEqual(fixture.bindingCalls()[0].body.srcs.map((source) => source.id), [firstId]);
+    const renders = fixture.calls.filter((call) => call.route === "/api/av/renderAttributeView");
+    assert.ok(renders.length >= 1);
+    assert.ok(renders.every((call) => call.body.pageSize === 200 && call.body.page >= 1));
+    assertSourcesUnchanged(fixture, before);
+});
+
+test("超过 200 行：AV 读取按页累加，翻页后仍能拿到第 201 行", async () => {
+    const fixture = harness();
+    for (let index = 0; index < 205; index += 1) fixture.addRow(`20261004150000-${index.toString(36).padStart(7, "0")}`);
+    const rendered = await import("../src/api/av.ts").then(({ renderView }) => renderView(avId, dbBlockId));
+    assert.equal(rendered.view.rows.length, 205);
+    assert.equal(new Set(rendered.view.rows.map((row) => row.id)).size, 205);
+    const pages = fixture.calls.filter((call) => call.route === "/api/av/renderAttributeView").map((call) => call.body.page);
+    assert.deepEqual(pages, [1, 2]);
+});
+
+for (const cellMode of ["apply", "ackLost", "reject", "ignore"]) {    test(`状态写 ${cellMode} 只有 AV 实际读回匹配才计 synced，读回重试不重发写入`, async () => {
         const fixture = harness();
         fixture.controls.cellMode = cellMode;
         const before = sourceSnapshot(fixture);

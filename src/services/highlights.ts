@@ -11,6 +11,7 @@ import {
 } from "../domain/highlights";
 import { ATTR, CLIP_STATUSES, parseClipAttrs, parseUserTags } from "../domain/schema";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize";
+import { parentHPath } from "../domain/hpath.ts";
 import { withDocLock } from "../libs/notice";
 import {
     batchReadClipAttrs, readClip, readHighlightColor, reconcileIndex,
@@ -482,7 +483,7 @@ export async function prepareHighlightExport(items: readonly HighlightItem[], se
     await revalidateHighlights(selected);
     const title = sanitizeDocTitleSegment(labels.title, "", 100);
     if (!title) throw new HighlightExportError("invalid");
-    const rawParent = selected[0].hpath.slice(0, Math.max(0, selected[0].hpath.lastIndexOf("/")));
+    const rawParent = parentHPath(selected[0].hpath);
     const parent = sanitizeRootPrefix(rawParent, "");
     return { items: selected, labels: { ...labels }, markdown: renderHighlightsMarkdown(selected, labels), csv: renderHighlightsCsv(selected), box: selected[0].box, hpath: `${parent}/${title} ${newNodeId()}`, createdDocId: "", state: "ready", busy: false };
 }
@@ -566,8 +567,7 @@ export async function createArticleHighlightsDoc(
         }
     }
     if (!box) return { ok: false, reason: "invalidBox" };
-    const lastSlash = (hpath || "").lastIndexOf("/");
-    const parent = sanitizeRootPrefix(lastSlash > 0 ? hpath.slice(0, lastSlash) : "", "");
+    const parent = sanitizeRootPrefix(parentHPath(hpath), "");
     const safeTitle = sanitizeDocTitleSegment(group.title, "未命名", 80);
     const safeLabel = sanitizeDocTitleSegment(labels.title, "划线整理", 30);
 

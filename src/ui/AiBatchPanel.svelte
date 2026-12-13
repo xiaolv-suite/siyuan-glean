@@ -4,6 +4,7 @@
     import { t } from "../libs/i18n";
     import { installEscapeHandler } from "../libs/modal-focus";
     import { aiBatchCounts, aiBatchHasUnresolved, type AiBatchRow } from "../domain/ai-batch.ts";
+    import { docTitleFromHPath } from "../domain/hpath.ts";
     import { AiBatchError, discardAiBatch, loadAiBatch, previewAiBatchResume, previewNewAiBatch, runAiBatch, stopAiBatchAfterCurrent, subscribeAiBatch, type AiBatchPreview, type AiBatchState } from "../services/ai-batch-service";
     import { querySql } from "../api/client";
     import AiThinkingCard from "./AiThinkingCard.svelte";
@@ -61,7 +62,7 @@
                 const next = { ...resolvedTitles };
                 let changed = false;
                 for (const row of rows) {
-                    const label = (row.content || row.hpath?.split("/").filter(Boolean).pop() || "").trim();
+                    const label = (row.content || docTitleFromHPath(row.hpath, "")).trim();
                     if (row.id && label && next[row.id] !== label) {
                         next[row.id] = label;
                         changed = true;
