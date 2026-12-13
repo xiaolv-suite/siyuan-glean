@@ -61,6 +61,8 @@ export interface GleanFacade {
     openReader(docId: string): void;
     /** 只有 openTab 返回的确切阅读页签可消费打开请求（会话内存，不落 saveData）。 */
     consumeReaderFocus(tabId: string): string;
+    /** 懒分包阅读页签挂载晚于 focus 事件时补取定位块（没有则空串） */
+    consumeReaderFocusBlock?(tabId: string): string;
     /** 从原生正文返回读库并定位到同一篇文章。 */
     openLibraryArticle(docId: string): Promise<void>;
     /** 只有 openTab 返回的确切工作台可消费返回请求；Dock/浮窗不消费。 */

@@ -2,17 +2,20 @@ import { mount, unmount } from "svelte";
 import AiThinkingHost from "./AiThinkingHost.svelte";
 import ClipRankHost from "./ClipRankHost.svelte";
 import ReaderDialogsHost from "./ReaderDialogsHost.svelte";
+import ReaderTabHost from "./ReaderTabHost.svelte";
 import ReadingPositionHost from "./ReadingPositionHost.svelte";
 import type { GleanChunkMount } from "../libs/chunk-loader";
 
 const mod: GleanChunkMount = {
     mount(target: HTMLElement, props: Record<string, unknown>) {
         const Host = (
-            props?.kind === "ai-thinking"
-                ? AiThinkingHost
-                : props?.kind === "rank-controls"
-                    ? ClipRankHost
-                    : props?.kind === "reading-position" ? ReadingPositionHost : ReaderDialogsHost
+            props?.kind === "reader"
+                ? ReaderTabHost
+                : props?.kind === "ai-thinking"
+                    ? AiThinkingHost
+                    : props?.kind === "rank-controls"
+                        ? ClipRankHost
+                        : props?.kind === "reading-position" ? ReadingPositionHost : ReaderDialogsHost
         ) as any;
         const app = mount(Host, {
             target,

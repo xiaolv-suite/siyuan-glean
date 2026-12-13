@@ -549,6 +549,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
         mounted = true;
         activeSettings = facade.settings;
         docId = facade.consumeReaderFocus(tabId);
+        // 阅读页签在懒分包里，focus 事件通常早于挂载：定位块与文档一起补取，避免丢失跳转锚点。
+        const pendingFocusBlock = facade.consumeReaderFocusBlock?.(tabId) ?? "";
+        if (pendingFocusBlock) pendingScrollBlockId = pendingFocusBlock;
         refreshRecentReadings();
         mode = activeSettings.reader.defaultMode;
         void loadUiPrefs(facade.pluginInstance).then((prefs) => {

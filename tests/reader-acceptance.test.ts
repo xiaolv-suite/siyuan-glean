@@ -263,7 +263,7 @@ function readerRoutingHarness() {
             && expression.arguments[0].properties.some((property: any) => property.name?.getText(ast) === "type" && property.initializer.getText(ast) === "READER_TAB_TYPE"));
     assert.ok(readerRegistration);
     const code = transpileModule(`class RoutingHarness {
-        ${["pendingReaderDocIds", "destroyedReaderTabIds", "readerOpenRequest", "pendingLibraryDocIds", "destroyedLibraryTabIds", "libraryOpenRequest", "openReadingDocument", "openReader", "openNativeReadingDocument", "openReaderTab", "consumeReaderFocus", "onunload"].map((name) => member(name).getText(ast)).join("\n")}
+        ${["pendingReaderDocIds", "pendingReaderFocusBlocks", "destroyedReaderTabIds", "readerOpenRequest", "pendingLibraryDocIds", "destroyedLibraryTabIds", "libraryOpenRequest", "openReadingDocument", "openReader", "openNativeReadingDocument", "openReaderTab", "consumeReaderFocus", "onunload"].map((name) => member(name).getText(ast)).join("\n")}
         register() { const plugin = this; ${readerRegistration.getText(ast)}; }
     }; globalThis.RoutingHarness = RoutingHarness;`, { compilerOptions: { target: ScriptTarget.ESNext } }).outputText;
     const openRequests: Array<{ resolve: (tab: { id: string }) => void; reject: (error: Error) => void }> = [];
@@ -284,14 +284,18 @@ function readerRoutingHarness() {
         showMessage: (message: string) => messages.push(message), t: (_i18n: unknown, key: string) => key,
         CustomEvent: class extends Event { detail: unknown; constructor(type: string, options: { detail: unknown }) { super(type); this.detail = options.detail; } },
         document: { dispatchEvent: events.dispatchEvent.bind(events), createElement: () => ({ className: "" }) },
-        mount: (_component: unknown, options: { props: { facade: unknown; tabId: string } }) => {
-            const state: any = { ...options.props, docId: "" };
+        ChunkHostMount: {},
+        mount: (_component: unknown, options: { props: { facade?: unknown; tabId?: string; chunkProps?: { kind?: string; facade: unknown; tabId: string } } }) => {
+            // 阅读页签走 ChunkHostMount（kind: "reader"），取分包里 ReaderTab 的真实 props。
+            const readerProps = options.props.chunkProps?.kind === "reader" ? options.props.chunkProps : options.props;
+            const state: any = { ...readerProps, docId: "" };
             const handler = runInNewContext(transpileModule(`${focusSource}; onFocus`, { compilerOptions: { target: ScriptTarget.ESNext } }).outputText, state);
             events.addEventListener("glean:focus-reader", handler);
             state.dispose = () => events.removeEventListener("glean:focus-reader", handler);
-            instances.set(options.props.tabId, state);
+            instances.set(readerProps.tabId, state);
             return state;
         },
+        consumeReaderFocusBlock: () => "",
         unmount: (state: any) => state.dispose(),
         clearThemePaletteFromDom: () => undefined,
         clearGleanBridgeCallerProof: () => undefined,
@@ -329,7 +333,7 @@ function libraryRoutingHarness() {
             && expression.arguments[0].properties.some((property: any) => property.name?.getText(ast) === "type" && property.initializer.getText(ast) === "TAB_TYPE"));
     assert.ok(registrationSource);
     const code = transpileModule(`class RoutingHarness {
-        ${["pendingLibraryDocIds", "destroyedLibraryTabIds", "libraryOpenRequest", "pendingReaderDocIds", "destroyedReaderTabIds", "readerOpenRequest", "openLibraryArticle", "consumeLibraryFocus", "openLibraryTab", "onunload"].map((name) => member(name).getText(ast)).join("\n")}
+        ${["pendingLibraryDocIds", "destroyedLibraryTabIds", "libraryOpenRequest", "pendingReaderDocIds", "pendingReaderFocusBlocks", "destroyedReaderTabIds", "readerOpenRequest", "openLibraryArticle", "consumeLibraryFocus", "openLibraryTab", "onunload"].map((name) => member(name).getText(ast)).join("\n")}
         register() { const plugin = this; ${registrationSource.getText(ast)}; }
     }; globalThis.RoutingHarness = RoutingHarness;`, { compilerOptions: { target: ScriptTarget.ESNext } }).outputText;
     const dock = readFileSync(resolve(root, "src/ui/DockPanel.svelte"), "utf8");
