@@ -28,13 +28,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run verification
-        run: |
-          pnpm run check
-          pnpm test
+      - name: Type and Svelte checks
+        run: pnpm run check
 
+      # Build 必须在 Test 之前：dist 依赖的体积/分包/编译后 CSS 断言只在 dist
+      # 存在时执行，顺序反了发版时会被静默跳过。
       - name: Build plugin package
         run: pnpm run build
+
+      - name: Test suite
+        env:
+          GLEAN_REQUIRE_DIST: "1"
+        run: pnpm test
 
       - name: Check release assets
         run: pnpm run check:release
