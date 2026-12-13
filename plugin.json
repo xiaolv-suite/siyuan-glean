@@ -58,18 +58,25 @@
   ],
   "displayName": {
     "default": "Lv Glean",
-    "zh-CN": "小驴拾遗"
+    "zh-CN": "小驴拾遗",
+    "zh_CN": "小驴拾遗",
+    "en_US": "Lv Glean",
+    "en": "Lv Glean"
   },
   "description": {
     "default": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. Optional AI enrichment is manual and requires a configured provider.",
-    "zh-CN": "小驴拾遗：把思源剪藏和导入文章整理为基于文档属性的读库，支持状态分拣和每日重浮；AI 富化可选且默认手动，需要配置模型。"
+    "zh-CN": "小驴拾遗：把思源剪藏和导入文章整理为基于文档属性的读库，支持状态分拣和每日重浮；AI 富化可选且默认手动，需要配置模型。",
+    "zh_CN": "小驴拾遗：把思源剪藏和导入文章整理为基于文档属性的读库，支持状态分拣和每日重浮；AI 富化可选且默认手动，需要配置模型。",
+    "en_US": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. Optional AI enrichment is manual and requires a configured provider.",
+    "en": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. Optional AI enrichment is manual and requires a configured provider."
   },
   "readme": {
     "default": "README.md",
     "zh-CN": "README.md",
     "zh_CN": "README.md",
     "en-US": "README.en-US.md",
-    "en_US": "README.en-US.md"
+    "en_US": "README.en-US.md",
+    "en": "README.en-US.md"
   },
   "icon": "icon.png",
   "preview": "preview.png",
