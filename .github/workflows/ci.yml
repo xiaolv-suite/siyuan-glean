@@ -55,6 +55,9 @@ jobs:
       - name: Production build
         run: pnpm build
 
+      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
+        run: pnpm run check:bundle
+
       - name: Test suite
         env:
           GLEAN_REQUIRE_DIST: "1"
