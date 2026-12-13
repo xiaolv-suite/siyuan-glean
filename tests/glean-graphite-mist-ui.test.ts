@@ -106,7 +106,7 @@ test("ReaderTab & HighlightView 清爽减负与制卡持久化/撤出保留", ()
     }
 });
 
-test("石墨清雾 SCSS 令牌与样式：明暗双色完整、0 全局 :root、0 :has(、0 blur>=15px", () => {
+test("石墨清雾 SCSS 令牌与样式：明暗双色完整、0 全局 :root、0 :has(、0 blur>=15px", async () => {
     const tokens = read("src/styles/tokens.scss");
     const indexScss = read("src/index.scss");
     for (const token of [
@@ -121,7 +121,7 @@ test("石墨清雾 SCSS 令牌与样式：明暗双色完整、0 全局 :root、
         assert.ok(indexScss.includes(token), `index.scss missing ${token}`);
     }
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), { style: "compressed" }).css;
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), { style: "compressed" })).css;
     assert.equal((compiledCss.match(/:has\(/g) ?? []).length, 0);
     assert.equal(/(?:^|[},])\s*:root\b/.test(compiledCss), false);
     for (const m of compiledCss.matchAll(/blur\((\d+(?:\.\d+)?)px\)/g)) {

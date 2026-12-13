@@ -387,7 +387,7 @@ test("Wave2-AI-Gate: aiSiyuanOnly=true 与未勾选共享 Key 硬拦截 + resolv
     }
 });
 
-test("Wave2-UX-Static: 容灾设置按钮 / Aa恢复默认 / 5s撤销 / >40篇默认前5篇 / IME与样式红线", () => {
+test("Wave2-UX-Static: 容灾设置按钮 / Aa恢复默认 / 5s撤销 / >40篇默认前5篇 / IME与样式红线", async () => {
     const settingsSrc = read("src/ui/SettingsView.svelte");
     const mobileBarSrc = read("src/ui/MobileReadingBar.svelte");
     const highlightSrc = read("src/ui/HighlightView.svelte");
@@ -448,10 +448,10 @@ test("Wave2-UX-Static: 容灾设置按钮 / Aa恢复默认 / 5s撤销 / >40篇�
         assert.ok(compiled.js.code.length > 0, `${name} 应通过 Svelte 5 编译`);
     }
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), {
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), {
         loadPaths: [resolve(root, "src/styles")],
         style: "compressed",
-    }).css;
+    })).css;
     assert.equal((compiledCss.match(/:has\(/g) ?? []).length, 0);
     assert.equal(/(?:^|[},])\s*:root\b/.test(compiledCss), false);
     for (const m of compiledCss.matchAll(/blur\((\d+(?:\.\d+)?)px\)/g)) {

@@ -41,15 +41,6 @@ jobs:
       - name: Type and Svelte checks
         run: pnpm check
 
-      - name: Test suite
-        run: pnpm test
-
-      - name: Synthetic performance regression guard
-        run: pnpm perf:check
-
-      - name: Production build
-        run: pnpm build
-
       - name: Repository hygiene
         run: git diff --check
 
@@ -58,6 +49,19 @@ jobs:
           if [ -f docs/HANDOFF.md ]; then
             pnpm task:ledger -- --check
           fi
+
+      # Build 必须在 Test 之前：dist 依赖的断言（体积预算 / 分包产物 / 编译后 CSS）
+      # 只在 dist 存在时执行，顺序反了就会被静默跳过。
+      - name: Production build
+        run: pnpm build
+
+      - name: Test suite
+        env:
+          GLEAN_REQUIRE_DIST: "1"
+        run: pnpm test
+
+      - name: Synthetic performance regression guard
+        run: pnpm perf:check
 
       - name: Visual baseline contract
         run: pnpm visual:check

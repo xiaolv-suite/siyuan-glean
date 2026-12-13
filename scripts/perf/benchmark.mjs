@@ -12,19 +12,14 @@ import {
     queryPageBudget,
 } from "./perf-matrix.mjs";
 
-const apiStub = `
-export const getBlockAttrs = (...args) => globalThis.__gleanPerfApi.getBlockAttrs(...args);
-export const batchGetBlockAttrs = (...args) => globalThis.__gleanPerfApi.batchGetBlockAttrs(...args);
-export const setBlockAttrs = (...args) => globalThis.__gleanPerfApi.setBlockAttrs(...args);
-export const querySql = (...args) => globalThis.__gleanPerfApi.querySql(...args);
-export const exportMdContent = (...args) => globalThis.__gleanPerfApi.exportMdContent(...args);
-`;
-const apiUrl = `data:text/javascript,${encodeURIComponent(apiStub)}`;
+const apiStubUrl = new URL("./api-client-stub.mjs", import.meta.url).href;
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
-        if (specifier === "../api/client" && context.parentURL?.endsWith("/services/clip-store.ts")) {
-            return { url: apiUrl, shortCircuit: true };
+        // 合成性能基线：任何位置的内核 API 导入都换成替身，避免加载 src/api/client.ts
+        // （它依赖 siyuan 包的纯类型导出，Node ESM 在 CI 上会 ERR_PACKAGE_PATH_NOT_EXPORTED）。
+        if (specifier === "../api/client" || specifier === "../api/client.ts") {
+            return { url: apiStubUrl, shortCircuit: true };
         }
         if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
             return nextResolve(`${specifier}.ts`, context);

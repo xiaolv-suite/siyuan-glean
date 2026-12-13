@@ -18,10 +18,10 @@ import * as sass from "sass-embedded";
 const root = resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(resolve(root, rel), "utf8");
 
-test("ImportDialog (.glean-import) 允许纵向滚动，防止长表预览裁切「开始导入」主按钮", () => {
+test("ImportDialog (.glean-import) 允许纵向滚动，防止长表预览裁切「开始导入」主按钮", async () => {
     const dialogsScss = read("src/styles/components/dialogs.scss");
     assert.match(dialogsScss, /\.glean-onboarding,\s*\.glean-import\s*\{[\s\S]*?overflow-y:\s*auto\s*!important;[\s\S]*?min-height:\s*0;/);
-    const compiled = sass.compile(resolve(root, "src/index.scss")).css;
+    const compiled = (await sass.compileAsync(resolve(root, "src/index.scss"))).css;
     assert.match(compiled, /\.glean-import\s*\{[\s\S]*?overflow-y:\s*auto\s*!important;/);
 });
 

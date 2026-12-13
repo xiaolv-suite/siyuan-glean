@@ -77,16 +77,19 @@ test("wave6-6: MobileReadingBar 移除内层 Esc 阻断并接入 installModalFoc
     assert.match(bar, /if \(cancelled \|\| docId !== targetDocId\) return;/);
 });
 
-test("wave6-7: 移动端高亮/统计容器规则隔离 + stats 零硬编码色值 + Zero-Touch 编辑态洁净 + DockPanel reload 异常拆分", () => {
+test("wave6-7: 移动端高亮/统计容器规则隔离 + stats 零硬编码色值 + Zero-Touch 编辑态洁净 + DockPanel reload 异常拆分", async () => {
     const hlScss = read("src/styles/components/highlights.scss");
     const statsScss = read("src/styles/components/stats.scss");
     assert.match(hlScss, /@container glean-workbench \(max-width: 640px\) \{\s*\.glean-panel--shell:not\(\.glean-panel--mobile\)/);
     assert.match(statsScss, /@container glean-workbench \(max-width: 640px\) \{\s*\.glean-panel--shell:not\(\.glean-panel--mobile\)/);
     assert.doesNotMatch(statsScss, /#18181B|#FFFFFF/i);
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), {
+    // 用 compileAsync 而不是同步 compile：同步 API 走 sync-child-process 的
+    // Worker/SharedArrayBuffer 桥接，Linux runner 高并发下会偶发包头解码越界
+    //（RangeError ERR_OUT_OF_RANGE），与本用例要验证的 CSS 事实无关。
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), {
         loadPaths: [resolve(root, "src/styles")],
-    }).css;
+    })).css;
     assert.doesNotMatch(compiledCss, /:has\(/, "编译后 CSS 严禁出现 :has(");
     assert.doesNotMatch(compiledCss, /#0D9488/i, "编译后 CSS 严禁出现旧青绿 #0D9488");
 

@@ -26,7 +26,7 @@ function listFiles(dir: string, exts: string[]): string[] {
     return out;
 }
 
-test("CSS 性能守门：dist/index.css（如已构建）与全部编译后 SCSS/Svelte 样式包含 0 条 :has(", () => {
+test("CSS 性能守门：dist/index.css（如已构建）与全部编译后 SCSS/Svelte 样式包含 0 条 :has(", async () => {
     const distCssPath = resolve(root, "dist/index.css");
     if (existsSync(distCssPath)) {
         const distCss = readFileSync(distCssPath, "utf8");
@@ -34,7 +34,9 @@ test("CSS 性能守门：dist/index.css（如已构建）与全部编译后 SCSS
         assert.equal(matches.length, 0, `dist/index.css 不得包含 :has(，当前命中 ${matches.length} 处`);
     }
 
-    const compiledScss = sass.compile(resolve(root, "src/index.scss"), { style: "compressed" });
+    // compileAsync：同步 API 的 Worker/SharedArrayBuffer 桥接在 Linux 高并发下会偶发
+    // 包头解码越界（RangeError ERR_OUT_OF_RANGE），与 CSS 事实无关。
+    const compiledScss = await sass.compileAsync(resolve(root, "src/index.scss"), { style: "compressed" });
     const scssMatches = compiledScss.css.match(/:has\(/g) ?? [];
     assert.equal(scssMatches.length, 0, `编译后 src/index.scss 不得包含 :has(，当前命中 ${scssMatches.length} 处`);
 

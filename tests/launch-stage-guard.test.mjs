@@ -21,13 +21,23 @@ import {
 
 const tempDirs = [];
 
+// win32 生产路径只在 Windows 上成立：非 win32 平台换成本机绝对路径，basename 仍为
+// SiYuan-Kernel.exe，让 path.isAbsolute()/可执行文件身份校验照常走到被测分支
+//（fixture 自适应，不跳过用例；产品侧 win32-only 守卫本身不改）。
+const KERNEL_PATH = process.platform === "win32"
+    ? "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe"
+    : path.join(os.tmpdir(), "lv-glean-kernel-fixture", "SiYuan-Kernel.exe");
+const OTHER_KERNEL_PATH = process.platform === "win32"
+    ? "D:\\Other\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe"
+    : path.join(os.tmpdir(), "lv-glean-kernel-fixture-other", "SiYuan-Kernel.exe");
+
 function makeSandboxTempRoot(prefix = "lv-glean-stage-guard-") {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
     tempDirs.push(dir);
     return dir;
 }
 
-function seedStageWorkspace(ws, { port = 46919, pid = 44556, kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe", createdAtMs = 1764000000000, managedRoots } = {}) {
+function seedStageWorkspace(ws, { port = 46919, pid = 44556, kernelPath = KERNEL_PATH, createdAtMs = 1764000000000, managedRoots } = {}) {
     fs.mkdirSync(ws, { recursive: true });
     fs.writeFileSync(path.join(ws, "siyuan-glean-stage.json"), JSON.stringify({
         createdBy: "siyuan-glean-stage",
@@ -109,7 +119,7 @@ test("负例：陈旧 session、PID 重用、仅端口文本匹配而工作区�
     const ws = path.join(root, "stage-ws-1");
     const port = 46919;
     const pid = 55667;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
     const createdAtMs = 1764000000000;
     seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
     const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
@@ -219,6 +229,7 @@ test("负例：陈旧 session、PID 重用、仅端口文本匹配而工作区�
     assert.equal(fs.existsSync(path.join(ws, "stage-session.json")), false);
 
     // 6. 可执行文件子串伪装（非真实 SiYuan-Kernel.exe）
+    const fakeExePath = path.join(root, "fake-siyuan-kernel.exe");
     const fakeExeCheck = verifyOwnedKernelProcess({
         pid,
         expectedPort: port,
@@ -231,9 +242,9 @@ test("负例：陈旧 session、PID 重用、仅端口文本匹配而工作区�
         processInspectorFn: () => ({
             pid,
             name: "fake-siyuan-kernel.exe",
-            executablePath: "C:\\Temp\\fake-siyuan-kernel.exe",
+            executablePath: fakeExePath,
             creationTimeMs: createdAtMs,
-            commandLine: `"C:\\Temp\\fake-siyuan-kernel.exe" serve --workspace "${ws}" --port ${port}`,
+            commandLine: `"${fakeExePath}" serve --workspace "${ws}" --port ${port}`,
         }),
     });
     assert.equal(fakeExeCheck.owned, false);
@@ -245,7 +256,7 @@ test("正例：完整校验通过时允许复用热更与安全终止", async ()
     const ws = path.join(root, "stage-ws-ok");
     const port = 46919;
     const pid = 66778;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
     const createdAtMs = 1764000000000;
     seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
 
@@ -262,7 +273,7 @@ test("正例：完整校验通过时允许复用热更与安全终止", async ()
             name: "SiYuan-Kernel.exe",
             executablePath: kernelPath,
             creationTimeMs: createdAtMs,
-            commandLine: `"${kernelPath}" serve --workspace "${ws}" --wd "D:\\RJ\\SiYuan\\resources" --port ${port} --lang zh-CN`,
+            commandLine: `"${kernelPath}" serve --workspace "${ws}" --wd "${path.dirname(path.dirname(kernelPath))}" --port ${port} --lang zh-CN`,
         }),
         killFn: () => { killCalls += 1; },
         copyDistFn: () => { copyCalls += 1; },
@@ -286,8 +297,8 @@ test("负例：marker 与 session 的 PID、kernelPath、port、processCreationD
     const root = makeSandboxTempRoot();
     const port = 46919;
     const pid = 77881;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
-    const otherKernelPath = "D:\\Other\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
+    const otherKernelPath = OTHER_KERNEL_PATH;
     const createdAtMs = 1764000000000;
 
     const makeMockDeps = (ws) => {
@@ -396,7 +407,7 @@ test("负例：session 或 marker 缺失 kernelPath、或仅给文件名时一�
     const root = makeSandboxTempRoot();
     const port = 46919;
     const pid = 77882;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
     const createdAtMs = 1764000000000;
 
     // 1. session 缺失 kernelPath
@@ -501,7 +512,7 @@ test("负例：移除 2000ms 容差，OS 启动时间晚 1500ms（及 1ms）即�
     const ws = path.join(root, "ws-1500ms-drift");
     const port = 46919;
     const pid = 77883;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
     const createdAtMs = 1764000000000;
     seedStageWorkspace(ws, { port, pid, kernelPath, createdAtMs, managedRoots: [root] });
     const session = JSON.parse(fs.readFileSync(path.join(ws, "stage-session.json"), "utf8"));
@@ -568,7 +579,7 @@ test("负例：工作区与 marker 合法但内部 data/plugins、data/storage/p
 
     const port = 46919;
     const pid = 77884;
-    const kernelPath = "D:\\RJ\\SiYuan\\resources\\kernel\\SiYuan-Kernel.exe";
+    const kernelPath = KERNEL_PATH;
     const createdAtMs = 1764000000000;
 
     // Case 1: data/plugins 是指向沙箱外目录的 junction

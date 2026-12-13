@@ -8,17 +8,17 @@ import * as sass from "sass-embedded";
 const root = resolve(import.meta.dirname, "..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
 
-test("r2-P0: ReadingContext 移动端胶囊态抬高避让 MobileReadingBar 且防左溢出", () => {
+test("r2-P0: ReadingContext 移动端胶囊态抬高避让 MobileReadingBar 且防左溢出", async () => {
     const src = read("src/ui/ReadingContext.svelte");
     const res = compile(src, { filename: "ReadingContext.svelte", generate: "client" });
     assert.deepEqual(res.warnings, [], "ReadingContext 不得产生编译警告");
 
     assert.match(src, /class:glean-reading-context--mobile=\{facade\.isMobile\}/);
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), {
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), {
         loadPaths: [resolve(root, "src/styles")],
         style: "compressed",
-    }).css;
+    })).css;
 
     assert.match(
         compiledCss,
@@ -88,11 +88,11 @@ test("r2-P2-1: HighlightView 删除批注待二次确认态保留 data-keep-popo
     assert.equal(matches.length, 2, "时间线与按文章聚合视图的删除批注按钮均需保留 data-keep-popover-open");
 });
 
-test("r2-P2-2: 390x844 移动端 HighlightView 顶栏与分段筛选按钮最小高度 >= 44px", () => {
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), {
+test("r2-P2-2: 390x844 移动端 HighlightView 顶栏与分段筛选按钮最小高度 >= 44px", async () => {
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), {
         loadPaths: [resolve(root, "src/styles")],
         style: "compressed",
-    }).css;
+    })).css;
 
     assert.match(
         compiledCss,
@@ -104,7 +104,7 @@ test("r2-P2-2: 390x844 移动端 HighlightView 顶栏与分段筛选按钮最小
     );
 });
 
-test("r2-P2-3: MobileReadingBar 清理 2600ms 气泡定时器并按视口钳制 activeBubble.x", () => {
+test("r2-P2-3: MobileReadingBar 清理 2600ms 气泡定时器并按视口钳制 activeBubble.x", async () => {
     const bar = read("src/ui/MobileReadingBar.svelte");
     const res = compile(bar, { filename: "MobileReadingBar.svelte", generate: "client" });
     assert.deepEqual(res.warnings, [], "MobileReadingBar 不得产生编译警告");
@@ -114,10 +114,10 @@ test("r2-P2-3: MobileReadingBar 清理 2600ms 气泡定时器并按视口钳制 
     assert.match(bar, /bubbleTimer = window\.setTimeout\(\(\) => \{\s*bubbleTimer = null;\s*activeBubble = null;\s*\}, 2600\);/);
     assert.match(bar, /const clampedX = Math\.max\(halfMargin,\s*Math\.min\(rawCenter,/);
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), {
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), {
         loadPaths: [resolve(root, "src/styles")],
         style: "compressed",
-    }).css;
+    })).css;
     assert.match(compiledCss, /\.glean-mobile-reading-bar__bubble\{[^}]*max-width:calc\(100vw - 16px\)/);
     assert.equal((compiledCss.match(/:has\(/g) ?? []).length, 0);
     assert.doesNotMatch(compiledCss, /#0D9488/i);

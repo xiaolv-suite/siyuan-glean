@@ -241,7 +241,7 @@ test("2. 快捷键 B 与 4 入口零膨胀参考·归档 UI 契约", () => {
     assert.match(mobileBar, /key:\s*"reference"/);
 });
 
-test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与热力图色系统一", () => {
+test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与热力图色系统一", async () => {
     const reader = read("src/ui/ReaderTab.svelte");
     assert.match(reader, /speechBodyText\(\)[\s\S]*?\.protyle-preview:not\(\.fn__none\)/);
     assert.match(reader, /scrollToTop\(\)[\s\S]*?\.protyle-preview:not\(\.fn__none\)/);
@@ -258,7 +258,7 @@ test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与
     assert.doesNotMatch(statsScss, /\.glean-stats__legend-swatch\s*\{[^}]*var\(--glean-color-action\)/);
     assert.match(statsScss, /\.glean-stats__legend-swatch--3\s*\{[^}]*var\(--glean-color-data/);
 
-    const compiledCss = sass.compile(resolve(root, "src/index.scss"), { style: "compressed" }).css;
+    const compiledCss = (await sass.compileAsync(resolve(root, "src/index.scss"), { style: "compressed" })).css;
     assert.equal((compiledCss.match(/:has\(/g) ?? []).length, 0);
     assert.equal(/(?:^|[},])\s*:root\b/.test(compiledCss), false);
     for (const m of compiledCss.matchAll(/blur\((\d+(?:\.\d+)?)px\)/g)) {

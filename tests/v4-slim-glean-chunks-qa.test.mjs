@@ -155,7 +155,14 @@ test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒�
 
 test("v4 拾遗产物体积与发布门禁：dist/index.js <= 1,140,000 B、全部分包 0 require 且 0 :has(", () => {
     const distDir = join(ROOT, "dist");
-    if (!existsSync(distDir)) return;
+    if (!existsSync(distDir)) {
+        // 本地 `pnpm test`（尚未 build）允许跳过；CI 用 GLEAN_REQUIRE_DIST=1 让体积/分包
+        // 门禁显式生效，避免「test 早于 build / dist 缺失」时静默跳过预算门禁。
+        if (process.env.GLEAN_REQUIRE_DIST === "1") {
+            assert.fail("dist/ 缺失：体积与分包门禁要求先执行 pnpm build（CI 不允许静默跳过）");
+        }
+        return;
+    }
 
     const indexJsSize = statSync(join(distDir, "index.js")).size;
     // 基线 1,296,921 B；WO-02 拆出 reader-dialogs / workbench-preview 后实测 <= 1,140,000 B
