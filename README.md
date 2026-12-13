@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.14** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,11 +26,23 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.14）｜主包瘦身、读库双分包与 3.9 闪卡 V2
+## 🚀 本次更新要点（v2026.12.17）｜生态稳定版：EN-wire、读库分页修复与 i18n 兼容
+
+> 本次为 8 仓统一稳定版，功能冻结：补齐 Wave 1b EN-wire（Doctor 统计/探针、修复前快照、导入选库加密横幅），根治 AV 分页 >50 截断，完成 OPT-11a 移动交互精修与 OPT-11b i18n 兼容。
+
+### 2026.12.17 本版要点
+
+- **EN-wire 生态接线（EN-01/03/04）**：Doctor 注入 50 行分页/剪藏/孤儿索引统计，新增加密锚点与 AI 通道探针；批量状态修复与存量剪藏迁移前强制 `withPreMigrationSnapshot`（fail-closed，适配器缺失时降级）；设置页与导入弹窗复用 `annotateNotebookOptions` + `getWorkspaceWriteBanner`。
+- **读库 AV 分页根治（OPT-06）**：`renderView` 改 `pageSize:200` + 显式翻页（按行 ID 去重、最多 25 页），超过 50/200 篇的读库不再被默认 50 行截断并把已绑定文章反复重绑；新增 120 篇 0 重绑、205 行翻页两条例例。
+- **加密本与数据安全**：`createDocWithMd` 写前统一过 `assertNotebookWritable`，收集箱迁入守卫前置到检查点之前；`JSON.parse` 损坏转 `InboxRecoveryError("invalid")`；hpath 改转义感知分段，标题内 `/` 不再把「A/B」写进别的目录。
+- **读库主包再瘦身**：ReaderTab 移入 `reader-dialogs` 懒分包，主包 1,135.6 KB → 879.6 KB（-255,959 B，门禁 1,140,000 B），阅读页签按需挂载且跳转锚点不丢。
+- **移动交互精修（OPT-11a）**：14 处 `vh` 后补 `dvh` 回退（4 个样式文件，桌面取值不变）；390 宽主触控目标补齐 44×44；移动 16px 防缩放规则收窄到拾遗容器，不再污染思源本体与其它插件。
+- **i18n 兼容（OPT-11b）**：构建期产出 `zh-CN/zh_CN`、`en/en_US` 四份 locale（别名与本体逐字节一致，源单一权威），`plugin.json` 补 `zh_CN`/`en_US`/`en` 语言键；gzip 270,296 B（棘轮 277,868，余 7,572 B）。
+- **门禁**：`pnpm test` 2067/2067（`GLEAN_REQUIRE_DIST=1`），`check` / `build` / `check:bundle` / `check:release` / `visual:check` / `perf:check` 全过。
+
+### v2026.12.14 原有发布内容
 
 > 本版完成 Wave 1：主包降到 1.14 MB 目标以内，读库弹窗与工作台预览拆成确定性分包，闪卡 API 支持 3.9 V2。
-
-### 2026.12.14 本版要点
 
 - **主包瘦身 -162.6 KB**：`index.js` 1,296,921 → 1,134,280 B（-162,641 B），低于 1,140,000 B 目标；对 1,344,032 B 硬门禁余量 209,752 B（隔离构建副本实测，正式 `dist` 由 WO-09 重建复核）。
 - **两个新分包**：`reader-dialogs` 与 `workbench-preview`，均为确定性 IIFE、0 require、0 `:has(`；`vite.config.ts`、`package.json`、`plugin.json`、`scripts/check-release.mjs`、`src/libs/chunk-loader.ts`、`tests/v4-slim-glean-chunks-qa.test.mjs` 六处清单同步。

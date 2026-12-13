@@ -1,5 +1,7 @@
 # 发布候选复核
 
+> **v2026.12.17 本次收口（2026-12-17）**：8 仓统一稳定版；Wave 1b EN-wire（Doctor 统计/探针、批量状态修复快照、导入选库加密横幅）、读库 AV 200/页分页根治、ReaderTab 懒分包（主包 879.6 KB）、OPT-11a 移动交互与 OPT-11b i18n 兼容。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.17；正式构建产物与 SHA 由 CI 回填。
+>
 > **v2026.12.14 本次收口（2026-12-11）**：Wave 1 主包瘦身 -162,641 B（隔离构建副本 1,134,280 B），新增 `reader-dialogs` / `workbench-preview` 两个 0-require 分包；3.9 闪卡 V2 真接线与加密本共享守卫。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.14；正式构建产物与 SHA 由 WO-09 回填。
 >
 > **v2026.12.13 本次收口（2026-12-11）**：统一版本号与生态同步，本仓无功能改动；`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.13。全生态 8 款插件同步晋级 2026.12.13；功能承接 2026.12.12。

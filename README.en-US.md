@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.14**
+**Current version: v2026.12.17**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -181,6 +181,18 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
   - Automated tests and architectural gates pass 100%. Device-specific touch behaviors, external AI integrations, and real-environment acceptance boundaries are detailed in the [capability matrix](docs/CAPABILITY-MATRIX.md) and [known blockers](docs/BLOCKERS.md).
 
 ## 📝 Recent Updates
+
+**v2026.12.17 (Ecosystem Stable: EN-wire, Library Pagination Fix & i18n Compatibility)**:
+The unified 8-plugin stable release with a feature freeze: Wave 1b EN-wire (Doctor statistics/probes, pre-migration snapshots, import encrypted-notebook banner), a root-cause fix for the >50-item attribute-view truncation, plus the OPT-11a mobile interaction polish and OPT-11b i18n compatibility.
+Full version history: [CHANGELOG.md](CHANGELOG.md)
+
+- **EN-wire (EN-01/03/04)**: the Doctor reports 50-row paging/clipping/orphan-index statistics and adds encrypted-anchor and AI-channel probes; batch state repair and bulk clipping migration take a `withPreMigrationSnapshot` first (fail-closed, degrading when the adapter is missing); settings and the import dialog reuse `annotateNotebookOptions` + `getWorkspaceWriteBanner`.
+- **Library AV pagination fix (OPT-06)**: `renderView` uses `pageSize:200` with explicit paging (row-ID de-duplication, at most 25 pages), so libraries with more than 50/200 clips are no longer truncated to the default 50 rows or rebound repeatedly; two new cases cover 120 clips with 0 rebinds and 205 rows of paging.
+- **Encrypted notebooks and data safety**: `createDocWithMd` passes `assertNotebookWritable` before writing, the inbox-migration guard runs before the checkpoint, corrupt `JSON.parse` becomes `InboxRecoveryError("invalid")`, and hpath splitting is escape-aware so a `/` inside a title no longer writes into another folder.
+- **Another main-bundle slim-down**: ReaderTab moves into the lazy `reader-dialogs` chunk, taking the main bundle from 1,135.6 KB to 879.6 KB (-255,959 B against a 1,140,000 B gate) with anchors preserved on lazy mount.
+- **Mobile interaction polish (OPT-11a)**: 14 `vh` values gain a `dvh` fallback (4 style files, desktop unchanged); 390-wide primary touch targets reach 44×44; the mobile 16px anti-zoom rule is scoped to Lv Glean containers and no longer leaks into SiYuan itself.
+- **i18n compatibility (OPT-11b)**: the build emits `zh-CN/zh_CN` and `en/en_US` locales (byte-identical aliases from a single source) and `plugin.json` gains `zh_CN`/`en_US`/`en` keys; gzip is 270,296 B against a 277,868 ratchet (7,572 B headroom).
+- **Gates**: `pnpm test` 2067/2067 (`GLEAN_REQUIRE_DIST=1`); `check` / `build` / `check:bundle` / `check:release` / `visual:check` / `perf:check` all pass.
 
 **v2026.12.14 (Main-Bundle Slimming, Reader Chunks & 3.9 Flashcard V2)**:
 Wave 1 closes out with the main bundle below the 1.14 MB target, reader dialogs and workbench preview split into deterministic chunks, and the flashcard API wired to 3.9 V2.

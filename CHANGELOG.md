@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.17 - 2026-12-17
+
+### 生态 2026.12.17 · 稳定版：EN-wire、读库分页修复与 i18n 兼容
+> 8 款插件统一晋级 `2026.12.17`，功能冻结。本版补齐 Wave 1b EN-wire，根治读库 AV >50 截断，完成移动交互精修与 i18n 兼容。
+
+- **EN-wire（EN-01/03/04）**：Doctor 注入 50 行分页/剪藏/孤儿索引统计，新增加密锚点与 AI 通道探针；批量状态修复与存量剪藏迁移前强制 `withPreMigrationSnapshot`，失败即拒绝写入；设置页与导入弹窗复用 `annotateNotebookOptions` 与 `getWorkspaceWriteBanner`，导入选库直接标注加密本。
+- **读库 AV 分页（OPT-06）**：`renderView` 改 `pageSize:200` + 显式翻页（按行 ID 去重、最多 25 页），超过 50/200 篇的读库不再被默认 50 行截断后反复重绑；`createDocWithMd` 写前统一过 `assertNotebookWritable`；hpath 改转义感知分段；收集箱坏档转 `InboxRecoveryError("invalid")`。
+- **读库主包瘦身**：ReaderTab 移入 `reader-dialogs` 懒分包，主包 1,135.6 KB → 879.6 KB（-255,959 B，门禁 1,140,000 B）；懒挂载晚于 `glean:focus-reader` 事件时用 `pendingReaderFocusBlocks` 补定位，跳转锚点不丢。
+- **移动交互精修（OPT-11a）**：14 处 `vh` 后补 `dvh` 回退（4 个样式文件，桌面取值不变）；390 宽主触控目标补齐 44×44；移动 16px 防缩放规则收窄到拾遗容器。
+- **i18n 兼容（OPT-11b）**：dist `i18n/` 同时产出 `zh-CN/zh_CN`、`en/en_US`（别名与本体 sha256 两两一致，源单一权威），`plugin.json` 只加 `zh_CN`/`en_US`/`en` 语言键；gzip 270,296 B（棘轮 277,868，余 7,572 B）。
+- **门禁**：发版工作流改为 Build 先于 Test 并补 `check:release`（预算门禁不再跳过）；`pnpm test` 2067/2067（`GLEAN_REQUIRE_DIST=1`），`check` / `build` / `check:bundle` / `check:release` / `visual:check` / `perf:check` 全过。
+
 ## v2026.12.14 - 2026-12-11
 
 ### 生态 2026.12.14 · 主包瘦身、读库双分包与 3.9 闪卡 V2
