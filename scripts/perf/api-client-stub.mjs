@@ -49,6 +49,11 @@ export const prependBlockDom = delegate("prependBlockDom");
 export const prependBlockMarkdown = delegate("prependBlockMarkdown");
 export const querySql = delegate("querySql");
 export const readSiyuanCommentSettings = delegate("readSiyuanCommentSettings");
+/**
+ * 中央加密本写入口卫兵由真实 api/client 在创建文档前调用。perf 夹具只跑域逻辑、
+ * 不建文档也不接触真实内核，因此注册即丢弃，避免触发未注入的内核调用。
+ */
+export function registerDocWriteGuard(_guard) {}
 export const removeDoc = delegate("removeDoc");
 export const searchLibraryBodyBlocks = delegate("searchLibraryBodyBlocks");
 export const semanticSearchBlock = delegate("semanticSearchBlock");
