@@ -4,6 +4,7 @@ import { onMount, tick } from "svelte";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
 import { formatKernelErrorForUser, listNotebooks, type NotebookMeta } from "../api/client";
+import { annotateNotebookOptions, getWorkspaceWriteBanner, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
 import { rebuildIndex } from "../services/clip-store";
 import { bindAllClipsToLibrary } from "../services/library-db";
 import { usageToday, loadAiLog, type AiLogEntry } from "../services/enrich-service";
@@ -129,6 +130,12 @@ const filteredNotebooks = $derived.by(() => {
     const query = notebookFilter.trim().toLocaleLowerCase();
     if (!query) return notebooks;
     return notebooks.filter((notebook) => notebook.name.toLocaleLowerCase().includes(query));
+});
+const annotatedNotebooks = $derived(annotateNotebookOptions(filteredNotebooks as unknown as NotebookOptionInput[], { action: "拾遗锚定写入" }) as (AnnotatedNotebookOption & { id: string })[]);
+const anchorWriteBanner = $derived.by(() => {
+    const hit = annotateNotebookOptions(notebooks as unknown as NotebookOptionInput[], { action: "拾遗锚定写入" })
+        .find((option) => option.disabled && anchorNotebooks.includes(option.value));
+    return getWorkspaceWriteBanner({ notebookName: hit?.label, action: "拾遗锚定写入" });
 });
 
 /** 长任务分类（备份恢复/闪卡恢复/AI 标签扫描）首次访问后保持挂载：切分类只隐藏不卸载，避免进行中的任务被静默中止（T-3315）。 */
@@ -865,6 +872,9 @@ async function openVaultRestoreWizard() {
                     {/if}
                 {/if}
             </div>
+            {#if anchorWriteBanner.show}
+                <div class="glean-set-row__desc glean-settings__error" role="status">{anchorWriteBanner.text}</div>
+            {/if}
             <div class="glean-nb-wrap" role="group" aria-label={t(i18n, "settings.anchorNotebooks")}>
                 {#if notebookLoading}
                     <span class="glean-settings__empty" role="status">{t(i18n, "panel.loading")}</span>
@@ -872,21 +882,21 @@ async function openVaultRestoreWizard() {
                     <span class="glean-settings__empty glean-settings__error" role="alert">{t(i18n, "settings.notebookLoadFailed")}</span>
                     <button class="glean-btn glean-btn--ghost" type="button" onclick={() => void loadNotebookOptions()}>{t(i18n, "action.retry")}</button>
                 {:else}
-                {#each filteredNotebooks as notebook (notebook.id)}
+                {#each annotatedNotebooks as notebook (notebook.id)}
                     <button
                         class="glean-nb"
                         class:glean-nb--on={anchorNotebooks.includes(notebook.id)}
                         aria-pressed={anchorNotebooks.includes(notebook.id)}
-                        disabled={notebook.encrypted === true}
-                        title={notebook.encrypted === true ? t(i18n, "settings.anchorNotebookEncrypted") : undefined}
+                        disabled={notebook.disabled}
+                        title={notebook.disabled ? notebook.disabledReason : undefined}
                         onclick={() => toggleNotebook(notebook.id)}
                     >
                         {#if anchorNotebooks.includes(notebook.id)}
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCheck" /></svg>
-                        {:else if notebook.encrypted === true}
+                        {:else if notebook.encrypted}
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanShield" /></svg>
                         {/if}
-                        <span>{notebook.name}</span>
+                        <span>{notebook.label}</span>
                     </button>
                 {/each}
                 {#if notebooks.length === 0}

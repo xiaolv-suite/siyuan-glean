@@ -20,7 +20,8 @@ import {
 } from "../api/client";
 import { inspectCandidate } from "../domain/candidate-policy";
 import { withDocLock } from "../libs/notice.ts";
-import { safeDocTitleFromHPath } from "../libs/lv-notice-kit.ts";
+import { safeDocTitleFromHPath, lvSnapshotVault } from "../libs/lv-notice-kit.ts";
+import { withPreMigrationSnapshot } from "../libs/lv-en-wire.ts";
 import {
     ATTR,
     CLIP_HIGHLIGHT_COLORS,
@@ -1114,6 +1115,22 @@ export async function batchSetStatus(
 
 /** 批量状态动作的详细结果；UI 需要知道哪些文档确实写成功，才能触发外部协同。 */
 export async function batchSetStatusDetailed(
+    plugin: Plugin,
+    docIds: string[],
+    status: ClipStatus,
+): Promise<StatusWriteResult> {
+    const run = () => runBatchSetStatusDetailed(plugin, docIds, status);
+    const canSnapshot = lvSnapshotVault.getAdapters().some((adapter) => adapter.pluginId === "siyuan-glean");
+    if (docIds.length < 2 || !canSnapshot) return run();
+    // EN-03：批量状态修复前强制快照；备份失败 fail-closed，0 篇写入。
+    return withPreMigrationSnapshot({
+        host: { runBackupNow: (_pluginId, opts) => lvSnapshotVault.runBackupNow("siyuan-glean", opts) },
+        pluginId: "siyuan-glean",
+        reason: "收件箱/读库批量状态修复",
+    }, run);
+}
+
+async function runBatchSetStatusDetailed(
     plugin: Plugin,
     docIds: string[],
     status: ClipStatus,

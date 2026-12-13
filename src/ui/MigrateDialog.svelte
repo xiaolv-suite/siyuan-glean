@@ -20,7 +20,8 @@ import {
     startMigrateProgress,
     type MigrateRow,
 } from "../services/migrate-service";
-import { lvNotify, notifyBatchProgress } from "../libs/notice";
+import { lvNotify, lvSnapshotVault, notifyBatchProgress } from "../libs/notice";
+import { withPreMigrationSnapshot } from "../libs/lv-en-wire";
 
 interface Props {
     facade: GleanFacade;
@@ -263,6 +264,12 @@ async function startRun(startNew: boolean) {
             cursor = retried.cursor;
             rows = rows.map((row) => row.state === "error" ? { ...row, state: "pending", detail: undefined } : row);
         }
+        // EN-03：批量回填前强制落一份快照；备份失败直接抛错，回填循环一次都不执行。
+        await withPreMigrationSnapshot({
+            host: { runBackupNow: (_pluginId, opts) => lvSnapshotVault.runBackupNow("siyuan-glean", opts) },
+            pluginId: "siyuan-glean",
+            reason: "存量剪藏批量迁移",
+        }, () => undefined);
         while (true) {
             last = await runBackfillBatch(facade.pluginInstance, facade.settings, { signal, expectedTaskId: taskId });
             cursor = last.cursor;

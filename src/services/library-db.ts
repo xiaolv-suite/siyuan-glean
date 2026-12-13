@@ -206,6 +206,10 @@ async function bindClipsToLibrary(plugin: Plugin, settings: GleanSettings, optio
 
     const rendered = await renderWithRetry(anchor.av.avId, anchor.av.dbBlockId, 5, clips.length > 0 ? 1 : 0);
     const rows = rendered?.view?.rows ?? [];
+    if (typeof window !== "undefined") {
+        const stats = (window as any).__LV_GLEAN_DOCTOR_STATS__ ?? {};
+        (window as any).__LV_GLEAN_DOCTOR_STATS__ = { ...stats, boundRows: rows.length };
+    }
     // 主键单元格 value.block.id = 绑定文档 ID（人脉 DATA-CONTRACT §1.3）
     const existingDocIds = rows
         .map((row) => row.cells.find((cell) => cell.value.type === "block")?.value.block?.id)

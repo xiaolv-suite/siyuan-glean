@@ -38,6 +38,9 @@ import { createInboxSync, type InboxSyncCoordinator } from "./coordinators/inbox
 import { registerCommands } from "./bootstrap/commands.ts";
 import { installEcosystemBridges } from "./bootstrap/ecosystem.ts";
 import { GLEAN_SVG_ICONS } from "./bootstrap/icons.ts";
+import { AV_PAGE_SIZE } from "./api/av.ts";
+import { cachedEncryptedNotebookIDs } from "./services/encrypted-notebook.ts";
+import { registerDoctorChecks } from "./libs/lv-en-wire.ts";
 import { clearGleanBridgeCallerProof, initGleanBridgeCallerProof } from "./services/bridge-caller-proof.ts";
 import { addRecentReading, type RecentReadingEntry } from "./domain/recent-reading.ts";
 import { docTitleFromHPath } from "./domain/hpath.ts";
@@ -93,6 +96,71 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     constructor(options: { app: unknown; name: string; displayName: string; i18n: I18nBundle }) { super(options as never); }
     get pluginInstance(): this { return this; }
 
+    /** EN-wire Wave 1b：只读 Doctor 探针，复用 kit 的 50 行/孤儿内置检查 + 拾遗专属口径。 */
+    private registerEnwireDoctor(): void {
+        const settings = this.settings;
+        if (!settings || typeof window === "undefined") return;
+        registerDoctorChecks([
+            {
+                id: "glean-av-page-size",
+                title: "拾遗 50 行截断",
+                run: () => {
+                    const stats = (window as any).__LV_GLEAN_DOCTOR_STATS__ ?? {};
+                    const pageSize = Number(stats.pageSize);
+                    return {
+                        id: "glean-av-page-size", title: "拾遗 50 行截断",
+                        status: !Number.isFinite(pageSize) ? "skipped" : pageSize === -1 ? "fail" : "ok",
+                        summary: pageSize === -1 ? "读库仍使用 pageSize:-1，3.9 会截断到 50 行" : `读库分页 ${pageSize} 行，未见 50 行截断`,
+                        details: [`剪藏文档：${Number(stats.avItems) || 0} 篇`],
+                        safeForExport: true,
+                    };
+                },
+            },
+            {
+                id: "glean-orphan-index",
+                title: "孤儿索引",
+                run: () => {
+                    const stats = (window as any).__LV_GLEAN_DOCTOR_STATS__ ?? {};
+                    const orphans = Number(stats.orphanIndex);
+                    return {
+                        id: "glean-orphan-index", title: "孤儿索引",
+                        status: !Number.isFinite(orphans) ? "skipped" : orphans > 0 ? "warn" : "ok",
+                        summary: Number.isFinite(orphans) ? `索引中缺路径的孤儿剪藏 ${orphans} 篇` : "未采集索引孤儿",
+                        safeForExport: true,
+                    };
+                },
+            },
+            {
+                id: "glean-encrypted-anchor",
+                title: "加密本锚点",
+                run: () => {
+                    const cached = cachedEncryptedNotebookIDs();
+                    const hit = settings.anchorNotebooks.some((id) => cached.includes(id));
+                    return {
+                        id: "glean-encrypted-anchor", title: "加密本锚点",
+                        status: cached.length === 0 ? "skipped" : hit ? "fail" : "ok",
+                        summary: cached.length === 0 ? "加密本缓存未加载，暂无法判定" : hit ? "锚定笔记本包含加密本" : "锚定笔记本均为普通本",
+                        safeForExport: true,
+                    };
+                },
+            },
+            {
+                id: "glean-ai-channel",
+                title: "拾遗 AI 通道",
+                run: () => {
+                    const custom = settings.ai.channel === "custom";
+                    const hasKey = custom && Boolean(settings.ai.customSecretName) && Boolean(this.getSecret?.(settings.ai.customSecretName));
+                    return {
+                        id: "glean-ai-channel", title: "拾遗 AI 通道",
+                        status: !custom || hasKey ? "ok" : "warn",
+                        summary: custom ? (hasKey ? "自定义通道已绑定思源密钥槽" : "自定义通道未绑定或缺少密钥") : "使用思源本体 AI 通道",
+                        safeForExport: true,
+                    };
+                },
+            },
+        ]);
+    }
+
     async onload() {
         safePerfMark("lv:siyuan-glean:onload:start");
         initGleanBridgeCallerProof(this);
@@ -114,8 +182,17 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             if (!this.loaded) return;
             this.syncKnownClipDocIds(Object.keys(index.clips));
             this.unreadCount = Object.values(index.clips).filter((c) => (c.status === "inbox" || c.status === "later" || c.status === "reading") && !c.internal).length;
+            const clips = Object.values(index.clips).filter((clip) => clip.status && !clip.internal);
+            (window as any).__LV_GLEAN_DOCTOR_STATS__ = {
+                ...((window as any).__LV_GLEAN_DOCTOR_STATS__ ?? {}),
+                avItems: clips.length,
+                pageSize: AV_PAGE_SIZE,
+                knownTruncated: false,
+                orphanIndex: clips.filter((clip) => !clip.hpath || !clip.box).length,
+            };
         } catch {}
         if (!this.loaded) return;
+        this.registerEnwireDoctor();
 
         const plugin = this;
         this.addDock({

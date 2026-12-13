@@ -72,7 +72,7 @@ export interface AvRenderResult {
  * 会被静默截断——对账时把已绑定文档当成未绑定，于是反复重绑（0 截断/0 重绑的根因）。
  * 固定 200/页 + 显式翻页既避开默认页，也让常见库一次请求读完。
  */
-const AV_PAGE_SIZE = 200;
+export const AV_PAGE_SIZE = 200;
 /** 防御：内核忽略 page 时不会无限翻页（200 × 25 = 5000 行足够任何个人读库）。 */
 const AV_MAX_PAGES = 25;
 

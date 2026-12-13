@@ -2,7 +2,8 @@
 /** 迁移导入弹窗（T-1501）：Pocket HTML/CSV、Omnivore JSON、wallabag JSON → 思源读库。 */
 import { onMount } from "svelte";
 import { showMessage } from "../libs/notice";
-import { listNotebooks, type NotebookMeta } from "../api/client";
+import { listNotebooks } from "../api/client";
+import { annotateNotebookOptions, getWorkspaceWriteBanner, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
 import {
     previewImport,
     resolveUnknownImportRow,
@@ -48,7 +49,7 @@ type Phase = "pick" | "preview" | "importing" | "done";
 
 let phase = $state<Phase>("pick");
 let format = $state<ImportFormat | "auto">("auto");
-let notebooks = $state<NotebookMeta[]>([]);
+let notebooks = $state<AnnotatedNotebookOption[]>([]);
 let notebookLoading = $state(false);
 let notebookError = $state(false);
 let notebookId = $state("");
@@ -77,7 +78,12 @@ let controller: AbortController | null = null;
 const unfinished = $derived(Boolean(progressRecord && progressRecord.state !== "finished"));
 const progressCounts = $derived(progressRecord ? summarizeImportProgress(progressRecord) : null);
 const resumable = $derived(unfinished && Boolean(preview && progressRecord && preview.fingerprint === progressRecord.fingerprint && preview.format === progressRecord.format));
-const targetAvailable = $derived(notebooks.some((notebook) => notebook.id === notebookId));
+const targetAvailable = $derived(notebooks.some((notebook: any) => String(notebook.value ?? notebook.id) === notebookId && !notebook.disabled));
+const selectedNotebook = $derived(notebooks.find((notebook: any) => String(notebook.value ?? notebook.id) === notebookId));
+const writeBanner = $derived(getWorkspaceWriteBanner({
+    notebookName: selectedNotebook?.encrypted ? selectedNotebook.label : undefined,
+    action: "导入剪藏",
+}));
 
 onMount(() => {
     mounted = true;
@@ -135,10 +141,12 @@ async function loadNotebooks() {
     if (notebookLoading) return;
     notebookLoading = true;
     try {
-        const items = await listNotebooks();
+        const items = annotateNotebookOptions(await listNotebooks() as unknown as NotebookOptionInput[], { action: "导入剪藏" });
         if (!mounted) return;
         notebooks = items;
-        if (!items.some((item) => item.id === notebookId) && !unfinished) notebookId = items[0]?.id ?? "";
+        // 加密/锁定笔记本一律不可选，默认落到第一本可写笔记本。
+        const selectable = items.filter((item) => !item.disabled);
+        if (!selectable.some((item) => item.value === notebookId) && !unfinished) notebookId = selectable[0]?.value ?? "";
         notebookError = false;
     } catch {
         if (mounted) notebookError = true;
@@ -403,7 +411,7 @@ $effect(() => {
     {#if progressRecord && progressCounts}
         <section class="glean-import-progress" aria-labelledby={progressTitleId}>
             <h3 id={progressTitleId}>{t(i18n, "import.progress.title")} · {t(i18n, `import.progress.state.${progressRecord.state}`)}</h3>
-            <p>{t(i18n, "import.progress.target", { notebook: notebooks.find((notebook) => notebook.id === progressRecord?.notebookId)?.name ?? progressRecord.notebookId, folder: progressRecord.folder })}</p>
+            <p>{t(i18n, "import.progress.target", { notebook: notebooks.find((notebook) => notebook.value === progressRecord?.notebookId)?.label ?? progressRecord.notebookId, folder: progressRecord.folder })}</p>
             <p role="status" aria-live="polite" aria-atomic="true">{t(i18n, "import.progress.counts", { ...progressCounts, total: progressRecord.rows.length })}</p>
             {#if unfinished}<p>{t(i18n, "import.progress.hint")}</p>{/if}
             {#if progressCounts.unknown > 0}<p>{t(i18n, "import.progress.unknownHint")}</p>{/if}
@@ -459,10 +467,13 @@ $effect(() => {
                 </div>
                 <label class="glean-sr-only" for={notebookIdControl}>{t(i18n, "import.notebook")}</label>
                 <select id={notebookIdControl} class="b3-select glean-import__select" disabled={busy || unfinished || notebookLoading || notebookError} bind:value={notebookId} onchange={() => (importConfirmed = false)}>
-                    {#each notebooks as notebook (notebook.id)}
-                        <option value={notebook.id}>{notebook.name}</option>
+                    {#each notebooks as notebook (notebook.value)}
+                        <option value={notebook.value} disabled={notebook.disabled} title={notebook.disabledReason}>{notebook.label}{notebook.disabled ? ` · ${notebook.disabledReason}` : ""}</option>
                     {/each}
                 </select>
+                {#if writeBanner.show}
+                    <div class="glean-set-row__desc glean-import__warning" role="status">{writeBanner.text}</div>
+                {/if}
                 {#if notebookLoading}
                     <div class="glean-set-row__desc" role="status">{t(i18n, "panel.loading")}</div>
                 {:else if notebookError}
