@@ -7,6 +7,7 @@
     padding: var(--glean-space-3) var(--glean-space-4);
     box-sizing: border-box;
     max-height: min(84vh, 640px);
+    max-height: min(84dvh, 640px);
     overflow-y: auto;
     overscroll-behavior: contain;
 }

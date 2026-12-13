@@ -347,6 +347,7 @@
     .glean-ai-batch {
         flex: 0 0 auto;
         max-height: 65vh;
+        max-height: 65dvh;
         overflow: auto;
         display: grid;
         gap: var(--glean-space-3, 12px);
@@ -429,7 +430,7 @@
     .glean-ai-batch__preview-meta p { font-variant-numeric: tabular-nums; }
     .glean-ai-batch__preview-meta p:first-child { color: var(--glean-ink); font-weight: 650; }
     .glean-ai-batch__preview-disabled { color: var(--glean-danger) !important; font-weight: 650; }
-    .glean-ai-batch__preview-list { display: grid; gap: var(--glean-space-2, 8px); max-height: 38vh; overflow: auto; padding-inline-end: 2px; scrollbar-gutter: stable; }
+    .glean-ai-batch__preview-list { display: grid; gap: var(--glean-space-2, 8px); max-height: 38vh; max-height: 38dvh; overflow: auto; padding-inline-end: 2px; scrollbar-gutter: stable; }
     .glean-ai-batch__preview-title { font-weight: 650; color: var(--glean-ink); }
     .glean-ai-batch__confirm { display: grid; gap: var(--glean-space-2, 8px); padding-top: var(--glean-space-2, 8px); border-top: 1px solid color-mix(in srgb, var(--glean-border-soft) 72%, transparent); }
     .glean-ai-batch__confirm .glean-btn { justify-self: end; min-width: 132px; }

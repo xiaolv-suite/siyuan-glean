@@ -4550,6 +4550,7 @@ mark.glean-search-highlight {
 
     .glean-reader__main {
         flex: 0 0 min(62vh, 640px);
+        flex: 0 0 min(62dvh, 640px);
         min-height: 360px;
     }
 
@@ -4666,6 +4667,7 @@ mark.glean-search-highlight {
 
     .glean-reader__main {
         flex: 0 0 min(62vh, 640px);
+        flex: 0 0 min(62dvh, 640px);
         min-height: 360px;
     }
 
@@ -6403,6 +6405,7 @@ svg.glean-empty__mascot,
 
 [data-glean-keyboard-open] :is(.glean-dialog, .glean-dialog-root, .lv-glean, [class*="glean"]) .dialog-content {
     max-height: calc(var(--glean-visual-viewport-height, 100vh) - 16px);
+    max-height: calc(var(--glean-visual-viewport-height, 100dvh) - 16px);
 }
 
 [data-glean-keyboard-open] .glean-settings,
@@ -8976,6 +8979,7 @@ svg.glean-empty__mascot,
         min-width: min(190px, calc(100vw - 24px - var(--glean-safe-left, 0px) - var(--glean-safe-right, 0px)));
         max-width: calc(100vw - 24px - var(--glean-safe-left, 0px) - var(--glean-safe-right, 0px));
         max-height: calc(var(--glean-visual-viewport-height, 100vh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 16px);
+        max-height: calc(var(--glean-visual-viewport-height, 100dvh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 16px);
         overflow-y: auto;
     }
 
@@ -9083,6 +9087,7 @@ svg.glean-empty__mascot,
 
     .glean-panel--mobile .glean-mobile-more {
         max-height: calc(var(--glean-visual-viewport-height, 100vh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 12px);
+        max-height: calc(var(--glean-visual-viewport-height, 100dvh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 12px);
     }
 
     .glean-panel--mobile .glean-mobile-filter-sheet {
@@ -11953,6 +11958,7 @@ body.b3-theme-dark .glean-panel--mobile,
 /* 第二十轮：浮层要把相对定位的顶偏移算进可视高度，横屏短视口内只滚动菜单本身。 */
 .glean-panel--mobile .glean-mobile-more {
     max-height: min(520px, calc(var(--glean-visual-viewport-height, 100vh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 76px));
+    max-height: min(520px, calc(var(--glean-visual-viewport-height, 100dvh) - var(--glean-safe-top, 0px) - var(--glean-safe-bottom, 0px) - 76px));
 }
 
 /* 320px 左右的顶栏只保留状态点，固定胶囊尺寸可避免与返回/更多按钮产生光学漂移。 */
@@ -13545,11 +13551,11 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 @media (max-width: 420px) {
-    .glean-reader__main { flex: 0 0 min(56vh, 560px); min-height: 300px; }
+    .glean-reader__main { flex: 0 0 min(56vh, 560px); flex: 0 0 min(56dvh, 560px); min-height: 300px; }
 }
 
 @container glean-workbench (max-width: 420px) {
-    .glean-reader__main { flex: 0 0 min(56vh, 560px); min-height: 300px; }
+    .glean-reader__main { flex: 0 0 min(56vh, 560px); flex: 0 0 min(56dvh, 560px); min-height: 300px; }
 }
 
 /* R54 final precedence: ordinary work surfaces stay calm after legacy overrides. */
@@ -19167,3 +19173,50 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
 
 
+
+/* ========================================================================= */
+/* OPT-11a (doc#161 v3): 移动端主触控目标补足 44×44 下限。                    */
+/* 仅窄屏 / 粗指针生效，桌面键盘鼠标布局保持原尺寸。                          */
+/* ========================================================================= */
+@media (max-width: 680px), (pointer: coarse) {
+    .glean-reader__selection-bar .glean-btn,
+    .glean-reader__selection-bar .glean-reader__selection-btn {
+        min-height: 44px !important;
+        min-width: 44px !important;
+    }
+
+    .glean-reader__toolbar :where(.glean-btn, .glean-seg__btn) {
+        min-height: 44px !important;
+    }
+
+    .glean-reader__toolbar-primary {
+        height: 44px;
+        min-height: 44px !important;
+    }
+
+    .glean-reader__side:not([hidden]) > .glean-reader__side-close {
+        height: 44px;
+        min-height: 44px;
+    }
+
+    .glean-highlights__tools--scope button {
+        min-height: 44px;
+    }
+
+    .glean-migrate .glean-mrow__ops .glean-op-btn,
+    .glean-drow--candidate .glean-drow__ops .glean-op-btn {
+        height: 44px;
+        min-height: 44px;
+    }
+
+    .glean-surf-started__item .glean-surf-act,
+    .glean-inbox__duplicate .glean-op-btn,
+    .glean-preview__toolbar .glean-btn--sm {
+        min-height: 44px;
+    }
+
+    .glean-reader__appearance-popover .glean-reader__appearance-row select {
+        height: 44px;
+        min-height: 44px;
+    }
+}
