@@ -14,10 +14,19 @@ function* walk(dir: string): Generator<string> {
 }
 
 test("文章属性底层写端点只能由 clip-store 统一封装", () => {
+    /* lv-kit 同步进来的底座文件（vendored）自带自己的传输层接口与守卫，
+       其 setBlockAttrs 只是 transport 声明，不直接触达宿主端点；不参与本仓业务写路径审计。 */
+    const vendoredKitFiles = [
+        "/src/libs/lv-notice-kit.ts",
+        "/src/libs/lv-en-wire.ts",
+        "/src/libs/lv-safe-mode.ts",
+        "/src/libs/core/lv-doctor.ts",
+        "/src/libs/core/lv-migration-dr.ts",
+    ];
     const srcFiles = [...walk(resolve(root, "src"))].filter((file) => /\.(ts|svelte)$/.test(file));
     for (const file of srcFiles) {
         const normalized = file.replace(/\\/g, "/");
-        if (normalized.endsWith("/src/api/client.ts") || normalized.endsWith("/src/services/clip-store.ts") || normalized.endsWith("/src/libs/lv-notice-kit.ts")) continue;
+        if (normalized.endsWith("/src/api/client.ts") || normalized.endsWith("/src/services/clip-store.ts") || vendoredKitFiles.some((kit) => normalized.endsWith(kit))) continue;
         const source = readFileSync(file, "utf8");
         assert.doesNotMatch(source, /\b(?:setBlockAttrs|batchSetBlockAttrs)\b/, `${file} 绕过 clip-store 使用属性写端点`);
     }
