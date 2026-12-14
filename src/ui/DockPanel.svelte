@@ -17,6 +17,7 @@ import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown, exportSelectedClipsCsv } from "../services/library-export-service";
 import { dedupeById, filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryItem, type LibraryMatchTarget, type LibrarySortDirection, type LibrarySortKey, type ReadingTimeTier } from "../domain/library-view.ts";
+import { openLibraryPagedReader, type LibraryPagedReader } from "../services/library-paged-reader";
 import { clearLibraryReturn, libraryReturnState, rememberLibraryReturn, type LibraryReturnState } from "../domain/library-return.ts";
 import { loadIndex, type ClipIndexEntry, type CandidateEntry, type GleanIndex } from "../services/index-store";
 import ChunkHostMount from "./ChunkHostMount.svelte";
@@ -320,6 +321,7 @@ onMount(() => {
     document.addEventListener("glean:tag-aliases-changed", onTagAliasesChanged);
     const cleanup = () => {
         disposed = true;
+        cancelActiveLibraryReader();
         focusGeneration += 1;
         disposeTagAliasFocus();
         disposeCaptureFocus();
@@ -376,6 +378,13 @@ let focusGeneration = $state(0);
 /** 本面板刚发出的数据变更不该再触发自己的整库对账。 */
 let localDataChangeSkips = 0;
 let reloadSeq = 0;
+/** SY4：冷启动分页读取器；切筛选/重载/卸载时 cancel，迟到页返回空页丢弃。 */
+let activeLibraryReader: LibraryPagedReader | null = null;
+
+function cancelActiveLibraryReader(): void {
+    activeLibraryReader?.cancel();
+    activeLibraryReader = null;
+}
 let disposed = false;
 let focusReturnOrigin: Element | null = null;
 let focusFlashTimer: number | null = null;
@@ -845,6 +854,7 @@ function loadMoreRows(): void {
 
 $effect(() => {
     if (activeFilterKey !== "") {
+        untrack(cancelActiveLibraryReader);
         renderLimit = LIBRARY_RENDER_PAGE;
         kanbanColLimits = {
             inbox: KANBAN_INITIAL_LIMIT,
@@ -1874,6 +1884,7 @@ function statusDotClass(status: string): string {
 const reload = createRefreshQueue(async () => {
     // 旧对账晚到不得覆盖新筛选/刚写入的单行状态。
     const seq = ++reloadSeq;
+    cancelActiveLibraryReader();
     if (!index.updatedAt) loading = true;
     try {
         const cached = await loadIndex(facade.pluginInstance);
@@ -1881,6 +1892,25 @@ const reload = createRefreshQueue(async () => {
         if (cached.updatedAt) {
             index = cached;
             loading = false;
+        } else {
+            // 冷启动首屏：无本地索引缓存时，用读库分页器只取第 1 页并合并进索引，后续页按需。
+            try {
+                const reader = await openLibraryPagedReader(facade.settings);
+                if (reader && seq === reloadSeq && !disposed) {
+                    activeLibraryReader = reader;
+                    let page = await reader.first();
+                    if (activeLibraryReader === reader) {
+                        for (const item of page.items) if (item?.id) { index.clips[item.id] = item; delete index.candidates[item.id]; }
+                        loading = false;
+                        while (page.hasMore) {
+                            page = await reader.next();
+                            if (activeLibraryReader !== reader) break;
+                            for (const item of page.items) if (item?.id) { index.clips[item.id] = item; delete index.candidates[item.id]; }
+                        }
+                    }
+                } else reader?.cancel();
+            } catch { /* 回退整库对账 */ }
+            if (seq !== reloadSeq) return;
         }
         const next = await reconcileIndex(facade.pluginInstance, facade.settings);
         if (seq !== reloadSeq) return;
@@ -2803,6 +2833,7 @@ function patchIndexStatus(id: string, status: ClipStatus): void {
     const current = index.clips[id];
     if (!current || current.status === status) return;
     reloadSeq += 1;
+    cancelActiveLibraryReader();
     loading = false;
     index = { ...index, clips: { ...index.clips, [id]: { ...current, status } } };
 }

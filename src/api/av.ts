@@ -105,6 +105,19 @@ async function renderViewPage(avId: string, dbBlockId: string, page: number, cre
     });
 }
 
+export interface AvRowPage {
+    id: string;
+    cells: Array<{ value?: { type?: string; block?: { id?: string } } }>;
+}
+
+/** 主列表分页读取单页（200 行/页，不拉入整块对账分页器，控制主包体积）。 */
+export async function readAvRowPage(avId: string, dbBlockId: string, page: number): Promise<AvRowPage[]> {
+    const data = await kernelPost<{ view?: { rows?: AvRowPage[] } }>("/api/av/renderAttributeView", {
+        id: avId, blockID: dbBlockId, query: "", page, pageSize: AV_PAGE_SIZE, createIfNotExist: false,
+    });
+    return Array.isArray(data?.view?.rows) ? data.view.rows : [];
+}
+
 /** 一页快照：列取首屏，rows 为已读去重累计行（不会一次拉满大库）。 */
 export interface AvPageSnapshot {
     columns: AvColumn[];

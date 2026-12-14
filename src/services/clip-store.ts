@@ -1357,7 +1357,7 @@ async function indexFromScopes(scopes: ScanDocScopes): Promise<GleanIndex> {
     return indexFromRows(scopes.all, attrPairs);
 }
 
-async function indexFromRows(rows: DocRow[], attrPairs: Awaited<ReturnType<typeof batchReadClipAttrs>>): Promise<GleanIndex> {
+export async function indexFromRows(rows: DocRow[], attrPairs: Awaited<ReturnType<typeof batchReadClipAttrs>>): Promise<GleanIndex> {
     const index = emptyIndex();
     const attrsById = new Map(attrPairs.map((pair) => [pair.id, pair.attrs]));
     const projected = await mapWithConcurrency(rows, async (row) => {
