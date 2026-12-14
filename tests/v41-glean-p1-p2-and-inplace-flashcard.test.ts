@@ -358,6 +358,7 @@ test("亮点 · 划线/摘录「原位直转属性闪卡」：零篡改原文 Ma
     settings.integration.flashcardDeck = "拾遗复习组";
 
     kernelCalls.length = 0;
+    const blockAttrs: Record<string, string> = {};
     kernelHandler = (route, body) => {
         if (route === "/api/query/sql") {
             const stmt = String(body.stmt || "");
@@ -371,6 +372,11 @@ test("亮点 · 划线/摘录「原位直转属性闪卡」：零篡改原文 Ma
         if (route === "/api/riff/addRiffCards") {
             return { code: 0, msg: "", data: { id: deckId, name: "拾遗复习组", size: 4 } };
         }
+        if (route === "/api/attr/setBlockAttrs") {
+            Object.assign(blockAttrs, body.attrs);
+            return { code: 0, msg: "", data: null };
+        }
+        if (route === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: { ...blockAttrs } };
         return { code: 0, msg: "", data: null };
     };
 

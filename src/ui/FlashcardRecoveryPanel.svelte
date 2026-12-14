@@ -14,7 +14,7 @@
     let rootEl = $state<HTMLElement | null>(null);
     const i18n = $derived(facade.i18n);
     let recovery = $state<FlashcardRecovery | null>(null);
-    let panelState = $state<"loading" | "empty" | "ready" | "busy" | "missing" | "error">("loading");
+    let panelState = $state<"loading" | "empty" | "ready" | "busy" | "missing" | "sourceChanged" | "error">("loading");
     let message = $state("");
 
     async function refresh(): Promise<void> {
@@ -42,7 +42,7 @@
                 message = t(i18n, "flashcard.recovery.done");
             } else {
                 recovery = result.recovery ?? recovery;
-                panelState = result.reason === "missing" ? "missing" : "ready";
+                panelState = result.reason === "missing" ? "missing" : result.reason === "sourceChanged" ? "sourceChanged" : "ready";
                 message = t(i18n, `flashcard.recovery.${result.reason ?? "registerFailed"}`);
             }
         } catch {
@@ -101,6 +101,10 @@
                 <span class="glean-flashcard-recovery__status glean-flashcard-recovery__status--{panelState}" role="status" aria-live="polite">
                     {#if panelState === "missing"}
                         {t(i18n, "flashcard.recovery.missing")}
+                    {:else if panelState === "sourceChanged"}
+                        {t(i18n, "flashcard.recovery.sourceChanged")}
+                    {:else if recovery.mode === "in-place"}
+                        {t(i18n, recovery.phase === "registered" ? "flashcard.recovery.inPlaceRegistered" : "flashcard.recovery.inPlaceReady")}
                     {:else if recovery.phase === "registered"}
                         {t(i18n, "flashcard.recovery.registered")}
                     {:else}
@@ -109,11 +113,11 @@
                 </span>
                 <code class="glean-flashcard-recovery__id">{recovery.cardBlockId}</code>
                 <div class="glean-flashcard-recovery__actions">
-                    <button class="glean-btn glean-btn--pri" disabled={panelState === "missing"} onclick={() => void resume()}>
+                    <button class="glean-btn glean-btn--pri" disabled={panelState === "missing" || panelState === "sourceChanged"} onclick={() => void resume()}>
                         {t(i18n, recovery.phase === "registered" ? "flashcard.recovery.clean" : "flashcard.recovery.retry")}
                     </button>
-                    <button class="glean-btn glean-btn--ghost" onclick={() => facade.openReadingDocument(recovery!.hostDocId)}>{t(i18n, "flashcard.recovery.openHost")}</button>
-                    {#if panelState === "missing"}
+                    <button class="glean-btn glean-btn--ghost" onclick={() => facade.openReadingDocument(recovery!.hostDocId)}>{t(i18n, recovery.mode === "in-place" ? "flashcard.recovery.openSource" : "flashcard.recovery.openHost")}</button>
+                    {#if panelState === "missing" || panelState === "sourceChanged"}
                         <button class="glean-btn glean-btn--ghost" onclick={() => void clearMissing()}>{t(i18n, "flashcard.recovery.clear")}</button>
                     {/if}
                 </div>

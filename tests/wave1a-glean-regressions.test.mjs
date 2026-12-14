@@ -63,6 +63,7 @@ test("P1-2/P1-3: 原位属性闪卡先 addRiffCards 后落 custom-lv-carded 标�
     const docId = "20261202000001-doc0001";
     const blockId = "20261202000001-blk0001";
     const setAttrCalls = [];
+    const blockAttrs = {};
     let failAddRiff = true;
     globalThis.__gleanWave1aPost = async (route, body) => {
         if (route === "/api/query/sql") {
@@ -78,12 +79,19 @@ test("P1-2/P1-3: 原位属性闪卡先 addRiffCards 后落 custom-lv-carded 标�
         }
         if (route === "/api/attr/setBlockAttrs") {
             setAttrCalls.push(body);
+            Object.assign(blockAttrs, body.attrs);
             return { code: 0, data: null };
         }
+        if (route === "/api/attr/getBlockAttrs") return { code: 0, data: { ...blockAttrs } };
         return { code: 0, data: null };
     };
 
-    const plugin = { async loadData() { return null; }, async saveData() {} };
+    const files = new Map();
+    const plugin = {
+        async removeData(name) { files.delete(name); },
+        async loadData(name) { return structuredClone(files.get(name) ?? null); },
+        async saveData(name, value) { files.set(name, structuredClone(value)); },
+    };
     const session = createFlashcardSession({ title: "文章", quote: "测试原位", docId, blockId });
     const failOutcome = await confirmInPlaceFlashcard(plugin, session, structuredClone(DEFAULT_SETTINGS), { front: "问句" });
     assert.equal(failOutcome.ok, false);

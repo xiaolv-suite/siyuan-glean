@@ -117,29 +117,92 @@ async function createV2RiffDeck(name: string): Promise<RiffDeck> {
     return { id: createdID, name, size: 0 };
 }
 
+interface V2CardQueryRow {
+    card?: { id?: unknown; sourceID?: unknown; blockID?: unknown };
+    id?: unknown;
+    sourceID?: unknown;
+    blockID?: unknown;
+    references?: Array<{ entityID?: unknown; entityType?: unknown }>;
+}
+
+/** 按源块反查 V2 已有卡：中断重试与跨组入组复用同一张卡，不再 createQuickSources 重复建卡。 */
+async function findV2CardsByBlock(blockIDs: string[]): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>();
+    if (blockIDs.length === 0) return found;
+    let rows: V2CardQueryRow[];
+    try {
+        const data = await kernelPost<{ cards?: V2CardQueryRow[] }>("/api/flashcard/queryCards", {
+            query: {
+                version: 1,
+                root: blockIDs.length === 1
+                    ? { operator: "predicate", field: "blockID", comparator: "equal", value: blockIDs[0] }
+                    : { operator: "predicate", field: "blockID", comparator: "in", value: blockIDs },
+            },
+            options: {
+                now: Date.now(), includeInactive: true, includeSuspended: true, includeBuried: true,
+                includePaused: true, groupBySource: false, limit: 50, offset: 0,
+            },
+        }, { retryable: true });
+        rows = Array.isArray(data?.cards) ? data.cards : [];
+    } catch {
+        // 旧内核不支持按块查询时保留旧链路；真实已有卡会由 createQuickSources 拒绝重复建源。
+        return found;
+    }
+    for (const row of rows) {
+        const card = row?.card ?? row;
+        const cardID = String(card?.id ?? "").trim();
+        if (!cardID) continue;
+        const hits = new Set<string>();
+        for (const value of [card?.blockID, row?.blockID, card?.sourceID, row?.sourceID]) {
+            const id = String(value ?? "").trim();
+            if (id) hits.add(id);
+        }
+        for (const ref of Array.isArray(row?.references) ? row.references : []) {
+            if (!ref?.entityType || ref.entityType === "block") {
+                const id = String(ref?.entityID ?? "").trim();
+                if (id) hits.add(id);
+            }
+        }
+        for (const blockID of blockIDs) {
+            if (!hits.has(blockID)) continue;
+            const list = found.get(blockID) ?? [];
+            if (!list.includes(cardID)) list.push(cardID);
+            found.set(blockID, list);
+        }
+    }
+    return found;
+}
+
 async function addV2RiffCards(deckID: string, blockIDs: string[]): Promise<RiffDeck> {
-    // V2 反查去重：同一块被重复点「制卡」（双击/连点/批量里重复出现）只允许生成一张卡，
-    // 否则 createQuickSources 会按入参逐个建卡，setReviewSetMemberships 再把这些副本全部收进卡组。
     const uniqueBlockIDs = [...new Set((Array.isArray(blockIDs) ? blockIDs : [])
         .map((id) => String(id ?? "").trim())
         .filter(Boolean))];
     if (uniqueBlockIDs.length === 0) throw new Error("闪卡 V2 缺少可用来源块");
-    const created = await kernelPost<{
-        cardIDs?: unknown[];
-        cards?: Array<{ id?: unknown; cardID?: unknown; card?: { id?: unknown; cardID?: unknown } }>;
-    }>("/api/flashcard/createQuickSources", {
-        operationID: v2Op(),
-        blockIDs: uniqueBlockIDs,
-        // 3.9 createQuickSources 的必填字段：缺失会被内核拒绝。
-        createdAt: Date.now(),
-    }, { retryable: false });
-    const cardIDs = [...new Set([
-        ...(created?.cardIDs ?? []).map((id) => String(id ?? "").trim()),
-        ...(created?.cards ?? []).map((item) => {
-            const card = item?.card ?? item;
-            return String(card?.id ?? card?.cardID ?? "").trim();
-        }),
-    ].filter(Boolean))];
+    // 3.9 坑：createQuickSources 对已有卡的块返回 0 source。先反查已有卡，只对真正的新块建源；
+    // 这样中断后重试、双击/连点或批量重复项都只会在同一源和卡组里得到一张卡。
+    const existing = await findV2CardsByBlock(uniqueBlockIDs);
+    const pendingBlockIDs = uniqueBlockIDs.filter((id) => (existing.get(id)?.length ?? 0) === 0);
+    const cardIDs = [...new Set([...existing.values()].flat())];
+    if (pendingBlockIDs.length > 0) {
+        const created = await kernelPost<{
+            cardIDs?: unknown[];
+            cards?: Array<{ id?: unknown; cardID?: unknown; card?: { id?: unknown; cardID?: unknown } }>;
+        }>("/api/flashcard/createQuickSources", {
+            operationID: v2Op(),
+            blockIDs: pendingBlockIDs,
+            // 3.9 createQuickSources 的必填字段：缺失会被内核拒绝。
+            createdAt: Date.now(),
+        }, { retryable: false });
+        for (const id of [
+            ...(created?.cardIDs ?? []).map((id) => String(id ?? "").trim()),
+            ...(created?.cards ?? []).map((item) => {
+                const card = item?.card ?? item;
+                return String(card?.id ?? card?.cardID ?? "").trim();
+            }),
+        ].filter(Boolean)) {
+            if (!cardIDs.includes(id)) cardIDs.push(id);
+        }
+    }
     if (cardIDs.length === 0) {
         throw new Error("闪卡 V2 createQuickSources 未返回卡片 ID，无法加入卡组");
     }

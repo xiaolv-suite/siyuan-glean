@@ -164,17 +164,28 @@ export async function writeInPlaceFlashcardAttrs(blockId: string, attrs: Record<
     scheduleVaultAutoBackup();
 }
 
-/** 读取块是否已制卡（读 custom-lv-carded 兼容旧 custom-lv-glean-carded）及原位提问标题（custom-riff-title）。 */
-export async function readBlockCardedState(blockId: string): Promise<{ carded: boolean; riffTitle: string }> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return { carded: false, riffTitle: "" };
+/** 读取块是否已制卡（读 custom-lv-carded 兼容旧 custom-lv-glean-carded）、原位提问标题与制卡来源。 */
+export async function readBlockCardedState(blockId: string): Promise<{ carded: boolean; riffTitle: string; source: string }> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return { carded: false, riffTitle: "", source: "" };
     try {
         const ial = await getBlockAttrs(blockId);
         return {
             carded: hasCardedBlockAttrs(ial),
             riffTitle: readInPlaceCardQuestion(ial),
+            source: typeof ial?.["custom-lv-source"] === "string" ? ial["custom-lv-source"] : "",
         };
     } catch {
-        return { carded: false, riffTitle: "" };
+        return { carded: false, riffTitle: "", source: "" };
+    }
+}
+
+/** 原位制卡属性回读：预期键全部精确落盘才为 true，读不到或值不一致都不算成功。 */
+export async function verifyInPlaceFlashcardAttrs(blockId: string, attrs: Record<string, string | null>): Promise<boolean> {
+    try {
+        const ial = await getBlockAttrs(blockId);
+        return Boolean(ial) && Object.entries(attrs).every(([key, value]) => (ial[key] ?? null) === value);
+    } catch {
+        return false;
     }
 }
 

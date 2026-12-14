@@ -209,7 +209,7 @@ test("Wave1B-2: ReaderTab 划词栏与 FlashcardDialog 透出已制卡状态（�
     assert.equal(state.riffTitle, "旧版兼容提问");
 
     const invalidState = await readBlockCardedState("invalid-id");
-    assert.deepEqual(invalidState, { carded: false, riffTitle: "" });
+    assert.deepEqual(invalidState, { carded: false, riffTitle: "", source: "" });
 
     const readerTab = readSrc("ui/ReaderTab.svelte");
     assert.match(readerTab, /excerptIsCarded/);

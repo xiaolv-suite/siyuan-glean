@@ -11,8 +11,7 @@ import {
     canUseInPlaceFlashcard, parseQuestionCard, validateFlashcard, validateInPlaceRiffTitle,
     type FlashcardContent, type FlashcardMode, type FlashcardSource, type FlashcardValidation,
 } from "../domain/flashcard";
-import { ATTR } from "../domain/schema";
-import { writeClip, writeInPlaceFlashcardAttrs } from "./clip-store";
+import { readBlockCardedState, verifyInPlaceFlashcardAttrs, writeClip, writeInPlaceFlashcardAttrs } from "./clip-store";
 import { assertNotebookWritable, assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook";
 import { withDocLock } from "../libs/notice.ts";
 import { activeAiSettings, aiQuotaAvailable, callLLM, enqueueEnrich, logAiEvent, recordAiUsage, type AiCallFailure } from "./enrich-service";
@@ -38,7 +37,7 @@ export interface FlashcardSession {
     cancelled: boolean;
 }
 
-export type FlashcardSaveReason = FlashcardValidation | "noBlockId" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed" | "encryptedNotebook";
+export type FlashcardSaveReason = FlashcardValidation | "noBlockId" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | "setupFailed" | "registerFailed" | "insertUnknown" | "recoveryPending" | "recoveryReadFailed" | "checkpointFailed" | "readbackFailed" | "encryptedNotebook";
 export interface FlashcardSaveOutcome {
     ok: boolean;
     mode?: FlashcardMode;
@@ -52,7 +51,7 @@ export interface FlashcardSaveOutcome {
 
 export type QuestionCardReason = "off" | "cap" | "invalid" | "error" | "busy" | "cancelled" | "sourceChanged" | "readFailed" | AiCallFailure;
 
-export type FlashcardRecoveryReason = "invalid" | "readFailed" | "missing" | "registerFailed" | "checkpointFailed" | "clearFailed";
+export type FlashcardRecoveryReason = "invalid" | "readFailed" | "missing" | "sourceChanged" | "needsConfirm" | "registerFailed" | "readbackFailed" | "checkpointFailed" | "clearFailed";
 export interface FlashcardRecoveryResult {
     ok: boolean;
     reason?: FlashcardRecoveryReason;
@@ -105,7 +104,50 @@ async function exactCardExists(recovery: FlashcardRecovery): Promise<boolean> {
     try {
         rows = await querySql<{ id: string; root_id: string; type: string }>(`SELECT id, root_id, type FROM blocks WHERE id='${recovery.cardBlockId}' LIMIT 1`);
     } catch { throw new FlashcardRecoveryError("readFailed"); }
-    return rows.some((row) => row.id === recovery.cardBlockId && row.root_id === recovery.hostDocId && row.type === "i");
+    // 独立卡片只认宿主文档里的列表项；原位制卡认来源文档里的任意正文块（排除文档根本身）。
+    return rows.some((row) => row.id === recovery.cardBlockId && row.root_id === recovery.hostDocId
+        && (recovery.mode === "in-place" ? row.type !== "d" : row.type === "i"));
+}
+
+async function resumeInPlaceFlashcardRecovery(plugin: Plugin, recovery: FlashcardRecovery): Promise<FlashcardRecoveryResult> {
+    const state = await readBlockCardedState(recovery.cardBlockId);
+    if (!state.riffTitle || (state.carded && state.source !== "siyuan-glean")) {
+        // 不把其他插件/旧卡的原位提问认领为拾遗卡片；回到原文重新确认后由预览写入。
+        return { ok: false, reason: "needsConfirm", recovery };
+    }
+    try {
+        await addRiffCards(recovery.deckId, [recovery.cardBlockId]);
+    } catch {
+        return { ok: false, reason: "registerFailed", recovery };
+    }
+    if (recovery.phase === "insert-intent") {
+        try {
+            recovery = await saveFlashcardRecovery(plugin, advanceFlashcardRecovery(recovery, "inserted"));
+        } catch {
+            return { ok: false, reason: "checkpointFailed", recovery };
+        }
+    }
+    const attrs = buildInPlaceFlashcardAttrs(state.riffTitle);
+    try {
+        await writeInPlaceFlashcardAttrs(recovery.cardBlockId, attrs);
+    } catch {
+        return { ok: false, reason: "checkpointFailed", recovery };
+    }
+    if (!(await verifyInPlaceFlashcardAttrs(recovery.cardBlockId, attrs))) {
+        return { ok: false, reason: "readbackFailed", recovery };
+    }
+    const registered = advanceFlashcardRecovery(recovery, "registered");
+    try {
+        recovery = await saveFlashcardRecovery(plugin, registered);
+    } catch {
+        return { ok: false, reason: "checkpointFailed", recovery: registered, registered: true };
+    }
+    try {
+        await clearFlashcardRecovery(plugin, true);
+    } catch {
+        return { ok: false, reason: "clearFailed", recovery, registered: true };
+    }
+    return { ok: true, recovery, registered: true };
 }
 
 export async function resumeFlashcardRecovery(plugin: Plugin): Promise<FlashcardRecoveryResult> {
@@ -115,7 +157,10 @@ export async function resumeFlashcardRecovery(plugin: Plugin): Promise<Flashcard
         await clearFlashcardRecovery(plugin, true);
         return { ok: true, recovery, registered: true };
     }
-    if (!(await exactCardExists(recovery))) return { ok: false, reason: "missing", recovery };
+    if (!(await exactCardExists(recovery))) {
+        return { ok: false, reason: recovery.mode === "in-place" ? "sourceChanged" : "missing", recovery };
+    }
+    if (recovery.mode === "in-place") return resumeInPlaceFlashcardRecovery(plugin, recovery);
     if (recovery.phase === "insert-intent") {
         recovery = await saveFlashcardRecovery(plugin, advanceFlashcardRecovery(recovery, "inserted"));
     }
@@ -384,7 +429,7 @@ export async function ensureRiffDeckOnly(
  * 并调用思源 Riff addRiffCards 将原块直接加入复习卡组。
  */
 export async function confirmInPlaceFlashcard(
-    _plugin: Plugin,
+    plugin: Plugin,
     session: FlashcardSession,
     settings: GleanSettings,
     input: { front: string; deckId?: string; deckName?: string },
@@ -401,6 +446,7 @@ export async function confirmInPlaceFlashcard(
     if (frontIssue) return { ok: false, mode: "in-place", reason: frontIssue };
 
     const blockId = session.source.blockId!;
+    const docId = session.source.docId ?? "";
     // 3.9 加密本准入：原位制卡会写块属性并登记 Riff，来源块在加密本内时直接拒绝。
     try {
         await assertOwnersWritable([blockId]);
@@ -416,7 +462,22 @@ export async function confirmInPlaceFlashcard(
         if (sourceIssue) return { ok: false, mode: "in-place", reason: sourceIssue };
         if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
 
-        let targetDeckId = input.deckId?.trim() || "";
+        // 已有恢复记录只能续做同一来源块；其他来源的未完成记录必须先由用户核对/清理。
+        let recovery: FlashcardRecovery | null = null;
+        if (docId) {
+            try {
+                recovery = await loadFlashcardRecovery(plugin);
+            } catch {
+                return { ok: false, mode: "in-place", reason: "recoveryReadFailed" };
+            }
+            if (recovery && !(recovery.mode === "in-place" && recovery.cardBlockId === blockId && recovery.hostDocId === docId)) {
+                return {
+                    ok: false, mode: "in-place", reason: "recoveryPending",
+                    cardBlockId: recovery.cardBlockId, hostDocId: recovery.hostDocId, deckId: recovery.deckId,
+                };
+            }
+        }
+        let targetDeckId = recovery?.deckId || input.deckId?.trim() || "";
         if (!targetDeckId) {
             try {
                 const resolved = await ensureRiffDeckOnly(settings, input.deckName);
@@ -425,36 +486,60 @@ export async function confirmInPlaceFlashcard(
                 return { ok: false, mode: "in-place", reason: "setupFailed" };
             }
         }
+        if (!recovery && docId) {
+            try {
+                recovery = await saveFlashcardRecovery(plugin, createFlashcardRecovery(targetDeckId, docId, blockId, new Date(), "in-place"));
+            } catch {
+                return { ok: false, mode: "in-place", reason: "checkpointFailed" };
+            }
+        }
         if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
+        const finalSourceIssue = await verifySource(session.source);
+        if (finalSourceIssue) return { ok: false, mode: "in-place", reason: finalSourceIssue };
 
+        session.deckId = targetDeckId;
+        session.hostDocId = docId;
+        session.cardBlockId = blockId;
+        // 入组：V2 先按块反查已有卡，同一源和同一卡组只复用一张卡。
         try {
             await addRiffCards(targetDeckId, [blockId]);
         } catch {
-            return { ok: false, mode: "in-place", reason: "registerFailed", cardBlockId: blockId, hostDocId: session.source.docId, deckId: targetDeckId };
+            return { ok: false, mode: "in-place", reason: "registerFailed", cardBlockId: blockId, hostDocId: docId, deckId: targetDeckId };
+        }
+        session.state = "inserted";
+        if (recovery && recovery.phase === "insert-intent") {
+            try {
+                recovery = await saveFlashcardRecovery(plugin, advanceFlashcardRecovery(recovery, "inserted"));
+            } catch {
+                return { ok: false, mode: "in-place", reason: "checkpointFailed", cardBlockId: blockId, hostDocId: docId, deckId: targetDeckId };
+            }
         }
 
         const attrs = buildInPlaceFlashcardAttrs(input.front);
         try {
             await writeInPlaceFlashcardAttrs(blockId, attrs);
         } catch {
-            try {
-                await writeInPlaceFlashcardAttrs(blockId, { [ATTR.carded]: null, [ATTR.gleanCarded]: null });
-            } catch {
-                // 回滚尽最大努力
-            }
-            return { ok: false, mode: "in-place", reason: "setupFailed" };
+            return { ok: false, mode: "in-place", reason: "checkpointFailed", cardBlockId: blockId, hostDocId: docId, deckId: targetDeckId };
+        }
+        if (!(await verifyInPlaceFlashcardAttrs(blockId, attrs))) {
+            return { ok: false, mode: "in-place", reason: "readbackFailed", cardBlockId: blockId, hostDocId: docId, deckId: targetDeckId };
         }
 
         session.draft = { front: input.front.trim(), back: session.draft.back };
-        session.deckId = targetDeckId;
-        session.hostDocId = session.source.docId ?? "";
-        session.cardBlockId = blockId;
         session.state = "saved";
+        if (recovery) {
+            try {
+                await saveFlashcardRecovery(plugin, advanceFlashcardRecovery(recovery, "registered"));
+                await clearFlashcardRecovery(plugin, true);
+            } catch {
+                // 已入组且属性回读通过；保留检查点供设置页清理，不把成功误报为失败。
+            }
+        }
         return {
             ok: true,
             mode: "in-place",
             cardBlockId: blockId,
-            hostDocId: session.source.docId,
+            hostDocId: docId,
             deckId: targetDeckId,
         };
     } finally {

@@ -9,9 +9,20 @@ const recovery = createFlashcardRecovery("test-deck", "20261004120000-aaaaaaa", 
 
 test("制卡恢复检查点只保存阶段、ID和时间，不携带正文", () => {
     assert.equal(recovery.phase, "insert-intent");
+    assert.equal(recovery.mode, "standalone");
     assert.equal(recovery.createdAt, recovery.updatedAt);
     assert.doesNotMatch(JSON.stringify(recovery), /正文|引文|模型|secret|front|back/);
     assert.deepEqual(parseFlashcardRecovery(JSON.stringify(recovery)), recovery);
+});
+
+test("旧检查点没有 mode 时按独立卡片兼容读取，原位记录显式标记", () => {
+    const { mode: _mode, ...legacy } = recovery;
+    const parsed = parseFlashcardRecovery(legacy);
+    assert.equal(parsed?.mode, "standalone");
+    const inPlace = createFlashcardRecovery("test-deck", "20261004120000-aaaaaaa", "20261004120000-bbbbbbb", now, "in-place");
+    assert.equal(inPlace.mode, "in-place");
+    assert.equal(parseFlashcardRecovery(JSON.stringify(inPlace))?.mode, "in-place");
+    assert.throws(() => parseFlashcardRecovery({ ...recovery, mode: "unknown" }));
 });
 
 test("制卡恢复阶段只能向前推进且严格校验节点 ID", () => {

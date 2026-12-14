@@ -16,7 +16,7 @@ registerHooks({
     },
 });
 
-const { createFlashcardSession, cancelFlashcardSession, confirmFlashcard, draftQuestionCard, questionCardEnabled, ensureFlashcardDeck, loadFlashcardRecovery, resumeFlashcardRecovery, saveFlashcardRecovery, clearFlashcardRecovery } = await import("../src/services/flashcard-service.ts");
+const { createFlashcardSession, cancelFlashcardSession, confirmFlashcard, confirmInPlaceFlashcard, draftQuestionCard, questionCardEnabled, ensureFlashcardDeck, loadFlashcardRecovery, resumeFlashcardRecovery, saveFlashcardRecovery, clearFlashcardRecovery } = await import("../src/services/flashcard-service.ts");
 const { getRiffDecks, createRiffDeck, addRiffCards, clearFlashcardV2DetectionCache } = await import("../src/api/riff.ts");
 const { createFlashcardRecovery } = await import("../src/domain/flashcard-recovery.ts");
 const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
@@ -55,6 +55,8 @@ function harness(options = {}) {
         deckFailure: false, insertFailure: false, emptyTransaction: false, riffFailure: false, modelFailure: false,
         answer: '{"front":"这段引文的证据是什么？","back":"证据来自这段引文。"}',
         v2State: null, v2Decks: [{ id: "v2-deck", name: "拾遗卡片" }], v2EmptyCards: false, v2NestedCards: false,
+        v2Cards: [], v2Memberships: new Map(), v2CreateLost: false, v2MembershipFailure: false,
+        attrWriteFailures: 0, attrReadFailures: 0,
         ...options,
     };
     const hooks = {};
@@ -82,7 +84,10 @@ function harness(options = {}) {
         switch (route) {
             case "/api/query/sql": {
                 if (/content='拾遗卡片'/.test(body.stmt)) return { code: 0, data: state.hostExists ? [{ id: hostId }] : [] };
-                if (/SELECT id, root_id, type FROM blocks WHERE id=/.test(body.stmt)) return { code: 0, data: state.recoveryCardExists ? [{ id: state.recoveryCardId, root_id: hostId, type: "i" }] : [] };
+                if (/SELECT id, root_id, type FROM blocks WHERE id=/.test(body.stmt)) {
+                    if (body.stmt.includes(`id='${blockId}'`)) return { code: 0, data: state.blockExists ? [{ id: blockId, root_id: state.blockRoot, type: "p" }] : [] };
+                    return { code: 0, data: state.recoveryCardExists ? [{ id: state.recoveryCardId, root_id: hostId, type: "i" }] : [] };
+                }
                 if (body.stmt.includes(`id='${blockId}'`)) return { code: 0, data: state.blockExists ? [{ id: blockId, root_id: state.blockRoot }] : [] };
                 const id = body.stmt.includes(hostId) ? hostId : docId;
                 return { code: 0, data: id === docId && !state.sourceExists ? [] : [{ id, type: id === docId ? state.sourceType : "d", title: "来源文章", content: "来源文章", box: "test-box", hpath: "/来源文章", updated: "20261004120000" }] };
@@ -94,8 +99,19 @@ function harness(options = {}) {
                 return { code: 0, data: deck };
             }
             case "/api/filetree/createDocWithMd": state.hostExists = true; attrs.set(hostId, {}); return { code: 0, data: hostId };
-            case "/api/attr/getBlockAttrs": return { code: 0, data: { ...attrs.get(body.id) } };
-            case "/api/attr/setBlockAttrs": attrs.set(body.id, { ...attrs.get(body.id), ...body.attrs }); return { code: 0, data: null };
+            case "/api/attr/getBlockAttrs":
+                if (state.attrReadFailures > 0) {
+                    state.attrReadFailures -= 1;
+                    throw new Error("private read error sk-secret");
+                }
+                return { code: 0, data: { ...attrs.get(body.id) } };
+            case "/api/attr/setBlockAttrs":
+                if (state.attrWriteFailures > 0) {
+                    state.attrWriteFailures -= 1;
+                    throw new Error("private write error sk-secret");
+                }
+                attrs.set(body.id, { ...attrs.get(body.id), ...body.attrs });
+                return { code: 0, data: null };
             case "/api/block/insertBlock":
                 if (state.insertFailure) throw new Error("private transport error sk-secret");
                 return { code: 0, data: state.emptyTransaction ? [] : [{ doOperations: [{ id: "20261004120000-ddddddd" }] }] };
@@ -112,11 +128,32 @@ function harness(options = {}) {
                 });
                 return { code: 0, data: { revisions } };
             }
-            case "/api/flashcard/createQuickSources":
+            case "/api/flashcard/createQuickSources": {
                 if (state.v2EmptyCards) return { code: 0, data: { sourceIDs: [] } };
                 if (state.v2NestedCards) return { code: 0, data: { cards: [{ card: { id: "v2-card" } }] } };
-                return { code: 0, data: { sourceIDs: ["v2-source"], cardIDs: ["v2-card"] } };
-            case "/api/flashcard/setReviewSetMemberships": return { code: 0, data: {} };
+                const created = [];
+                for (const blockID of body.blockIDs ?? []) {
+                    if (state.v2Cards.some((card) => card.blockID === blockID)) continue;
+                    const id = state.v2Cards.length === 0 ? "v2-card" : `v2-card-${state.v2Cards.length + 1}`;
+                    state.v2Cards.push({ id, blockID });
+                    created.push(id);
+                }
+                if (state.v2CreateLost) throw new Error("private transport error sk-secret");
+                return { code: 0, data: { sourceIDs: created.map((_, index) => `v2-source-${index + 1}`), cardIDs: created } };
+            }
+            case "/api/flashcard/queryCards": {
+                const root = body.query?.root;
+                const wanted = root?.comparator === "in" ? (root.value ?? []) : [root?.value];
+                const cards = state.v2Cards.filter((card) => wanted.includes(card.blockID));
+                return { code: 0, data: { cards: cards.map((card) => ({ card: { id: card.id }, references: [{ entityID: card.blockID, entityType: "block" }] })) } };
+            }
+            case "/api/flashcard/setReviewSetMemberships": {
+                if (state.v2MembershipFailure) return { code: 1, msg: "private riff error sk-secret" };
+                const members = state.v2Memberships.get(body.reviewSetID) ?? new Set();
+                for (const cardID of body.cardIDs ?? []) members.add(cardID);
+                state.v2Memberships.set(body.reviewSetID, members);
+                return { code: 0, data: {} };
+            }
             case "/api/ai/chatGPT": return state.modelFailure ? { code: 1, msg: "private model error sk-secret" } : { code: 0, data: state.answer };
             default: throw new Error(`未模拟端点：${route}`);
         }
@@ -577,4 +614,105 @@ test("3.9 闪卡 V2 Active 但 createQuickSources 无卡片 ID：失败关闭，
     assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
     assert.equal(fixture.count("/api/flashcard/setReviewSetMemberships"), 0);
     assert.equal(fixture.count("/api/riff/addRiffCards"), 0);
+});
+
+const inPlaceSource = { title: "来源文章", quote: "证据来自这段引文。", docId, blockId };
+const inPlaceInput = { front: "这段引文说明了什么？", deckId: "v2-deck" };
+
+function inPlaceV2(options = {}) {
+    return harness({ v2State: "Active", ...options });
+}
+
+for (const [name, interrupt] of [
+    ["写属性", (fixture) => { fixture.state.attrWriteFailures = 1; }],
+    ["入组", (fixture) => { fixture.state.v2MembershipFailure = true; }],
+    ["回读", (fixture) => { fixture.state.v2CreateLost = true; }],
+]) {
+    test(`SY3 ${name}中断后重启重试：V2 按原记录续做且同源同组只有一张卡（正向）`, async () => {
+        const fixture = inPlaceV2();
+        interrupt(fixture);
+        const interrupted = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+        assert.equal(interrupted.ok, false);
+        assert.equal(fixture.state.v2Cards.length, 1);
+        assert.notEqual(await loadFlashcardRecovery(fixture.plugin), null);
+
+        fixture.state.attrWriteFailures = 0;
+        fixture.state.attrReadFailures = 0;
+        fixture.state.v2MembershipFailure = false;
+        fixture.state.v2CreateLost = false;
+        clearFlashcardV2DetectionCache();
+        const retried = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+        assert.equal(retried.ok, true);
+        assert.equal(retried.cardBlockId, blockId);
+        assert.equal(fixture.state.v2Cards.length, 1);
+        assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
+        assert.deepEqual([...fixture.state.v2Memberships.get("v2-deck")], ["v2-card"]);
+        assert.equal(fixture.attrs.get(blockId)["custom-riff-title"], inPlaceInput.front);
+        assert.equal(fixture.attrs.get(blockId)["custom-lv-source"], "siyuan-glean");
+        assert.equal(fixture.attrs.get(blockId)["custom-lv-carded"], "true");
+        assert.equal(fixture.calls.some((call) => /updateBlock|insertBlock|createDocWithMd/.test(call.route)), false);
+        assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+    });
+}
+
+test("SY3 属性回读中断后重启重试：属性已落盘但未确认，重试不重复建卡（正向）", async () => {
+    const fixture = inPlaceV2();
+    fixture.state.attrReadFailures = 99;
+    const interrupted = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(interrupted.ok, false);
+    assert.equal(interrupted.reason, "readbackFailed");
+    assert.equal(fixture.state.v2Cards.length, 1);
+    assert.equal(fixture.attrs.get(blockId)["custom-riff-title"], inPlaceInput.front);
+    assert.notEqual(await loadFlashcardRecovery(fixture.plugin), null);
+
+    fixture.state.attrReadFailures = 0;
+    clearFlashcardV2DetectionCache();
+    const retried = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(retried.ok, true);
+    assert.equal(fixture.state.v2Cards.length, 1);
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
+    assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+});
+
+test("SY3 重启后设置页按原记录续做原位卡：复用同一卡并清理记录（正向）", async () => {
+    const fixture = inPlaceV2();
+    fixture.state.attrReadFailures = 99;
+    const interrupted = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(interrupted.reason, "readbackFailed");
+    assert.equal(fixture.attrs.get(blockId)["custom-riff-title"], inPlaceInput.front);
+
+    fixture.state.attrReadFailures = 0;
+    clearFlashcardV2DetectionCache();
+    const resumed = await resumeFlashcardRecovery(fixture.plugin);
+    assert.equal(resumed.ok, true);
+    assert.equal(resumed.registered, true);
+    assert.equal(fixture.state.v2Cards.length, 1);
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
+    assert.deepEqual([...fixture.state.v2Memberships.get("v2-deck")], ["v2-card"]);
+    assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+});
+
+test("SY3 恢复记录存在但源块移走/删除：停止并提示，不写属性、不认领其他卡（负向）", async () => {
+    const fixture = inPlaceV2();
+    fixture.state.v2MembershipFailure = true;
+    const first = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(first.reason, "registerFailed");
+    const recovery = await loadFlashcardRecovery(fixture.plugin);
+    assert.equal(recovery?.mode, "in-place");
+    const creates = fixture.count("/api/flashcard/createQuickSources");
+
+    fixture.state.v2MembershipFailure = false;
+    fixture.state.blockRoot = hostId;
+    const beforeAttrs = structuredClone(fixture.attrs.get(blockId));
+    const retried = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(retried.ok, false);
+    assert.equal(retried.reason, "sourceChanged");
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), creates);
+    assert.deepEqual(fixture.attrs.get(blockId), beforeAttrs);
+
+    const resumed = await resumeFlashcardRecovery(fixture.plugin);
+    assert.equal(resumed.ok, false);
+    assert.equal(resumed.reason, "sourceChanged");
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), creates);
+    assert.notEqual(await loadFlashcardRecovery(fixture.plugin), null);
 });
