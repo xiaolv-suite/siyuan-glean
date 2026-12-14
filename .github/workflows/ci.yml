@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Release provenance verifier self-test
+        run: node scripts/release-provenance.mjs selftest
+
       - name: Type and Svelte checks
         run: pnpm check
 
@@ -71,3 +74,9 @@ jobs:
 
       - name: Release artifact check
         run: pnpm check:release
+
+      # GH2 dry run：用本次 CI 真实构建产物跑一遍 record + verify（分支无 tag，只核对提交/记录/包哈希/分包）。
+      - name: Release provenance record + verify (workflow dry run)
+        run: |
+          node scripts/release-provenance.mjs record --commit "${GITHUB_SHA}"
+          node scripts/release-provenance.mjs verify --commit "${GITHUB_SHA}"

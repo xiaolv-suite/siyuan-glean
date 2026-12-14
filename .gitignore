@@ -5,6 +5,7 @@ package.zip
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+.artifacts/
 scripts/e2e/shots/
 scripts/spike/*-results.json
 scripts/spike/*.log
