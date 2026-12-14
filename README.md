@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.17.1** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.17）｜生态稳定版：EN-wire、读库分页修复与 i18n 兼容
+## 📝 最近更新｜2026.12.17.1 SY1 热修：剪藏建文超时数据安全
+
+**v2026.12.17.1（2026-12-14）**
+
+> 只修 SY1：建文超时不再按同路径最大 ID 猜“新建文档”；同名旧文零写入、零删除。
+
+- **创建凭证**：建文前预生成 `requestId`，作为显式文档 ID 传给内核，并写入 `custom-lv-clip-request-id`；队列项在建文前先把 `requestId / notebook / hPath / URL` 持久化到本地 journal。
+- **超时回查只认凭证**：只接受本次 `requestId` 命中的文档；同路径只有同名旧文时返回候选并保留队列，**0 写入、0 删除**，不再把最大 ID 当新建文档。
+- **删除自证**：冲突清理改用 `removeDocByID` 按 ID 删除，删除前校验本次凭证且目标未带收录状态；同 URL 重复时不会 `removeDoc` 掉旧文。
+- **自动触发**：插件加载约 3 秒、恢复联网、切回前台三条旧队列路径都走同一自证逻辑；旧队列没有凭证的条目一律转为待确认，只读回查、不写不删，提供“查看候选 / 新建副本”。
+- **验证**：新增 11 条真实行为回归，覆盖同名旧文两种超时、同 URL 重复、旧队列、三条自动触发、手动与队列共用凭证；全量测试与构建结果见 CHANGELOG。
+
+[完整更新日志（CHANGELOG.md）](CHANGELOG.md)
+
+## 🚀 上一版要点（v2026.12.17）｜生态稳定版：EN-wire、读库分页修复与 i18n 兼容
 
 > 本次为 8 仓统一稳定版，功能冻结：补齐 Wave 1b EN-wire（Doctor 统计/探针、修复前快照、导入选库加密横幅），根治 AV 分页 >50 截断，完成 OPT-11a 移动交互精修与 OPT-11b i18n 兼容。
 

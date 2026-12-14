@@ -3,6 +3,9 @@
  * 端点形状以 docs/DATA-CONTRACT.md §5 与 scripts/spike 实证为准。
  */
 import * as siyuan from "siyuan";
+import { CLIP_REQUEST_ID_ATTR } from "../domain/schema";
+
+export { CLIP_REQUEST_ID_ATTR };
 
 export interface KernelResponse<T> {
     code: number;
@@ -525,7 +528,9 @@ export async function getDocIdsByHPath(notebookId: string, hPath: string): Promi
         .filter((id) => isValidBlockId(id));
 }
 
-/** 同本只读回查：当 createDocWithMd 超时或返回异常时，先按精确 (notebook, hPath) 回查是否已落盘。 */
+/** 同本只读回查：当 createDocWithMd 超时或返回异常时，先按精确 (notebook, hPath) 回查是否已落盘。
+ *  注意：本函数没有"本次创建"凭证，查到的同路径最大 ID 可能是同名旧文，只允许用于
+ *  非破坏性判断；剪藏建文必须改用 {@link findCreatedClipDoc}。 */
 export async function findCreatedDocInNotebook(notebookId: string, hPath: string): Promise<string | null> {
     const nb = notebookId?.trim();
     const path = hPath?.trim();
@@ -554,6 +559,116 @@ export async function findCreatedDocInNotebook(notebookId: string, hPath: string
         // 回查失败维持 null，交由调用方 fail-closed 处理
     }
     return null;
+}
+
+/** 建文前预生成的唯一凭证。内核 createDocWithMd 支持显式 id（3.8.4+ 已核实），
+ *  超时后只认这个 ID / 属性，不再按同路径最大 ID 猜测。 */
+export function newClipRequestId(now: Date = new Date()): string {
+    return newNodeId(now);
+}
+
+export interface ClipCreateLookup {
+    /** found：凭证命中的本次文档；absent：两次只读查询都确认没有文档；unverifiable：无法自证。 */
+    status: "found" | "absent" | "unverifiable";
+    docId?: string;
+    /** 同路径已存在的候选文档（含同名旧文），仅在无法自证时返回。 */
+    candidates: string[];
+}
+
+function uniqueValidIds(ids: Iterable<unknown>): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const value of ids) {
+        const id = typeof value === "string" ? value.trim() : "";
+        if (!isValidBlockId(id) || seen.has(id)) continue;
+        seen.add(id);
+        out.push(id);
+    }
+    return out;
+}
+
+/** 超时回查只认本次建文凭证：预生成的文档 ID，或文档上的 CLIP_REQUEST_ID_ATTR。
+ *  查不到凭证时返回同路径候选，绝不把最大 ID 当新建文档。 */
+export async function findCreatedClipDoc(
+    notebookId: string,
+    hPath: string,
+    requestId: string,
+): Promise<ClipCreateLookup> {
+    const nb = notebookId?.trim();
+    const path = hPath?.trim();
+    const req = requestId?.trim();
+    if (!nb || !path || !isValidBlockId(req)) {
+        return { status: "unverifiable", candidates: [] };
+    }
+
+    const ids = new Set<string>();
+    let hpathReadOk = false;
+    let sqlReadOk = false;
+
+    try {
+        for (const id of await getDocIdsByHPath(nb, path)) ids.add(id);
+        hpathReadOk = true;
+    } catch {
+        // 继续用 SQL 兜底；两次都失败才会判 unverifiable
+    }
+
+    if (!ids.has(req)) {
+        try {
+            const rows = await querySql<{ id?: unknown }>(
+                `SELECT id FROM blocks WHERE box = '${nb.replace(/'/g, "''")}' AND hpath = '${path.replace(/'/g, "''")}' AND type = 'd' ORDER BY created DESC LIMIT 20`,
+            );
+            for (const row of rows ?? []) {
+                const id = typeof row?.id === "string" ? row.id.trim() : "";
+                if (isValidBlockId(id)) ids.add(id);
+            }
+            sqlReadOk = true;
+        } catch {
+            // 见上
+        }
+    }
+
+    const all = uniqueValidIds(ids);
+    if (ids.has(req)) {
+        return { status: "found", docId: req, candidates: all.filter((id) => id !== req) };
+    }
+
+    // 双保险：内核未按显式 id 建文时，读取同路径候选的属性凭证。
+    for (const id of all) {
+        try {
+            const attrs = await getBlockAttrs(id);
+            if (attrs?.[CLIP_REQUEST_ID_ATTR] === req) {
+                return { status: "found", docId: id, candidates: all.filter((candidate) => candidate !== id) };
+            }
+        } catch {
+            // 单篇属性读失败不影响其它候选
+        }
+    }
+
+    if (!hpathReadOk || !sqlReadOk) {
+        return { status: "unverifiable", candidates: all };
+    }
+    if (all.length > 0) {
+        return { status: "unverifiable", candidates: all };
+    }
+    return { status: "absent", candidates: [] };
+}
+
+/** 删除建文占位文档前必须自证：ID 等于本次凭证，或文档属性带本次凭证；且不能已有收录状态。
+ *  读属性失败、凭证不符、已带状态一律返回 false，绝不删除。按 ID 删除，避免同路径多篇时删错旧文。 */
+export async function removeClipPlaceholderIfOwned(docId: string, requestId: string): Promise<boolean> {
+    const id = docId?.trim();
+    const req = requestId?.trim();
+    if (!isValidBlockId(id) || !isValidBlockId(req)) return false;
+    try {
+        const attrs = await getBlockAttrs(id);
+        if (attrs?.["custom-clip-status"]) return false;
+        const owned = id === req || attrs?.[CLIP_REQUEST_ID_ATTR] === req;
+        if (!owned) return false;
+        await removeDocByID(id);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** 生成合法节点 ID（yyyyMMddHHmmss-xxxxxxx，同 Lute.NewNodeID 格式）。 */
@@ -795,9 +910,26 @@ export function registerDocWriteGuard(guard: DocWriteGuard | null): void {
     docWriteGuard = guard;
 }
 
-export async function createDocWithMd(notebookId: string, hPath: string, markdown: string, tags?: string): Promise<string> {
+export interface CreateDocOptions {
+    /** 建文凭证：预生成文档 ID。内核 API 支持显式 id（3.8.4+），超时回查只认这个 ID。 */
+    id?: string;
+}
+
+export async function createDocWithMd(
+    notebookId: string,
+    hPath: string,
+    markdown: string,
+    tags?: string,
+    options: CreateDocOptions = {},
+): Promise<string> {
     if (docWriteGuard) await docWriteGuard(notebookId);
-    const payload = { notebook: notebookId, path: hPath, markdown, ...(tags ? { tags } : {}) };
+    const payload = {
+        notebook: notebookId,
+        path: hPath,
+        markdown,
+        ...(tags ? { tags } : {}),
+        ...(options.id ? { id: options.id } : {}),
+    };
     for (let attempt = 0; attempt < 10; attempt += 1) {
         try {
             return await kernelPost<string>("/api/filetree/createDocWithMd", payload);
@@ -825,6 +957,12 @@ export async function moveDocs(fromPaths: string[], toNotebook: string, toPath: 
 export async function removeDoc(notebookId: string, path: string): Promise<void> {
     if (!notebookId || !path) throw new Error("Invalid document removal target");
     await kernelPost("/api/filetree/removeDoc", { notebook: notebookId, path });
+}
+
+/** 按文档 ID 永久删除；同名同路径存在多篇时不会误删第一篇。 */
+export async function removeDocByID(id: string): Promise<void> {
+    if (!isValidBlockId(id)) throw new Error("Invalid document removal target");
+    await kernelPost("/api/filetree/removeDocByID", { id });
 }
 
 /* ---------- block 子块（高亮聚合） ---------- */

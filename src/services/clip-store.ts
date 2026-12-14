@@ -25,6 +25,7 @@ import { withPreMigrationSnapshot } from "../libs/lv-en-wire.ts";
 import {
     ATTR,
     CLIP_HIGHLIGHT_COLORS,
+    CLIP_REQUEST_ID_ATTR,
     documentTimeFromId,
     parseClipAttrs,
     parseUserTags,
@@ -1553,6 +1554,30 @@ export async function rebuildIndex(plugin: Plugin, settings: GleanSettings): Pro
     return saveScannedIndex(plugin, settings, scopes, index, generation);
 }
 
+export interface ClipCandidate {
+    id: string;
+    title: string;
+    hpath: string;
+}
+
+/** 给本次建文文档打上凭证属性（与预生成文档 ID 双保险）；失败不阻断收录，ID 本身仍是凭证。 */
+export async function tagClipRequestId(docId: string, requestId: string): Promise<void> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(docId) || !/^\d{14}-[0-9a-z]{7}$/.test(requestId)) return;
+    await setBlockAttrs(docId, { [CLIP_REQUEST_ID_ATTR]: requestId }).catch(() => undefined);
+}
+
+async function resolveClipCandidates(ids: string[]): Promise<ClipCandidate[]> {
+    const out: ClipCandidate[] = [];
+    for (const id of ids.slice(0, 5)) {
+        const rows = await querySql<DocRow>(
+            `SELECT id, content, hpath, box, updated FROM blocks WHERE id = '${id.replace(/'/g, "''")}' AND type = 'd' LIMIT 1`,
+        ).catch(() => []);
+        const row = rows?.[0];
+        out.push({ id, title: row?.content || "", hpath: row?.hpath || "" });
+    }
+    return out;
+}
+
 /** 从 URL 快速创建并收录文章到「待分拣」队列（保留底层契约与重复检测）。 */
 export async function captureUrlToTriage(
     plugin: Plugin,
@@ -1565,6 +1590,8 @@ export async function captureUrlToTriage(
     title?: string;
     conflict?: DocMeta;
     errorKey?: string;
+    /** 建文超时且无法自证时，同路径已存在的候选（绝不写入、绝不删除）。 */
+    candidates?: ClipCandidate[];
 }> {
     const normalized = normalizeUrl(rawUrl);
     if (!normalized) return { ok: false, errorKey: "msg.candidateInvalidUrl" };
@@ -1575,10 +1602,10 @@ export async function captureUrlToTriage(
     const {
         listNotebooks,
         createDocWithMd,
-        removeDoc,
-        deleteBlock,
         isValidBlockId,
-        findCreatedDocInNotebook,
+        newClipRequestId,
+        findCreatedClipDoc,
+        removeClipPlaceholderIfOwned,
         withCreateDocSingleFlight,
     } = await import("../api/client");
     const openNbs = await listNotebooks().catch(() => []);
@@ -1607,22 +1634,34 @@ export async function captureUrlToTriage(
           : "";
     const targetHPath = `${rootPrefix}/剪藏/${title}`;
     const md = `[来源链接](${normalized})\n\n> 收录于「待分拣」`;
+    // SY1：建文前生成唯一凭证；内核支持显式 id，超时回查只认这个 ID（或文档属性），
+    // 不再按同路径最大 ID 猜测，避免同名旧文被当成新建文档。
+    const requestId = newClipRequestId();
     let docId = "";
     try {
         docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
-            const created = await createDocWithMd(targetNotebook, targetHPath, md);
+            const created = await createDocWithMd(targetNotebook, targetHPath, md, undefined, { id: requestId });
             if (!isValidBlockId(created)) {
                 throw new Error("createDocWithMd 返回无效文档 ID");
             }
             return created;
         });
     } catch {
-        const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
-        if (recovered && isValidBlockId(recovered)) {
-            docId = recovered;
+        const recovered = await findCreatedClipDoc(targetNotebook, targetHPath, requestId).catch(() => ({ status: "unverifiable" as const, candidates: [] }));
+        if (recovered.status === "found" && recovered.docId && isValidBlockId(recovered.docId)) {
+            docId = recovered.docId;
+        } else if (recovered.status === "unverifiable") {
+            return {
+                ok: false,
+                errorKey: "msg.captureUnconfirmed",
+                candidates: await resolveClipCandidates(recovered.candidates),
+            };
         }
     }
     if (!isValidBlockId(docId)) return { ok: false, errorKey: "msg.captureFailed" };
+
+    // 受控属性双保险：即使内核未按显式 id 建文，后续也能凭属性确认本次创建。
+    await tagClipRequestId(docId, requestId);
 
     const captured = await captureDocument(plugin, docId, {
         src: "manual",
@@ -1632,13 +1671,8 @@ export async function captureUrlToTriage(
     });
     if (captured.conflict) {
         if (!captured.attrs?.status && docId !== captured.conflict.id) {
-            try {
-                const rows = await querySql<{ box?: string; path?: string }>(
-                    `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
-                ).catch(() => []);
-                if (rows?.[0]?.box && rows?.[0]?.path) await removeDoc(rows[0].box, rows[0].path);
-                else await deleteBlock(docId);
-            } catch {}
+            // 删除前必须先自证：只有本次凭证命中的占位文档才允许清理。
+            await removeClipPlaceholderIfOwned(docId, requestId);
         }
         return { ok: false, conflict: captured.conflict };
     }

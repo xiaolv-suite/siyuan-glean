@@ -238,8 +238,9 @@ test("Item 3 [P0]: launchpad-badge 并发单飞 + 超时回查恢复 vs 未知�
         assert.equal(createDocCount, 1);
         assert.equal(getPendingClips().length, 0, "createDocWithMd 写结果未知且回查未确认时严禁无 ID 入队重放");
 
-        // 3b. createDocWithMd 返回畸形 ID 后通过同本只读回查找到已落盘文档 ID，再遇后续失败时携带 createdDocId 入队
+        // 3b. createDocWithMd 返回畸形 ID 后只读回查发现同路径候选：无凭证不得入队、不得写旧文
         const recoveredDocId = "20261201100001-recov01";
+        let recoveredWrites = 0;
         globalThis.__gleanV41SecPost = async (route) => {
             if (route === "/api/notebook/lsNotebooks") {
                 return { code: 0, data: { notebooks: [{ id: "nb-1", name: "测试", closed: false }] } };
@@ -253,20 +254,23 @@ test("Item 3 [P0]: launchpad-badge 并发单飞 + 超时回查恢复 vs 未知�
             if (route === "/api/attr/getBlockAttrs") {
                 throw new Error("capture offline");
             }
+            if (route === "/api/attr/setBlockAttrs") {
+                recoveredWrites += 1;
+                return { code: 0, data: null };
+            }
             return { code: 0, data: null };
         };
 
         await coordinator.handleQuickAction("剪藏剪贴板内容");
-        const queued = getPendingClips();
-        assert.equal(queued.length, 1);
-        assert.equal(queued[0].createdDocId, recoveredDocId, "回查恢复出的有效块 ID 必须写入队列以防 flush 重建");
-        removePendingClip(queued[0].id);
+        assert.equal(getPendingClips().length, 0, "无本次凭证的候选不得入队重放");
+        assert.equal(recoveredWrites, 0, "无本次凭证的候选不得写入属性");
 
-        // 3c. flushPendingClips：在 createDocWithMd 抛超时后同本只读回查命中，不再重发 createDocWithMd
+        // 3c. flushPendingClips：create 超时后只读回查只看到同路径旧候选，不得冒充同步
         let flushCreateCalls = 0;
         let flushHPath = "";
+        let flushWrites = 0;
         const flushedRecoveredId = "20261201100002-flsh001";
-        enqueuePendingClip({
+        const flushItem = enqueuePendingClip({
             notebookId: "nb-1",
             title: "待恢复剪藏",
             md: "正文",
@@ -286,7 +290,10 @@ test("Item 3 [P0]: launchpad-badge 并发单飞 + 超时回查恢复 vs 未知�
             }
             if (route === "/api/export/exportMdContent") return { code: 0, data: { content: "正文" } };
             if (route === "/api/attr/getBlockAttrs") return { code: 0, data: {} };
-            if (route === "/api/attr/setBlockAttrs") return { code: 0, data: null };
+            if (route === "/api/attr/setBlockAttrs") {
+                flushWrites += 1;
+                return { code: 0, data: null };
+            }
             if (route === "/api/query/sql") {
                 return { code: 0, data: [{ id: flushedRecoveredId, content: "待恢复剪藏", hpath: flushHPath, box: "nb-1", updated: "20261201100002" }] };
             }
@@ -298,9 +305,58 @@ test("Item 3 [P0]: launchpad-badge 并发单飞 + 超时回查恢复 vs 未知�
             openReadingDocument() {},
             notifyDataChanged() {},
         }, { force: true });
-        assert.equal(synced, 1);
+        assert.equal(synced, 0, "无本次凭证的回查命中不得冒充同步");
         assert.equal(flushCreateCalls, 1);
+        const flushRemaining = getPendingClips();
+        assert.equal(flushRemaining.length, 1, "无法自证时队列必须保留");
+        assert.equal(flushRemaining[0].id, flushItem.id);
+        assert.equal(flushRemaining[0].status, "needs-review");
+        assert.equal(flushRemaining[0].reviewReason, "create-unconfirmed");
+        assert.ok(flushRemaining[0].reviewCandidates?.some((candidate) => candidate.id === flushedRecoveredId), "候选必须回填同路径旧文");
+        assert.equal(flushWrites, 0, "无法自证时 0 写入");
+        removePendingClip(flushItem.id);
+
+        // 3c2. 只有凭证命中（已生效但响应丢失）才允许继续同步，且只写本次凭证文档
+        let recoverCreateCalls = 0;
+        let recoverHPath = "";
+        const recoverWrites = [];
+        const recoverItem = enqueuePendingClip({
+            notebookId: "nb-1",
+            title: "凭证命中剪藏",
+            md: "正文",
+            isUrl: false,
+        });
+        globalThis.__gleanV41SecPost = async (route, body) => {
+            if (route === "/api/notebook/lsNotebooks") {
+                return { code: 0, data: { notebooks: [{ id: "nb-1", name: "测试", closed: false }] } };
+            }
+            if (route === "/api/filetree/createDocWithMd") {
+                recoverCreateCalls += 1;
+                recoverHPath = body.path;
+                throw new Error("ack lost");
+            }
+            if (route === "/api/filetree/getIDsByHPath" && body.path === recoverHPath) {
+                return { code: 0, data: [recoverItem.requestId] };
+            }
+            if (route === "/api/export/exportMdContent") return { code: 0, data: { content: "正文" } };
+            if (route === "/api/attr/getBlockAttrs") return { code: 0, data: {} };
+            if (route === "/api/attr/setBlockAttrs") {
+                recoverWrites.push(body);
+                return { code: 0, data: null };
+            }
+            if (route === "/api/query/sql") return { code: 0, data: [] };
+            return { code: 0, data: null };
+        };
+        const recoveredSynced = await flushPendingClips({
+            pluginInstance: makePlugin(),
+            settings: { ...DEFAULT_SETTINGS, anchorNotebooks: ["nb-1"] },
+            openReadingDocument() {},
+            notifyDataChanged() {},
+        }, { force: true });
+        assert.equal(recoveredSynced, 1, "凭证命中后应继续同步");
+        assert.equal(recoverCreateCalls, 1, "凭证命中后不得重复建文");
         assert.equal(getPendingClips().length, 0);
+        assert.ok(recoverWrites.some((write) => write.id === recoverItem.requestId && write.attrs?.["custom-clip-status"]), "只允许写入本次凭证文档");
 
         // 3d. ensureLibraryAnchor：用户普通同名文档（无 custom-clip-internal 且不在目标路径）不得被误命中
         const userHomonymId = "20261201100003-user001";

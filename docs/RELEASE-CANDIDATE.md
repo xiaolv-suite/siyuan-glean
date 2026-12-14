@@ -1,6 +1,8 @@
 # 发布候选复核
 
-> **v2026.12.17 本次收口（2026-12-17）**：8 仓统一稳定版；Wave 1b EN-wire（Doctor 统计/探针、批量状态修复快照、导入选库加密横幅）、读库 AV 200/页分页根治、ReaderTab 懒分包（主包 879.6 KB）、OPT-11a 移动交互与 OPT-11b i18n 兼容。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.17；正式构建产物与 SHA 由 CI 回填。
+> **v2026.12.17.1 SY1 热修候选（2026-12-14）**：只修拾遗剪藏建文超时的数据安全——建文前预生成 `requestId` 作为显式文档 ID，超时回查只认凭证，删除前自证并按 ID 清理；同名旧文零写入、零删除，旧队列无凭证转待确认。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 统一为 2026.12.17.1；正式构建与 SHA 由本轮候选构建回填，不 tag/不 Release/不同步。
+>
+> **v2026.12.17 上一版收口（2026-12-17）**：8 仓统一稳定版；Wave 1b EN-wire（Doctor 统计/探针、批量状态修复快照、导入选库加密横幅）、读库 AV 200/页分页根治、ReaderTab 懒分包（主包 879.6 KB）、OPT-11a 移动交互与 OPT-11b i18n 兼容。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.17；正式构建产物与 SHA 由 CI 回填。
 >
 > **v2026.12.14 本次收口（2026-12-11）**：Wave 1 主包瘦身 -162,641 B（隔离构建副本 1,134,280 B），新增 `reader-dialogs` / `workbench-preview` 两个 0-require 分包；3.9 闪卡 V2 真接线与加密本共享守卫。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 2026.12.14；正式构建产物与 SHA 由 WO-09 回填。
 >

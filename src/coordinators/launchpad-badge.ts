@@ -233,17 +233,19 @@ export class LaunchpadBadgeCoordinator {
                 let targetHPath = "";
                 let createdDocId: string | undefined;
                 let createAttempted = false;
+                let recoveryCandidates: string[] = [];
+                let requestId = "";
 
                 try {
                     const {
                         listNotebooks,
                         createDocWithMd,
-                        querySql,
-                        removeDoc,
-                        deleteBlock,
                         isValidBlockId,
+                        removeClipPlaceholderIfOwned,
+                        newClipRequestId,
                         withCreateDocSingleFlight,
                     } = await import("../api/client.ts");
+                    requestId = newClipRequestId();
                     const openNbs = await listNotebooks();
                     const hubNb = openNbs.find(
                         (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
@@ -254,7 +256,7 @@ export class LaunchpadBadgeCoordinator {
                         return;
                     }
 
-                    const { captureDocument, findClipUrlConflict } = await import("../services/clip-store.ts");
+                    const { captureDocument, findClipUrlConflict, tagClipRequestId } = await import("../services/clip-store.ts");
                     const notifyUrlConflict = (conflict: { id: string; title?: string; hpath?: string }) => {
                         const confTitle = conflict.title || conflict.hpath || "";
                         lvNotify.card({
@@ -292,25 +294,19 @@ export class LaunchpadBadgeCoordinator {
 
                     const docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
                         createAttempted = true;
-                        const created = await createDocWithMd(targetNotebook, targetHPath, md);
+                        const created = await createDocWithMd(targetNotebook, targetHPath, md, undefined, { id: requestId });
                         if (!isValidBlockId(created)) {
                             throw new Error("createDocWithMd 返回无效文档 ID");
                         }
                         return created;
                     });
                     createdDocId = docId;
+                    await tagClipRequestId(docId, requestId);
                     const captured = await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? normalizedClipboardUrl : undefined });
                     if (captured.conflict) {
                         if (!captured.attrs?.status && docId !== captured.conflict.id) {
                             try {
-                                const rows = await querySql<{ box?: string; path?: string }>(
-                                    `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
-                                ).catch(() => []);
-                                if (rows?.[0]?.box && rows?.[0]?.path) {
-                                    await removeDoc(rows[0].box, rows[0].path);
-                                } else {
-                                    await deleteBlock(docId);
-                                }
+                                await removeClipPlaceholderIfOwned(docId, requestId);
                             } catch { /* ignore cleanup error */ }
                         }
                         notifyUrlConflict(captured.conflict);
@@ -330,27 +326,41 @@ export class LaunchpadBadgeCoordinator {
                     });
                     this.notifyDataChangedFn();
                 } catch (err) {
-                    if (createAttempted && !createdDocId && targetNotebook && targetHPath) {
+                    if (createAttempted && !createdDocId && targetNotebook && targetHPath && requestId) {
                         try {
-                            const { findCreatedDocInNotebook, isValidBlockId } = await import("../api/client.ts");
-                            const recoveredId = await findCreatedDocInNotebook(targetNotebook, targetHPath);
-                            if (recoveredId && isValidBlockId(recoveredId)) {
-                                createdDocId = recoveredId;
+                            const { findCreatedClipDoc, isValidBlockId } = await import("../api/client.ts");
+                            const recovered = await findCreatedClipDoc(targetNotebook, targetHPath, requestId);
+                            if (recovered.status === "found" && recovered.docId && isValidBlockId(recovered.docId)) {
+                                createdDocId = recovered.docId;
+                            } else if (recovered.status === "unverifiable") {
+                                recoveryCandidates = recovered.candidates;
                             }
                         } catch {
                             // 回查失败维持 unknown
                         }
                     }
 
-                    // 严禁在 createDocWithMd 写结果未知且同本回查未确认 ID 时无 ID 盲目入队重放 createDocWithMd
+                    // 严禁在 createDocWithMd 写结果未知且回查未确认 ID 时无 ID 盲目入队重放 createDocWithMd
                     if (createAttempted && !createdDocId) {
                         console.warn("[glean] 剪贴板建文结果未知，中止无 ID 离线重放:", err);
+                        let candidateLabel = "";
+                        if (recoveryCandidates.length > 0) {
+                            try {
+                                const { querySql } = await import("../api/client.ts");
+                                const rows = await querySql<{ content?: string }>(
+                                    `SELECT content FROM blocks WHERE id = '${recoveryCandidates[0].replace(/'/g, "''")}' AND type = 'd' LIMIT 1`,
+                                );
+                                candidateLabel = rows?.[0]?.content || recoveryCandidates[0];
+                            } catch {
+                                candidateLabel = recoveryCandidates[0];
+                            }
+                        }
                         try {
                             lvNotify.card({
                                 source: "小驴拾遗",
                                 category: "clip-create-unknown",
                                 title: "剪藏创建状态未确认",
-                                message: `《${title}》创建请求超时或结果未知，为避免重复建文已中止自动重放；请先检查读库或复制草稿正文。`,
+                                message: `${candidateLabel ? `同路径已有候选《${candidateLabel}》，未写入；` : ""}《${title}》创建请求超时或结果未知，为避免误写同名旧文已中止自动重放；请先检查读库或复制草稿正文。`,
                                 level: "warn",
                                 duration: 8000,
                                 actions: [
@@ -380,7 +390,8 @@ export class LaunchpadBadgeCoordinator {
                             md,
                             url: isUrl ? normalizedClipboardUrl : undefined,
                             isUrl,
-                            ...(createdDocId ? { createdDocId } : {}),
+                            requestId: requestId || undefined,
+                            ...(createdDocId ? { createdDocId, createdDocVerified: true } : {}),
                         });
                     } catch (queueErr) {
                         console.warn("[glean] 离线队列写入失败:", queueErr);

@@ -3,13 +3,21 @@
  * 网络断开或内核超时失败时自动进入待同步队列，网络恢复或切回前台自动静默同步。
  */
 import type { GleanFacade } from "../types.ts";
+import type { GleanSettings } from "./settings.ts";
 import { lvLaunchpad, notifyClipSuccess, lvActivity, showNotice, lvNotify, type CardNoticeOptions } from "../libs/notice.ts";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize.ts";
+import { newClipRequestId } from "../api/client.ts";
 
 type CompatCardNoticeOptions = CardNoticeOptions & {
     allowMute?: boolean;
     startupDigest?: boolean;
 };
+
+export interface PendingClipCandidate {
+    id: string;
+    title: string;
+    hpath: string;
+}
 
 export interface PendingClipItem {
     id: string;
@@ -20,10 +28,22 @@ export interface PendingClipItem {
     isUrl: boolean;
     createdAt: string;
     createdDocId?: string;
+    /** 本版：createdDocId 由本次建文成功响应或凭证回查确认后才置 true；旧队列没有该标记，不得继续写入。 */
+    createdDocVerified?: boolean;
+    /** SY1：建文前预生成的唯一凭证（同时作为文档 ID）；旧队列没有该字段。 */
+    requestId?: string;
+    /** SY1：是否已经发出过建文请求；首次失败后才会进入只读凭证回查。 */
+    createAttempted?: boolean;
+    /** SY1 journal：首次建文尝试的实际落点，重试必须复用。 */
+    requestNotebookId?: string;
+    requestHPath?: string;
     retryCount?: number;
-    status?: "pending" | "failed-retryable";
+    status?: "pending" | "failed-retryable" | "needs-review";
     lastError?: string;
     nextRetryAt?: string;
+    reviewReason?: "legacy-no-credential" | "create-unconfirmed" | "credential-mismatch";
+    /** 无法自证时的同路径候选；只读展示，不写入、不删除。 */
+    reviewCandidates?: PendingClipCandidate[];
 }
 
 const STORAGE_KEY = "glean_pending_clip_queue";
@@ -62,13 +82,24 @@ export async function hydratePendingClips(plugin: PluginQueueStorage): Promise<P
     const mergedMap = new Map<string, PendingClipItem>();
     for (const item of diskItems) mergedMap.set(item.id, item);
     for (const item of localItems) mergedMap.set(item.id, item);
-    const merged = Array.from(mergedMap.values());
+    let migratedLegacy = false;
+    const merged = Array.from(mergedMap.values()).map((item) => {
+        // SY1 迁移：12.17 及更早的队列项没有建文凭证，无法证明 createdDocId 是本次创建，
+        // 一律转 needs-review，自动同步只读回查、不写不删；由用户显式恢复为新副本。
+        if (item.requestId) return item;
+        migratedLegacy = true;
+        return {
+            ...item,
+            status: "needs-review" as const,
+            reviewReason: "legacy-no-credential" as const,
+        };
+    });
     if (merged.length > 0 || (diskReadOk && localRead.ok)) {
         memoryQueueMirror = merged.map((item) => ({ ...item }));
         if (typeof localStorage !== "undefined" && (localRead.ok || merged.length > 0)) {
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
         }
-        if (diskReadOk && merged.length !== diskItems.length) {
+        if (diskReadOk && (merged.length !== diskItems.length || migratedLegacy)) {
             void plugin.saveData?.(PLUGIN_QUEUE_FILE, merged).catch(() => undefined);
         }
     }
@@ -143,6 +174,7 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
         id: `pend_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString(),
         status: "pending",
+        requestId: clip.requestId?.trim() || newClipRequestId(),
     };
     const read = readPendingClipsStrict();
     const baseItems = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
@@ -209,28 +241,64 @@ export function discardPendingClip(id: string): void {
     removePendingClip(id);
 }
 
+/** 显式恢复入口：为无法自证的待确认条目生成全新凭证，作为新副本重新同步。
+ *  只由用户点击触发；旧同名文档始终不写不删。 */
+export async function retryPendingClipAsNewCopy(facade: GleanFacade, id: string): Promise<boolean> {
+    const read = readPendingClipsStrict();
+    const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((item) => ({ ...item })) : null);
+    const item = current?.find((entry) => entry.id === id);
+    if (!item) return false;
+    const requestId = newClipRequestId();
+    if (!updatePendingClipStrict(id, {
+        requestId,
+        createdDocId: undefined,
+        createdDocVerified: false,
+        createAttempted: false,
+        requestNotebookId: undefined,
+        requestHPath: undefined,
+        status: "pending",
+        reviewReason: undefined,
+        reviewCandidates: undefined,
+        nextRetryAt: undefined,
+        lastError: undefined,
+    })) {
+        showNotice("待确认剪藏副本创建失败：无法写入本地队列", 4000, "error");
+        return false;
+    }
+    await flushPendingClips(facade, { force: true });
+    return true;
+}
+
 let isFlushing = false;
 let hasPendingReflush = false;
 let pendingReflushForce = false;
 let activeFlushPromise: Promise<number> | null = null;
 
-async function cleanupUnmarkedConflictDoc(docId: string): Promise<void> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(docId)) return;
+async function cleanupUnmarkedConflictDoc(docId: string, requestId: string): Promise<void> {
+    if (!/^\d{14}-[0-9a-z]{7}$/.test(docId) || !/^\d{14}-[0-9a-z]{7}$/.test(requestId)) return;
     try {
-        const { getBlockAttrs, querySql, removeDoc, deleteBlock } = await import("../api/client");
-        const attrs = await getBlockAttrs(docId).catch(() => ({} as Record<string, string>));
-        if (attrs?.["custom-clip-status"]) return;
-        const rows = await querySql<{ box?: string; path?: string }>(
-            `SELECT box, path FROM blocks WHERE id = '${docId}' AND type = 'd' LIMIT 1`,
-        ).catch(() => []);
-        const row = rows?.[0];
-        if (row?.box && row?.path) {
-            await removeDoc(row.box, row.path);
-        } else {
-            await deleteBlock(docId);
-        }
+        // SY1：删除前必须自证本次凭证；读属性失败/凭证不符/已带状态时不删除。
+        const { removeClipPlaceholderIfOwned } = await import("../api/client");
+        await removeClipPlaceholderIfOwned(docId, requestId);
     } catch {
-        // 清理冲突临时文档失败不阻断队列推进
+        // 清理冲突临时文档失败不阻断队列推进；保留文档比误删安全
+    }
+}
+
+async function resolveReviewCandidates(ids: string[]): Promise<PendingClipCandidate[]> {
+    if (ids.length === 0) return [];
+    try {
+        const { querySql } = await import("../api/client");
+        const out: PendingClipCandidate[] = [];
+        for (const id of ids.slice(0, 5)) {
+            const rows = await querySql<{ content?: string; hpath?: string }>(
+                `SELECT content, hpath FROM blocks WHERE id = '${id.replace(/'/g, "''")}' AND type = 'd' LIMIT 1`,
+            ).catch(() => []);
+            out.push({ id, title: rows?.[0]?.content || "", hpath: rows?.[0]?.hpath || "" });
+        }
+        return out;
+    } catch {
+        return ids.slice(0, 5).map((id) => ({ id, title: "", hpath: "" }));
     }
 }
 
@@ -238,11 +306,60 @@ type FlushSummary = {
     synced: Array<{ docId: string; title: string }>;
     conflicts: Array<{ title: string; conflictId: string; conflictTitle: string }>;
     retryables: Array<{ id: string; title: string; md: string; retryCount: number; shouldNotify: boolean }>;
+    needsReview: Array<{ id: string; title: string; reason: PendingClipItem["reviewReason"]; candidates: PendingClipCandidate[] }>;
 };
 
 function emitFlushSummary(facade: GleanFacade, summary: FlushSummary): void {
     if (summary.synced.length > 0) {
         lvLaunchpad.haptic(10);
+    }
+
+    if (summary.needsReview.length > 0) {
+        try {
+            const first = summary.needsReview[0]!;
+            const candidate = first.candidates[0];
+            const candidateLabel = candidate?.title || candidate?.hpath || candidate?.id || "";
+            const extraSynced = summary.synced.length > 0 ? `；另有 ${summary.synced.length} 篇已自动同步` : "";
+            const message = candidateLabel
+                ? `《${first.title}》建文结果无法确认，同名候选《${candidateLabel}》未被写入；正文已保留在队列${extraSynced}`
+                : `《${first.title}》建文结果无法确认，正文已保留在队列；为避免误写同名旧文，未继续写入${extraSynced}`;
+            const reviewCard: CompatCardNoticeOptions = {
+                source: "小驴拾遗",
+                category: "clip-create-unconfirmed",
+                title: "剪藏未确认，已保留正文",
+                message,
+                level: "warn",
+                duration: 10000,
+                allowMute: false,
+                actions: candidate
+                    ? [
+                        {
+                            label: "查看候选",
+                            primary: true,
+                            onClick: () => facade.openReadingDocument(candidate.id),
+                        },
+                        {
+                            label: "新建副本",
+                            onClick: () => {
+                                void retryPendingClipAsNewCopy(facade, first.id);
+                            },
+                        },
+                    ]
+                    : [
+                        {
+                            label: "新建副本",
+                            primary: true,
+                            onClick: () => {
+                                void retryPendingClipAsNewCopy(facade, first.id);
+                            },
+                        },
+                    ],
+            };
+            lvNotify.card(reviewCard);
+        } catch {
+            // ignore
+        }
+        return;
     }
 
     const notifyRetryables = summary.retryables.filter((entry) => entry.shouldNotify);
@@ -339,6 +456,69 @@ function emitFlushSummary(facade: GleanFacade, summary: FlushSummary): void {
     }
 }
 
+/** 严格写入队列元数据：真实持久化失败时返回 false，调用方必须停止建文。 */
+function updatePendingClipStrict(id: string, patch: Partial<PendingClipItem>): boolean {
+    const read = readPendingClipsStrict();
+    const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
+    if (!current) return false;
+    const idx = current.findIndex((i) => i.id === id);
+    if (idx === -1) return false;
+    current[idx] = { ...current[idx], ...patch };
+    try {
+        savePendingClips(current);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+class ClipCreateUnconfirmedError extends Error {
+    readonly candidates: string[];
+    constructor(cause: unknown, candidates: string[]) {
+        super(cause instanceof Error ? cause.message : String(cause));
+        this.name = "ClipCreateUnconfirmedError";
+        this.candidates = candidates;
+    }
+}
+
+function resolveClipTarget(
+    item: PendingClipItem,
+    notebooks: Array<{ id: string; name: string; closed?: boolean }>,
+    settings: GleanSettings,
+    resolveDefaultAnchorNotebook: (notebooks: Array<{ id: string; name: string; closed?: boolean }>, anchors: string[]) => string | undefined,
+    resolveGleanRootPrefix: (settings: GleanSettings, notebooks: Array<{ id: string; name: string }>, notebookId: string) => string,
+): { notebook: string; hPath: string } {
+    const notebook = item.requestNotebookId?.trim()
+        || item.notebookId?.trim()
+        || resolveDefaultAnchorNotebook(notebooks, settings?.anchorNotebooks ?? [])
+        || notebooks.find((n) => !n.closed)?.id
+        || notebooks[0]?.id
+        || "";
+    if (!notebook) return { notebook: "", hPath: "" };
+    const rootPrefix = sanitizeRootPrefix(resolveGleanRootPrefix(settings, notebooks, notebook), "");
+    const hPath = item.requestHPath?.trim()
+        || `${rootPrefix}/剪藏/${sanitizeDocTitleSegment(item.title, "未命名剪藏", 80)}`;
+    return { notebook, hPath };
+}
+
+async function resolveLegacyCandidates(item: PendingClipItem, notebook: string, hPath: string): Promise<string[]> {
+    const ids = new Set<string>();
+    if (isValidBlockIdPattern(item.createdDocId)) ids.add(item.createdDocId!.trim());
+    if (notebook && hPath) {
+        try {
+            const { getDocIdsByHPath } = await import("../api/client");
+            for (const id of await getDocIdsByHPath(notebook, hPath)) ids.add(id);
+        } catch {
+            // 只读候选尽力而为
+        }
+    }
+    return [...ids];
+}
+
+function isValidBlockIdPattern(value: unknown): value is string {
+    return typeof value === "string" && /^\d{14}-[0-9a-z]{7}$/.test(value.trim());
+}
+
 /** 静默刷新并重试离线队列 */
 export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean } = {}): Promise<number> {
     if (facade?.pluginInstance) bindPendingClipPlugin(facade.pluginInstance);
@@ -349,7 +529,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
         return 0;
     }
 
-    const summary: FlushSummary = { synced: [], conflicts: [], retryables: [] };
+    const summary: FlushSummary = { synced: [], conflicts: [], retryables: [], needsReview: [] };
 
     const runPass = async (passOptions: { force?: boolean }): Promise<number> => {
         const items = getPendingClips();
@@ -360,84 +540,172 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
             createDocWithMd,
             listNotebooks,
             isValidBlockId,
-            findCreatedDocInNotebook,
+            findCreatedClipDoc,
             withCreateDocSingleFlight,
         } = await import("../api/client");
-        const { captureDocument } = await import("./clip-store");
+        const { captureDocument, tagClipRequestId } = await import("./clip-store");
         const { resolveDefaultAnchorNotebook, resolveGleanRootPrefix } = await import("./settings");
         const notebooks = await listNotebooks().catch(() => []);
 
         for (const item of items) {
-            if (!passOptions.force && item.nextRetryAt) {
+            const wasReview = item.status === "needs-review";
+
+            // 旧队列（12.17 及更早）没有建文凭证：自动触发路径一律不建文、不写属性、不删除。
+            if (!isValidBlockIdPattern(item.requestId)) {
+                const target = resolveClipTarget(item, notebooks, facade.settings, resolveDefaultAnchorNotebook, resolveGleanRootPrefix);
+                const candidateIds = await resolveLegacyCandidates(item, target.notebook, target.hPath);
+                const candidates = await resolveReviewCandidates(candidateIds);
+                updatePendingClip(item.id, {
+                    status: "needs-review",
+                    reviewReason: "legacy-no-credential",
+                    reviewCandidates: candidates,
+                    lastError: "旧队列缺少本次建文凭证，已停止自动写入",
+                    nextRetryAt: undefined,
+                });
+                if (!wasReview) {
+                    summary.needsReview.push({ id: item.id, title: item.title, reason: "legacy-no-credential", candidates });
+                }
+                continue;
+            }
+
+            if (!passOptions.force && !wasReview && item.nextRetryAt) {
                 const retryAtMs = Date.parse(item.nextRetryAt);
                 if (Number.isFinite(retryAtMs) && Date.now() < retryAtMs) {
                     continue;
                 }
             }
+
             try {
-                // 幂等复用：若上次重试已经创建了文档，则直接复用合法已建文档 ID，严禁重复建同名文档
-                let docId = isValidBlockId(item.createdDocId) ? item.createdDocId.trim() : undefined;
-                if (!docId) {
-                    const targetNotebook = item.notebookId?.trim()
-                        || resolveDefaultAnchorNotebook(notebooks, facade.settings?.anchorNotebooks ?? [])
-                        || notebooks.find((n) => !n.closed)?.id
-                        || notebooks[0]?.id
-                        || "";
-                    if (!targetNotebook) {
-                        throw new Error("暂无可用笔记本，等待内核或工作区就绪后重试");
+                const target = resolveClipTarget(item, notebooks, facade.settings, resolveDefaultAnchorNotebook, resolveGleanRootPrefix);
+                if (!target.notebook || !target.hPath) {
+                    throw new Error("暂无可用笔记本，等待内核或工作区就绪后重试");
+                }
+                const requestId = item.requestId!.trim();
+                let docId = "";
+                let verified = false;
+
+                // 幂等复用：只信任本版确认过的 createdDocId；旧 createdDocId 可能是同名旧文，绝不复用。
+                if (isValidBlockId(item.createdDocId) && item.createdDocVerified) {
+                    docId = item.createdDocId.trim();
+                    verified = true;
+                } else {
+                    // 只有发出过建文请求的条目才做凭证回查；首次尝试看到同名旧文是正常情况，不能因此阻止建文。
+                    if (item.createAttempted) {
+                        const lookup = await findCreatedClipDoc(target.notebook, target.hPath, requestId);
+                        if (lookup.status === "found" && lookup.docId) {
+                            docId = lookup.docId;
+                            verified = true;
+                        } else if (lookup.status === "unverifiable") {
+                            const candidates = await resolveReviewCandidates(lookup.candidates);
+                            updatePendingClip(item.id, {
+                                status: "needs-review",
+                                reviewReason: "create-unconfirmed",
+                                reviewCandidates: candidates,
+                                lastError: "建文超时且无法用本次凭证确认，已保留队列",
+                                nextRetryAt: undefined,
+                            });
+                            if (!wasReview) {
+                                summary.needsReview.push({ id: item.id, title: item.title, reason: "create-unconfirmed", candidates });
+                            }
+                            continue;
+                        }
                     }
-                    const rootPrefix = sanitizeRootPrefix(resolveGleanRootPrefix(facade.settings, notebooks, targetNotebook), "");
-                    const safeTitle = sanitizeDocTitleSegment(item.title, "未命名剪藏", 80);
-                    const targetHPath = `${rootPrefix}/剪藏/${safeTitle}`;
-                    docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
+
+                    // 已进入待确认的条目只允许凭证回查命中；不再自动建文，避免响应丢失后重复。
+                    if (!verified && wasReview) continue;
+
+                    if (!verified) {
+                        // 建文前先把凭证与实际落点写入 journal；持久化失败就不建文。
+                        if (!updatePendingClipStrict(item.id, {
+                            requestId,
+                            requestNotebookId: target.notebook,
+                            requestHPath: target.hPath,
+                            notebookId: target.notebook,
+                            createAttempted: true,
+                            status: "pending",
+                        })) {
+                            throw new Error("队列凭证持久化失败，已停止建文");
+                        }
+
                         try {
-                            const created = await createDocWithMd(targetNotebook, targetHPath, item.md);
-                            if (!isValidBlockId(created)) {
-                                throw new Error("createDocWithMd 返回无效文档 ID");
-                            }
-                            return created;
+                            docId = await withCreateDocSingleFlight(target.notebook, target.hPath, async () => {
+                                const created = await createDocWithMd(target.notebook, target.hPath, item.md, undefined, { id: requestId });
+                                if (!isValidBlockId(created)) {
+                                    throw new Error("createDocWithMd 返回无效文档 ID");
+                                }
+                                return created;
+                            });
                         } catch (createErr) {
-                            const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
-                            if (recovered && isValidBlockId(recovered)) {
-                                return recovered;
+                            const recovered = await findCreatedClipDoc(target.notebook, target.hPath, requestId)
+                                .catch(() => ({ status: "unverifiable" as const, candidates: [] as string[] }));
+                            if (recovered.status === "found" && recovered.docId) {
+                                docId = recovered.docId;
+                            } else if (recovered.status === "unverifiable") {
+                                throw new ClipCreateUnconfirmedError(createErr, recovered.candidates);
+                            } else {
+                                throw createErr;
                             }
-                            throw createErr;
                         }
-                    });
-                    if (isValidBlockId(docId)) {
-                        item.createdDocId = docId;
-                        updatePendingClip(item.id, { createdDocId: docId, notebookId: targetNotebook });
+                        if (!isValidBlockId(docId)) throw new Error("未能确认本次建文凭证");
+                        verified = true;
                     }
                 }
-                if (docId && isValidBlockId(docId)) {
-                    const captured = await captureDocument(facade.pluginInstance, docId, {
-                        src: "manual",
-                        url: item.url,
-                    });
+
+                if (!verified || !isValidBlockId(docId)) throw new Error("未能确认本次建文凭证");
+
+                // 受控属性双保险：即使内核未按显式 id 建文，后续也能凭属性确认本次创建。
+                await tagClipRequestId(docId, requestId);
+                updatePendingClip(item.id, {
+                    createdDocId: docId,
+                    createdDocVerified: true,
+                    notebookId: target.notebook,
+                    requestNotebookId: target.notebook,
+                    requestHPath: target.hPath,
+                    status: "pending",
+                });
+
+                const captured = await captureDocument(facade.pluginInstance, docId, {
+                    src: "manual",
+                    url: item.url,
+                });
+
+                if (captured.conflict) {
+                    if (!captured.attrs?.status && docId !== captured.conflict.id) {
+                        await cleanupUnmarkedConflictDoc(docId, requestId);
+                    }
                     removePendingClip(item.id);
-
-                    if (captured.conflict) {
-                        if (!captured.attrs?.status && docId !== captured.conflict.id) {
-                            await cleanupUnmarkedConflictDoc(docId);
-                        }
-                        summary.conflicts.push({
-                            title: item.title,
-                            conflictId: captured.conflict.id,
-                            conflictTitle: captured.conflict.title || captured.conflict.hpath || "",
-                        });
-                        continue;
-                    }
-
-                    syncedCount++;
-                    summary.synced.push({ docId, title: item.title });
-                    lvActivity.record({
-                        source: "拾遗",
-                        category: "clip",
-                        title: `离线剪藏已自动同步：《${item.title}》`,
-                        linkBlockId: docId,
+                    summary.conflicts.push({
+                        title: item.title,
+                        conflictId: captured.conflict.id,
+                        conflictTitle: captured.conflict.title || captured.conflict.hpath || "",
                     });
+                    continue;
                 }
+
+                removePendingClip(item.id);
+                syncedCount++;
+                summary.synced.push({ docId, title: item.title });
+                lvActivity.record({
+                    source: "拾遗",
+                    category: "clip",
+                    title: `离线剪藏已自动同步：《${item.title}》`,
+                    linkBlockId: docId,
+                });
             } catch (err) {
+                if (err instanceof ClipCreateUnconfirmedError) {
+                    const candidates = await resolveReviewCandidates(err.candidates);
+                    updatePendingClip(item.id, {
+                        status: "needs-review",
+                        reviewReason: "create-unconfirmed",
+                        reviewCandidates: candidates,
+                        lastError: err.message || "建文超时且无法确认",
+                        nextRetryAt: undefined,
+                    });
+                    if (!wasReview) {
+                        summary.needsReview.push({ id: item.id, title: item.title, reason: "create-unconfirmed", candidates });
+                    }
+                    continue;
+                }
                 // 临时故障绝不自动删除用户唯一正文：转为 failed-retryable 退避状态，跳过本条继续处理后续队列
                 const nextRetries = (item.retryCount || 0) + 1;
                 const backoffMs = Math.min(30 * 60_000, 15_000 * (2 ** Math.min(nextRetries - 1, 7)));

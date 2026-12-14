@@ -459,6 +459,25 @@ async function submitCaptureUrl(): Promise<void> {
             return;
         }
         if (!res.ok) {
+            if (res.errorKey === "msg.captureUnconfirmed" && res.candidates?.length) {
+                const first = res.candidates[0]!;
+                lvNotify.card({
+                    source: "小驴拾遗",
+                    category: "clip-create-unconfirmed",
+                    title: t(i18n, "msg.captureUnconfirmedTitle"),
+                    message: `${t(i18n, "msg.captureUnconfirmed")}${first.title || first.hpath || first.id ? `\n${first.title || first.hpath || first.id}` : ""}`,
+                    level: "warn",
+                    duration: 10000,
+                    actions: [
+                        {
+                            label: t(i18n, "clip.viewCandidate"),
+                            primary: true,
+                            onClick: () => facade.openReadingDocument(first.id),
+                        },
+                    ],
+                });
+                return;
+            }
             showNotice(t(i18n, res.errorKey || "msg.captureFailed"), 3500, "error");
             return;
         }

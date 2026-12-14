@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.17**
+**Current version: v2026.12.17.1**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -25,6 +25,20 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 ![Live Demo](assets/demo-siyuan-glean.webp)
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
+
+## 📝 Recent Updates · 2026.12.17.1 SY1 Hotfix
+
+**v2026.12.17.1 (2026-12-14)**
+
+> SY1 only: when document creation times out, Lv Glean no longer guesses a "new document" from the largest same-path ID. Same-name older articles are never written to or deleted.
+
+- **Creation credential**: a unique `requestId` is generated before creation, passed as the explicit document ID, and written to `custom-lv-clip-request-id`; queue items persist `requestId / notebook / hPath / URL` before the create request.
+- **Credential-only recovery**: after a timeout, only the exact `requestId` (document ID or attribute) counts. If only same-name older documents exist, the queue is retained with **zero writes and zero deletes** and the user gets candidate prompts.
+- **Self-proving deletion**: conflict cleanup uses `removeDocByID` after verifying the request credential and the absence of a clip status; duplicate URLs can no longer remove an older article through a path-based `removeDoc`.
+- **Automatic triggers**: the ~3s startup pass, network recovery, and foreground return all use the same credential check. Legacy queue items without a credential are moved to review and are only read back, never written or deleted; "View candidate / Create copy" recovery is offered.
+- **Verification**: 11 behavior-level regressions cover both same-name timeout variants, duplicate URLs, legacy queues, all three automatic triggers, and shared manual/queue credentials; full test and build results are in the CHANGELOG.
+
+Full version history: [CHANGELOG.md](CHANGELOG.md)
 
 ## 🎯 Positioning & Core Philosophy
 

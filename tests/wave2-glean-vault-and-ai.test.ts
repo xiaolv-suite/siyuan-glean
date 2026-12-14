@@ -23,6 +23,7 @@ export const appendBlock = async () => "20261128000001-callout";
 export const prependBlockDom = async () => "20261128000001-callout";
 export const insertBlockDomIds = async () => ["20261128000001-card001"];
 export const createDocWithMd = async () => "20261128000001-doc0002";
+export const newClipRequestId = () => "20261128000001-req0001";
 export const registerDocWriteGuard = () => {};
 export const newNodeId = () => "20261128000001-node001";
 export const listAllNotebookAccess = async () => [];

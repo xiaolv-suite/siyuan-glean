@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.17.1 - 2026-12-14
+
+### 拾遗 SY1 热修：剪藏建文超时不再误写/误删同名旧文
+> 只修数据安全，不新增功能；基线 `v2026.12.17`。
+
+- **根因**：建文超时后只按 `(notebook, hPath)` 回查并取最大 ID，没有本次创建凭证；同名旧文会被当成刚创建的文档，写入 10 个剪藏属性并丢掉新剪藏正文；同 URL 重复时还会按路径 `removeDoc` 旧文。
+- **创建凭证**：`createDocWithMd` 支持显式 `id`；手动剪藏与队列重试共用 `newClipRequestId`，队列项在建文前先持久化 `requestId / notebook / hPath / URL`，成功后写 `custom-lv-clip-request-id` 双保险。
+- **超时回查只认凭证**：新增 `findCreatedClipDoc`，只接受本次 `requestId`（文档 ID 或属性）；同路径只有同名旧文时返回候选，0 写入、0 删除并保留队列；旧队列没有凭证一律转 `needs-review`，不再自动重放。
+- **删除自证**：新增 `removeDocByID`；`removeClipPlaceholderIfOwned` 在删除前校验本次凭证且目标未带收录状态；同 URL 冲突只清理本次占位文档，旧文零删除。
+- **自动触发**：插件加载约 3 秒、联网恢复、切回前台三条旧队列路径共用同一回查；旧队列只读、不写不删，通知卡片提供“查看候选 / 新建副本”。
+- **测试**：新增 `tests/sy1-clip-request-id.test.mjs` 11 条真实行为回归；全量 `pnpm test` 2078/2078、`check`、`build`、`check:release`、`check:bundle` 通过；隔离内核 E2E 验证显式 ID 建文与按 ID 自证删除。
+- **产物**：`index.js` 894,332 B，gzip 272,202 B（门禁 277,868 B，余 5,666 B）；`package.zip` 2,351,298 B，SHA-256 `3b33be13fdb1bf3a26624902de2229ab7f12392c5a2c41bf8930d251a6ca36d0`。
+
 ## v2026.12.17 - 2026-12-17
 
 ### 生态 2026.12.17 · 稳定版：EN-wire、读库分页修复与 i18n 兼容

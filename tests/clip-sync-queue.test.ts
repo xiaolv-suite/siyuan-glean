@@ -145,12 +145,15 @@ test("clip-sync-queue: 临时内核故障超过 3 次仍保留正文并进入 fa
         if (route === "/api/notebook/lsNotebooks") {
             return { code: 0, data: { notebooks: [{ id: "nb-001", name: "测试", closed: false }] } };
         }
+        if (route === "/api/filetree/getIDsByHPath") {
+            return { code: 0, data: String(body.path).includes(failTitle) ? [] : [] };
+        }
         if (route === "/api/filetree/createDocWithMd") {
             if (String(body.path).includes(failTitle)) {
                 throw new Error("temporary kernel timeout");
             }
             createdTitles.push(body.path);
-            return { code: 0, data: "20261125101010-ok00001" };
+            return { code: 0, data: body.id || "20261125101010-ok00001" };
         }
         if (route === "/api/export/exportMdContent") {
             return { code: 0, data: { content: "正文" } };
@@ -162,6 +165,8 @@ test("clip-sync-queue: 临时内核故障超过 3 次仍保留正文并进入 fa
             return { code: 0, data: null };
         }
         if (route === "/api/query/sql") {
+            const stmt = String(body?.stmt ?? "");
+            if (stmt.includes(failTitle)) return { code: 0, data: [] };
             return { code: 0, data: [{ id: "20261125101010-ok00001", content: "可正常同步的文章", hpath: "/小驴拾遗/剪藏/可正常同步的文章", box: "nb-001", updated: "20261125101010" }] };
         }
         return { code: 0, data: null };
@@ -226,13 +231,19 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
 
     const existingDocId = "20261125120000-exist01";
     const tempConflictDocId = "20261125120001-temp001";
-    const removedDocs: Array<{ notebook: string; path: string }> = [];
+    const removedDocs: Array<{ id: string; via: string }> = [];
+    let createdTempId = "";
+    let createdTempPath = "";
     let attemptCount = 0;
     let releaseFirstAttempt!: () => void;
     const firstAttemptEntered = new Promise<void>((resolve) => {
         globalThis.__gleanQueuePost = async (route, body) => {
             if (route === "/api/notebook/lsNotebooks") {
                 return { code: 0, data: { notebooks: [{ id: "nb-001", name: "测试", closed: false }] } };
+            }
+            if (route === "/api/filetree/getIDsByHPath") {
+                const path = String(body.path ?? "");
+                return { code: 0, data: path === createdTempPath && createdTempId ? [createdTempId] : [] };
             }
             if (route === "/api/filetree/createDocWithMd") {
                 attemptCount += 1;
@@ -241,7 +252,9 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
                     await new Promise<void>((r) => { releaseFirstAttempt = r; });
                     throw new Error("first pass timeout");
                 }
-                return { code: 0, data: tempConflictDocId };
+                createdTempId = typeof body.id === "string" ? body.id : tempConflictDocId;
+                createdTempPath = String(body.path ?? "");
+                return { code: 0, data: createdTempId };
             }
             if (route === "/api/export/exportMdContent") {
                 return { code: 0, data: { content: "[来源](https://dup.example.com/a)" } };
@@ -254,13 +267,25 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
             }
             if (route === "/api/query/sql") {
                 const stmt = String(body?.stmt ?? "");
-                if (stmt.includes(tempConflictDocId)) {
-                    return { code: 0, data: [{ box: "nb-001", path: "/20261125120001-temp001.sy" }] };
+                if (createdTempId && stmt.includes(createdTempId)) {
+                    return { code: 0, data: [{ box: "nb-001", path: createdTempPath }] };
+                }
+                if (stmt.includes("hpath =") && stmt.includes("重复链接文章")) {
+                    return {
+                        code: 0,
+                        data: createdTempId
+                            ? [{ id: createdTempId, content: "重复链接文章", hpath: createdTempPath, box: "nb-001", updated: "20261125120001" }]
+                            : [],
+                    };
                 }
                 return { code: 0, data: [{ id: existingDocId, content: "已存在文章", hpath: "/剪藏/已存在文章", box: "nb-001", updated: "20261125120000" }] };
             }
+            if (route === "/api/filetree/removeDocByID") {
+                removedDocs.push({ id: String(body.id), via: "removeDocByID" });
+                return { code: 0, data: null };
+            }
             if (route === "/api/filetree/removeDoc") {
-                removedDocs.push({ notebook: body.notebook, path: body.path });
+                removedDocs.push({ id: String(body.path), via: "removeDoc" });
                 return { code: 0, data: null };
             }
             return { code: 0, data: null };
@@ -268,7 +293,7 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
     });
 
     try {
-        enqueuePendingClip({
+        const item = enqueuePendingClip({
             notebookId: "nb-001",
             title: "重复链接文章",
             md: "[来源](https://dup.example.com/a)",
@@ -295,7 +320,7 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
         await Promise.all([firstFlush, queuedRetry]);
         assert.equal(attemptCount, 2, "冲洗期间触发的立即重试必须接续执行第二轮");
         assert.equal(getPendingClips().length, 0, "URL 冲突项已处理并出队");
-        assert.deepEqual(removedDocs, [{ notebook: "nb-001", path: "/20261125120001-temp001.sy" }], "URL 冲突时必须清理刚创建的未标记空/重复文档");
+        assert.deepEqual(removedDocs, [{ id: item.requestId, via: "removeDocByID" }], "URL 冲突时只按本次凭证 ID 清理未标记空文档");
     } finally {
         globalThis.localStorage = originalLocalStorage;
         delete globalThis.__gleanQueuePost;
