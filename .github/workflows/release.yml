@@ -39,6 +39,10 @@ jobs:
       - name: Package SHA-256 sidecar
         run: sha256sum package.zip > package.zip.sha256
 
+      # GH2：构建完成后立即落构建记录（tag + commit + dist 全量哈希 + zip 中央目录）。
+      - name: Record release provenance (tag/commit/artifact hashes)
+        run: node scripts/release-provenance.mjs record --tag "${GITHUB_REF_NAME}" --commit "${GITHUB_SHA}"
+
       - name: Type and Svelte checks
         run: pnpm run check
 
@@ -50,12 +54,17 @@ jobs:
       - name: Check release assets
         run: pnpm run check:release
 
+      # GH2：发布前显式比对标签↔清单↔提交↔构建记录↔package.zip SHA-256，任一不符即停。
+      - name: Verify release provenance (tag/version/commit/package SHA-256)
+        run: node scripts/release-provenance.mjs verify --tag "${GITHUB_REF_NAME}" --commit "${GITHUB_SHA}"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             package.zip
             package.zip.sha256
+            .artifacts/release-provenance.json
             dist/index.js
             dist/index.css
             plugin.json
