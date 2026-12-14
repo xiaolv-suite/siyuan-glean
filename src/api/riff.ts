@@ -139,7 +139,8 @@ async function findV2CardsByBlock(blockIDs: string[]): Promise<Map<string, strin
                     : { operator: "predicate", field: "blockID", comparator: "in", value: blockIDs },
             },
             options: {
-                now: Date.now(), includeInactive: true, includeSuspended: true, includeBuried: true,
+                // 与闪卡侧一致：只复用活跃卡，绝不能把已删除/停用的旧卡重新写回成员关系。
+                now: Date.now(), includeInactive: false, includeSuspended: true, includeBuried: true,
                 includePaused: true, groupBySource: false, limit: 50, offset: 0,
             },
         }, { retryable: true });

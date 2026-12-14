@@ -133,7 +133,7 @@ function harness(options = {}) {
                 if (state.v2NestedCards) return { code: 0, data: { cards: [{ card: { id: "v2-card" } }] } };
                 const created = [];
                 for (const blockID of body.blockIDs ?? []) {
-                    if (state.v2Cards.some((card) => card.blockID === blockID)) continue;
+                    if (state.v2Cards.some((card) => card.blockID === blockID && !card.inactive)) continue;
                     const id = state.v2Cards.length === 0 ? "v2-card" : `v2-card-${state.v2Cards.length + 1}`;
                     state.v2Cards.push({ id, blockID });
                     created.push(id);
@@ -144,7 +144,8 @@ function harness(options = {}) {
             case "/api/flashcard/queryCards": {
                 const root = body.query?.root;
                 const wanted = root?.comparator === "in" ? (root.value ?? []) : [root?.value];
-                const cards = state.v2Cards.filter((card) => wanted.includes(card.blockID));
+                const includeInactive = body.options?.includeInactive === true;
+                const cards = state.v2Cards.filter((card) => wanted.includes(card.blockID) && (includeInactive || !card.inactive));
                 return { code: 0, data: { cards: cards.map((card) => ({ card: { id: card.id }, references: [{ entityID: card.blockID, entityType: "block" }] })) } };
             }
             case "/api/flashcard/setReviewSetMemberships": {
@@ -690,6 +691,58 @@ test("SY3 重启后设置页按原记录续做原位卡：复用同一卡并清�
     assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
     assert.deepEqual([...fixture.state.v2Memberships.get("v2-deck")], ["v2-card"]);
     assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+});
+
+test("SY3 仅存在 inactive V2 旧卡时仍新建活跃卡并只入组新卡（负向）", async () => {
+    const fixture = inPlaceV2();
+    fixture.state.v2Cards.push({ id: "v2-card-old", blockID: blockId, inactive: true });
+    const outcome = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(outcome.ok, true);
+    const query = fixture.calls.find((call) => call.route === "/api/flashcard/queryCards");
+    assert.equal(query.body.options.includeInactive, false);
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), 1);
+    const active = fixture.state.v2Cards.filter((card) => card.blockID === blockId && !card.inactive);
+    assert.equal(active.length, 1);
+    assert.notEqual(active[0].id, "v2-card-old");
+    assert.deepEqual([...fixture.state.v2Memberships.get("v2-deck")], [active[0].id]);
+});
+
+test("SY3 准备牌组后取消/来源变更在检查点前停止：零写入且不留悬空记录", async () => {
+    for (const reason of ["cancelled", "sourceChanged"]) {
+        const fixture = inPlaceV2();
+        const session = createFlashcardSession(inPlaceSource);
+        fixture.hooks["/api/flashcard/listEntities"] = () => {
+            if (reason === "cancelled") cancelFlashcardSession(session);
+            else fixture.state.blockRoot = hostId;
+        };
+        const outcome = await confirmInPlaceFlashcard(fixture.plugin, session, fixture.settings, { front: "这段引文说明了什么？" });
+        assert.equal(outcome.ok, false);
+        assert.equal(outcome.reason, reason);
+        assert.equal(fixture.count("/api/flashcard/createQuickSources"), 0);
+        assert.equal(fixture.count("/api/attr/setBlockAttrs"), 0);
+        assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+    }
+});
+
+test("SY3 原位记录缺提问文本时返回 needsConfirm，设置页仍可放弃记录（负向恢复路径）", async () => {
+    const fixture = inPlaceV2();
+    fixture.state.v2MembershipFailure = true;
+    const first = await confirmInPlaceFlashcard(fixture.plugin, createFlashcardSession(inPlaceSource), fixture.settings, inPlaceInput);
+    assert.equal(first.reason, "registerFailed");
+    const creates = fixture.count("/api/flashcard/createQuickSources");
+
+    const resumed = await resumeFlashcardRecovery(fixture.plugin);
+    assert.equal(resumed.ok, false);
+    assert.equal(resumed.reason, "needsConfirm");
+    assert.equal(fixture.count("/api/flashcard/createQuickSources"), creates);
+    assert.equal(fixture.count("/api/attr/setBlockAttrs"), 0);
+    assert.notEqual(await loadFlashcardRecovery(fixture.plugin), null);
+    await clearFlashcardRecovery(fixture.plugin, true);
+    assert.equal(await loadFlashcardRecovery(fixture.plugin), null);
+
+    const panel = readFileSync(new URL("../src/ui/FlashcardRecoveryPanel.svelte", import.meta.url), "utf8");
+    assert.match(panel, /panelState === "needsConfirm"/);
+    assert.match(panel, /panelState === "missing" \|\| panelState === "sourceChanged" \|\| panelState === "needsConfirm"/);
 });
 
 test("SY3 恢复记录存在但源块移走/删除：停止并提示，不写属性、不认领其他卡（负向）", async () => {

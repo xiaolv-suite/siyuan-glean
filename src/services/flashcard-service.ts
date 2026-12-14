@@ -486,6 +486,10 @@ export async function confirmInPlaceFlashcard(
                 return { ok: false, mode: "in-place", reason: "setupFailed" };
             }
         }
+        // 取消或来源变化必须发生在检查点落盘之前，否则会留下无人可续的 insert-intent 记录。
+        if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
+        const finalSourceIssue = await verifySource(session.source);
+        if (finalSourceIssue) return { ok: false, mode: "in-place", reason: finalSourceIssue };
         if (!recovery && docId) {
             try {
                 recovery = await saveFlashcardRecovery(plugin, createFlashcardRecovery(targetDeckId, docId, blockId, new Date(), "in-place"));
@@ -493,9 +497,6 @@ export async function confirmInPlaceFlashcard(
                 return { ok: false, mode: "in-place", reason: "checkpointFailed" };
             }
         }
-        if (session.cancelled) return { ok: false, mode: "in-place", reason: "cancelled" };
-        const finalSourceIssue = await verifySource(session.source);
-        if (finalSourceIssue) return { ok: false, mode: "in-place", reason: finalSourceIssue };
 
         session.deckId = targetDeckId;
         session.hostDocId = docId;
