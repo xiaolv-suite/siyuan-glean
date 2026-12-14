@@ -92,7 +92,10 @@ function harness(count = 5001) {
             }
             if (stmt.includes("id IN (")) {
                 const ids = [...stmt.matchAll(/'(20261004120000-[0-9a-z]{7})'/g)].map((match) => match[1]);
-                return { code: 0, data: ids.map((id) => docs.get(id)).filter(Boolean) };
+                // 思源 /api/query/sql 无 LIMIT 时默认截断 64 行；显式 LIMIT 按所给行数返回。
+                const explicitLimit = stmt.match(/LIMIT (\d+)/);
+                const cap = explicitLimit ? Number(explicitLimit[1]) : 64;
+                return { code: 0, data: ids.map((id) => docs.get(id)).filter(Boolean).slice(0, cap) };
             }
             return { code: 0, data: [] };
         }
@@ -142,7 +145,17 @@ test("SY4 生产正：冷启动首屏只按页读第 1 页（200 条），下一
     assert.ok(reader, "已挂载读库锚点时应打开分页读取器");
 
     const first = await reader.first();
-    assert.equal(first.items.length, 200, "首屏只投影第 1 页 200 条");
+    assert.equal(first.items.length, 200, "首屏只投影第 1 页 200 条（不被 SQL 默认 64 行截断）");
+    assert.deepEqual(first.items.map((item) => item.id).sort(), Array.from({ length: 200 }, (_, index) => docId(index)).sort(), "200 行页不多不少投影 200 篇");
+    const idSql = fixture.calls.filter((call) => call.route === "/api/query/sql" && String(call.body?.stmt).includes("id IN ("));
+    assert.ok(idSql.length > 0);
+    for (const call of idSql) {
+        assert.match(String(call.body.stmt), /LIMIT (\d+)$/, "listDocsByIds 每条 IN 查询都显式 LIMIT");
+        const limit = Number(String(call.body.stmt).match(/LIMIT (\d+)$/)[1]);
+        const inCount = [...String(call.body.stmt).matchAll(/'(20261004120000-[0-9a-z]{7})'/g)].length;
+        assert.equal(limit, inCount, "LIMIT 与当批 ID 数一致");
+        assert.ok(limit <= 200, "单批不超过 200");
+    }
     assert.equal(first.hasMore, true);
     assert.deepEqual(fixture.renderPages(), [1], "首屏不得整库翻页");
     assert.equal(fixture.renderPages().length, 1);
@@ -247,6 +260,12 @@ test("SY4 生产：打开详情再返回保留筛选/选中/滚动（含移动�
     assert.match(dock, /function restoreReturnScroll\(saved: LibraryReturnState \| null, filter: string\): void \{/);
     assert.match(dock, /if \(saved\.filterKey === filter && scroller\) scroller\.scrollTop = saved\.scrollTop;/);
     assert.match(dock, /if \(facade\.isMobile && !prefsLoading && !loading && libraryReturnState\(\)\) applyLibraryReturn\(\);/);
+    // 移动端重建：滚动容器必须包含移动真实列表 .glean-list，applyLibraryReturn 才能补回 scrollTop。
+    assert.match(dock, /function listScroller\(\): HTMLElement \| null \{\s*return rootEl\?\.querySelector<HTMLElement>\("\.glean-lib__main, \.glean-kanban, \.glean-list"\) \?\? null;/);
+    assert.match(dock, /void tick\(\)\.then\(\(\) => restoreReturnScroll\(saved, activeFilterKey\)\);/);
+    // 桌面页签返回：工作台从隐藏恢复可见（ResizeObserver）时消费保存的位置并补回滚动。
+    assert.match(dock, /new ResizeObserver\(\(\) => \{[\s\S]{0,220}const visible = root\.getClientRects\(\)\.length > 0;[\s\S]{0,220}if \(visible && returnHidden\) \{[\s\S]{0,180}const saved = libraryReturnState\(\);[\s\S]{0,140}restoreReturnScroll\(saved, activeFilterKey\)/);
+    assert.match(dock, /returnObserver\?\.disconnect\(\);/);
     const saved = {
         scrollTop: 1777,
         selection: [docId(1), docId(2)],

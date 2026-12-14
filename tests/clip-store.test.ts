@@ -120,7 +120,10 @@ function harness() {
             const byIds = sql.match(/id IN \(([^)]+)\)/);
             if (byIds) {
                 const ids = [...byIds[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
-                return ids.filter((id) => docs.has(id)).map((id) => docs.get(id));
+                // 思源 SQL 默认只返回 64 行：显式 LIMIT 才能取全；无 LIMIT 时按内核口径截断。
+                const explicitLimit = sql.match(/LIMIT (\d+)/);
+                const cap = explicitLimit ? Number(explicitLimit[1]) : 64;
+                return ids.filter((id) => docs.has(id)).map((id) => docs.get(id)).slice(0, cap);
             }
             if (sql.includes("box IN")) {
                 const boxes = [...(sql.match(/box IN \(([^)]+)\)/)?.[1].matchAll(/'([^']+)'/g) ?? [])].map((m) => m[1]);
@@ -213,6 +216,23 @@ test("按恢复检查点精确 ID 批量读取文档元数据并拒绝非法 ID"
     const before = current.queries.length;
     await assert.rejects(listDocsByIds(["not-an-id"]));
     assert.equal(current.queries.length, before);
+});
+
+test("按精确 ID 批量读取 >64 篇（200 篇页与跨块 260 篇）不被 SQL 默认 64 行截断", async () => {
+    const current = harness();
+    const ids = Array.from({ length: 260 }, (_, index) => `20261014000000-${String(index).padStart(7, "0")}`);
+    for (const id of ids) current.add(id, "box-1");
+    const page = await listDocsByIds(ids.slice(0, 200));
+    assert.equal(page.length, 200, "200 行页应投影 200 篇，不多不少");
+    assert.equal(new Set(page.map((row) => row.id)).size, 200);
+    assert.deepEqual(page.map((row) => row.id).sort(), ids.slice(0, 200).sort());
+    assert.match(current.queries.at(-1) ?? "", /id IN \([^)]+\) LIMIT 200$/);
+    const all = await listDocsByIds(ids);
+    assert.equal(all.length, 260, "跨 200 分块应取回全部 260 篇");
+    assert.deepEqual(all.map((row) => row.id).sort(), ids.slice().sort());
+    const tailQueries = current.queries.slice(-2);
+    assert.match(tailQueries[0], /LIMIT 200$/);
+    assert.match(tailQueries[1], /LIMIT 60$/);
 });
 
 test("非法旧署名保持原属性，修正需原始值核对；非法输入不写入", async () => {

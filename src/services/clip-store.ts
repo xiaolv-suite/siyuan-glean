@@ -1277,7 +1277,7 @@ export async function listDocsByIds(ids: string[]): Promise<DocRow[]> {
         const chunk = uniqueIds.slice(offset, offset + 200);
         const idsSql = chunk.map((id) => `'${id}'`).join(",");
         rows.push(...await querySql<DocRow>(
-            `SELECT id, content, hpath, box, updated, tag FROM blocks WHERE type = 'd' AND id IN (${idsSql})`
+            `SELECT id, content, hpath, box, updated, tag FROM blocks WHERE type = 'd' AND id IN (${idsSql}) LIMIT ${chunk.length}`
         ));
     }
     return rows;

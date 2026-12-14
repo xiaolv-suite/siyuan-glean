@@ -310,6 +310,19 @@ onMount(() => {
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("focus", syncDayClock);
+    // 桌面页签返回：工作台被隐藏时浏览器会把 scrollTop 归零，重新可见时补回打开详情前的位置。
+    let returnHidden = false;
+    const returnObserver = typeof ResizeObserver === "function" && rootEl ? new ResizeObserver(() => {
+        const root = rootEl;
+        if (!root) return;
+        const visible = root.getClientRects().length > 0;
+        if (visible && returnHidden) {
+            const saved = libraryReturnState();
+            if (saved) void tick().then(() => restoreReturnScroll(saved, activeFilterKey));
+        }
+        returnHidden = !visible;
+    }) : null;
+    returnObserver?.observe(rootEl!);
     const onTagAliasesChanged = () => {
         void loadUiPrefs(facade.pluginInstance).then((prefs) => {
             tagAliases = prefs.tagAliases;
@@ -335,6 +348,7 @@ onMount(() => {
         focusFlashTarget = null;
         document.removeEventListener("visibilitychange", onVisibilityChange);
         window.removeEventListener("focus", syncDayClock);
+        returnObserver?.disconnect();
         document.removeEventListener("glean:tag-aliases-changed", onTagAliasesChanged);
         railBadgeDebouncer.cancel();
         cleanupViewport();
@@ -2418,7 +2432,7 @@ $effect(() => {
 });
 
 function listScroller(): HTMLElement | null {
-    return rootEl?.querySelector<HTMLElement>(".glean-lib__main, .glean-kanban") ?? null;
+    return rootEl?.querySelector<HTMLElement>(".glean-lib__main, .glean-kanban, .glean-list") ?? null;
 }
 
 /** 打开详情前记住筛选、滚动与选中项；移动端工作台会被销毁，必须存在组件外。 */
