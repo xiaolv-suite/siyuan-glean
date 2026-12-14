@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.17.1**
+**Current version: v2026.12.18**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,18 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.17.1 SY1 Hotfix
+## 📝 Recent Updates · 2026.12.18 Pagination Integrity, In-Place Recovery & Paged Library Loading
+
+**v2026.12.18 (2026-12-15)**
+
+> Builds on the released `v2026.12.17.1` (SY1 hotfix, kept below). This version completes SY2, SY3 and SY4 plus GH2/GH6 and syncs lv-kit; LP5 remains blocked and is not part of this release.
+
+- **SY2 pagination integrity**: the library AV is read at 200 rows per page with self-proved completeness; ignored paging, overlapping pages, or a full 25-page read with data still present marks the read incomplete, keeps existing bindings, performs zero binding/status writes, and reports the rows read in Settings.
+- **SY3 in-place flashcard recovery**: recovery checkpoints record mode/source document/source block/deck (never body text or excerpts); attribute write, grouping and readback failures resume from the checkpoint, reuse an existing active V2 card for the source block instead of creating a duplicate, and stop with a notice when the source block moved or was deleted.
+- **SY4 paged large library and return position**: the main list cold-starts with incremental 200-row pages, cancels stale readers on filter/sort/reload and drops late pages; `listDocsByIds` adds an explicit `LIMIT` to avoid SQL's default 64-row truncation; returning from details preserves filters/sort/selection/scroll position on desktop tab return and mobile rebuild.
+- **GH2/GH6 and base**: release provenance verification is wired into CI/release; 3.8 hosts show the encrypted-notebook degraded notice in import/anchor write banners; lv-kit 2026-12-14 and LP3 back/dialog/focus fixes are synced.
+
+## 📝 Previous Hotfix · 2026.12.17.1 SY1 Hotfix
 
 **v2026.12.17.1 (2026-12-14)**
 
