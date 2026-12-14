@@ -580,6 +580,7 @@
   "board.mountDesc": "在第一个读库笔记本创建「读库数据库」，收录文章自动挂入；看板列即状态机",
   "board.mountAction": "挂载",
   "board.projected": "已绑定 ${bound} 篇，状态对齐 ${synced} 篇，${failed} 篇需重试",
+  "board.readIncomplete": "读库只读到前 ${rows} 行，无法证明已读全；已保留现有绑定，可继续使用或稍后重试。",
   "highlight.noDoc": "还没打开文档",
   "highlight.noDocHint": "打开一篇文档后，这里的引述块会自动聚合",
   "highlight.emptyHint": "使用 > 引述或划词标注的高亮会出现在这里",

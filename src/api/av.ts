@@ -63,8 +63,20 @@ export interface AvValue {
     mSelect?: Array<{ content: string; color?: string }>;
 }
 
+export type AvReadIncompleteReason = "page-limit" | "pagination-ignored" | "duplicate-page";
+
+/** 分页读取范围自证：只有读到短页/空页且无重叠页才算完整。 */
+export interface AvReadCoverage {
+    complete: boolean;
+    /** 已从第 1 行起连续读取的行数 */
+    rows: number;
+    reason?: AvReadIncompleteReason;
+}
+
 export interface AvRenderResult {
     view: { columns: AvColumn[]; rows: AvRow[] };
+    /** 建库渲染（createIfNotExist）不读取行，故不返回覆盖范围 */
+    read?: AvReadCoverage;
 }
 
 /**
@@ -98,22 +110,52 @@ export async function renderView(avId: string, dbBlockId: string, createIfNotExi
     const first = await renderViewPage(avId, dbBlockId, 1, createIfNotExist);
     if (createIfNotExist) return first;
     const rows = Array.isArray(first?.view?.rows) ? [...first.view.rows] : [];
-    if (rows.length < AV_PAGE_SIZE) return first;
-    const seen = new Set(rows.map((row) => row.id));
-    for (let page = 2; page <= AV_MAX_PAGES; page += 1) {
-        const next = await renderViewPage(avId, dbBlockId, page, false);
-        const nextRows = Array.isArray(next?.view?.rows) ? next.view.rows : [];
-        let added = 0;
-        for (const row of nextRows) {
-            if (!row?.id || seen.has(row.id)) continue;
-            seen.add(row.id);
-            rows.push(row);
-            added += 1;
+    const seen = new Set(rows.filter((row) => row?.id).map((row) => row.id));
+    let complete = rows.length < AV_PAGE_SIZE;
+    let reason: AvReadIncompleteReason | undefined;
+    if (!complete) {
+        for (let page = 2; page <= AV_MAX_PAGES; page += 1) {
+            const next = await renderViewPage(avId, dbBlockId, page, false);
+            const nextRows = Array.isArray(next?.view?.rows) ? next.view.rows : [];
+            if (nextRows.length === 0) {
+                // 空页证明上一页就是最后一页；但重叠页留下的空洞仍未补齐。
+                complete = reason === undefined;
+                break;
+            }
+            let added = 0;
+            let overlap = false;
+            for (const row of nextRows) {
+                if (!row?.id) { overlap = true; continue; }
+                if (seen.has(row.id)) { overlap = true; continue; }
+                seen.add(row.id);
+                rows.push(row);
+                added += 1;
+            }
+            if (added === 0) {
+                // 内核忽略 page（返回已读页）：不能当作最后一页，也不能当成全部。
+                reason ??= "pagination-ignored";
+                complete = false;
+                break;
+            }
+            if (overlap) reason ??= "duplicate-page";
+            if (nextRows.length < AV_PAGE_SIZE) {
+                complete = reason === undefined;
+                break;
+            }
+            if (page === AV_MAX_PAGES) {
+                // 满页到上限：再探一页，区分恰好 5,000 行与仍有更多行。
+                const probe = await renderViewPage(avId, dbBlockId, page + 1, false);
+                const probeRows = Array.isArray(probe?.view?.rows) ? probe.view.rows : [];
+                if (probeRows.length > 0) reason ??= "page-limit";
+                complete = reason === undefined && probeRows.length === 0;
+            }
         }
-        // 内核已忽略 page（没有新行）或已到最后一页（短页）：两种都停止，绝不重复累加。
-        if (added === 0 || nextRows.length < AV_PAGE_SIZE) break;
     }
-    return { ...first, view: { ...first.view, rows } };
+    return {
+        ...first,
+        view: { ...first.view, rows },
+        read: { complete, rows: rows.length, ...(reason ? { reason } : {}) },
+    };
 }
 
 /** 建字段。keyIcon 在 v3.8.5 必传（空串即可，官方文档漏写）。 */

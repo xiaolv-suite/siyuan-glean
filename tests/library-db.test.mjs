@@ -17,7 +17,7 @@ registerHooks({
 });
 
 const { bindAllClipsToLibrary, LIBRARY_DOC_TITLE } = await import("../src/services/library-db.ts");
-const { mapBoundDocIds } = await import("../src/api/av.ts");
+const { mapBoundDocIds, renderView } = await import("../src/api/av.ts");
 const { normalizeSettings } = await import("../src/services/settings.ts");
 const { emptyIndex } = await import("../src/services/index-store.ts");
 const { ATTR } = await import("../src/domain/schema.ts");
@@ -412,14 +412,125 @@ test("超过 200 篇：分页读全 AV 行，已绑定文章 0 截断 0 重绑",
     assertSourcesUnchanged(fixture, before);
 });
 
-test("超过 200 行：AV 读取按页累加，翻页后仍能拿到第 201 行", async () => {
+function addRows(fixture, count, prefix = "20261004150000") {
+    for (let index = 0; index < count; index += 1) {
+        fixture.addRow(`${prefix}-${index.toString(36).padStart(7, "0")}`);
+    }
+}
+
+function renderedPages(fixture) {
+    return fixture.calls.filter((call) => call.route === "/api/av/renderAttributeView").map((call) => call.body.page);
+}
+
+function assertRowsComplete(rendered, expectedIds) {
+    const ids = rendered.view.rows.map((row) => row.id);
+    assert.equal(ids.length, expectedIds.length);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.deepEqual(new Set(ids), new Set(expectedIds));
+    assert.deepEqual(rendered.read, { complete: true, rows: expectedIds.length });
+}
+
+test("AV 分页 50 行：短页即完整，逐行无重漏", async () => {
     const fixture = harness();
-    for (let index = 0; index < 205; index += 1) fixture.addRow(`20261004150000-${index.toString(36).padStart(7, "0")}`);
-    const rendered = await import("../src/api/av.ts").then(({ renderView }) => renderView(avId, dbBlockId));
-    assert.equal(rendered.view.rows.length, 205);
-    assert.equal(new Set(rendered.view.rows.map((row) => row.id)).size, 205);
-    const pages = fixture.calls.filter((call) => call.route === "/api/av/renderAttributeView").map((call) => call.body.page);
-    assert.deepEqual(pages, [1, 2]);
+    addRows(fixture, 50);
+    const expected = [...fixture.rows.keys()];
+    const rendered = await renderView(avId, dbBlockId);
+    assert.deepEqual(rendered.view.rows.map((row) => row.id), expected);
+    assertRowsComplete(rendered, expected);
+    assert.deepEqual(renderedPages(fixture), [1]);
+});
+
+test("AV 分页 201 行：两页读全并标记完整", async () => {
+    const fixture = harness();
+    addRows(fixture, 201);
+    const rendered = await renderView(avId, dbBlockId);
+    assertRowsComplete(rendered, [...fixture.rows.keys()]);
+    assert.deepEqual(renderedPages(fixture), [1, 2]);
+});
+
+test("AV 分页 5,000 行：边界探测页为空才标记完整", async () => {
+    const fixture = harness();
+    addRows(fixture, 5000);
+    const rendered = await renderView(avId, dbBlockId);
+    assertRowsComplete(rendered, [...fixture.rows.keys()]);
+    const pages = renderedPages(fixture);
+    assert.equal(pages.length, 26);
+    assert.equal(pages.at(-1), 26);
+});
+
+test("AV 分页 5,001 行：越过上限不把 5,000 行当全部", async () => {
+    const fixture = harness();
+    addRows(fixture, 5001);
+    const expected = [...fixture.rows.keys()].slice(0, 5000);
+    const rendered = await renderView(avId, dbBlockId);
+    assert.equal(rendered.view.rows.length, 5000);
+    assert.deepEqual(new Set(rendered.view.rows.map((row) => row.id)), new Set(expected));
+    assert.deepEqual(rendered.read, { complete: false, rows: 5000, reason: "page-limit" });
+    const pages = renderedPages(fixture);
+    assert.equal(pages.length, 26);
+    assert.equal(pages.at(-1), 26);
+});
+
+test("AV 忽略翻页：服务端返回同一页时标为不完整并保留已读行", async () => {
+    const fixture = harness();
+    addRows(fixture, 250);
+    let firstPage;
+    fixture.controls.onRender = (rendered) => {
+        firstPage ??= structuredClone(rendered);
+        return structuredClone(firstPage);
+    };
+    const rendered = await renderView(avId, dbBlockId);
+    assert.equal(rendered.view.rows.length, 200);
+    assert.deepEqual(new Set(rendered.view.rows.map((row) => row.id)), new Set([...fixture.rows.keys()].slice(0, 200)));
+    assert.deepEqual(rendered.read, { complete: false, rows: 200, reason: "pagination-ignored" });
+});
+
+test("AV 重复页：重叠页即使补到短页也不当作完整", async () => {
+    const fixture = harness();
+    addRows(fixture, 400);
+    let firstPage;
+    let renders = 0;
+    fixture.controls.onRender = (rendered) => {
+        renders += 1;
+        if (renders === 1) {
+            firstPage = structuredClone(rendered);
+            return rendered;
+        }
+        if (rendered.view.rows.length > 0) rendered.view.rows[0] = structuredClone(firstPage.view.rows[0]);
+        return rendered;
+    };
+    const expected = [...fixture.rows.keys()].filter((_, index) => index !== 200);
+    const rendered = await renderView(avId, dbBlockId);
+    assert.equal(rendered.view.rows.length, 399);
+    assert.deepEqual(new Set(rendered.view.rows.map((row) => row.id)), new Set(expected));
+    assert.deepEqual(rendered.read, { complete: false, rows: 399, reason: "duplicate-page" });
+});
+
+test("AV 分页不完整时暂停自动重绑：保留原绑定，不追加行也不写状态", async () => {
+    const fixture = harness();
+    addRows(fixture, 249);
+    fixture.addRow(firstId); // 第 250 行，超出仅读到的第 1 页
+    let firstPage;
+    fixture.controls.onRender = (rendered) => {
+        firstPage ??= structuredClone(rendered);
+        return structuredClone(firstPage);
+    };
+    const expectedExisting = [...fixture.rows.values()].slice(0, 200)
+        .map((row) => row.cells.find((cell) => cell.value.type === "block").value.block.id);
+    const before = sourceSnapshot(fixture);
+    const result = await bindAllClipsToLibrary(fixture.plugin, fixture.settings);
+    assert.deepEqual(result, {
+        bound: 0,
+        boundDocIds: [],
+        existingDocIds: expectedExisting,
+        synced: 0,
+        failures: [],
+        incomplete: { complete: false, rows: 200, reason: "pagination-ignored" },
+    });
+    assert.equal(fixture.bindingCalls().length, 0);
+    assert.equal(fixture.cellWrites().length, 0);
+    assert.equal(fixture.rows.size, 250);
+    assertSourcesUnchanged(fixture, before);
 });
 
 for (const cellMode of ["apply", "ackLost", "reject", "ignore"]) {    test(`状态写 ${cellMode} 只有 AV 实际读回匹配才计 synced，读回重试不重发写入`, async () => {

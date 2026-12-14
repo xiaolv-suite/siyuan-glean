@@ -580,6 +580,7 @@
   "board.mountDesc": "Creates a 读库数据库 in the first anchor notebook and binds captured articles; board columns mirror the status machine",
   "board.mountAction": "Mount",
   "board.projected": "Bound ${bound} articles; verified status for ${synced}; ${failed} need another refresh",
+  "board.readIncomplete": "Only the first ${rows} rows of the library board could be read; completeness is unproven. Existing bindings were kept — continue using the board or retry later.",
   "highlight.noDoc": "No document open",
   "highlight.noDocHint": "Open a document and its quotes will aggregate here",
   "highlight.emptyHint": "Quotes (>) and highlights from annotation plugins appear here",

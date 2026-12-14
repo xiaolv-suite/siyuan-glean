@@ -25,6 +25,7 @@ import {
     setCellSelect,
     setCellText,
     setCellUrl,
+    type AvReadCoverage,
     type AvRef,
 } from "../api/av";
 import { readClipAttributeSnapshot, reconcileIndex, writeClip } from "./clip-store";
@@ -172,6 +173,8 @@ async function renderWithRetry(avId: string, dbBlockId: string, attempts: number
     let last: Awaited<ReturnType<typeof renderView>> | null = null;
     for (let i = 0; i < attempts; i += 1) {
         last = await renderView(avId, dbBlockId, false);
+        // 无法证明完整时重试也补不齐，交给调用方标记范围并暂停写入。
+        if (last?.read && !last.read.complete) return last;
         // 思源事务落库后，alpha/稳定版都可能短暂返回空 rows。空库仍是合法结果，
         // 但已有候选文档时必须等绑定行可见，避免把全部文章重复绑定。
         if ((last?.view?.rows?.length ?? 0) >= expectedRows) return last;
@@ -187,6 +190,8 @@ export interface BindResult {
     existingDocIds: string[];
     synced: number;
     failures: Array<{ docId: string; reason: "unbound" | "unavailable" | "changed" | "write" | "readback" }>;
+    /** 分页读取无法证明完整时给出范围；此时未做任何绑定或状态写入 */
+    incomplete?: AvReadCoverage;
 }
 
 /** 把索引里全部收录文档挂入库（跳过已绑定的），并把状态列对齐。 */
@@ -214,6 +219,11 @@ async function bindClipsToLibrary(plugin: Plugin, settings: GleanSettings, optio
     const existingDocIds = rows
         .map((row) => row.cells.find((cell) => cell.value.type === "block")?.value.block?.id)
         .filter((id): id is string => Boolean(id));
+    const read = rendered?.read;
+    if (read && !read.complete) {
+        // 读不全时任何「未绑定」判断都可能是误判；保留原绑定，交 UI 提示范围并让用户重试。
+        return { bound: 0, boundDocIds: [], existingDocIds, synced: 0, failures: [], incomplete: read };
+    }
     // Membership checks dominate refreshes for large libraries. Keep the
     // ordered array for the result contract, but use O(1) lookups while
     // computing the missing rows instead of scanning it for every clip.

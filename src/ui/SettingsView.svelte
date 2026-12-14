@@ -718,6 +718,10 @@ async function doMountBoard() {
     boardBusy = true;
     try {
         const result = await bindAllClipsToLibrary(facade.pluginInstance, buildDraftSettings());
+        if (result.incomplete) {
+            showMessage(t(i18n, "board.readIncomplete", { rows: result.incomplete.rows }), 6000, "warn");
+            return;
+        }
         showMessage(t(i18n, "board.projected", { bound: result.bound, synced: result.synced, failed: result.failures.length }), 3500);
     } catch (error) {
         console.warn("[glean] 挂载读库看板失败:", error);
