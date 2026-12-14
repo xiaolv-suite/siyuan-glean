@@ -36,7 +36,9 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 - **Credential-only recovery**: after a timeout, only the exact `requestId` (document ID or attribute) counts. If only same-name older documents exist, the queue is retained with **zero writes and zero deletes** and the user gets candidate prompts.
 - **Self-proving deletion**: conflict cleanup uses `removeDocByID` after verifying the request credential and the absence of a clip status; duplicate URLs can no longer remove an older article through a path-based `removeDoc`.
 - **Automatic triggers**: the ~3s startup pass, network recovery, and foreground return all use the same credential check. Legacy queue items without a credential are moved to review and are only read back, never written or deleted; "View candidate / Create copy" recovery is offered.
-- **Verification**: 11 behavior-level regressions cover both same-name timeout variants, duplicate URLs, legacy queues, all three automatic triggers, and shared manual/queue credentials; full test and build results are in the CHANGELOG.
+- **Four-entry isolation**: manual URL, clipboard, web full-text, and offline queue only share a create flight when the `requestId` matches. Ownership is checked before any attribute write, and the full body is verified before dequeue; unverifiable items stay in review.
+- **Full-body integrity**: success requires an exact full-body readback. Truncated, missing-tail, empty, or foreign-ID documents get zero writes, zero deletes, and remain in the persistent review bar.
+- **Verification**: 32 behavior-level regressions cover both same-name timeout variants, duplicate URLs, legacy queues, all three automatic triggers, four-entry concurrency, truncation injection, and persistent review recovery; full test and isolated-kernel E2E results are in the CHANGELOG.
 
 Full version history: [CHANGELOG.md](CHANGELOG.md)
 

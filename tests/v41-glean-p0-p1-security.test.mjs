@@ -432,7 +432,7 @@ test("Item 3 [P0]: launchpad-badge 并发单飞 + 超时回查恢复 vs 未知�
             captureUrlToTriage(makePlugin(), { ...DEFAULT_SETTINGS, anchorNotebooks: ["nb-1"], rootPath: "../../%bad%" }, "https://example.com/a", "../.."),
             captureUrlToTriage(makePlugin(), { ...DEFAULT_SETTINGS, anchorNotebooks: ["nb-1"], rootPath: "../../%bad%" }, "https://example.com/a", "../.."),
         ]);
-        assert.equal(urlCreateCalls, 1, "同路径并发 captureUrlToTriage 必须单飞合并");
+        assert.equal(urlCreateCalls, 2, "不同 requestId 的手动剪藏必须隔离，不得串用凭证或文档");
         assert.equal(u1.ok, false);
         assert.equal(u2.ok, false);
 

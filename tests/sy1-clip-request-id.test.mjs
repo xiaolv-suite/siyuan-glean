@@ -41,9 +41,14 @@ const {
     enqueuePendingClip,
     getPendingClips,
     flushPendingClips,
+    hydratePendingClips,
     installClipSyncQueue,
+    retryPendingClipAsNewCopy,
+    discardPendingClip,
 } = await import("../src/services/clip-sync-queue.ts");
 const { captureUrlToTriage } = await import("../src/services/clip-store.ts");
+const { LaunchpadBadgeCoordinator } = await import("../src/coordinators/launchpad-badge.ts");
+const { lvNotify } = await import("../src/libs/notice.ts");
 
 const NB = "nb1";
 const OLD_ID = "20200101000000-oldold1";
@@ -411,6 +416,90 @@ for (const trigger of ["startup", "online", "visibility"]) {
     });
 }
 
+test("SY1-j hydrate 后 3s 自动 flush 仍弹待确认通知；新建副本/移除可清零积压", async () => {
+    installLocalStorage();
+    const kernel = makeKernel({ createMode: "success" });
+    globalThis.__sy1Kernel = kernel.kernel;
+    const plugin = makePlugin();
+    const facade = makeFacade(plugin);
+    localStorage.setItem("glean_pending_clip_queue", JSON.stringify([
+        {
+            id: "pend_legacy_notice_1",
+            notebookId: NB,
+            title: TARGET_TITLE,
+            md: "# 旧队列正文一\n\n用户唯一正文一",
+            url: URL,
+            isUrl: true,
+            createdAt: "2026-12-14T00:00:00.000Z",
+            createdDocId: OLD_ID,
+            status: "pending",
+        },
+        {
+            id: "pend_legacy_notice_2",
+            notebookId: NB,
+            title: `${TARGET_TITLE}二`,
+            md: "# 旧队列正文二\n\n用户唯一正文二",
+            url: "https://example.com/b",
+            isUrl: true,
+            createdAt: "2026-12-14T00:01:00.000Z",
+            createdDocId: OLD_ID,
+            status: "pending",
+        },
+    ]));
+
+    await hydratePendingClips(plugin);
+    assert.equal(getPendingClips().length, 2);
+    assert.ok(getPendingClips().every((item) => item.status === "needs-review"), "hydrate 先改写状态也不得吞掉后续通知");
+
+    const cards = [];
+    const originalCard = lvNotify.card;
+    lvNotify.card = (options) => { cards.push(options); };
+
+    const listeners = {};
+    const timers = [];
+    const previousWindow = globalThis.window;
+    const previousDocument = globalThis.document;
+    globalThis.window = {
+        setTimeout: (callback) => { timers.push(callback); return timers.length; },
+        clearTimeout: () => {},
+        addEventListener: (type, callback) => { listeners[type] = callback; },
+        removeEventListener: () => {},
+        dispatchEvent: () => true,
+    };
+    globalThis.document = {
+        hidden: false,
+        addEventListener: (type, callback) => { listeners[type] = callback; },
+        removeEventListener: () => {},
+    };
+
+    try {
+        const dispose = installClipSyncQueue(facade);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        timers[0]();
+        await settle(() => cards.some((card) => card.category === "clip-create-unconfirmed"));
+        const card = cards.find((entry) => entry.category === "clip-create-unconfirmed");
+        assert.ok(card, "hydrate 改写 needs-review 后 3s flush 仍必须弹通知");
+        assert.ok(card.actions?.some((action) => action.label === "复制正文"), "通知卡片必须提供复制正文");
+        assert.ok(card.actions?.some((action) => action.label === "移除队列"), "通知卡片必须提供移除队列");
+        assert.ok(card.message.includes("另有 1 条待确认"), "首条通知应提示其余积压");
+
+        const first = getPendingClips()[0];
+        const retried = await retryPendingClipAsNewCopy(facade, first.id);
+        assert.equal(retried, true);
+        assert.equal(getPendingClips().some((item) => item.id === first.id), false, "新建副本后首条应出队");
+
+        const remaining = getPendingClips();
+        assert.equal(remaining.length, 1);
+        discardPendingClip(remaining[0].id);
+        assert.equal(getPendingClips().length, 0, "移除队列应能清零积压");
+        dispose();
+    } finally {
+        lvNotify.card = originalCard;
+        globalThis.window = previousWindow;
+        globalThis.document = previousDocument;
+    }
+});
+
 test("SY1-i 自动触发（startup）：带凭证的已生效丢失项可恢复，且不重复建文", async () => {
     installLocalStorage();
     const kernel = makeKernel({ createMode: "applied-lost" });
@@ -463,3 +552,278 @@ test("SY1-i 自动触发（startup）：带凭证的已生效丢失项可恢复�
         globalThis.document = previousDocument;
     }
 });
+
+// Append to tests/sy1-clip-request-id.test.mjs. No real notebook or network needed.
+for (const first of ["manual","queue"]) {
+    test("SY1 overlapping same path, different URLs | " + first + " starts first", async () => {
+        installLocalStorage();
+        const k = makeKernel();
+        const plugin = makePlugin();
+        const facade = makeFacade(plugin);
+        const queueUrl = "https://example.org/other";
+        const queueMd = "# 唯一离线正文\n\n离线草稿内容仅此一份";
+        const item = enqueuePendingClip({
+            notebookId: NB, title: TARGET_TITLE, md: queueMd, url: queueUrl, isUrl: true,
+        });
+        let unblock;
+        const pending = new Promise(resolve => { unblock = resolve; });
+        let started = false;
+        globalThis.__sy1Kernel = (route, body) => {
+            if (route === "/api/filetree/createDocWithMd" && !started) {
+                started = true;
+                return pending.then(() => k.kernel(route, body));
+            }
+            return k.kernel(route, body);
+        };
+        const manual = () => captureUrlToTriage(plugin, plugin.settings, URL, TARGET_TITLE);
+        const queue = () => flushPendingClips(facade, {force:true});
+        const a = first === "manual" ? manual() : queue();
+        assert.ok(await settle(() => started), "first request should start creating");
+        const b = first === "manual" ? queue() : manual();
+        await new Promise(resolve => setTimeout(resolve, 65));
+        unblock();
+        const [m,q] = await Promise.all((first === "manual" ? [a,b] : [b,a]).map(p => p.catch(error => ({ok:false,error:error.message}))));
+        const pendingAfterFirst = getPendingClips();
+        const retry = pendingAfterFirst.length ? await queue() : 0;
+        const left = getPendingClips();
+        const created = [...k.docs.keys()].filter(id => id !== OLD_ID);
+        console.log(JSON.stringify({first,manual:m,queueId:item.requestId,synced:q,firstRemaining:pendingAfterFirst.length,verifiedAs:pendingAfterFirst[0]?.createdDocId,verified:pendingAfterFirst[0]?.createdDocVerified,retry,remaining:left.length,
+            creates:k.createCount(), docs:created.map(id => ({id,md:k.markdowns.get(id),url:k.attrs.get(id)?.["custom-clip-url"]})),
+            credentials:k.writes.filter(w => w.attrs["custom-lv-clip-request-id"]),removed:k.removed}));
+        assert.deepEqual(k.attrs.get(OLD_ID), {});
+        assert.equal(k.removed.length,0);
+        assert.ok(left.some(v => v.md === queueMd) || created.some(id => k.markdowns.get(id) === queueMd && k.attrs.get(id)?.["custom-clip-url"] === queueUrl), "queue body and source must survive together");
+        for (const id of created) {
+            const tags = k.writes.filter(w => w.id === id).map(w => w.attrs["custom-lv-clip-request-id"]).filter(Boolean);
+            assert.ok(new Set(tags).size <= 1, "one document may not be claimed by two different requests");
+        }
+        if (m.ok) {
+            assert.ok(k.markdowns.get(m.docId)?.includes(URL), "manual success must identify its own document");
+            assert.equal(k.attrs.get(m.docId)?.["custom-clip-url"],URL);
+            assert.notEqual(m.docId,item.requestId);
+        }
+    });
+}
+
+test("SY1-l removeDocByID 成功后必须触发块读缓存失效", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new globalThis.URL("../src/api/client.ts", import.meta.url), "utf8");
+    assert.match(
+        source,
+        /case "\/api\/filetree\/removeDocByID":[\s\S]{0,80}invalidateAllBlockReads\(\)/,
+        "removeDocByID 必须与 removeDoc 一样失效块读缓存，避免删除后仍读到旧文档",
+    );
+});
+
+test("SY1-k 全文入口：同名旧文 + 建文超时 → 0 写入、0 导出、候选提示", async () => {
+    installLocalStorage();
+    const kernel = makeKernel({ createMode: "not-applied" });
+    globalThis.__sy1Kernel = kernel.kernel;
+    const plugin = makePlugin();
+    const i18n = {
+        "capture.webClipTitle": TARGET_TITLE,
+        "capture.webClipSourceLabel": "来源",
+        "capture.webClipLinkOnlyNote": "仅链接",
+        "capture.webClipTargetLabel": "目标：${url}",
+        "capture.webCapturing": "抓取中",
+        "capture.noValidUrl": "无有效 URL",
+        "capture.noAnchorNotebook": "无锚点笔记本",
+    };
+    const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", {
+        value: { clipboard: { readText: async () => "https://example.com/full" } },
+        configurable: true,
+    });
+    let exportCalls = 0;
+    const baseKernel = globalThis.__sy1Kernel;
+    globalThis.__sy1Kernel = (route, body) => {
+        if (route === "/api/export/exportMdContent") exportCalls += 1;
+        if (route === "/api/filetree/createDocWithMd") {
+            assert.match(String(body.id), /^\d{14}-[0-9a-z]{7}$/, "全文入口必须传显式 requestId");
+        }
+        return baseKernel(route, body);
+    };
+    const cards = [];
+    const originalCard = lvNotify.card;
+    lvNotify.card = (options) => { cards.push(options); };
+    try {
+        const coordinator = new LaunchpadBadgeCoordinator({
+            plugin,
+            getI18n: () => i18n,
+            getSettings: () => plugin.settings,
+            isLoaded: () => true,
+            getTopBarElement: () => undefined,
+            openPanel: () => {},
+            openInbox: () => {},
+            openReadingDocument: () => {},
+            currentDocId: () => "",
+            addCurrentDocToLibrary: async () => {},
+            notifyDataChanged: () => {},
+            syncKnownClipDocIds: () => {},
+            getRecentReadings: () => [],
+            getLastReadingDocId: () => "",
+        });
+        await coordinator.handleQuickAction("抓取当前网页全文并存入思源");
+        assert.equal(kernel.createCount(), 1);
+        assert.equal(exportCalls, 0, "无法自证时不得导出/写入旧文");
+        assert.deepEqual(kernel.attrs.get(OLD_ID), {}, "旧文属性必须零写入");
+        assert.equal(kernel.removed.length, 0, "不得删除旧文");
+        assert.ok(cards.some((card) => card.category === "clip-create-unconfirmed"), "必须提示候选");
+    } finally {
+        lvNotify.card = originalCard;
+        if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
+        else delete globalThis.navigator;
+        globalThis.__sy1Kernel = baseKernel;
+    }
+});
+
+// Append to tests/sy1-clip-request-id.test.mjs. No real notebook or network needed.
+for (const first of ["manual","queue"]) {
+    test("SY1 overlapping same path, clipboard text + manual URL | " + first + " starts first", async () => {
+        installLocalStorage();
+        const k = makeKernel();
+        const plugin = makePlugin();
+        const facade = makeFacade(plugin);
+        const queueUrl = undefined;
+        const queueMd = TARGET_TITLE + "\n\n> 剪藏自系统剪贴板";
+        const item = enqueuePendingClip({
+            notebookId: NB, title: TARGET_TITLE, md: queueMd, url: queueUrl, isUrl: false,
+        });
+        let unblock;
+        const pending = new Promise(resolve => { unblock = resolve; });
+        let started = false;
+        globalThis.__sy1Kernel = (route, body) => {
+            if (route === "/api/filetree/createDocWithMd" && !started) {
+                started = true;
+                return pending.then(() => k.kernel(route, body));
+            }
+            return k.kernel(route, body);
+        };
+        const manual = () => captureUrlToTriage(plugin, plugin.settings, URL, TARGET_TITLE);
+        const queue = () => flushPendingClips(facade);
+        const a = first === "manual" ? manual() : queue();
+        assert.ok(await settle(() => started), "first request should start creating");
+        const b = first === "manual" ? queue() : manual();
+        await new Promise(resolve => setTimeout(resolve, 65));
+        unblock();
+        const [m,q] = await Promise.all((first === "manual" ? [a,b] : [b,a]).map(p => p.catch(error => ({ok:false,error:error.message}))));
+        const pendingAfterFirst = getPendingClips();
+        const clock = Date.now;
+        let retry = 0;
+        try {
+            const afterBackoff = clock() + 1000 * 60 * 10;
+            Date.now = () => afterBackoff;
+            if (pendingAfterFirst.length) retry = await queue();
+        } finally { Date.now = clock; }
+        const left = getPendingClips();
+        const created = [...k.docs.keys()].filter(id => id !== OLD_ID);
+        console.log(JSON.stringify({first,manual:m,queueId:item.requestId,synced:q,firstRemaining:pendingAfterFirst.length,verifiedAs:pendingAfterFirst[0]?.createdDocId,verified:pendingAfterFirst[0]?.createdDocVerified,retry,remaining:left.length,
+            creates:k.createCount(), docs:created.map(id => ({id,md:k.markdowns.get(id),url:k.attrs.get(id)?.["custom-clip-url"]})),
+            credentials:k.writes.filter(w => w.attrs["custom-lv-clip-request-id"]),removed:k.removed}));
+        assert.deepEqual(k.attrs.get(OLD_ID), {});
+        assert.equal(k.removed.length,0);
+        assert.ok(left.some(v => v.md === queueMd) || created.some(id => k.markdowns.get(id) === queueMd && !k.attrs.get(id)?.["custom-clip-url"]), "queue body and source must survive together");
+        for (const id of created) {
+            const tags = k.writes.filter(w => w.id === id).map(w => w.attrs["custom-lv-clip-request-id"]).filter(Boolean);
+            assert.ok(new Set(tags).size <= 1, "one document may not be claimed by two different requests");
+        }
+        if (m.ok) {
+            assert.ok(k.markdowns.get(m.docId)?.includes(URL), "manual success must identify its own document");
+            assert.equal(k.attrs.get(m.docId)?.["custom-clip-url"],URL);
+            assert.notEqual(m.docId,item.requestId);
+        }
+    });
+}
+
+// Append to tests/sy1-clip-request-id.test.mjs in an isolated copy.
+for (const sameDoc of [false, true]) {
+    for (const mode of ["existing", "not-applied", "applied-lost", "success"]) {
+        test("SY1 manual | duplicate " + (sameDoc ? "on old doc" : "on separate doc") + " | " + mode, async () => {
+            installLocalStorage();
+            const k = makeKernel({createMode: mode === "existing" ? "success" : mode});
+            const stored = makeKernel({withConflict: true});
+            const conflictId = sameDoc ? OLD_ID : CONFLICT_ID;
+            const oldBody = k.markdowns.get(OLD_ID);
+            const conflictAttrs = {...stored.attrs.get(CONFLICT_ID)};
+            function injectDuplicate() {
+                if (!sameDoc) {
+                    k.docs.set(CONFLICT_ID, {...stored.docs.get(CONFLICT_ID)});
+                    k.markdowns.set(CONFLICT_ID, stored.markdowns.get(CONFLICT_ID));
+                }
+                k.attrs.set(conflictId, {...conflictAttrs});
+            }
+            if (mode === "existing") injectDuplicate();
+            let reqId;
+            globalThis.__sy1Kernel = (route, body) => {
+                if (route === "/api/filetree/createDocWithMd") {
+                    reqId = body.id;
+                    if (mode !== "existing") injectDuplicate();
+                }
+                return k.kernel(route, body);
+            };
+            const plugin = makePlugin();
+            const result = await captureUrlToTriage(plugin, plugin.settings, URL, TARGET_TITLE);
+            const applied = mode === "applied-lost" || mode === "success";
+            assert.equal(k.createCount(), mode === "existing" ? 0 : 1);
+            assert.equal(k.markdowns.get(OLD_ID), oldBody);
+            if (!sameDoc) assert.equal(k.markdowns.get(CONFLICT_ID), stored.markdowns.get(CONFLICT_ID));
+            assert.deepEqual(k.attrs.get(OLD_ID), sameDoc ? conflictAttrs : {});
+            assert.deepEqual(k.attrs.get(conflictId), conflictAttrs);
+            assert.deepEqual(k.writes.filter(w => [OLD_ID, CONFLICT_ID].includes(w.id)), []);
+            assert.deepEqual(k.removed, applied ? [{id: reqId, via: "removeDocByID"}] : []);
+            assert.equal(k.calls.some(c => ["/api/filetree/removeDoc", "/api/block/deleteBlock"].includes(c.route)), false);
+            assert.equal(k.docs.size, sameDoc ? 1 : 2);
+            if (!applied) assert.equal(k.writes.length, 0);
+            assert.equal(result.ok, false);
+            if (mode === "not-applied") {
+                assert.equal(result.errorKey, "msg.captureUnconfirmed");
+                assert.ok(result.candidates?.some(c => c.id === OLD_ID));
+            } else {
+                assert.equal(result.conflict?.id, conflictId);
+            }
+        });
+    }
+}
+
+// Append to tests/sy1-clip-request-id.test.mjs in a disposable copy.
+for (const variant of ["intact", "missing-tail", "only-24", "empty", "foreign-id", "foreign-id-same-body"]) {
+    test("SY1 integrity | " + variant, async () => {
+        installLocalStorage();
+        const k = makeKernel();
+        const plugin = makePlugin();
+        const md = "本次剪藏开头\n\n" + "重复的模板段落用于检查是否误判成功".repeat(6) + "\n\n最后的独有笔记必须保留\n\n> 剪藏自系统剪贴板";
+        const item = enqueuePendingClip({notebookId: NB, title: TARGET_TITLE, md, isUrl: false});
+        const foreign = variant.startsWith("foreign-id");
+        if (variant === "foreign-id-same-body") k.markdowns.set(OLD_ID, md);
+        const prior = k.markdowns.get(OLD_ID);
+        const bare = md.replace(/\s+/g,"");
+        globalThis.__sy1Kernel = (route, body) => {
+            if (route === "/api/filetree/createDocWithMd") {
+                // Fault injection. The ID either points to an old article or is correct but readback is partial.
+                if (foreign) return {code:0,msg:"",data:OLD_ID};
+                const res = k.kernel(route, body);
+                if (variant === "missing-tail") k.markdowns.set(body.id, md.split("最后的")[0]);
+                if (variant === "only-24") k.markdowns.set(body.id, bare.slice(Math.floor((bare.length-24)/2),Math.floor((bare.length-24)/2)+24));
+                if (variant === "empty") k.markdowns.set(body.id,"");
+                return res;
+            }
+            return k.kernel(route,body);
+        };
+        const synced = await flushPendingClips(makeFacade(plugin),{force:true});
+        const left = getPendingClips();
+        const oldWrites = k.writes.filter(w=>w.id===OLD_ID).length;
+        console.log(JSON.stringify({variant,synced,remaining:left.length,oldWrites,removed:k.removed.length,sourceChars:md.length,storedChars:k.markdowns.get(item.requestId)?.length,reason:left[0]?.reviewReason}));
+        assert.equal(k.markdowns.get(OLD_ID), prior);
+        assert.equal(k.removed.length, 0);
+        assert.equal(oldWrites,0,"never tag a foreign document");
+        if (variant==="intact") {
+            assert.equal(synced,1);
+            assert.equal(left.length,0);
+        } else {
+            assert.equal(synced,0,"incomplete or foreign doc must not count as synced");
+            assert.equal(left.length,1);
+            assert.equal(left[0].status,"needs-review");
+            assert.equal(left[0].md,md);
+        }
+    });
+}

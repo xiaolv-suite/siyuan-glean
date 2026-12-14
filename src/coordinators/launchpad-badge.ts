@@ -243,9 +243,28 @@ export class LaunchpadBadgeCoordinator {
                         isValidBlockId,
                         removeClipPlaceholderIfOwned,
                         newClipRequestId,
+                        verifyClipDocOwnership,
+                        verifyClipDocBody,
                         withCreateDocSingleFlight,
                     } = await import("../api/client.ts");
                     requestId = newClipRequestId();
+                    const queueUnconfirmed = async () => {
+                        try {
+                            const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
+                            enqueuePendingClip({
+                                notebookId: targetNotebook,
+                                title,
+                                md,
+                                url: isUrl ? normalizedClipboardUrl : undefined,
+                                isUrl,
+                                requestId,
+                                createAttempted: true,
+                            });
+                        } catch {
+                            // 队列写入失败时仍提示用户复制草稿
+                        }
+                        showNotice(t(this.getI18n(), "msg.captureUnconfirmed"), 5000, "warn");
+                    };
                     const openNbs = await listNotebooks();
                     const hubNb = openNbs.find(
                         (n) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(n.name?.trim() || "")
@@ -299,17 +318,33 @@ export class LaunchpadBadgeCoordinator {
                             throw new Error("createDocWithMd 返回无效文档 ID");
                         }
                         return created;
-                    });
+                    }, { requestId });
                     createdDocId = docId;
+                    if (!(await verifyClipDocOwnership(docId, requestId))) {
+                        await queueUnconfirmed();
+                        return;
+                    }
+                    if (!(await verifyClipDocBody(docId, md))) {
+                        await queueUnconfirmed();
+                        return;
+                    }
                     await tagClipRequestId(docId, requestId);
                     const captured = await captureDocument(this.plugin, docId, { src: "manual", url: isUrl ? normalizedClipboardUrl : undefined });
                     if (captured.conflict) {
+                        if (!(await verifyClipDocOwnership(docId, requestId))) {
+                            await queueUnconfirmed();
+                            return;
+                        }
                         if (!captured.attrs?.status && docId !== captured.conflict.id) {
                             try {
                                 await removeClipPlaceholderIfOwned(docId, requestId);
                             } catch { /* ignore cleanup error */ }
                         }
                         notifyUrlConflict(captured.conflict);
+                        return;
+                    }
+                    if (!(await verifyClipDocOwnership(docId, requestId))) {
+                        await queueUnconfirmed();
                         return;
                     }
                     if (typeof lvLaunchpad?.haptic === "function") lvLaunchpad.haptic(10);
@@ -493,7 +528,17 @@ export class LaunchpadBadgeCoordinator {
             }
 
             showNotice(t(this.getI18n(), "capture.webCapturing", { url: url.slice(0, 36) }), 3000, "info");
-            const { listNotebooks, createDocWithMd, isValidBlockId, findCreatedDocInNotebook, withCreateDocSingleFlight } = await import("../api/client.ts");
+            const {
+                listNotebooks,
+                createDocWithMd,
+                isValidBlockId,
+                newClipRequestId,
+                findCreatedClipDoc,
+                removeClipPlaceholderIfOwned,
+                verifyClipDocOwnership,
+                verifyClipDocBody,
+                withCreateDocSingleFlight,
+            } = await import("../api/client.ts");
             const { resolveDefaultAnchorNotebook, resolveGleanRootPrefix } = await import("../services/settings.ts");
             const notebooks = await listNotebooks().catch(() => []);
             const targetNotebook = resolveDefaultAnchorNotebook(notebooks, this.getSettings().anchorNotebooks);
@@ -502,7 +547,7 @@ export class LaunchpadBadgeCoordinator {
                 return;
             }
 
-            const { captureDocument } = await import("../services/clip-store.ts");
+            const { captureDocument, tagClipRequestId } = await import("../services/clip-store.ts");
             const now = new Date();
             const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
             const title = sanitizeDocTitleSegment(t(this.getI18n(), "capture.webClipTitle", { date: dateStr }), `网页剪藏 ${dateStr}`, 80);
@@ -511,27 +556,125 @@ export class LaunchpadBadgeCoordinator {
             await this.runClipActionSingleFlight(`web-clip:${targetNotebook}:${url}`, async () => {
                 const rootPrefix = sanitizeRootPrefix(resolveGleanRootPrefix(this.getSettings(), notebooks, targetNotebook), "");
                 const targetHPath = `${rootPrefix}/剪藏/${title}`;
+                // SY1：与 captureUrlToTriage 对齐，建文前生成凭证；超时只认凭证，绝不按同路径最大 ID 猜。
+                const requestId = newClipRequestId();
+                const queueUnconfirmed = async () => {
+                    try {
+                        const { enqueuePendingClip } = await import("../services/clip-sync-queue.ts");
+                        enqueuePendingClip({
+                            notebookId: targetNotebook,
+                            title,
+                            md,
+                            url,
+                            isUrl: true,
+                            requestId,
+                            createAttempted: true,
+                        });
+                    } catch {
+                        // 队列写入失败时仍提示用户复制草稿
+                    }
+                    showNotice(t(this.getI18n(), "msg.captureUnconfirmed"), 5000, "warn");
+                };
                 let docId = "";
                 try {
                     docId = await withCreateDocSingleFlight(targetNotebook, targetHPath, async () => {
-                        const created = await createDocWithMd(targetNotebook, targetHPath, md);
+                        const created = await createDocWithMd(targetNotebook, targetHPath, md, undefined, { id: requestId });
                         if (!isValidBlockId(created)) {
                             throw new Error("createDocWithMd 返回无效文档 ID");
                         }
                         return created;
-                    });
+                    }, { requestId });
                 } catch (err) {
-                    const recovered = await findCreatedDocInNotebook(targetNotebook, targetHPath).catch(() => null);
-                    if (recovered && isValidBlockId(recovered)) {
-                        docId = recovered;
+                    const recovered = await findCreatedClipDoc(targetNotebook, targetHPath, requestId)
+                        .catch(() => ({ status: "unverifiable" as const, candidates: [] as string[] }));
+                    if (recovered.status === "found" && recovered.docId && isValidBlockId(recovered.docId)) {
+                        docId = recovered.docId;
+                    } else if (recovered.status === "unverifiable") {
+                        let candidateLabel = "";
+                        if (recovered.candidates[0]) {
+                            try {
+                                const { querySql } = await import("../api/client.ts");
+                                const rows = await querySql<{ content?: string }>(
+                                    `SELECT content FROM blocks WHERE id = '${recovered.candidates[0].replace(/'/g, "''")}' AND type = 'd' LIMIT 1`,
+                                );
+                                candidateLabel = rows?.[0]?.content || recovered.candidates[0];
+                            } catch {
+                                candidateLabel = recovered.candidates[0];
+                            }
+                        }
+                        try {
+                            lvNotify.card({
+                                source: "小驴拾遗",
+                                category: "clip-create-unconfirmed",
+                                title: t(this.getI18n(), "msg.captureUnconfirmedTitle"),
+                                message: `${t(this.getI18n(), "msg.captureUnconfirmed")}${candidateLabel ? `\n${candidateLabel}` : ""}`,
+                                level: "warn",
+                                duration: 10000,
+                                actions: recovered.candidates[0]
+                                    ? [{
+                                        label: t(this.getI18n(), "clip.viewCandidate"),
+                                        primary: true,
+                                        onClick: () => this.openReadingDocumentFn(recovered.candidates[0]),
+                                    }]
+                                    : [],
+                            });
+                        } catch {
+                            showNotice(t(this.getI18n(), "msg.captureUnconfirmed"), 5000, "warn");
+                        }
+                        return;
                     } else {
                         console.warn("[glean] 网页全文收录失败:", err);
                         showNotice("网页全文收录失败", 3000, "error");
                         return;
                     }
                 }
+                if (!isValidBlockId(docId)) {
+                    showNotice("网页全文收录失败", 3000, "error");
+                    return;
+                }
+                if (!(await verifyClipDocOwnership(docId, requestId))) {
+                    await queueUnconfirmed();
+                    return;
+                }
+                if (!(await verifyClipDocBody(docId, md))) {
+                    await queueUnconfirmed();
+                    return;
+                }
+                await tagClipRequestId(docId, requestId);
                 try {
-                    await captureDocument(this.plugin, docId, { src: "manual", url });
+                    const captured = await captureDocument(this.plugin, docId, { src: "manual", url });
+                    if (captured.conflict) {
+                        if (!(await verifyClipDocOwnership(docId, requestId))) {
+                            await queueUnconfirmed();
+                            return;
+                        }
+                        if (!captured.attrs?.status && docId !== captured.conflict.id) {
+                            await removeClipPlaceholderIfOwned(docId, requestId);
+                        }
+                        const confTitle = captured.conflict.title || captured.conflict.hpath || "";
+                        try {
+                            lvNotify.card({
+                                source: "小驴拾遗",
+                                category: "clip-conflict",
+                                title: t(this.getI18n(), "inbox.duplicate"),
+                                message: confTitle ? `已存在相同来源文章：《${confTitle}》` : "读库中已收录过同 URL 的文章",
+                                level: "warn",
+                                duration: 6000,
+                                actions: [{
+                                    label: t(this.getI18n(), "inbox.viewExistingDoc"),
+                                    primary: true,
+                                    onClick: () => this.openReadingDocumentFn(captured.conflict!.id),
+                                }],
+                            });
+                        } catch {
+                            showNotice(t(this.getI18n(), "inbox.duplicate"), 4000, "warn");
+                        }
+                        return;
+                    }
+                    if (!(await verifyClipDocOwnership(docId, requestId))) {
+                        await queueUnconfirmed();
+                        return;
+                    }
                     notifyClipSuccess({
                         docId,
                         title,

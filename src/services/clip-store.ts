@@ -1606,6 +1606,8 @@ export async function captureUrlToTriage(
         newClipRequestId,
         findCreatedClipDoc,
         removeClipPlaceholderIfOwned,
+        verifyClipDocOwnership,
+        verifyClipDocBody,
         withCreateDocSingleFlight,
     } = await import("../api/client");
     const openNbs = await listNotebooks().catch(() => []);
@@ -1645,7 +1647,7 @@ export async function captureUrlToTriage(
                 throw new Error("createDocWithMd 返回无效文档 ID");
             }
             return created;
-        });
+        }, { requestId });
     } catch {
         const recovered = await findCreatedClipDoc(targetNotebook, targetHPath, requestId).catch(() => ({ status: "unverifiable" as const, candidates: [] }));
         if (recovered.status === "found" && recovered.docId && isValidBlockId(recovered.docId)) {
@@ -1660,7 +1662,21 @@ export async function captureUrlToTriage(
     }
     if (!isValidBlockId(docId)) return { ok: false, errorKey: "msg.captureFailed" };
 
-    // 受控属性双保险：即使内核未按显式 id 建文，后续也能凭属性确认本次创建。
+    // 任何打标/写入前先自证归属与正文；归属用预生成 ID 或已存在的独立凭证，不先写旧文。
+    if (!(await verifyClipDocOwnership(docId, requestId))) {
+        return {
+            ok: false,
+            errorKey: "msg.captureUnconfirmed",
+            candidates: await resolveClipCandidates([docId]),
+        };
+    }
+    if (!(await verifyClipDocBody(docId, md))) {
+        return {
+            ok: false,
+            errorKey: "msg.captureUnconfirmed",
+            candidates: await resolveClipCandidates([docId]),
+        };
+    }
     await tagClipRequestId(docId, requestId);
 
     const captured = await captureDocument(plugin, docId, {
@@ -1670,11 +1686,25 @@ export async function captureUrlToTriage(
         contentType: "link",
     });
     if (captured.conflict) {
+        if (!(await verifyClipDocOwnership(docId, requestId))) {
+            return {
+                ok: false,
+                errorKey: "msg.captureUnconfirmed",
+                candidates: await resolveClipCandidates([docId]),
+            };
+        }
         if (!captured.attrs?.status && docId !== captured.conflict.id) {
             // 删除前必须先自证：只有本次凭证命中的占位文档才允许清理。
             await removeClipPlaceholderIfOwned(docId, requestId);
         }
         return { ok: false, conflict: captured.conflict };
+    }
+    if (!(await verifyClipDocOwnership(docId, requestId))) {
+        return {
+            ok: false,
+            errorKey: "msg.captureUnconfirmed",
+            candidates: await resolveClipCandidates([docId]),
+        };
     }
     return { ok: true, docId, title };
 }

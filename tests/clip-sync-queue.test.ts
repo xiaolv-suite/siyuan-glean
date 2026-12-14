@@ -141,6 +141,7 @@ test("clip-sync-queue: 临时内核故障超过 3 次仍保留正文并进入 fa
 
     let failTitle = "会临时失败的文章";
     const createdTitles: string[] = [];
+    const createdMarkdown = new Map<string, string>();
     globalThis.__gleanQueuePost = async (route, body) => {
         if (route === "/api/notebook/lsNotebooks") {
             return { code: 0, data: { notebooks: [{ id: "nb-001", name: "测试", closed: false }] } };
@@ -152,11 +153,13 @@ test("clip-sync-queue: 临时内核故障超过 3 次仍保留正文并进入 fa
             if (String(body.path).includes(failTitle)) {
                 throw new Error("temporary kernel timeout");
             }
+            const id = body.id || "20261125101010-ok00001";
             createdTitles.push(body.path);
-            return { code: 0, data: body.id || "20261125101010-ok00001" };
+            createdMarkdown.set(id, String(body.markdown ?? ""));
+            return { code: 0, data: id };
         }
         if (route === "/api/export/exportMdContent") {
-            return { code: 0, data: { content: "正文" } };
+            return { code: 0, data: { content: createdMarkdown.get(body.id) ?? "正文" } };
         }
         if (route === "/api/attr/getBlockAttrs") {
             return { code: 0, data: {} };

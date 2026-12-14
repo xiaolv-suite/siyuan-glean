@@ -363,6 +363,13 @@ let enrichingId = $state("");
 let enrichAbort: AbortController | null = null;
 let statusActionId = $state("");
 let pendingFocusId = $state("");
+type PendingReviewItemView = {
+    id: string;
+    title: string;
+    md: string;
+    reviewCandidates?: Array<{ id: string; title: string; hpath: string }>;
+};
+let pendingReviewItems = $state<PendingReviewItemView[]>([]);
 let focusRequested = false;
 let focusGeneration = $state(0);
 let disposed = false;
@@ -1883,8 +1890,56 @@ const reload = createRefreshQueue(async () => {
     }
 });
 
+async function refreshPendingReview(): Promise<void> {
+    try {
+        const { getPendingClips } = await import("../services/clip-sync-queue.ts");
+        pendingReviewItems = getPendingClips()
+            .filter((item) => item.status === "needs-review")
+            .map((item) => ({ id: item.id, title: item.title, md: item.md, reviewCandidates: item.reviewCandidates }));
+    } catch {
+        pendingReviewItems = [];
+    }
+}
+
+async function retryPendingReview(id: string): Promise<void> {
+    try {
+        const { retryPendingClipAsNewCopy } = await import("../services/clip-sync-queue.ts");
+        await retryPendingClipAsNewCopy(facade, id);
+        await refreshPendingReview();
+        await reload();
+    } catch {
+        showNotice(t(i18n, "msg.captureFailed"), 3500, "error");
+    }
+}
+
+function discardPendingReview(id: string): void {
+    void import("../services/clip-sync-queue.ts").then(({ discardPendingClip }) => {
+        discardPendingClip(id);
+        void refreshPendingReview();
+    }).catch(() => undefined);
+}
+
+async function copyPendingReviewBody(id: string): Promise<void> {
+    const item = pendingReviewItems.find((entry) => entry.id === id);
+    if (!item) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(item.md).catch(() => undefined);
+        showNotice(t(i18n, "clip.copiedDraft"), 2500, "info");
+    }
+}
+
+function openPendingReviewCandidate(id: string): void {
+    const item = pendingReviewItems.find((entry) => entry.id === id);
+    const candidate = item?.reviewCandidates?.[0];
+    if (candidate) facade.openReadingDocument(candidate.id);
+}
+
 onMount(() => {
     void reload();
+    void refreshPendingReview();
+    const onQueueChanged = () => { void refreshPendingReview(); };
+    window.addEventListener("glean:clip-queue-changed", onQueueChanged);
+    return () => window.removeEventListener("glean:clip-queue-changed", onQueueChanged);
 });
 
 $effect(() => {
@@ -4115,6 +4170,34 @@ $effect(() => {
             {/if}
         {/if}
     </header>
+
+    {#if pendingReviewItems.length > 0}
+        <div class="glean-pending-review" role="region" aria-label={t(i18n, "clip.pendingReviewTitle")}>
+            <div class="glean-pending-review__head">
+                <strong>{t(i18n, "clip.pendingReviewTitle")}</strong>
+                <span class="glean-pending-review__count">{t(i18n, "clip.pendingReviewCount", { n: pendingReviewItems.length })}</span>
+                <span class="glean-pending-review__hint">{t(i18n, "clip.pendingReviewDesc")}</span>
+            </div>
+            <ul class="glean-pending-review__list">
+                {#each pendingReviewItems as item (item.id)}
+                    <li class="glean-pending-review__item">
+                        <span class="glean-pending-review__title" title={item.title}>{item.title || t(i18n, "panel.untitled")}</span>
+                        {#if item.reviewCandidates?.length}
+                            <span class="glean-pending-review__meta" title={item.reviewCandidates[0].hpath}>{t(i18n, "clip.pendingReviewCandidate", { title: item.reviewCandidates[0].title || item.reviewCandidates[0].hpath || item.reviewCandidates[0].id })}</span>
+                        {/if}
+                        <div class="glean-pending-review__ops">
+                            {#if item.reviewCandidates?.length}
+                                <button type="button" class="glean-linkish" onclick={() => openPendingReviewCandidate(item.id)}>{t(i18n, "clip.viewCandidate")}</button>
+                            {/if}
+                            <button type="button" class="glean-linkish" onclick={() => void retryPendingReview(item.id)}>{t(i18n, "clip.createCopy")}</button>
+                            <button type="button" class="glean-linkish" onclick={() => void copyPendingReviewBody(item.id)}>{t(i18n, "clip.copyBody")}</button>
+                            <button type="button" class="glean-linkish" onclick={() => discardPendingReview(item.id)}>{t(i18n, "clip.removeFromQueue")}</button>
+                        </div>
+                    </li>
+                {/each}
+            </ul>
+        </div>
+    {/if}
 
     {#if loadError && (view !== "resurface" || !!index.updatedAt)}
         <div class="glean-load-error" role="alert" aria-live="assertive">

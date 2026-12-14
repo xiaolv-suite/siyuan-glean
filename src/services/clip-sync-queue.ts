@@ -41,7 +41,7 @@ export interface PendingClipItem {
     status?: "pending" | "failed-retryable" | "needs-review";
     lastError?: string;
     nextRetryAt?: string;
-    reviewReason?: "legacy-no-credential" | "create-unconfirmed" | "credential-mismatch";
+    reviewReason?: "legacy-no-credential" | "create-unconfirmed" | "credential-mismatch" | "content-mismatch";
     /** 无法自证时的同路径候选；只读展示，不写入、不删除。 */
     reviewCandidates?: PendingClipCandidate[];
 }
@@ -57,6 +57,18 @@ type PluginQueueStorage = {
 
 let boundPlugin: PluginQueueStorage | null = null;
 let memoryQueueMirror: PendingClipItem[] | null = null;
+/** 本会话已弹过待确认通知的条目；与 item.status 解耦，避免 hydrate 先行改写状态导致通知永不出。 */
+const notifiedReviewIds = new Set<string>();
+
+function notifyQueueChanged(): void {
+    try {
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+            window.dispatchEvent(new CustomEvent("glean:clip-queue-changed"));
+        }
+    } catch {
+        // 通知失败不影响队列持久化
+    }
+}
 
 export function bindPendingClipPlugin(plugin: PluginQueueStorage | null): void {
     boundPlugin = plugin;
@@ -102,6 +114,7 @@ export async function hydratePendingClips(plugin: PluginQueueStorage): Promise<P
         if (diskReadOk && (merged.length !== diskItems.length || migratedLegacy)) {
             void plugin.saveData?.(PLUGIN_QUEUE_FILE, merged).catch(() => undefined);
         }
+        notifyQueueChanged();
     }
     return merged;
 }
@@ -153,6 +166,7 @@ function savePendingClips(items: PendingClipItem[]): void {
             console.warn("[glean] 离线剪藏持久化写入插件存储失败:", err);
         });
     }
+    notifyQueueChanged();
 }
 
 function copyDraftToClipboard(text: string): void {
@@ -229,6 +243,7 @@ export function updatePendingClip(id: string, patch: Partial<PendingClipItem>): 
 
 /** 移除已同步项（读失败时绝不写空覆盖既有条目） */
 export function removePendingClip(id: string): void {
+    notifiedReviewIds.delete(id);
     const read = readPendingClipsStrict();
     const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
     if (!current) return;
@@ -249,6 +264,7 @@ export async function retryPendingClipAsNewCopy(facade: GleanFacade, id: string)
     const item = current?.find((entry) => entry.id === id);
     if (!item) return false;
     const requestId = newClipRequestId();
+    notifiedReviewIds.delete(id);
     if (!updatePendingClipStrict(id, {
         requestId,
         createdDocId: undefined,
@@ -320,40 +336,50 @@ function emitFlushSummary(facade: GleanFacade, summary: FlushSummary): void {
             const candidate = first.candidates[0];
             const candidateLabel = candidate?.title || candidate?.hpath || candidate?.id || "";
             const extraSynced = summary.synced.length > 0 ? `；另有 ${summary.synced.length} 篇已自动同步` : "";
+            const pendingReviewCount = getPendingClips().filter((item) => item.status === "needs-review").length;
+            const extraReview = pendingReviewCount > 1 ? `；另有 ${pendingReviewCount - 1} 条待确认，可在读库顶部待确认条处理` : "";
             const message = candidateLabel
-                ? `《${first.title}》建文结果无法确认，同名候选《${candidateLabel}》未被写入；正文已保留在队列${extraSynced}`
-                : `《${first.title}》建文结果无法确认，正文已保留在队列；为避免误写同名旧文，未继续写入${extraSynced}`;
+                ? `《${first.title}》建文结果无法确认，同名候选《${candidateLabel}》未被写入；正文已保留在队列${extraSynced}${extraReview}`
+                : `《${first.title}》建文结果无法确认，正文已保留在队列；为避免误写同名旧文，未继续写入${extraSynced}${extraReview}`;
+            const actions: CompatCardNoticeOptions["actions"] = [];
+            if (candidate) {
+                actions.push({
+                    label: "查看候选",
+                    primary: true,
+                    onClick: () => facade.openReadingDocument(candidate.id),
+                });
+            }
+            actions.push(
+                {
+                    label: "新建副本",
+                    primary: !candidate,
+                    onClick: () => {
+                        void retryPendingClipAsNewCopy(facade, first.id);
+                    },
+                },
+                {
+                    label: "复制正文",
+                    onClick: () => {
+                        const item = getPendingClips().find((entry) => entry.id === first.id);
+                        if (item) copyDraftToClipboard(item.md);
+                    },
+                },
+                {
+                    label: "移除队列",
+                    onClick: () => {
+                        discardPendingClip(first.id);
+                    },
+                },
+            );
             const reviewCard: CompatCardNoticeOptions = {
                 source: "小驴拾遗",
                 category: "clip-create-unconfirmed",
                 title: "剪藏未确认，已保留正文",
                 message,
                 level: "warn",
-                duration: 10000,
+                duration: 12000,
                 allowMute: false,
-                actions: candidate
-                    ? [
-                        {
-                            label: "查看候选",
-                            primary: true,
-                            onClick: () => facade.openReadingDocument(candidate.id),
-                        },
-                        {
-                            label: "新建副本",
-                            onClick: () => {
-                                void retryPendingClipAsNewCopy(facade, first.id);
-                            },
-                        },
-                    ]
-                    : [
-                        {
-                            label: "新建副本",
-                            primary: true,
-                            onClick: () => {
-                                void retryPendingClipAsNewCopy(facade, first.id);
-                            },
-                        },
-                    ],
+                actions,
             };
             lvNotify.card(reviewCard);
         } catch {
@@ -530,6 +556,16 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
     }
 
     const summary: FlushSummary = { synced: [], conflicts: [], retryables: [], needsReview: [] };
+    // 每会话只弹一次；每次 flush 最多弹一条新卡片，其余靠 DockPanel 持久待确认条露出。
+    const reportNeedsReview = (
+        item: PendingClipItem,
+        reason: NonNullable<PendingClipItem["reviewReason"]>,
+        candidates: PendingClipCandidate[],
+    ): void => {
+        if (notifiedReviewIds.has(item.id) || summary.needsReview.length > 0) return;
+        notifiedReviewIds.add(item.id);
+        summary.needsReview.push({ id: item.id, title: item.title, reason, candidates });
+    };
 
     const runPass = async (passOptions: { force?: boolean }): Promise<number> => {
         const items = getPendingClips();
@@ -541,6 +577,8 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
             listNotebooks,
             isValidBlockId,
             findCreatedClipDoc,
+            verifyClipDocOwnership,
+            verifyClipDocBody,
             withCreateDocSingleFlight,
         } = await import("../api/client");
         const { captureDocument, tagClipRequestId } = await import("./clip-store");
@@ -562,9 +600,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                     lastError: "旧队列缺少本次建文凭证，已停止自动写入",
                     nextRetryAt: undefined,
                 });
-                if (!wasReview) {
-                    summary.needsReview.push({ id: item.id, title: item.title, reason: "legacy-no-credential", candidates });
-                }
+                reportNeedsReview(item, "legacy-no-credential", candidates);
                 continue;
             }
 
@@ -584,10 +620,23 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 let docId = "";
                 let verified = false;
 
-                // 幂等复用：只信任本版确认过的 createdDocId；旧 createdDocId 可能是同名旧文，绝不复用。
+                // 幂等复用：只信任本版确认过且仍属于本次凭证的 createdDocId；旧 ID/他人 ID 绝不复用。
                 if (isValidBlockId(item.createdDocId) && item.createdDocVerified) {
                     docId = item.createdDocId.trim();
-                    verified = true;
+                    if (await verifyClipDocOwnership(docId, requestId)) {
+                        verified = true;
+                    } else {
+                        const candidates = await resolveReviewCandidates([docId]);
+                        updatePendingClip(item.id, {
+                            status: "needs-review",
+                            reviewReason: "credential-mismatch",
+                            reviewCandidates: candidates,
+                            lastError: "队列记录的文档不属于本次建文凭证，已停止写入",
+                            nextRetryAt: undefined,
+                        });
+                        reportNeedsReview(item, "credential-mismatch", candidates);
+                        continue;
+                    }
                 } else {
                     // 只有发出过建文请求的条目才做凭证回查；首次尝试看到同名旧文是正常情况，不能因此阻止建文。
                     if (item.createAttempted) {
@@ -604,9 +653,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                                 lastError: "建文超时且无法用本次凭证确认，已保留队列",
                                 nextRetryAt: undefined,
                             });
-                            if (!wasReview) {
-                                summary.needsReview.push({ id: item.id, title: item.title, reason: "create-unconfirmed", candidates });
-                            }
+                            reportNeedsReview(item, "create-unconfirmed", candidates);
                             continue;
                         }
                     }
@@ -634,7 +681,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                                     throw new Error("createDocWithMd 返回无效文档 ID");
                                 }
                                 return created;
-                            });
+                            }, { requestId });
                         } catch (createErr) {
                             const recovered = await findCreatedClipDoc(target.notebook, target.hPath, requestId)
                                 .catch(() => ({ status: "unverifiable" as const, candidates: [] as string[] }));
@@ -653,7 +700,32 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
 
                 if (!verified || !isValidBlockId(docId)) throw new Error("未能确认本次建文凭证");
 
-                // 受控属性双保险：即使内核未按显式 id 建文，后续也能凭属性确认本次创建。
+                // 任何打标/写入前先自证归属：ID 等于预生成凭证，或文档已带本次独立凭证。
+                if (!(await verifyClipDocOwnership(docId, requestId))) {
+                    const candidates = await resolveReviewCandidates([docId]);
+                    updatePendingClip(item.id, {
+                        status: "needs-review",
+                        reviewReason: "credential-mismatch",
+                        reviewCandidates: candidates,
+                        lastError: "收到的文档 ID 不属于本次建文凭证，已停止写入",
+                        nextRetryAt: undefined,
+                    });
+                    reportNeedsReview(item, "credential-mismatch", candidates);
+                    continue;
+                }
+                if (!(await verifyClipDocBody(docId, item.md))) {
+                    const candidates = await resolveReviewCandidates([docId]);
+                    updatePendingClip(item.id, {
+                        status: "needs-review",
+                        reviewReason: "content-mismatch",
+                        reviewCandidates: candidates,
+                        lastError: "目标文档未包含本次剪藏正文，已停止写入并保留队列",
+                        nextRetryAt: undefined,
+                    });
+                    reportNeedsReview(item, "content-mismatch", candidates);
+                    continue;
+                }
+                // 归属与正文都确认后才打标。
                 await tagClipRequestId(docId, requestId);
                 updatePendingClip(item.id, {
                     createdDocId: docId,
@@ -670,6 +742,18 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                 });
 
                 if (captured.conflict) {
+                    if (!(await verifyClipDocOwnership(docId, requestId))) {
+                        const candidates = await resolveReviewCandidates([docId]);
+                        updatePendingClip(item.id, {
+                            status: "needs-review",
+                            reviewReason: "credential-mismatch",
+                            reviewCandidates: candidates,
+                            lastError: "冲突清理前凭证校验失败，已保留队列",
+                            nextRetryAt: undefined,
+                        });
+                        reportNeedsReview(item, "credential-mismatch", candidates);
+                        continue;
+                    }
                     if (!captured.attrs?.status && docId !== captured.conflict.id) {
                         await cleanupUnmarkedConflictDoc(docId, requestId);
                     }
@@ -682,6 +766,30 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                     continue;
                 }
 
+                if (!(await verifyClipDocOwnership(docId, requestId))) {
+                    const candidates = await resolveReviewCandidates([docId]);
+                    updatePendingClip(item.id, {
+                        status: "needs-review",
+                        reviewReason: "credential-mismatch",
+                        reviewCandidates: candidates,
+                        lastError: "出队前凭证校验失败，已保留队列",
+                        nextRetryAt: undefined,
+                    });
+                    reportNeedsReview(item, "credential-mismatch", candidates);
+                    continue;
+                }
+                if (!(await verifyClipDocBody(docId, item.md))) {
+                    const candidates = await resolveReviewCandidates([docId]);
+                    updatePendingClip(item.id, {
+                        status: "needs-review",
+                        reviewReason: "content-mismatch",
+                        reviewCandidates: candidates,
+                        lastError: "出队前正文校验失败，已保留队列",
+                        nextRetryAt: undefined,
+                    });
+                    reportNeedsReview(item, "content-mismatch", candidates);
+                    continue;
+                }
                 removePendingClip(item.id);
                 syncedCount++;
                 summary.synced.push({ docId, title: item.title });
@@ -701,9 +809,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                         lastError: err.message || "建文超时且无法确认",
                         nextRetryAt: undefined,
                     });
-                    if (!wasReview) {
-                        summary.needsReview.push({ id: item.id, title: item.title, reason: "create-unconfirmed", candidates });
-                    }
+                    reportNeedsReview(item, "create-unconfirmed", candidates);
                     continue;
                 }
                 // 临时故障绝不自动删除用户唯一正文：转为 failed-retryable 退避状态，跳过本条继续处理后续队列

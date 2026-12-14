@@ -9,9 +9,13 @@
 - **创建凭证**：`createDocWithMd` 支持显式 `id`；手动剪藏与队列重试共用 `newClipRequestId`，队列项在建文前先持久化 `requestId / notebook / hPath / URL`，成功后写 `custom-lv-clip-request-id` 双保险。
 - **超时回查只认凭证**：新增 `findCreatedClipDoc`，只接受本次 `requestId`（文档 ID 或属性）；同路径只有同名旧文时返回候选，0 写入、0 删除并保留队列；旧队列没有凭证一律转 `needs-review`，不再自动重放。
 - **删除自证**：新增 `removeDocByID`；`removeClipPlaceholderIfOwned` 在删除前校验本次凭证且目标未带收录状态；同 URL 冲突只清理本次占位文档，旧文零删除。
-- **自动触发**：插件加载约 3 秒、联网恢复、切回前台三条旧队列路径共用同一回查；旧队列只读、不写不删，通知卡片提供“查看候选 / 新建副本”。
-- **测试**：新增 `tests/sy1-clip-request-id.test.mjs` 11 条真实行为回归；全量 `pnpm test` 2078/2078、`check`、`build`、`check:release`、`check:bundle` 通过；隔离内核 E2E 验证显式 ID 建文与按 ID 自证删除。
-- **产物**：`index.js` 894,332 B，gzip 272,202 B（门禁 277,868 B，余 5,666 B）；`package.zip` 2,351,298 B，SHA-256 `3b33be13fdb1bf3a26624902de2229ab7f12392c5a2c41bf8930d251a6ca36d0`。
+- **自动触发**：插件加载约 3 秒、联网恢复、切回前台三条旧队列路径共用同一回查；旧队列只读、不写不删，通知卡片提供“查看候选 / 新建副本 / 复制正文 / 移除队列”。
+- **四入口隔离**：手动 URL、剪贴板、网页全文、离线队列只按 `requestId` 合并建文；不同凭证不共用 Promise。任何打标/写入前先校验文档 ID/属性归属，出队前再用完整正文核对一次；无法自证保留 `needs-review`。
+- **正文完整性**：`verifyClipDocBody` 以 `exportMdContent({ yfm: false, addTitle: false })` 对比完整正文，只消除内核硬换行（行尾空格）与尾部换行；截断、缺尾、空正文、旧文同 ID 均不标记成功、不出队。
+- **待确认持久入口**：通知按每会话 `notifiedReviewIds` 去重，hydrate 先改写状态也不会吞卡片；DockPanel 新增待确认条，逐条提供查看候选 / 新建副本 / 复制正文 / 移除队列。
+- **缓存失效**：`removeDocByID` 成功后与 `removeDoc` 一样触发 `invalidateAllBlockReads()`，避免删除后仍读到旧文档。
+- **测试**：新增 `tests/sy1-clip-request-id.test.mjs` 32 条真实行为回归；全量 `pnpm test` 2099/2099、`check`、`build`、`check:release`、`check:bundle` 通过；隔离内核 E2E 覆盖手动/剪贴板/全文/队列四入口、同名并发、旧文同 ID、截断注入。
+- **产物**：`index.js` 902,581 B，gzip 274,551 B（门禁 277,868 B，余 3,317 B）；`package.zip` 2,355,056 B，SHA-256 `e8683634ccb5d6e73259986fe5efc7cdbe26f653c8193cadead2a2261432b378`。
 
 ## v2026.12.17 - 2026-12-17
 

@@ -252,6 +252,7 @@ function invalidateAfterSuccessfulKernelWrite(route: string, body: Record<string
             invalidateSqlReads();
             break;
         case "/api/filetree/removeDoc":
+        case "/api/filetree/removeDocByID":
             invalidateAllBlockReads();
             break;
         case "/api/block/insertBlock":
@@ -495,13 +496,15 @@ export function isValidBlockId(value: unknown): value is string {
 
 const createDocFlights = new Map<string, Promise<unknown>>();
 
-/** 按 (notebookId, hPath) 合并并发建文请求，避免双击或竞争产生同名重复文档。 */
+/** 按 (notebookId, hPath, requestId) 合并并发建文请求，避免双击或竞争产生同名重复文档。
+ *  剪藏入口必须传 requestId：不同凭证绝不能共用同一个 Promise，否则会把一篇文档记成两次创建。 */
 export async function withCreateDocSingleFlight<T>(
     notebookId: string,
     hPath: string,
     task: () => Promise<T>,
+    options: { requestId?: string } = {},
 ): Promise<T> {
-    const key = `${notebookId.trim()}::${hPath.trim()}`;
+    const key = `${notebookId.trim()}::${hPath.trim()}::${options.requestId?.trim() || ""}`;
     const existing = createDocFlights.get(key) as Promise<T> | undefined;
     if (existing) return existing;
     const promise = (async () => task())();
@@ -651,6 +654,43 @@ export async function findCreatedClipDoc(
         return { status: "unverifiable", candidates: all };
     }
     return { status: "absent", candidates: [] };
+}
+
+/** 校验文档是否由本次 requestId 创建：ID 等于凭证，或文档带本次凭证属性。
+ *  跨入口并发时，收到别人的 ID 必须 fail-closed，不得打标、不得出队。 */
+export async function verifyClipDocOwnership(docId: string, requestId: string): Promise<boolean> {
+    const id = docId?.trim();
+    const req = requestId?.trim();
+    if (!isValidBlockId(id) || !isValidBlockId(req)) return false;
+    if (id === req) return true;
+    try {
+        const attrs = await getBlockAttrs(id);
+        return attrs?.[CLIP_REQUEST_ID_ATTR] === req;
+    } catch {
+        return false;
+    }
+}
+
+function normalizeExportedBody(text: unknown): string {
+    return String(text ?? "")
+        .replace(/\r\n?/g, "\n")
+        // 内核会把换行导出为 Markdown 硬换行（行尾两个空格）；只消除这个已知附加格式。
+        .replace(/[ \t]+$/gm, "")
+        .replace(/\n+$/, "");
+}
+
+/** 出队/报成功前核对本文正文完整落库。只去掉内核附加的 YAML/标题（导出参数关闭）和尾部换行；
+ *  保留用户原有的空白与头部，任何截断/替换都不算成功。 */
+export async function verifyClipDocBody(docId: string, markdown: string): Promise<boolean> {
+    if (!isValidBlockId(docId) || !String(markdown ?? "").trim()) return false;
+    try {
+        const exported = await exportMdContent(docId, { yfm: false, addTitle: false });
+        const actual = normalizeExportedBody(exported?.content);
+        const expected = normalizeExportedBody(markdown);
+        return Boolean(actual) && actual === expected;
+    } catch {
+        return false;
+    }
 }
 
 /** 删除建文占位文档前必须自证：ID 等于本次凭证，或文档属性带本次凭证；且不能已有收录状态。

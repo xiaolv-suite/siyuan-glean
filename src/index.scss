@@ -8306,6 +8306,98 @@ svg.glean-empty__mascot,
     }
 }
 
+/* SY1 待确认剪藏：持久恢复入口，避免旧队列 needs-review 永久积压 */
+.glean-pending-review {
+    margin: 0 var(--glean-space-3) var(--glean-space-2);
+    padding: var(--glean-space-2) var(--glean-space-3);
+    border: 1px solid color-mix(in srgb, var(--glean-warning) 45%, var(--glean-line));
+    border-radius: var(--glean-radius-14);
+    background: color-mix(in srgb, var(--glean-warning) 7%, var(--glean-card-surface));
+    display: grid;
+    gap: var(--glean-space-1-5);
+    color: var(--glean-ink-2);
+    font-size: var(--glean-text-xs-plus);
+}
+
+.glean-pending-review__head {
+    display: flex;
+    align-items: center;
+    gap: var(--glean-space-2);
+    flex-wrap: wrap;
+
+    strong {
+        color: var(--glean-ink-1);
+        font-size: var(--glean-text-sm);
+    }
+}
+
+.glean-pending-review__count {
+    color: var(--glean-ink-3);
+}
+
+.glean-pending-review__hint {
+    color: var(--glean-ink-3);
+    font-size: var(--glean-text-2xs);
+}
+
+.glean-pending-review__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--glean-space-1);
+    max-height: 148px;
+    overflow: auto;
+}
+
+.glean-pending-review__item {
+    display: flex;
+    align-items: center;
+    gap: var(--glean-space-2);
+    flex-wrap: wrap;
+    padding-top: var(--glean-space-1);
+    border-top: 1px dashed color-mix(in srgb, var(--glean-warning) 30%, var(--glean-line));
+}
+
+.glean-pending-review__title {
+    min-width: 0;
+    max-width: 38%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--glean-ink-1);
+}
+
+.glean-pending-review__meta {
+    min-width: 0;
+    max-width: 30%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--glean-ink-3);
+    font-size: var(--glean-text-2xs);
+}
+
+.glean-pending-review__ops {
+    display: flex;
+    align-items: center;
+    gap: var(--glean-space-1-5);
+    flex-wrap: wrap;
+    margin-left: auto;
+}
+
+@media (max-width: 640px) {
+    .glean-pending-review__title,
+    .glean-pending-review__meta {
+        max-width: 100%;
+    }
+
+    .glean-pending-review__ops {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
 /* 设置内分段选择（富化模式三态） */
 .glean-seg-row {
     border-bottom: 1px solid var(--glean-line);

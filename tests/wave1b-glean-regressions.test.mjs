@@ -456,12 +456,17 @@ test("Wave1B-5: doc#59 通知瘦身去重（单 error 卡/汇总同步/allowMute
         capturedCapsules.length = 0;
 
         let seq = 0;
-        globalThis.__gleanWave1bPost = async (route) => {
+        const wave1bMarkdown = new Map();
+        globalThis.__gleanWave1bPost = async (route, body) => {
             if (route === "/api/notebook/lsNotebooks") return { code: 0, data: { notebooks: [{ id: "nb-1", name: "读库", closed: false }] } };
-            if (route === "/api/filetree/createDocWithMd") return { code: 0, data: `2026120210000${++seq}-sync001` };
+            if (route === "/api/filetree/createDocWithMd") {
+                const id = body.id || `2026120210000${++seq}-sync001`;
+                wave1bMarkdown.set(id, String(body.markdown ?? ""));
+                return { code: 0, data: id };
+            }
             if (route === "/api/attr/getBlockAttrs") return { code: 0, data: {} };
             if (route === "/api/attr/setBlockAttrs") return { code: 0, data: null };
-            if (route === "/api/export/exportMdContent") return { code: 0, data: { content: "正文" } };
+            if (route === "/api/export/exportMdContent") return { code: 0, data: { content: wave1bMarkdown.get(body.id) ?? "正文" } };
             return { code: 0, data: null };
         };
         const fakeFacade = {
