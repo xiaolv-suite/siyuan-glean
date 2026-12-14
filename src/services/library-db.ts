@@ -16,6 +16,7 @@ import { sanitizeRootPrefix } from "../domain/path-sanitize";
 import {
     addField,
     bindDocsAsRows,
+    createAvPager,
     createDatabaseInDoc,
     findAvInDoc,
     findDocsByTitle,
@@ -25,6 +26,7 @@ import {
     setCellSelect,
     setCellText,
     setCellUrl,
+    type AvPageSnapshot,
     type AvReadCoverage,
     type AvRef,
 } from "../api/av";
@@ -152,8 +154,14 @@ export async function ensureLibraryAnchor(settings: GleanSettings, plugin: Plugi
 /** 对账补字段：按列名找回 keyID，缺的补建（返回 fieldMap）。 */
 async function ensureFields(av: AvRef, options: EnsureFieldsOptions = {}): Promise<Record<string, string>> {
     const fields = options.extended ? EXTENDED_LIBRARY_FIELDS : LIBRARY_FIELDS;
-    const rendered = await renderWithRetry(av.avId, av.dbBlockId, 3);
-    const columns = rendered?.view?.columns;
+    // 列信息随第 1 页返回：大库补字段不再为拿列名整库读 5,000+ 行。
+    let rendered: AvPageSnapshot | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        rendered = await createAvPager(av.avId, av.dbBlockId).first();
+        if (Array.isArray(rendered.columns)) break;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    const columns = rendered?.columns;
     if (!Array.isArray(columns)) throw new Error("Database columns unavailable");
     const fieldMap: Record<string, string> = {};
     let previousKeyId = columns.length > 0 ? columns[columns.length - 1].id : "";

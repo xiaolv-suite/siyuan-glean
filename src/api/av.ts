@@ -105,23 +105,77 @@ async function renderViewPage(avId: string, dbBlockId: string, page: number, cre
     });
 }
 
-export async function renderView(avId: string, dbBlockId: string, createIfNotExist = false): Promise<AvRenderResult> {
-    // 事务落库存在异步滞后，调用方需要行数据时应自行重试（av-spike 实证）
-    const first = await renderViewPage(avId, dbBlockId, 1, createIfNotExist);
-    if (createIfNotExist) return first;
-    const rows = Array.isArray(first?.view?.rows) ? [...first.view.rows] : [];
-    const seen = new Set(rows.filter((row) => row?.id).map((row) => row.id));
-    let complete = rows.length < AV_PAGE_SIZE;
+/** 一页快照：列取首屏，rows 为已读去重累计行（不会一次拉满大库）。 */
+export interface AvPageSnapshot {
+    columns: AvColumn[];
+    rows: AvRow[];
+    page: number;
+    complete: boolean;
+    /** 还有下一页可读；false 时 next() 不会发请求 */
+    hasMore: boolean;
+    reason?: AvReadIncompleteReason;
+    /** 分页器已被 cancel：这份结果属于旧筛选/旧视图，调用方必须丢弃 */
+    stale?: boolean;
+}
+
+export interface AvPager {
+    /** 只取第 1 页（首屏）；不读取后续页 */
+    first(): Promise<AvPageSnapshot>;
+    /** 取下一页；短页/空页/忽略翻页/25 页上限时停止并给出覆盖结论 */
+    next(): Promise<AvPageSnapshot>;
+    /** 丢弃进行中的旧请求：之后返回的快照带 stale=true */
+    cancel(): void;
+    readonly snapshot: AvPageSnapshot;
+}
+
+/**
+ * 大库阅读列表的增量分页器：首屏一页，下一页按需取；每页行 ID 去重，
+ * cancel 后旧响应不落地。调用方切换筛选/视图时应新建分页器并 cancel 旧的。
+ */
+export function createAvPager(avId: string, dbBlockId: string, createIfNotExist = false): AvPager {
+    let rows: AvRow[] = [];
+    let columns: AvColumn[] = [];
+    let page = 0;
+    let complete = false;
+    /** 终态：短页/空页/忽略翻页/上限已探针，之后不再请求 */
+    let halted = false;
     let reason: AvReadIncompleteReason | undefined;
-    if (!complete) {
-        for (let page = 2; page <= AV_MAX_PAGES; page += 1) {
-            const next = await renderViewPage(avId, dbBlockId, page, false);
-            const nextRows = Array.isArray(next?.view?.rows) ? next.view.rows : [];
-            if (nextRows.length === 0) {
-                // 空页证明上一页就是最后一页；但重叠页留下的空洞仍未补齐。
-                complete = reason === undefined;
-                break;
+    let cancelled = false;
+    let generation = 0;
+    let inflight: Promise<AvPageSnapshot> | null = null;
+
+    const snapshot = (stale = false): AvPageSnapshot => ({
+        columns,
+        rows,
+        page,
+        complete,
+        hasMore: !complete && !halted,
+        ...(reason ? { reason } : {}),
+        ...(stale ? { stale: true } : {}),
+    });
+
+    const apply = (targetPage: number, data: AvRenderResult, token: number): AvPageSnapshot => {
+        if (cancelled || token !== generation) return snapshot(true);
+        const nextRows = Array.isArray(data?.view?.rows) ? data.view.rows : [];
+        if (targetPage === 1) {
+            // 保持内核返回原样：列不可用时由调用方（ensureFields）拒绝，不能当成空列。
+            columns = data?.view?.columns as AvColumn[];
+            const seen = new Set<string>();
+            for (const row of nextRows) {
+                if (!row?.id) { reason ??= "duplicate-page"; continue; }
+                if (seen.has(row.id)) { reason ??= "duplicate-page"; continue; }
+                seen.add(row.id);
+                rows.push(row);
             }
+            complete = reason === undefined && rows.length < AV_PAGE_SIZE;
+            halted = complete;
+            page = 1;
+        } else if (nextRows.length === 0) {
+            // 空页证明上一页就是最后一页；但重叠页留下的空洞仍未补齐。
+            complete = reason === undefined;
+            halted = true;
+        } else {
+            const seen = new Set(rows.filter((row) => row?.id).map((row) => row.id));
             let added = 0;
             let overlap = false;
             for (const row of nextRows) {
@@ -135,26 +189,73 @@ export async function renderView(avId: string, dbBlockId: string, createIfNotExi
                 // 内核忽略 page（返回已读页）：不能当作最后一页，也不能当成全部。
                 reason ??= "pagination-ignored";
                 complete = false;
-                break;
+                halted = true;
+                return snapshot();
             }
             if (overlap) reason ??= "duplicate-page";
+            page = targetPage;
             if (nextRows.length < AV_PAGE_SIZE) {
                 complete = reason === undefined;
-                break;
+                halted = true;
             }
-            if (page === AV_MAX_PAGES) {
-                // 满页到上限：再探一页，区分恰好 5,000 行与仍有更多行。
-                const probe = await renderViewPage(avId, dbBlockId, page + 1, false);
-                const probeRows = Array.isArray(probe?.view?.rows) ? probe.view.rows : [];
-                if (probeRows.length > 0) reason ??= "page-limit";
-                complete = reason === undefined && probeRows.length === 0;
-            }
+            // 到 25 页先停下：下一轮只做探针，避免没完没了的 next()。
+            if (targetPage >= AV_MAX_PAGES) halted = true;
         }
-    }
+        return snapshot();
+    };
+
+    const load = async (targetPage: number): Promise<AvPageSnapshot> => {
+        const token = generation;
+        const data = await renderViewPage(avId, dbBlockId, targetPage, targetPage === 1 && createIfNotExist);
+        let result = apply(targetPage, data, token);
+        // 满页到上限：再探一页，区分恰好 5,000 行与仍有更多行。
+        if (!result.stale && targetPage === AV_MAX_PAGES && !complete && reason === undefined) {
+            const probe = await renderViewPage(avId, dbBlockId, targetPage + 1, false);
+            const probeRows = Array.isArray(probe?.view?.rows) ? probe.view.rows : [];
+            if (cancelled || token !== generation) return snapshot(true);
+            if (probeRows.length > 0) reason ??= "page-limit";
+            complete = reason === undefined;
+            halted = true;
+            result = snapshot();
+        }
+        return result;
+    };
+
+    const run = (targetPage: number): Promise<AvPageSnapshot> => {
+        if (inflight) return inflight;
+        inflight = load(targetPage).finally(() => { inflight = null; });
+        return inflight;
+    };
+
     return {
-        ...first,
-        view: { ...first.view, rows },
-        read: { complete, rows: rows.length, ...(reason ? { reason } : {}) },
+        get snapshot() { return snapshot(); },
+        first() {
+            if (page >= 1 || cancelled) return Promise.resolve(snapshot(cancelled));
+            return run(1);
+        },
+        next() {
+            if (cancelled || complete || halted) return Promise.resolve(snapshot(cancelled));
+            if (page === 0) return run(1);
+            if (page >= AV_MAX_PAGES) return Promise.resolve(snapshot(cancelled));
+            return run(page + 1);
+        },
+        cancel() {
+            cancelled = true;
+            generation += 1;
+        },
+    };
+}
+
+export async function renderView(avId: string, dbBlockId: string, createIfNotExist = false): Promise<AvRenderResult> {
+    // 事务落库存在异步滞后，调用方需要行数据时应自行重试（av-spike 实证）
+    const pager = createAvPager(avId, dbBlockId, createIfNotExist);
+    let page = await pager.first();
+    if (createIfNotExist) return { view: { columns: page.columns, rows: page.rows } };
+    // 完整对账仍需要全量：逐页 next 读到底，行为与 SY2 的覆盖自证一致。
+    while (page.hasMore) page = await pager.next();
+    return {
+        view: { columns: page.columns, rows: page.rows },
+        read: { complete: page.complete, rows: page.rows.length, ...(page.reason ? { reason: page.reason } : {}) },
     };
 }
 

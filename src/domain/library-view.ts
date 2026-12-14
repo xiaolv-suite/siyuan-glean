@@ -413,3 +413,10 @@ export function groupCandidatesBySite(items: readonly LibraryItem[]): CandidateS
 
     return result.sort((a, b) => b.count - a.count || compareText(a.site, b.site));
 }
+
+/** 同一 ID 只保留主集合里的那条：半成品转正后残留的旧候选不得在列表里重复出现。 */
+export function dedupeById<T extends { id: string }>(primary: readonly T[], secondary: readonly T[]): T[] {
+    if (secondary.length === 0) return [...primary];
+    const seen = new Set(primary.map((item) => item.id));
+    return [...primary, ...secondary.filter((item) => !seen.has(item.id))];
+}

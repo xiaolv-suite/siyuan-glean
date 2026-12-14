@@ -12,11 +12,11 @@ import { createProtyleController, type ProtyleInstance } from "../src/libs/proty
 // Node 测试环境无 matchMedia（DockPanel 脚本片段在 vm 沙箱中执行）：打桩为「未开启减弱动态」
 (globalThis as any).matchMedia = (globalThis as any).matchMedia ?? ((query: string) => ({ matches: false, media: query }));
 
-function navigationHarness() {
+function navigationHarness(returnState: any = null) {
     const dock = readFileSync(resolve(import.meta.dirname, "../src/ui/DockPanel.svelte"), "utf8");
     const script = dock.match(/<script lang="ts">([\s\S]*?)<\/script>/)![1];
     const ast = createSourceFile("DockPanel.ts", script, ScriptTarget.Latest, true);
-    const functionNames = ["clearFilters", "focusClipById", "focusRowIndex", "canRestoreLibraryFocus", "cancelPendingLibraryFocus", "markPrefsInteraction", "selectMobileView"];
+    const functionNames = ["clearFilters", "focusClipById", "focusRowIndex", "canRestoreLibraryFocus", "cancelPendingLibraryFocus", "markPrefsInteraction", "selectMobileView", "restoreReturnScroll", "restoreReturnSelection", "listScroller"];
     const functions = functionNames.map((name) => ast.statements.find((item) => isFunctionDeclaration(item) && item.name?.text === name)!.getText(ast));
     const effect = ast.statements.find((item) => isExpressionStatement(item) && isCallExpression(item.expression)
         && item.expression.expression.getText(ast) === "$effect" && item.expression.arguments[0].getText(ast).includes("const id = pendingFocusId;"));
@@ -32,12 +32,13 @@ function navigationHarness() {
         querySelector: () => ({ focus: (options: unknown) => focuses.push(options) }),
         classList: { add() {}, remove() {} },
     };
-    const rootEl = { isConnected: true, querySelector: () => target, getClientRects: () => [{}] };
+    const scroller = { scrollTop: 0 };
+    const rootEl = { isConnected: true, querySelector: (selector: string) => selector.startsWith(".") ? scroller : target, getClientRects: () => [{}] };
     const origin = { isConnected: true };
     const document = { activeElement: origin, body: { isConnected: true } };
     const entry = { id: "article-A", title: "Article A", hpath: "/A", updated: "", kind: "clip", status: "reading", site: "example.org", author: "Author", tags: ["topic"], aiTags: ["ai-topic"], src: "web", timeSource: "clip", contentType: "fulltext" };
     const scope: any = {
-        view: "library", loading: false, disposed: false, focusGeneration: 0, focusRequested: false, pendingFocusId: "",
+        view: "library", loading: false, disposed: false, focusGeneration: 0, focusRequested: false, pendingFocusId: "", selection: new Set<string>(),
         index: { clips: { "article-A": entry }, candidates: {} },
         activeQueue: "reading", authorTimeline: true, selectedSite: "example.org", selectedAuthor: "Author", selectedTag: "topic", selectedAiTag: "ai-topic", selectedSource: "web", selectedTimeSource: "clip", selectedContentType: "fulltext", selectedReadingTimeTier: "all", selectedFavoriteOnly: false, keyword: "Article A",
         isTabCanvas: true, layoutMode: "list", previewPrefsTouched: false, previewEnabled: true, previewRevision: 0, previewId: "", previewSplit: null, renderLimit: 80, applyingPrefs: false, prefsLoading: false, prefsUserTouched: false, sortBy: "time", sortDirection: "desc",
@@ -45,6 +46,9 @@ function navigationHarness() {
         window: { setTimeout: () => 1, clearTimeout() {} },
         reload: () => new Promise<void>((resolve) => reloadRequests.push(resolve)),
         tick: () => new Promise<void>((resolve) => ticks.push(resolve)),
+        libraryReturnState: () => returnState,
+        rememberLibraryReturn: () => undefined,
+        clearLibraryReturn: () => undefined,
     };
     const filtered = (status: string) => filterAndSortLibrary(Object.values(scope.index.clips) as any, {
         status: status as any, site: scope.selectedSite, author: scope.selectedAuthor, tag: scope.selectedTag, aiTag: scope.selectedAiTag, src: scope.selectedSource, timeSource: scope.selectedTimeSource, contentType: scope.selectedContentType, keyword: scope.keyword,
@@ -53,7 +57,7 @@ function navigationHarness() {
     Object.defineProperty(scope, "kanbanCols", { get: () => ["inbox", "later", "reading", "done", "archived"].map((status) => ({ items: filtered("all").filter((entry) => entry.status === status) })) });
     Object.defineProperty(scope, "activeFilterKey", { get: () => JSON.stringify([scope.authorTimeline, scope.activeQueue, scope.selectedSite, scope.selectedAuthor, scope.selectedTag, scope.selectedAiTag, scope.selectedSource, scope.selectedTimeSource, scope.selectedContentType, scope.keyword, scope.sortBy, scope.sortDirection]) });
     runInNewContext(code, scope);
-    return { scope, reloadRequests, ticks, scrolls, focuses, target, rootEl, document, origin };
+    return { scope, reloadRequests, ticks, scrolls, focuses, target, rootEl, scroller, document, origin };
 }
 
 test("原生正文返回仍可见的工作台文章保留当前筛选、队列、排序布局和预览", async () => {
@@ -66,6 +70,31 @@ test("原生正文返回仍可见的工作台文章保留当前筛选、队列�
     await scope.invoke("article-A");
     assert.equal(scope.view, "library");
     assert.deepEqual([scope.activeQueue, scope.authorTimeline, scope.selectedSite, scope.selectedAuthor, scope.selectedTag, scope.selectedAiTag, scope.selectedSource, scope.selectedTimeSource, scope.selectedContentType, scope.keyword, scope.layoutMode, scope.previewId, scope.sortBy, scope.sortDirection], preserved);
+});
+
+test("SY4 返回目标仍在筛选内时恢复滚动位置与选中项", async () => {
+    const base = navigationHarness();
+    const saved = {
+        scrollTop: 777,
+        selection: ["article-A"],
+        filterKey: base.scope.activeFilterKey,
+        filter: {
+            site: "example.org", author: "Author", tag: "topic", aiTag: "ai-topic", src: "web",
+            timeSource: "clip", contentType: "fulltext", readingTimeTier: "all", favoriteOnly: false,
+            keyword: "Article A", sortBy: "time", direction: "desc", queue: "reading",
+            authorTimeline: true, layoutMode: "list",
+        },
+    };
+    const { scope, ticks, scroller } = navigationHarness(saved);
+    await scope.invoke("article-A");
+    assert.equal(scope.selection.has("article-A"), true);
+    scope.focusEffect();
+    const resolveTick = ticks.shift();
+    assert.ok(resolveTick);
+    resolveTick();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(scroller.scrollTop, 777);
 });
 
 test("返回看板在其他队列的可见文章仍保留筛选和队列，分页按目标列扩展", async () => {
