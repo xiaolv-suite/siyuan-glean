@@ -4,7 +4,8 @@ import { onMount, tick } from "svelte";
 import { getFrontend } from "siyuan";
 import { showMessage } from "../libs/notice";
 import { formatKernelErrorForUser, listNotebooks, type NotebookMeta } from "../api/client";
-import { annotateNotebookOptions, getWorkspaceWriteBanner, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
+import { annotateNotebookOptions, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
+import { kernel38WriteBanner } from "../services/encrypted-notebook";
 import { rebuildIndex } from "../services/clip-store";
 import { bindAllClipsToLibrary } from "../services/library-db";
 import { usageToday, loadAiLog, type AiLogEntry } from "../services/enrich-service";
@@ -135,7 +136,7 @@ const annotatedNotebooks = $derived(annotateNotebookOptions(filteredNotebooks as
 const anchorWriteBanner = $derived.by(() => {
     const hit = annotateNotebookOptions(notebooks as unknown as NotebookOptionInput[], { action: "拾遗锚定写入" })
         .find((option) => option.disabled && anchorNotebooks.includes(option.value));
-    return getWorkspaceWriteBanner({ notebookName: hit?.label, action: "拾遗锚定写入" });
+    return kernel38WriteBanner({ notebookName: hit?.label, action: "拾遗锚定写入" }, t(i18n, "settings.degraded38Notice"));
 });
 
 /** 长任务分类（备份恢复/闪卡恢复/AI 标签扫描）首次访问后保持挂载：切分类只隐藏不卸载，避免进行中的任务被静默中止（T-3315）。 */

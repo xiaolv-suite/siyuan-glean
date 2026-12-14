@@ -3,7 +3,8 @@
 import { onMount } from "svelte";
 import { showMessage } from "../libs/notice";
 import { listNotebooks } from "../api/client";
-import { annotateNotebookOptions, getWorkspaceWriteBanner, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
+import { annotateNotebookOptions, type AnnotatedNotebookOption, type NotebookOptionInput } from "../libs/lv-encrypted-notebook";
+import { kernel38WriteBanner } from "../services/encrypted-notebook";
 import {
     previewImport,
     resolveUnknownImportRow,
@@ -80,10 +81,10 @@ const progressCounts = $derived(progressRecord ? summarizeImportProgress(progres
 const resumable = $derived(unfinished && Boolean(preview && progressRecord && preview.fingerprint === progressRecord.fingerprint && preview.format === progressRecord.format));
 const targetAvailable = $derived(notebooks.some((notebook: any) => String(notebook.value ?? notebook.id) === notebookId && !notebook.disabled));
 const selectedNotebook = $derived(notebooks.find((notebook: any) => String(notebook.value ?? notebook.id) === notebookId));
-const writeBanner = $derived(getWorkspaceWriteBanner({
+const writeBanner = $derived(kernel38WriteBanner({
     notebookName: selectedNotebook?.encrypted ? selectedNotebook.label : undefined,
     action: "导入剪藏",
-}));
+}, t(i18n, "import.degraded38Notice")));
 
 onMount(() => {
     mounted = true;
