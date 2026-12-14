@@ -16,7 +16,7 @@ registerHooks({
     },
 });
 
-const { bindAllClipsToLibrary, LIBRARY_DOC_TITLE } = await import("../src/services/library-db.ts");
+const { bindAllClipsToLibrary, ensureLibraryAnchor, LIBRARY_DOC_TITLE } = await import("../src/services/library-db.ts");
 const { mapBoundDocIds, renderView } = await import("../src/api/av.ts");
 const { normalizeSettings } = await import("../src/services/settings.ts");
 const { emptyIndex } = await import("../src/services/index-store.ts");
@@ -429,6 +429,15 @@ function assertRowsComplete(rendered, expectedIds) {
     assert.deepEqual(new Set(ids), new Set(expectedIds));
     assert.deepEqual(rendered.read, { complete: true, rows: expectedIds.length });
 }
+
+test("SY4 补字段只读第 1 页取列名，不为 450 行大库整库翻页", async () => {
+    const fixture = harness();
+    addRows(fixture, 450);
+    const anchor = await ensureLibraryAnchor(fixture.settings, fixture.plugin, { extended: true });
+    assert.equal(anchor.av.avId, avId);
+    assert.deepEqual(renderedPages(fixture), [1]);
+    assert.ok(fixture.columns.some((column) => column.name === "状态"));
+});
 
 test("AV 分页 50 行：短页即完整，逐行无重漏", async () => {
     const fixture = harness();

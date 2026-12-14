@@ -410,7 +410,8 @@ test("successful library mutations broadcast cross-view refreshes", () => {
     const resurface = read("src/ui/ResurfaceView.svelte");
     const inbox = read("src/ui/InboxSection.svelte");
     const migrate = read("src/ui/MigrateDialog.svelte");
-    assert.match(dock, /if \(ok === 1\) facade\.notifyDataChanged\(\);/);
+    // 单篇状态只补本地索引，但仍需广播给其他视图（SY4：不再整库重取）。
+    assert.match(dock, /if \(ok === 1\) \{[\s\S]*?patchIndexStatus\(entry\.id, status\);[\s\S]*?notifyLocalDataChange\(\);/);
     assert.match(dock, /if \(result\.ok > 0\) facade\.notifyDataChanged\(\);/);
     assert.match(dock, /await setSurfacePinned\([\s\S]*?facade\.notifyDataChanged\(\);/);
     assert.match(dock, /await snapshotClip\([\s\S]*?facade\.notifyDataChanged\(\);/);

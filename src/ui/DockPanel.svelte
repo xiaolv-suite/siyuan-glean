@@ -16,7 +16,8 @@ import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUr
 import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown, exportSelectedClipsCsv } from "../services/library-export-service";
-import { filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryItem, type LibraryMatchTarget, type LibrarySortDirection, type LibrarySortKey, type ReadingTimeTier } from "../domain/library-view.ts";
+import { dedupeById, filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryItem, type LibraryMatchTarget, type LibrarySortDirection, type LibrarySortKey, type ReadingTimeTier } from "../domain/library-view.ts";
+import { clearLibraryReturn, libraryReturnState, rememberLibraryReturn, type LibraryReturnState } from "../domain/library-return.ts";
 import { loadIndex, type ClipIndexEntry, type CandidateEntry, type GleanIndex } from "../services/index-store";
 import ChunkHostMount from "./ChunkHostMount.svelte";
 import LibraryRailGroup from "./LibraryRailGroup.svelte";
@@ -372,6 +373,9 @@ type PendingReviewItemView = {
 let pendingReviewItems = $state<PendingReviewItemView[]>([]);
 let focusRequested = false;
 let focusGeneration = $state(0);
+/** 本面板刚发出的数据变更不该再触发自己的整库对账。 */
+let localDataChangeSkips = 0;
+let reloadSeq = 0;
 let disposed = false;
 let focusReturnOrigin: Element | null = null;
 let focusFlashTimer: number | null = null;
@@ -685,8 +689,8 @@ type Row =
 const LIBRARY_RENDER_PAGE = 80;
 let renderLimit = $state(LIBRARY_RENDER_PAGE);
 
-const libraryItems = $derived.by<LibraryItem[]>(() => [
-    ...Object.values(index.clips).map((entry) => ({
+const libraryItems = $derived.by<LibraryItem[]>(() => dedupeById<LibraryItem>(
+    Object.values(index.clips).map((entry) => ({
         kind: "clip" as const,
         id: entry.id,
         title: entry.title,
@@ -709,8 +713,8 @@ const libraryItems = $derived.by<LibraryItem[]>(() => [
         rating: entry.rating,
         favorite: entry.favorite,
     })),
-    ...Object.values(index.candidates).map((entry) => ({ kind: "candidate" as const, ...entry })),
-]);
+    Object.values(index.candidates).map((entry) => ({ kind: "candidate" as const, ...entry })),
+));
 
 const rawFacets = $derived.by(() => libraryFacets(libraryItems, navBucket === "triage"));
 let debouncedFacets = $state.raw<ReturnType<typeof libraryFacets>>(
@@ -1418,11 +1422,9 @@ async function markGroupArticlesDone(group: RailGroupKey, value: string): Promis
         return;
     }
     showMessage(t(i18n, "railMenu.markDoneResult", { n: res.succeeded.length }), 3000);
-    if (res.ok > 0) facade.notifyDataChanged();
-    try {
-        await reload();
-    } catch (error) {
-        console.warn("[glean] 分组标记已读后刷新失败:", error);
+    if (res.ok > 0) {
+        for (const id of res.succeeded) patchIndexStatus(id, "done");
+        notifyLocalDataChange();
     }
 }
 
@@ -1870,23 +1872,29 @@ function statusDotClass(status: string): string {
 }
 
 const reload = createRefreshQueue(async () => {
+    // 旧对账晚到不得覆盖新筛选/刚写入的单行状态。
+    const seq = ++reloadSeq;
     if (!index.updatedAt) loading = true;
     try {
         const cached = await loadIndex(facade.pluginInstance);
+        if (seq !== reloadSeq) return;
         if (cached.updatedAt) {
             index = cached;
             loading = false;
         }
-        index = await reconcileIndex(facade.pluginInstance, facade.settings);
+        const next = await reconcileIndex(facade.pluginInstance, facade.settings);
+        if (seq !== reloadSeq) return;
+        index = next;
         loadError = false;
         void listUnregisteredDocs().then((list) => {
             if (!disposed) unregisteredCount = list.length;
         }).catch(() => undefined);
     } catch (error) {
+        if (seq !== reloadSeq) return;
         console.warn("[glean] 读库对账失败:", error);
         loadError = true;
     } finally {
-        loading = false;
+        if (seq === reloadSeq) loading = false;
     }
 });
 
@@ -2009,6 +2017,11 @@ $effect(() => {
     void saveLastViewPref(facade.pluginInstance, view).catch((error) => {
         console.warn("[glean] 工作台视图偏好保存失败:", error);
     });
+});
+
+$effect(() => {
+    // 移动端从详情返回会重建工作台：偏好与索引就绪后恢复上次筛选、选中和滚动。
+    if (facade.isMobile && !prefsLoading && !loading && libraryReturnState()) applyLibraryReturn();
 });
 
 let previewWiden = $state(false);
@@ -2360,6 +2373,10 @@ function resetRailWidth(): void {
 $effect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const handler = () => {
+        if (localDataChangeSkips > 0) {
+            localDataChangeSkips -= 1;
+            return;
+        }
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => void reload(), 200);
     };
@@ -2370,8 +2387,61 @@ $effect(() => {
     };
 });
 
+function listScroller(): HTMLElement | null {
+    return rootEl?.querySelector<HTMLElement>(".glean-lib__main, .glean-kanban") ?? null;
+}
+
+/** 打开详情前记住筛选、滚动与选中项；移动端工作台会被销毁，必须存在组件外。 */
+function captureLibraryReturn(): void {
+    if (!isTabCanvas && !facade.isMobile) return;
+    rememberLibraryReturn({
+        scrollTop: listScroller()?.scrollTop ?? 0,
+        selection: [...selection],
+        filterKey: activeFilterKey,
+        filter: {
+            site: selectedSite, author: selectedAuthor, tag: selectedTag, aiTag: selectedAiTag,
+            src: selectedSource, timeSource: selectedTimeSource, contentType: selectedContentType,
+            readingTimeTier: selectedReadingTimeTier, favoriteOnly: selectedFavoriteOnly,
+            keyword, sortBy, direction: sortDirection, queue: activeQueue,
+            authorTimeline, layoutMode, bucket: navBucket, listSub: listSubFilter, archivedSub: archivedSubFilter,
+        },
+    });
+}
+
+function restoreReturnSelection(saved: LibraryReturnState): void {
+    const ids = saved.selection.filter((id) => Boolean(index.clips[id] || index.candidates[id]));
+    if (ids.length) selection = new Set(ids);
+}
+
+/** 只在筛选未变时补回滚动位置；条目已移出当前筛选时交给定位逻辑。 */
+function restoreReturnScroll(saved: LibraryReturnState | null, filter: string): void {
+    if (!saved) return;
+    const scroller = listScroller();
+    if (saved.filterKey === filter && scroller) scroller.scrollTop = saved.scrollTop;
+    clearLibraryReturn();
+}
+
+/** 移动端重新挂载：恢复整套筛选后再补选中与滚动。 */
+function applyLibraryReturn(): void {
+    const saved = libraryReturnState();
+    if (!saved) return;
+    const next = saved.filter;
+    prefsUserTouched = true;
+    view = "library";
+    navBucket = next.bucket; listSubFilter = next.listSub; archivedSubFilter = next.archivedSub;
+    selectedSite = next.site; selectedAuthor = next.author; selectedTag = next.tag; selectedAiTag = next.aiTag;
+    selectedSource = next.src; selectedTimeSource = next.timeSource; selectedContentType = next.contentType;
+    selectedReadingTimeTier = next.readingTimeTier; selectedFavoriteOnly = next.favoriteOnly;
+    keyword = next.keyword; sortBy = next.sortBy; sortDirection = next.direction;
+    activeQueue = next.queue; authorTimeline = next.authorTimeline; layoutMode = next.layoutMode;
+    restoreReturnSelection(saved);
+    void tick().then(() => restoreReturnScroll(saved, activeFilterKey));
+}
+
 async function focusClipById(id: string, openPreview = false): Promise<void> {
     if (disposed || !id) return;
+    const saved = libraryReturnState();
+    if (saved) restoreReturnSelection(saved);
     const generation = ++focusGeneration;
     const origin = document.activeElement;
     focusReturnOrigin = origin;
@@ -2443,6 +2513,7 @@ $effect(() => {
     const origin = focusReturnOrigin;
     const filter = activeFilterKey;
     const layout = layoutMode;
+    const savedReturn = libraryReturnState();
     if (disposed || !id || !isTabCanvas || loading || view !== "library" || !root) return;
     const rowIndex = focusRowIndex(id);
     if (rowIndex < 0) return;
@@ -2467,6 +2538,7 @@ $effect(() => {
             return;
         }
         if (!target.isConnected) return;
+        restoreReturnScroll(savedReturn, filter);
         target.scrollIntoView({ block: "nearest", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
         target.querySelector<HTMLElement>(".glean-drow__ti, .glean-kcard__t, .glean-card__title")?.focus({ preventScroll: true });
         focusFlashTarget?.classList.remove("glean-focus-flash");
@@ -2711,21 +2783,34 @@ async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
             ? t(i18n, statusFailureKey(failure.kind))
             : t(i18n, result.indexSyncFailed.length ? "msg.statusIndexPending" : result.ok === 1 ? "msg.statusChanged" : "msg.statusFailed");
         showMessage(message, 3500);
-        if (ok === 1) facade.notifyDataChanged();
+        if (ok === 1) {
+            // 写入已同步索引：本面板只补这一行，不为单篇状态重扫 5,000+ 篇。
+            patchIndexStatus(entry.id, status);
+            notifyLocalDataChange();
+        }
     } catch (error) {
         console.warn("[glean] 状态变更失败:", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         statusActionId = "";
         return false;
     }
-    try {
-        await reload();
-    } catch (error) {
-        console.warn("[glean] 状态变更后刷新失败:", error);
-    } finally {
-        statusActionId = "";
-    }
+    statusActionId = "";
     return ok === 1;
+}
+
+/** 单行状态是本地已知事实：同步进当前索引，保留筛选和滚动位置。 */
+function patchIndexStatus(id: string, status: ClipStatus): void {
+    const current = index.clips[id];
+    if (!current || current.status === status) return;
+    reloadSeq += 1;
+    loading = false;
+    index = { ...index, clips: { ...index.clips, [id]: { ...current, status } } };
+}
+
+/** 面板自己发起的数据变更：通知其他视图，但不触发本面板整库对账。 */
+function notifyLocalDataChange(): void {
+    localDataChangeSkips += 1;
+    facade.notifyDataChanged();
 }
 
 async function startReading(entry: ClipIndexEntry) {
@@ -2880,6 +2965,7 @@ function matchBadge(item: LibraryMatchTarget): string | null {
 }
 
 function openDoc(docId: string) {
+    captureLibraryReturn();
     facade.openReadingDocument(docId);
 }
 

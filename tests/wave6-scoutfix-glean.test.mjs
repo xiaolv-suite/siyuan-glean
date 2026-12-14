@@ -102,5 +102,6 @@ test("wave6-7: 移动端高亮/统计容器规则隔离 + stats 零硬编码色�
     assert.match(dock, /toggleEntryFavorite\(entry\)/);
     assert.match(dock, /recognizeSingleWechatAuthor\(entry\)/);
     assert.match(dock, /\[glean\] 批量状态变更后刷新失败:/);
-    assert.match(dock, /\[glean\] 分组标记已读后刷新失败:/);
+    // SY4：分组标记读完只补本地行并广播，不再整库对账。
+    assert.match(dock, /for \(const id of res\.succeeded\) patchIndexStatus\(id, "done"\);\s*notifyLocalDataChange\(\);/);
 });
