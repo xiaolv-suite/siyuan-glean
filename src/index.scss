@@ -3378,9 +3378,12 @@ mark.glean-search-highlight {
     font-size: var(--glean-text-caption);
     color: var(--glean-ink-2);
     opacity: 0.7;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25;
+    text-wrap: balance;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
 }
 
 @keyframes glean-slide-up {
