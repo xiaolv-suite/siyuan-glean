@@ -696,6 +696,13 @@
     position: relative;
 }
 
+/* topic 116: desktop tab root above notice host z=10; mobile <=640 unchanged. */
+@media (min-width: 641px) {
+    .glean-tab-root {
+        z-index: 11;
+    }
+}
+
 .glean-resurface--embedded {
     height: auto;
     min-height: 0;
