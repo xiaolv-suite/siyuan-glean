@@ -249,7 +249,7 @@
     --glean-space-22: 88px;
     --glean-space-28: 112px;
     --glean-space-neg-4-5: -18px;
-    --glean-text-xs: 11px;
+    --glean-text-xs: 12px;
     --glean-text-base: 14px;
     --glean-leading-body: 1.65;
     --glean-weight-600: 600;
@@ -260,9 +260,9 @@
     --glean-text-xl: 17px;
     --glean-text-2xs: 9px;
     --glean-text-2xs-plus: 9.5px;
-    --glean-text-caption: 10px;
-    --glean-text-caption-plus: 10.5px;
-    --glean-text-xs-plus: 11.5px;
+    --glean-text-caption: 12px;
+    --glean-text-caption-plus: 12px;
+    --glean-text-xs-plus: 12px;
     --glean-text-sm-plus: 12.5px;
     --glean-text-md-plus: 13.5px;
     --glean-text-lg-compact: 14px;
@@ -1702,9 +1702,13 @@
     transition: outline-color var(--glean-duration-base);
 }
 
+.glean-card__body { display: flow-root; }
+
 .glean-card__title {
     width: 100%;
-    padding: var(--glean-space-0);
+    min-height: 44px;
+    padding: 13px 0;
+    margin-block: -13px;
     border: 0;
     background: transparent;
     color: inherit;
@@ -3854,7 +3858,7 @@ mark.glean-search-highlight {
 }
 
 .glean-stat-strip__lbl {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--glean-ink-2);
     opacity: 0.75;
     margin-top: 2px;
@@ -3886,7 +3890,7 @@ mark.glean-search-highlight {
     }
 
     .glean-stat-strip__lbl {
-        font-size: 10px;
+        font-size: 12px;
     }
 }
 
@@ -4041,7 +4045,7 @@ mark.glean-search-highlight {
     }
 
     .glean-drow__meta {
-        font-size: 11px !important;
+        font-size: 12px !important;
         gap: 4px 6px !important;
         line-height: 1.2 !important;
         margin-top: 2px !important;
@@ -4081,13 +4085,13 @@ mark.glean-search-highlight {
         line-height: 1.35 !important;
         margin-bottom: 2px !important;
         display: -webkit-box !important;
-        -webkit-line-clamp: 2 !important;
+        -webkit-line-clamp: unset !important;
         -webkit-box-orient: vertical !important;
         overflow: hidden !important;
     }
 
     .glean-card__meta {
-        font-size: 11px !important;
+        font-size: 12px !important;
         gap: 3px 6px !important;
         line-height: 1.2 !important;
     }
@@ -14959,7 +14963,7 @@ body.b3-theme-dark .glean-panel--mobile,
     }
 
     .glean-mobile-filter-trigger {
-        min-height: 32px;
+        min-height: 44px;
         padding: var(--glean-space-0-5) var(--glean-space-2-5);
         font-size: var(--glean-text-xs);
     }
@@ -17054,7 +17058,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
             width: 140px !important;
             height: 26px !important;
             padding: 0 8px !important;
-            font-size: 11.5px !important;
+            font-size: 12px !important;
             border-radius: 9999px !important;
         }
 
@@ -17532,7 +17536,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
             height: 28px !important;
             min-height: 28px !important;
             padding: 0 8px !important;
-            font-size: 11.5px !important;
+            font-size: 12px !important;
             border-radius: var(--glean-radius-pill) !important;
         }
     }
@@ -18610,7 +18614,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 550;
     padding: 2px 8px;
     border-radius: 999px;
@@ -18993,7 +18997,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     .glean-gm-seg-btn {
         flex: 1 1 auto;
-        font-size: 11.5px;
+        font-size: 12px;
         padding: 4px 8px;
         text-align: center;
     }
@@ -19125,7 +19129,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     .glean-mobile-topbar__sub {
-        font-size: 11px !important;
+        font-size: 12px !important;
         color: var(--glean-gm-muted) !important;
     }
 
@@ -19174,7 +19178,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         }
         .glean-gm-mobile-cap-btn {
             padding: 0 8px !important;
-            font-size: 11.5px !important;
+            font-size: 12px !important;
         }
     }
 
@@ -19197,7 +19201,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-drow__ops .glean-btn,
     .glean-gm-seg-btn {
         height: auto !important;
-        min-height: 36px !important;
+        min-height: 44px !important;
         padding: 6px 12px !important;
         font-size: 12px !important;
         border-radius: 8px !important;
@@ -19309,6 +19313,29 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     .glean-reader__appearance-popover .glean-reader__appearance-row select {
         height: 44px;
+        min-height: 44px;
+    }
+}
+
+/* Mobile-B (topic#116) 移动端触控与可读性收口：卡片标题 44px 热区、元信息 ≥12px、更多菜单不贴边、收录按钮 ≥44px。 */
+@media (max-width: 680px) {
+    .glean-panel--mobile .glean-card__meta {
+        pointer-events: none;
+    }
+
+    .glean-panel--mobile .glean-card__site-btn {
+        pointer-events: auto;
+    }
+
+    .glean-panel--mobile .glean-mobile-topbar__more .glean-mobile-more {
+        position: fixed;
+        top: 53px;
+        right: 8px;
+    }
+
+    .glean-panel--mobile .glean-gm-btn,
+    .glean-gm-modal .glean-gm-btn,
+    .glean-gm-modal .glean-gm-btn.glean-gm-btn--primary {
         min-height: 44px;
     }
 }

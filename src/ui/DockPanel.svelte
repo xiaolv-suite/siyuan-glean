@@ -677,14 +677,20 @@ function mobileBack() {
     mobileMoreOpen = false;
 }
 
+let mobileListScroll = 0;
 function selectMobileNav(key: MobileNavKey) {
     markPrefsInteraction();
     mobileMoreOpen = false;
+    if (mobileActive === "list") mobileListScroll = listScroller()?.scrollTop ?? 0;
     if (key === "highlights") {
         view = "highlights";
         return;
     }
     openBucket(key);
+    if (key === "list" && mobileListScroll > 0) {
+        const top = mobileListScroll;
+        void tick().then(() => { const sc = listScroller(); if (sc) sc.scrollTop = top; });
+    }
 }
 
 function selectMobileView(nextView: PanelView): void {
