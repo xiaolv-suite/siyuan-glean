@@ -1,5 +1,7 @@
 # 发布候选复核
 
+> **v2026.12.19 发布候选（2026-12-16）**：承接 `v2026.12.18`，完成桌面端【开始阅读/继续阅读】默认直达拾遗阅读器（D-0427）、GL-07 主包瘦身与分包只降不升预算门禁、`ingestClip` 冲突不写属性（M-11）与罗盘 D4 同步。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.19`；正式构建产物与 SHA 由 tag CI 回填，本地 sidecar 不作为发行哈希。
+>
 > **v2026.12.18 发布候选（2026-12-15）**：在 `v2026.12.17.1` 基线上补齐 SY2 分页完整性、SY3 原位制卡中断续做、SY4 生产分页接线/显式 LIMIT/滚动恢复、GH2 发布产物溯源、GH6 3.8 限制提示与 lv-kit 同步；LP5 仍 blocked 不在本版。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.18`；正式构建产物与 SHA 由 tag CI 回填，本地 sidecar 不作为发行哈希。
 >
 > **v2026.12.17.1 SY1 热修候选（2026-12-14）**：只修拾遗剪藏建文超时的数据安全——建文前预生成 `requestId` 作为显式文档 ID，超时回查只认凭证，删除前自证并按 ID 清理；同名旧文零写入、零删除，旧队列无凭证转待确认。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 统一为 2026.12.17.1；正式构建与 SHA 由本轮候选构建回填，不 tag/不 Release/不同步。

@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.18**
+**Current version: v2026.12.19**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,18 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.18 Pagination Integrity, In-Place Recovery & Paged Library Loading
+## 📝 Recent Updates · 2026.12.19 Direct-to-Reader Default, Main Bundle Slimming & Chunk Budget
+
+**v2026.12.19 (2026-12-16)**
+
+> Builds on `v2026.12.18`. This release opens the Lv Glean reader by default from Start/Continue Reading, cuts main gzip by ~80 KB with a no-increase chunk budget gate, fixes clip conflict semantics and syncs Compass D4.
+
+- **Direct-to-reader default (D-0427)**: on desktop, Start/Continue Reading opens the Lv Glean reader tab and restores the last position; mobile keeps native document + `MobileReadingBar`, link-only carriers still open externally; settings switch to `reader.nativeTab` (default `false`, legacy `openInTab` ignored with zero migration).
+- **Main bundle slimming & chunk budget (GL-07)**: DockPanel moves into the lazy `dock-panel` chunk (load/failure retry); main gzip drops from 277,604 to 197,493 B (-80,111 B / -28.9%); a ratchet-only chunk budget gate is wired into `check:bundle`.
+- **Clip conflict semantics (M-11)**: external `ingestClip` conflicts no longer write attributes and return structured `conflict` / `already`.
+- **Base sync**: syncs Lv Compass D4 (quick-bar confirmation, notice-count clear confirmation, search-scope truncation notes).
+
+## 📝 Previous Release · 2026.12.18 Pagination Integrity, In-Place Recovery & Paged Library Loading
 
 **v2026.12.18 (2026-12-15)**
 

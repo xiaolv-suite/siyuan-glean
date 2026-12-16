@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.18** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.19** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,18 @@
 
 ---
 
-## 📝 最近更新｜2026.12.18 读库分页/SY3 制卡续做/大库分批与返回定位
+## 📝 最近更新｜2026.12.19 桌面直达阅读器、主包瘦身与分包预算
+
+**v2026.12.19（2026-12-16）**
+
+> 承接 `v2026.12.18`。本版默认直达拾遗阅读器、主包 gzip -80 KB 并新增分包只降不升预算门禁，同时修正剪藏冲突语义并同步罗盘 D4。
+
+- **桌面阅读直达（D-0427）**：桌面端点击【开始阅读/继续阅读】默认进入拾遗阅读器页签并恢复上次断点；移动端保持原生文档 + `MobileReadingBar`，仅链接载体外跳原文；设置改 `reader.nativeTab`（默认 `false`，旧 `openInTab` 忽略零迁移）。
+- **主包瘦身与分包预算（GL-07）**：工作台壳 `DockPanel` 移入 `dock-panel` 懒分包（加载/失败重试），主包 gzip 277,604 → 197,493 B（-80,111 B / -28.9%）；新增分包只降不升门禁并接入 `check:bundle`。
+- **剪藏冲突语义（M-11）**：外部 `ingestClip` 遇到冲突不再写属性，直接返回 `conflict` / `already`。
+- **底座同步**：同步小驴罗盘 D4（快捷栏确认、通知条数清空确认、搜索范围截断说明）。
+
+## 📝 上一版｜2026.12.18 读库分页/SY3 制卡续做/大库分批与返回定位
 
 **v2026.12.18（2026-12-15）**
 

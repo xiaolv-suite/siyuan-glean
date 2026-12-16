@@ -1,6 +1,8 @@
 # 更新日志（CHANGELOG）
 
-## 未发布（2026.12.19 准备）
+## v2026.12.19 - 2026-12-16
+
+> 承接 `v2026.12.18`。本版完成桌面端默认直达拾遗阅读器（D-0427）、GL-07 主包瘦身与分包只降不升预算门禁、跨插件剪藏冲突语义修正（M-11）与罗盘 D4（lv-kit）同步。
 
 ### 拾遗：桌面端【开始阅读/继续阅读】默认直达拾遗阅读器（2026-12-16 裁定）
 
@@ -14,6 +16,12 @@
 - **主包体积**：`dist/index.js` raw 909,336 → 613,930 B（-295,406 B），gzip 277,604 → 197,493 B（-80,111 B，约 -28.9%）；相对 ratchet 上限 277,868 B 余量 264 B → 80,375 B，解除冻结（未抬 ratchet 基线）。
 - **分包预算门禁**：新增 `scripts/check-chunk-budget.mjs` 与 `chunk-budget.json`，统计 `dist/chunks/*.js` + `dist/index.css` 的 raw/gzip；只降不升，`--update-baseline` 拒绝任何上调，仅允许下调/登记新分包/清理已删分包；`pnpm check:bundle` 串联执行，另提供 `pnpm check:chunks`。
 - **测试**：新增 `tests/chunk-budget.test.mjs`（通过/增长/未登记/拒绝抬线/下调与清理）；`tests/v4-slim-glean-chunks-qa.test.mjs` 补 `dock-panel` 白名单与发布资源；`tests/reader-acceptance.test.ts` 适配工作台页签懒挂载。`pnpm check`（0 error / 0 warning）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm perf:check`、`pnpm test`（2138/2138，`GLEAN_REQUIRE_DIST=1`）全过；隔离真机走查未执行（lead 要求不碰 6806/6807/live）。
+
+### 拾遗 M-11：`ingestClip` 冲突不写属性并返回 `conflict/already`
+- **冲突语义**：外部剪藏写入遇到已存在冲突时不再先写属性再报错，直接返回结构化 `conflict` / `already` 结果并保持属性零写入；`docs/BRIDGE.md` 契约同步，`tests/bridge.test.mjs` 补 65 行行为回归。
+
+### 生态底座：小驴罗盘 D4（lv-kit 同步）
+- 同步 `public/lv-kit-compass.js` 与 `public/lv-kit-compass-dock.js`（快捷栏确认、通知条数清空确认、搜索范围截断说明）；本仓业务代码不变。
 
 ## v2026.12.18 - 2026-12-15
 
