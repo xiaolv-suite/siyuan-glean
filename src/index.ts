@@ -382,7 +382,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     openReadingDocument(docId: string, focusBlockId?: string): void {
         if (!docId) return; this.lastReadingDocId = docId; this.recordRecentReading(docId);
-        if (!this.isMobile && this.settings.reader.openInTab) { void this.openReaderTab(docId, focusBlockId); return; }
+        if (!this.isMobile && !this.settings.reader.nativeTab) { void this.openReaderTab(docId, focusBlockId); return; }
         void this.openNativeReadingDocument(docId, focusBlockId);
     }
     openReader(docId: string): void {

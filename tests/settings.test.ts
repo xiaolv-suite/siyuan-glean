@@ -97,15 +97,20 @@ test("AI 功能新用户默认关闭，保留显式布尔选择而拒绝类型�
     }
 });
 
-test("normalizeSettings：reader 组默认关且非法模式回退 read（D-0029）", () => {
+test("normalizeSettings：reader 默认 nativeTab=false（桌面默认阅读器），忽略旧 openInTab（D-0427）", () => {
     const missing = normalizeSettings({});
-    assert.equal(missing.reader.openInTab, false);
+    assert.equal(missing.reader.nativeTab, false);
     assert.equal(missing.reader.defaultMode, "read");
-    const custom = normalizeSettings({ reader: { openInTab: true, defaultMode: "edit" } });
-    assert.equal(custom.reader.openInTab, true);
+    const custom = normalizeSettings({ reader: { nativeTab: true, defaultMode: "edit" } });
+    assert.equal(custom.reader.nativeTab, true);
     assert.equal(custom.reader.defaultMode, "edit");
-    const invalid = normalizeSettings({ reader: { openInTab: "yes", defaultMode: "wysiwyg" } });
-    assert.equal(invalid.reader.openInTab, DEFAULT_SETTINGS.reader.openInTab);
+    const legacyTrue = normalizeSettings({ reader: { openInTab: true, defaultMode: "read" } });
+    assert.equal(legacyTrue.reader.nativeTab, false);
+    assert.equal("openInTab" in legacyTrue.reader, false);
+    const legacyFalse = normalizeSettings({ reader: { openInTab: false, defaultMode: "read" } });
+    assert.equal(legacyFalse.reader.nativeTab, false);
+    const invalid = normalizeSettings({ reader: { nativeTab: "yes", defaultMode: "wysiwyg" } });
+    assert.equal(invalid.reader.nativeTab, DEFAULT_SETTINGS.reader.nativeTab);
     assert.equal(invalid.reader.defaultMode, "read");
 });
 

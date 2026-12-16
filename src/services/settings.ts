@@ -66,8 +66,8 @@ export interface GleanSettings {
     };
     /** 阅读页签（D-0029/T-1730）：内嵌 Protyle 的插件内阅读视图 */
     reader: {
-        /** 开始阅读时在内嵌页签打开（默认关，沿用思源原生页签） */
-        openInTab: boolean;
+        /** 阅读时使用思源原生页签（默认关：桌面端默认进入拾遗阅读器；移动端始终原生；忽略旧 openInTab） */
+        nativeTab: boolean;
         /** 页签默认模式：read=preview 只读 / edit=wysiwyg 编辑 */
         defaultMode: "read" | "edit";
     };
@@ -100,7 +100,7 @@ export const DEFAULT_SETTINGS: GleanSettings = {
     cloudInboxEnabled: false,
     autoTriageEnabled: true,
     integration: { checkinEnabled: false, checkinItemId: "", bridgeWriteEnabled: false, bridgeReadEnabled: true, dailyNoteEnabled: false, flashcardDeck: "拾遗卡片" },
-    reader: { openInTab: false, defaultMode: "read" },
+    reader: { nativeTab: false, defaultMode: "read" },
 };
 
 const SETTINGS_FILE = "settings.json";
@@ -120,7 +120,7 @@ function normalizeEnrichMode(value: unknown, legacyOnCapture: unknown): "off" | 
 function normalizeReader(value: unknown): GleanSettings["reader"] {
     const input = (value ?? {}) as Partial<GleanSettings["reader"]>;
     return {
-        openInTab: typeof input.openInTab === "boolean" ? input.openInTab : DEFAULT_SETTINGS.reader.openInTab,
+        nativeTab: typeof input.nativeTab === "boolean" ? input.nativeTab : DEFAULT_SETTINGS.reader.nativeTab,
         defaultMode: input.defaultMode === "edit" ? "edit" : "read",
     };
 }

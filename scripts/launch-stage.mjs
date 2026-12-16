@@ -786,7 +786,7 @@ export async function main(argv = process.argv.slice(2)) {
                     staleDays: 90,
                     migrateBatchSize: 25,
                     integration: { checkinEnabled: false, checkinItemId: "", bridgeWriteEnabled: false, dailyNoteEnabled: true },
-                    reader: { openInTab: false, defaultMode: "read" },
+                    reader: { nativeTab: false, defaultMode: "read" },
                 };
                 fs.writeFileSync(settingsPath, JSON.stringify(defaultSettings, null, 2));
                 fs.writeFileSync(uiPrefsPath, JSON.stringify({

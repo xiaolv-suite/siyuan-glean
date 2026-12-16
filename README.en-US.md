@@ -94,7 +94,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
    - Click **Organize clippings** in the top bar to inspect candidates detected from source URLs;
    - Click **Confirm capture** to admit articles into the library lifecycle (stored purely in document attributes without modifying note content).
 3. **Step 3: Read, Highlight, and Mark Done**
-   - Click **Open Reader** in the preview pane or the native reading bar (or enable **Open reading in a tab** in Settings, then click **Start reading**) to open the Companion Reader;
+   - Click **Start reading / Continue reading** in the library to open the Companion Reader directly by default (or click **Open Reader** in the preview pane / native reading bar; enable **Use SiYuan's native tab when reading** in Settings to keep SiYuan's native tab instead);
    - Select text to generate 2x retina **Quote Cards** (`Alt+Q`) or extract to Lv Cards (`Alt+X`);
    - When finished, press `M` in the Companion Reader (or `D` in the Library Workbench list) to move it to **Done**, updating your annual heatmap and streak records!
 
@@ -108,7 +108,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 | **Reference & Archive** | Left rail "Reference & Archive" | Dual-mode long-term shelf separating zero-debt **Reference** items from **Archived** articles, with instant restore to Reading List. |
 | **Unregistered Docs** | Left rail bottom "Unregistered Docs" | Safe withdrawal log listing documents removed from Glean management (original SiYuan notes remain intact) with 1-click re-capture. |
 | **Reading Stats & Tools** | Left rail bottom "Reading Stats & Tools" | Hub combining **Reading Stats** (365-day heatmap, conversion funnel) and **Daily Picks (Resurface)** alongside Roaming, Migration, and Batch Import tools. |
-| **Companion Reader** | "Open Reader" in preview / native reading bar, or "Start reading" with **Open reading in a tab** enabled | 3-zone topbar & collapsible Companion Panel (Highlights, Outline, AI & Tools: Properties & Tools / AI Companion / 5-Level Fold), selection capsule, Ghostreader, and Zen mode (`F11`). |
+| **Companion Reader** | "Start reading / Continue reading" in the library by default, or "Open Reader" in preview / native reading bar (enable **Use SiYuan's native tab when reading** in Settings to use SiYuan's native tab) | 3-zone topbar & collapsible Companion Panel (Highlights, Outline, AI & Tools: Properties & Tools / AI Companion / 5-Level Fold), selection capsule, Ghostreader, and Zen mode (`F11`). |
 | **Roaming Blind-Box Drawer** | `Shift+B` (or `B` without list cursor) | Serendipitous reading drawer filtered by reading-time budget or tags. |
 | **WeRead Guide** | WeRead badge in preview or reader | WeChat ecosystem bridge generating clean WeRead web links and distraction-free SiYuan reading. |
 | **Settings Modal** | Left rail "Settings" or SiYuan Settings ➔ Plugins | Global configuration hub with Workspace, Resurface, Reader, AI Features, AI Channel, Integration, Data & Recovery, and Maintenance. |
@@ -121,7 +121,7 @@ In just 3 minutes, transform scattered clippings into structured knowledge asset
 | **Workspace** | `snapshotOnCapture` | `false` (Off) | Automatically downloads and archives HTML/text web snapshots when articles are captured. |
 | **Resurface** | `resurface.dailyCount` | `3` | Number of daily resurfaced articles. Recommended: 3 to 5 articles to keep a lightweight, sustainable pace. |
 | **Resurface** | `resurface.includeDoneHighlights` | `false` (Off) | Allows completed articles with highlights to resurface for review and spaced repetition. |
-| **Reader** | `reader.openInTab` | `false` (Off) | When on, **Start reading** opens the embedded-editor Companion Reader tab (article on the left, companion panel on the right); when off (default), it keeps SiYuan's native tab and you enter the Companion Reader with **Open Reader**. |
+| **Reader** | `reader.nativeTab` | `false` (Off) | When off (default), **Start reading / Continue reading** opens the embedded-editor Companion Reader tab (article on the left, companion panel on the right, with automatic resume); when on, it uses SiYuan's native tab, and the Companion Reader remains available via **Open Reader**. Mobile always uses the native tab. |
 | **Reader** | `reader.defaultMode` | `"read"` (Reader) | Initial mode when opening articles: `"read"` for companion reading with margin notes; `"edit"` for native Protyle editing. |
 | **AI Features** | `ai.enrichMode` | `"manual"` (Manual) | AI processing strategy. `"off"` disables AI; `"manual"` only runs when explicitly requested; `"auto"` triggers on capture. |
 | **AI Features** | `ai.enrichDailyCap` | `20` | Daily safety limit for AI API calls to prevent unintended token consumption. |

@@ -127,7 +127,7 @@ const settingsCases: Array<[unknown, (settings: ReturnType<typeof normalizeSetti
     [{ resurface: { dailyCount: 99 } }, (s) => s.resurface.dailyCount, 10], [{ resurface: { dailyCount: 4 } }, (s) => s.resurface.dailyCount, 4],
     [{ inboxQuota: 0 }, (s) => s.inboxQuota, 5], [{ inboxQuota: 9999 }, (s) => s.inboxQuota, 1000],
     [{ inboxQuota: 20 }, (s) => s.inboxQuota, 20], [{ staleDays: 0 }, (s) => s.staleDays, 7], [{ staleDays: 4000 }, (s) => s.staleDays, 3650],
-    [{ staleDays: 30 }, (s) => s.staleDays, 30], [{ reader: { openInTab: true, defaultMode: "edit" } }, (s) => s.reader.openInTab, true],
+    [{ staleDays: 30 }, (s) => s.staleDays, 30], [{ reader: { nativeTab: true, defaultMode: "edit" } }, (s) => s.reader.nativeTab, true],
     [{ reader: { defaultMode: "wysiwyg" } }, (s) => s.reader.defaultMode, "read"], [{ ai: { channel: "custom" } }, (s) => s.ai.channel, "custom"],
 ];
 settingsCases.forEach(([raw, pick, expected], index) => {

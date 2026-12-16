@@ -96,7 +96,7 @@ let flashcardDeck = $state(DEFAULT_SETTINGS.integration.flashcardDeck);
 let checkinItems = $state<CheckinItemOption[]>([]);
 let checkinLoadError = $state(false);
 let checkinLoading = $state(false);
-let readerOpenInTab = $state(DEFAULT_SETTINGS.reader.openInTab);
+let readerNativeTab = $state(DEFAULT_SETTINGS.reader.nativeTab);
 let readerMode = $state<"read" | "edit">(DEFAULT_SETTINGS.reader.defaultMode);
 let originalSettings = $state<GleanSettings>(cloneSettings(DEFAULT_SETTINGS));
 let saveBusy = $state(false);
@@ -416,7 +416,7 @@ function loadDraft(settings: GleanSettings) {
     bridgeReadEnabled = settings.integration.bridgeReadEnabled;
     dailyNoteEnabled = settings.integration.dailyNoteEnabled;
     flashcardDeck = settings.integration.flashcardDeck;
-    readerOpenInTab = settings.reader.openInTab;
+    readerNativeTab = settings.reader.nativeTab;
     readerMode = settings.reader.defaultMode;
 }
 
@@ -475,7 +475,7 @@ function buildDraftSettings(): GleanSettings {
         staleDays,
         // migrateBatchSize 改在迁移器内调整（UX 审计 #7），不经设置草稿编辑。
         integration: { checkinEnabled, checkinItemId, bridgeWriteEnabled, bridgeReadEnabled, dailyNoteEnabled, flashcardDeck },
-        reader: { openInTab: readerOpenInTab, defaultMode: readerMode },
+        reader: { nativeTab: readerNativeTab, defaultMode: readerMode },
     });
 }
 
@@ -1321,16 +1321,16 @@ async function openVaultRestoreWizard() {
         <div class="glean-set-group">
             <div class="glean-set-row">
                 <div class="glean-set-row__lb">
-                    {t(i18n, "settings.readerOpenInTab")}
-                    <div class="glean-set-row__desc">{t(i18n, "settings.readerOpenInTabHint")}</div>
+                    {t(i18n, "settings.readerNativeTab")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.readerNativeTabHint")}</div>
                 </div>
                 <button
                     class="glean-sw"
-                    class:glean-sw--on={readerOpenInTab}
-                    title={t(i18n, "settings.readerOpenInTab")}
-                    aria-label={t(i18n, "settings.readerOpenInTab")}
-                    aria-pressed={readerOpenInTab}
-                    onclick={() => { readerOpenInTab = !readerOpenInTab; }}
+                    class:glean-sw--on={readerNativeTab}
+                    title={t(i18n, "settings.readerNativeTab")}
+                    aria-label={t(i18n, "settings.readerNativeTab")}
+                    aria-pressed={readerNativeTab}
+                    onclick={() => { readerNativeTab = !readerNativeTab; }}
                 ></button>
             </div>
             <div class="glean-set-row glean-seg-row">

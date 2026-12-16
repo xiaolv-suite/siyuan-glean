@@ -3002,3 +3002,6 @@ T-3416 承接方向五（有依据的阅读 AI）与同类产品对标（Readwis
 
 ## D-0426（2026-12-10）加密笔记本写入口前置拦截（思源 3.9）
 3.9 起加密笔记本内统一拒绝闪卡/标签/资源写入。拾遗在 `services/encrypted-notebook.ts` 建立唯一判定：`lsNotebooks` 的 `encrypted/unlocked/state`、块/文档归属（`blocks.box`）与 `/<box>/assets/` 路径三类入口，30s 缓存、失败放行且不缓存坏结果。剪藏写回（clip-store）、原位制卡/闪卡宿主、批量导入（新增 `encrypted` 失败原因）、快照资源落盘、高亮转卡与摘录插入/导出在入口拒绝并给可读提示（i18n `flashcard.save.encryptedNotebook`、`import.progress.error.encrypted`、`pipeline.cardEncryptedNotebook`、`settings.anchorNotebookEncrypted`）；读库锚点选择禁用加密本。只读、搜索与阅读回顾不变。
+
+## D-0427（2026-12-16）桌面端开始/继续阅读默认直达拾遗阅读器，移动端保持原生
+作者拍板（Ruling 1）：桌面端点击【开始阅读/继续阅读】等文档载体打开动作默认进入拾遗阅读器（ReaderTab）；移动端保持原生文档 + MobileReadingBar，不做全端一刀切。阅读页签由实验默认关转正为桌面默认阅读面，设置分组与文案去掉“实验”。设置字段由 `reader.openInTab` 反转为 `reader.nativeTab`（语义＝“阅读时使用思源原生页签”，默认 `false`）；旧 `reader.openInTab` 一律忽略、零迁移，明确要原生页签的用户重开一次开关即可。仅链接载体仍外跳原文；`openReaderTab` 失败保留既有回退原生页签与错误反馈；本决定不改懒包结构、失败态与重复页签复用（GL-17 另议）。

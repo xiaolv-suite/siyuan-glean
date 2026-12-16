@@ -304,7 +304,7 @@ function readerRoutingHarness() {
     const plugin = new scope.RoutingHarness();
     Object.assign(plugin, {
         loaded: true, app: {}, name: "siyuan-glean", i18n: {}, onboardingTimer: null,
-        isMobile: false, settings: { reader: { openInTab: false } }, recordRecentReading() {},
+        isMobile: false, settings: { reader: { nativeTab: false } }, recordRecentReading() {},
         eventBus: { off() {} }, addTab: (value: unknown) => { registration = value; },
     });
     plugin.register();
@@ -457,8 +457,55 @@ test("返回读库的目标已关闭或插件卸载时丢弃迟到响应，当�
     assert.deepEqual(messages, ["msg.actionFailed"]);
 });
 
-test("默认原生阅读打开捕获异步拒绝与同步异常，成功打开不显示失败", async () => {
+test("桌面默认【开始/继续阅读】直达拾遗阅读器页签并排队待打开文档与定位块", async () => {
+    const { plugin, openRequests, openCalls } = readerRoutingHarness();
+    assert.equal(plugin.settings.reader.nativeTab, false);
+    assert.doesNotThrow(() => plugin.openReadingDocument("desktop-default", "focus-block"));
+    assert.equal(openCalls.length, 1);
+    assert.equal(typeof openCalls[0]?.custom, "object");
+    assert.equal(openCalls[0]?.doc, undefined);
+    openRequests.shift()!.resolve({ id: "reader-tab" });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(plugin.consumeReaderFocus("reader-tab"), "desktop-default");
+    assert.equal(plugin.pendingReaderFocusBlocks.get("reader-tab"), "focus-block");
+});
+
+test("桌面显式启用 nativeTab 时才改走思源原生页签", () => {
+    const { plugin, openCalls } = readerRoutingHarness();
+    plugin.settings.reader.nativeTab = true;
+    plugin.openReadingDocument("native-opt-out");
+    assert.equal(openCalls.length, 1);
+    assert.equal(openCalls[0]?.doc?.id, "native-opt-out");
+    assert.equal(openCalls[0]?.custom, undefined);
+});
+
+test("仅链接载体仍外跳原文，不进入桌面默认阅读器路由", () => {
+    const dock = readFileSync(resolve(root, "src/ui/DockPanel.svelte"), "utf8");
+    const start = dock.indexOf("function openReading(entry: ClipIndexEntry)");
+    assert.ok(start >= 0);
+    const openReadingSource = dock.slice(start, dock.indexOf("function isPinnedToday", start));
+    assert.match(openReadingSource, /openTargetForCarrier\(entry\.contentType, entry\.url\) === "source"\) openSource\(entry\)/);
+    assert.match(openReadingSource, /openDoc\(entry\.id\)/);
+    assert.match(dock, /function openSource\(entry: ClipIndexEntry\) \{[\s\S]*?window\.open\(url, "_blank", "noopener,noreferrer"\)/);
+});
+
+test("设置只暴露 nativeTab 开关，阅读页签转正不再标注实验", () => {
+    const settingsView = readFileSync(resolve(root, "src/ui/SettingsView.svelte"), "utf8");
+    const settingsSource = readFileSync(resolve(root, "src/services/settings.ts"), "utf8");
+    const zh = JSON.parse(readFileSync(resolve(root, "public/i18n/zh_CN.json"), "utf8")) as Record<string, string>;
+    const en = JSON.parse(readFileSync(resolve(root, "public/i18n/en_US.json"), "utf8")) as Record<string, string>;
+    assert.doesNotMatch(settingsView, /openInTab/);
+    assert.match(settingsView, /DEFAULT_SETTINGS\.reader\.nativeTab/);
+    assert.doesNotMatch(settingsSource, /openInTab:/);
+    assert.equal(zh["settings.readerGroup"], "阅读页签");
+    assert.doesNotMatch(zh["settings.readerGroup"], /实验/);
+    assert.match(zh["settings.readerNativeTab"], /原生页签/);
+    assert.match(en["settings.readerNativeTab"], /native tab/i);
+});
+
+test("原生阅读打开捕获异步拒绝与同步异常，成功打开不显示失败", async () => {
     const { plugin, openRequests, openCalls, messages, scope } = readerRoutingHarness();
+    plugin.settings.reader.nativeTab = true;
     assert.doesNotThrow(() => plugin.openReadingDocument("native-failed"));
     assert.equal(openCalls[0]?.doc?.id, "native-failed");
     openRequests.shift()!.reject(new Error("native-unavailable"));
@@ -475,11 +522,11 @@ test("默认原生阅读打开捕获异步拒绝与同步异常，成功打开�
     assert.deepEqual(messages, ["msg.actionFailed", "msg.actionFailed"]);
 });
 
-test("移动阅读两个入口捕获 SDK 调用异常并保留原生调用方式", () => {
+test("移动阅读两个入口始终走原生页签并捕获 SDK 调用异常", () => {
     const { plugin, openCalls, messages, scope } = readerRoutingHarness();
     const mobileCalls: string[] = [];
     plugin.isMobile = true;
-    plugin.settings.reader.openInTab = true;
+    plugin.settings.reader.nativeTab = true;
     scope.openMobileFileById = (_app: unknown, id: string) => {
         mobileCalls.push(id);
         throw new Error("mobile-unavailable");
@@ -498,6 +545,7 @@ test("移动阅读两个入口捕获 SDK 调用异常并保留原生调用方式
 
 test("新原生阅读请求使旧自定义页签响应失效，旧失败和卸载后失败不弹出提示", async () => {
     const { plugin, openRequests, openCalls, messages } = readerRoutingHarness();
+    plugin.settings.reader.nativeTab = true;
     const custom = plugin.openReaderTab("old-custom");
     const oldCustom = openRequests.shift()!;
     plugin.openReadingDocument("latest-native");
