@@ -85,6 +85,8 @@ export interface GleanIngestOptions {
     title?: string;
     docId?: string;
     blockId?: string;
+    /** 写入 custom-clip-ai-tags；tags 为兼容旧调用方的别名。 */
+    aiTags?: string[];
     tags?: string[];
     summary?: string;
     url?: string;
@@ -110,7 +112,7 @@ export interface GleanBridge {
     listClips(filter?: GleanBridgeFilter): Promise<GleanBridgeClip[]>;
     getClip(id: string): Promise<GleanBridgeClip | null>;
     setClipStatus(id: string, status: ClipStatus, callerContext?: GleanBridgeCallerContext): Promise<void>;
-    ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }>;
+    ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string; already?: boolean; reason?: "conflict"; conflictId?: string }>;
     /**
      * 来源回流（生态导航）：在拾遗阅读页/原生查看器中打开文章并定位到指定块。
      * 只做只读导航，不写数据，因此不要求写入授权；调用方仍需先确认 docId 是已收录文章
@@ -344,7 +346,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
                 facade.notifyDataChanged();
             });
         },
-        async ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string }> {
+        async ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string; already?: boolean; reason?: "conflict"; conflictId?: string }> {
             if (!options || typeof options !== "object" || Array.isArray(options)) {
                 assertWritable();
                 throw new TypeError("Invalid ingest options");
@@ -400,18 +402,25 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
             return run(async () => {
                 assertWritable(callerContext);
                 try {
-                    await captureDocument(facade.pluginInstance, docId, {
+                    const captured = await captureDocument(facade.pluginInstance, docId, {
                         src: "manual",
                         url: safeUrl,
                     });
                     assertWritable(callerContext);
+                    if (captured.conflict) {
+                        return { ok: false, reason: "conflict", conflictId: captured.conflict.id };
+                    }
+                    if (!captured.captured) {
+                        return { ok: true, docId, already: true };
+                    }
                     const patch: Partial<ClipAttrs> = {};
                     if (typeof options.summary === "string" && options.summary.trim()) {
                         patch.summary = options.summary.trim().slice(0, 2000);
                     }
-                    if (Array.isArray(options.tags)) {
+                    const rawTags = options.aiTags ?? options.tags;
+                    if (Array.isArray(rawTags)) {
                         const cleanTags = [...new Set(
-                            options.tags
+                            rawTags
                                 .filter((tag): tag is string => typeof tag === "string")
                                 .map((tag) => tag.trim())
                                 .filter((tag) => tag.length > 0),
@@ -419,7 +428,7 @@ export function installBridge(facade: BridgeFacade, version: string, host: Bridg
                         if (cleanTags.length > 0) patch.aiTags = cleanTags;
                     }
                     if (Object.keys(patch).length > 0) {
-                        await writeClip(facade.pluginInstance, docId, patch, { force: true });
+                        await writeClip(facade.pluginInstance, docId, patch);
                     }
                     facade.notifyDataChanged();
                     return { ok: true, docId };

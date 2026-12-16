@@ -12,6 +12,8 @@ interface GleanBridge {
     listClips(filter?: GleanBridgeFilter): Promise<GleanBridgeClip[]>;
     getClip(id: string): Promise<GleanBridgeClip | null>;
     setClipStatus(id: string, status: ClipStatus): Promise<void>;
+    ingestClip(options: GleanIngestOptions): Promise<{ ok: boolean; docId?: string; already?: boolean; reason?: "conflict"; conflictId?: string }>;
+    openReader(docId: string, focusBlockId?: string): void;
     getOverview(): GleanBridgeOverview;
 }
 ```
@@ -50,6 +52,16 @@ interface GleanBridge {
 `settings.integration.bridgeWriteEnabled` 默认 `false`；用户在设置协同区显式开启并保存后才接受写入。每次写入使用当前设置，关闭并保存立即撤销写能力；设置草稿不授予写能力。此开关控制同窗口调用方，不是对恶意同窗口代码的权限隔离。
 
 `setClipStatus(id, status)` 只允许五个合法状态，对文档 ID 和当前收录资格重新校验。它调用 `clip-store.writeClip` 的显式状态动作，只覆盖状态；目标为 `done` 时同时记录当前真实完成时间，离开 `done` 不抹除已有完成时间。来源、优先级、评分、正文和用户标签不受影响。成功写属性并同步派生索引后广播数据变化，Promise 以 `undefined` 完成；不开启、非法参数、候选/internal/不存在或任何写入及索引失败都拒绝。属性可能已经写成而索引保存失败，此时必须核对文档，不能把拒绝解释为事务回滚。
+
+## 剪藏收录与打开阅读
+
+`ingestClip(options)` 同样受 `bridgeWriteEnabled` 门控，且与状态写入走同一串行队列。`docId` 或 `blockId`（取其根文档）二选一，ID 与 `url` 在写入前严格校验；`summary` 写入 `custom-clip-summary`，`aiTags`（兼容旧别名 `tags`）去重、去空白后最多 50 个写入 `custom-clip-ai-tags`（AI 标签，不是用户标签 `tags`）。
+
+- 目标文档尚未收录且无同来源冲突：收录成功后写入 `summary`/`aiTags`，返回 `{ ok: true, docId }` 并广播数据变化。
+- 同来源 URL 已被其他文章收录：不写任何属性，返回 `{ ok: false, reason: "conflict", conflictId }`，调用方不得当作已入读库。
+- 目标文档已收录：不重复写属性、不覆盖既有摘要或 AI 标签，返回 `{ ok: true, docId, already: true }`。
+
+`openReader(docId, focusBlockId?)` 同步校验 ID 后转交前端打开阅读页并定位；`focusBlockId` 非法时抛出错误。`lv-glean:add-clip` 窗口事件复用同一 `ingestClip` 管线。
 
 ## 生命周期
 

@@ -699,3 +699,68 @@ test("插件生命周期从 manifest 注册版本，设置加载后可用，卸�
         assert.equal(enabledCtx.attrs.get(freshDocId)["custom-clip-url"], "https://example.com/clip-1");
         assert.equal(enabledCtx.attrs.get(freshDocId)["custom-clip-ai-tags"], "桥接测试");
     });
+
+    test("ingestClip URL 冲突返回 conflict 且不向目标文档写入摘要或 AI 标签", async () => {
+        const context = harness({ enabled: true });
+        const existingId = context.add(1, { "custom-clip-url": "https://example.com/same-source" });
+        const candidateId = context.add(2, { "custom-clip-status": undefined, "custom-clip-url": undefined });
+        const writesBefore = attributeWrites(context).length;
+
+        const res = await context.bridge.ingestClip({
+            docId: candidateId,
+            url: "https://example.com/same-source",
+            summary: "不应写入的摘要",
+            tags: ["不应写入的标签"],
+        });
+
+        assert.deepEqual(res, { ok: false, reason: "conflict", conflictId: existingId });
+        assert.equal(attributeWrites(context).length, writesBefore, "冲突时不得写目标文档属性");
+        const candidate = context.attrs.get(candidateId);
+        assert.equal(candidate["custom-clip-summary"], undefined);
+        assert.equal(candidate["custom-clip-ai-tags"], undefined);
+        assert.equal(candidate["custom-clip-status"], undefined);
+        assert.equal(candidate["custom-clip-url"], undefined);
+    });
+
+    test("ingestClip 对已收录文档幂等返回 already 且不覆盖既有手填字段", async () => {
+        const context = harness({ enabled: true });
+        const existingId = context.add(1, {
+            "custom-clip-status": "done",
+            "custom-clip-url": "https://example.com/already",
+            "custom-clip-summary": "原摘要",
+            "custom-clip-ai-tags": "原AI",
+        });
+        const writesBefore = attributeWrites(context).length;
+        const notificationsBefore = context.notifications();
+
+        const res = await context.bridge.ingestClip({
+            docId: existingId,
+            url: "https://example.com/already",
+            summary: "新摘要",
+            tags: ["新标签"],
+        });
+
+        assert.equal(res.ok, true);
+        assert.equal(res.docId, existingId);
+        assert.equal(res.already, true);
+        assert.equal(attributeWrites(context).length, writesBefore, "已收录时不得重复写属性");
+        assert.equal(context.attrs.get(existingId)["custom-clip-summary"], "原摘要");
+        assert.equal(context.attrs.get(existingId)["custom-clip-ai-tags"], "原AI");
+        assert.equal(context.attrs.get(existingId)["custom-clip-status"], "done");
+        assert.equal(context.notifications(), notificationsBefore);
+    });
+
+    test("ingestClip 接受 aiTags 作为新标签选项并沿用 tags 旧别名", async () => {
+        const context = harness({ enabled: true });
+        const aiTagsDocId = context.add(1, { "custom-clip-status": undefined, "custom-clip-url": undefined });
+        const legacyTagsDocId = context.add(2, { "custom-clip-status": undefined, "custom-clip-url": undefined });
+
+        const aiRes = await context.bridge.ingestClip({ docId: aiTagsDocId, aiTags: ["AI别名", " AI别名 "] });
+        assert.equal(aiRes.ok, true);
+        assert.equal(aiRes.docId, aiTagsDocId);
+        assert.equal(context.attrs.get(aiTagsDocId)["custom-clip-ai-tags"], "AI别名");
+
+        const legacyRes = await context.bridge.ingestClip({ docId: legacyTagsDocId, tags: ["旧别名"] });
+        assert.equal(legacyRes.ok, true);
+        assert.equal(context.attrs.get(legacyTagsDocId)["custom-clip-ai-tags"], "旧别名");
+    });
