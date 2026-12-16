@@ -14,7 +14,6 @@ if (typeof window !== "undefined") {
 import { mount, unmount } from "svelte";
 import "./index.scss";
 
-import DockPanel from "./ui/DockPanel.svelte";
 import { installReadingContext } from "./ui/reading-context-controller.ts";
 import LazyDialogChunkHost from "./ui/LazyDialogChunkHost.svelte";
 import ChunkHostMount from "./ui/ChunkHostMount.svelte";
@@ -87,8 +86,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     get deferredBackupPromise(): Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null { return this.backupRotation?.deferredBackupPromise ?? null; } set deferredBackupPromise(v: Promise<{ ok: boolean; skipped?: boolean; filename?: string } | void> | null) { if (this.backupRotation) this.backupRotation.deferredBackupPromise = v; }
 
     private readonly openOnboardingSingleton = createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "onboarding.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "onboarding", title: t(this.i18n, "onboarding.title"), loadingText: t(this.i18n, "chunk.loadingOnboarding"), chunkProps: { facade: this } }, width: "680px", height: "560px", callback: onClose }));
-    private readonly openWorkbenchPopupSingleton = createDialogSingleton((initialPreviewId: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "workbench.popupTitle"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialPreviewId }, width: "1020px", height: "680px", containerClass: "glean-tab-root", callback: onClose }));
-    private readonly openMobileWorkbenchSingleton = createDialogSingleton((initialView: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "pluginName"), closeLabel: t(this.i18n, "action.close"), component: DockPanel, props: { facade: this, initialView }, width: "100vw", height: "100dvh", containerClass: "glean-mobile-fullscreen-dialog", callback: onClose }));
+    private readonly openWorkbenchPopupSingleton = createDialogSingleton((initialPreviewId: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "workbench.popupTitle"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "dock-panel", title: t(this.i18n, "workbench.popupTitle"), chunkProps: { facade: this, initialPreviewId } }, width: "1020px", height: "680px", containerClass: "glean-tab-root", callback: onClose }));
+    private readonly openMobileWorkbenchSingleton = createDialogSingleton((initialView: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "pluginName"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "dock-panel", title: t(this.i18n, "pluginName"), chunkProps: { facade: this, initialView } }, width: "100vw", height: "100dvh", containerClass: "glean-mobile-fullscreen-dialog", callback: onClose }));
     private openMigrateSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openImportSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openSettingsSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
@@ -200,7 +199,16 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             type: DOCK_TYPE, data: {},
             init(this: { element: Element; __gleanInstance?: unknown }) {
                 const container = document.createElement("div"); container.className = "glean-dock-root fn__flex-1"; this.element.appendChild(container);
-                this.__gleanInstance = mount(DockPanel, { target: container, props: { facade: plugin } });
+                // 工作台壳 DockPanel 在 dock-panel 懒分包里：打开 Dock 时才加载，主入口不再静态携带。
+                this.__gleanInstance = mount(ChunkHostMount, {
+                    target: container,
+                    props: {
+                        chunkName: "dock-panel",
+                        title: t(plugin.i18n, "dock.title"),
+                        i18n: plugin.i18n,
+                        chunkProps: { kind: "dock", facade: plugin },
+                    },
+                });
             },
             destroy(this: any) { if (this.__gleanInstance) { unmount(this.__gleanInstance as ReturnType<typeof mount>); this.__gleanInstance = null; } },
         });
@@ -219,7 +227,15 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
                 plugin.destroyedLibraryTabIds.delete(this.tab.id);
                 const initialView = plugin.consumeInitialLibraryView?.() ?? "";
                 const container = document.createElement("div"); container.className = "glean-tab-root fn__flex-1"; this.element.appendChild(container);
-                this.__gleanTabInstance = mount(DockPanel, { target: container, props: { facade: plugin, tabId: this.tab.id, ...(initialView ? { initialView } : {}) } });
+                this.__gleanTabInstance = mount(ChunkHostMount, {
+                    target: container,
+                    props: {
+                        chunkName: "dock-panel",
+                        title: t(plugin.i18n, "workbench.title"),
+                        i18n: plugin.i18n,
+                        chunkProps: { kind: "tab", facade: plugin, tabId: this.tab.id, ...(initialView ? { initialView } : {}) },
+                    },
+                });
             },
             destroy(this: any) { plugin.pendingLibraryDocIds.delete(this.tab.id); plugin.destroyedLibraryTabIds.add(this.tab.id); if (this.__gleanTabInstance) { unmount(this.__gleanTabInstance as ReturnType<typeof mount>); this.__gleanTabInstance = null; } },
         });

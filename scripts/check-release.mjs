@@ -45,6 +45,8 @@ const REQUIRED_CHUNK_FILES = [
     "chunks/reader-dialogs.css",
     "chunks/workbench-preview.js",
     "chunks/workbench-preview.css",
+    "chunks/dock-panel.js",
+    "chunks/dock-panel.css",
 ];
 
 const REQUIRED_LV_KIT_RESOURCES = [

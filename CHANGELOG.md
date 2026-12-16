@@ -9,6 +9,12 @@
 - **转正文案**：设置分组去掉“（实验）”，开关与提示文案同步中英文；能力矩阵、数据契约、UI 标准与中英文 README 同步；`openReaderTab` 创建失败仍回退原生页签。
 - **测试**：新增桌面默认→阅读器、`nativeTab:true`→原生、移动→原生、仅链接→外跳与设置/文案静态回归；更新 settings/reader-acceptance/backup-service/batch-200 契约；主包体积以构建后 `check-bundle-budget` 实测为准。
 
+### 拾遗 GL-07：主包瘦身解除 308 B 冻结 + 分包只降不升预算门禁
+- **工作台壳懒分包 `dock-panel`**：`DockPanel.svelte`（约 294 KB 源码）及 `ActionPopover` scoped CSS 移入确定性 IIFE 分包；Dock / 工作台页签 / 桌面弹层 / 移动全屏改用 `ChunkHostMount` / `LazyDialogChunkHost` 按需加载（与 `reader-dialogs` 同一契约：加载/失败重试），主入口不再静态携带。六处清单同步：`vite.config.ts`、`package.json`、`plugin.json`、`scripts/check-release.mjs`、`src/libs/chunk-loader.ts`、`tests/v4-slim-glean-chunks-qa.test.mjs`。
+- **主包体积**：`dist/index.js` raw 909,336 → 613,930 B（-295,406 B），gzip 277,604 → 197,493 B（-80,111 B，约 -28.9%）；相对 ratchet 上限 277,868 B 余量 264 B → 80,375 B，解除冻结（未抬 ratchet 基线）。
+- **分包预算门禁**：新增 `scripts/check-chunk-budget.mjs` 与 `chunk-budget.json`，统计 `dist/chunks/*.js` + `dist/index.css` 的 raw/gzip；只降不升，`--update-baseline` 拒绝任何上调，仅允许下调/登记新分包/清理已删分包；`pnpm check:bundle` 串联执行，另提供 `pnpm check:chunks`。
+- **测试**：新增 `tests/chunk-budget.test.mjs`（通过/增长/未登记/拒绝抬线/下调与清理）；`tests/v4-slim-glean-chunks-qa.test.mjs` 补 `dock-panel` 白名单与发布资源；`tests/reader-acceptance.test.ts` 适配工作台页签懒挂载。`pnpm check`（0 error / 0 warning）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm perf:check`、`pnpm test`（2138/2138，`GLEAN_REQUIRE_DIST=1`）全过；隔离真机走查未执行（lead 要求不碰 6806/6807/live）。
+
 ## v2026.12.18 - 2026-12-15
 
 ### 拾遗 2026.12.18 · SY2/SY3/SY4 收口、GH6 3.8 提示与 kit 同步

@@ -36,6 +36,8 @@
       "chunks/reader-dialogs.css",
       "chunks/workbench-preview.js",
       "chunks/workbench-preview.css",
+      "chunks/dock-panel.js",
+      "chunks/dock-panel.css",
       "lv-kit-ai-hub.js",
       "lv-kit-ba-store.js",
       "lv-kit-compass.js",

@@ -66,6 +66,7 @@ function ensureWindowShim() {
             "lifecycle-dialogs",
             "reader-dialogs",
             "workbench-preview",
+            "dock-panel",
         ]) {
             invalidateGleanChunk(k);
         }
@@ -74,8 +75,8 @@ function ensureWindowShim() {
     };
 }
 
-test("WO-02 新分包 reader-dialogs/workbench-preview 已进入白名单，未批准名称仍被拒绝", () => {
-    for (const name of ["reader-dialogs", "workbench-preview"]) {
+test("WO-02/GL-07 新分包 reader-dialogs/workbench-preview/dock-panel 已进入白名单，未批准名称仍被拒绝", () => {
+    for (const name of ["reader-dialogs", "workbench-preview", "dock-panel"]) {
         assert.equal(isApprovedGleanChunkName(name), true, `${name} 必须在 APPROVED_GLEAN_CHUNK_NAMES 中`);
     }
     assert.equal(isApprovedGleanChunkName("../../evil"), false);
@@ -186,6 +187,7 @@ test("v4 拾遗产物体积与发布门禁：dist/index.js <= 1,140,000 B、全�
         "chunks/lifecycle-dialogs.js",
         "chunks/reader-dialogs.js",
         "chunks/workbench-preview.js",
+        "chunks/dock-panel.js",
     ]) {
         assert.ok(resources.includes(req), `publish.resources 缺少 ${req}`);
         assert.ok(existsSync(join(distDir, req)), `缺失产物 ${req}`);

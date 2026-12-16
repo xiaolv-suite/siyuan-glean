@@ -21,7 +21,8 @@ export type GleanChunkName =
     | "annotation-editor"
     | "lifecycle-dialogs"
     | "reader-dialogs"
-    | "workbench-preview";
+    | "workbench-preview"
+    | "dock-panel";
 
 export interface GleanChunkMount {
     mount(
@@ -66,6 +67,7 @@ export const APPROVED_GLEAN_CHUNK_NAMES: ReadonlySet<string> = new Set<GleanChun
     "lifecycle-dialogs",
     "reader-dialogs",
     "workbench-preview",
+    "dock-panel",
 ]);
 
 const pending: Partial<Record<GleanChunkName, Promise<GleanChunkMount>>> = {};

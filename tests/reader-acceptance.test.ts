@@ -358,14 +358,18 @@ function libraryRoutingHarness() {
     };
     const scope: any = {
         openTab: () => new Promise((resolve, reject) => openRequests.push({ resolve, reject })),
-        TAB_TYPE: "glean-library", DockPanel: {}, console: { debug() {} },
+        TAB_TYPE: "glean-library", ChunkHostMount: {}, console: { debug() {} },
         showMessage: (message: string) => messages.push(message), t: (_i18n: unknown, key: string) => key,
         CustomEvent: class extends Event { detail: unknown; constructor(type: string, options: { detail: unknown }) { super(type); this.detail = options.detail; } },
         document: { dispatchEvent: events.dispatchEvent.bind(events), createElement: () => ({ className: "" }) },
-        mount: (_component: unknown, options: { props: { facade: any; tabId: string } }) => {
-            const state = makePanel(options.props.facade, options.props.tabId);
-            instances.set(options.props.tabId, state);
-            const pending = options.props.facade.consumeLibraryFocus(options.props.tabId);
+        mount: (_component: unknown, options: { props: { facade?: any; tabId?: string; chunkProps?: { kind?: string; facade: any; tabId: string } } }) => {
+            // 工作台页签现走 ChunkHostMount（kind: "tab"，dock-panel 懒分包）；旧直挂形态仍兼容。
+            const panelProps = options.props.chunkProps?.kind === "tab"
+                ? options.props.chunkProps
+                : { facade: options.props.facade, tabId: options.props.tabId ?? "" };
+            const state = makePanel(panelProps.facade, panelProps.tabId);
+            instances.set(panelProps.tabId, state);
+            const pending = panelProps.facade.consumeLibraryFocus(panelProps.tabId);
             if (pending) state.focusClipById(pending);
             return state;
         },
