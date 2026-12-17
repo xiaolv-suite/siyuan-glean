@@ -290,16 +290,19 @@ export function createGleanVaultAdapter(plugin: GleanVaultHost, deps: VaultAdapt
             const readingPositions = readLocalReadingPositions(storage);
             const pendingClips = readPendingClipsFromStorage(storage);
 
-            // 同步合并 highlightIndex 中的已制卡 ID，去重保完备
+            // 同步合并 highlightIndex 中的已制卡 ID，去重保完备；排序保证相同数据序列化稳定
+            const orderedHighlightIndex = [...highlightIndex].sort((a, b) => a.id.localeCompare(b.id) || a.rootId.localeCompare(b.rootId));
             const mergedCardedIds = Array.from(new Set([
                 ...cardedBlockIds,
-                ...highlightIndex.filter((h) => h.carded).map((h) => h.id),
-            ]));
+                ...orderedHighlightIndex.filter((h) => h.carded).map((h) => h.id),
+            ])).sort();
+            const orderedReadingPositions = Object.fromEntries(
+                Object.entries(readingPositions).sort(([left], [right]) => left.localeCompare(right)),
+            );
 
             return sanitizeSnapshotValue({
                 schema: "siyuan-glean.vault/1",
                 pluginId: GLEAN_VAULT_PLUGIN_ID,
-                exportedAt: new Date().toISOString(),
                 settings,
                 uiPrefs,
                 index: {
@@ -309,8 +312,8 @@ export function createGleanVaultAdapter(plugin: GleanVaultHost, deps: VaultAdapt
                     candidates: index.candidates,
                 },
                 cardedBlockIds: mergedCardedIds,
-                highlightIndex,
-                readingPositions,
+                highlightIndex: orderedHighlightIndex,
+                readingPositions: orderedReadingPositions,
                 pendingClips,
                 ...(aiUsage && typeof aiUsage === "object" ? { aiUsage } : {}),
                 ...(flashcardRecovery && typeof flashcardRecovery === "object" ? { flashcardRecovery } : {}),

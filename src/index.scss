@@ -1227,13 +1227,6 @@
         padding: 6px 12px;
         font-size: 13px;
     }
-
-    &.glean-views__btn--on {
-        background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
-        color: var(--glean-color-action);
-        font-weight: var(--glean-weight-semibold);
-        box-shadow: none;
-    }
 }
 
 .glean-mobile-nav {
@@ -1252,7 +1245,7 @@
     --lv-m-text-meta: 12.5px;
     --lv-m-text-topbar: 15px;
     --lv-m-control: 44px;
-    --glean-mobile-nav-space: calc(58px + var(--glean-safe-bottom, 0px) + var(--glean-keyboard-inset, 0px));
+    --glean-mobile-nav-space: calc(58px + max(var(--glean-safe-bottom, 0px), 16px) + var(--glean-keyboard-inset, 0px));
     box-sizing: border-box;
     min-width: 0;
     overflow: hidden;
@@ -1276,9 +1269,9 @@
         z-index: var(--glean-z-dock);
         display: flex;
         gap: var(--glean-space-1);
-        max-height: calc(66px + var(--glean-safe-bottom, var(--glean-space-0)));
+        max-height: calc(74px + max(var(--glean-safe-bottom, 0px), 16px));
         box-sizing: border-box;
-        padding: var(--glean-space-1-5) calc(var(--glean-space-2) + var(--glean-safe-right, var(--glean-space-0))) calc(var(--glean-space-1-5) + var(--glean-safe-bottom, var(--glean-space-0))) calc(var(--glean-space-2) + var(--glean-safe-left, var(--glean-space-0)));
+        padding: var(--glean-space-1-5) calc(var(--glean-space-2) + var(--glean-safe-right, var(--glean-space-0))) calc(var(--glean-space-1-5) + max(var(--glean-safe-bottom, 0px), 16px)) calc(var(--glean-space-2) + var(--glean-safe-left, var(--glean-space-0)));
         border-top: 1px solid var(--glean-border-soft);
         background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
         -webkit-backdrop-filter: blur(12px) saturate(1.15);
@@ -3575,33 +3568,7 @@ mark.glean-search-highlight {
 }
 
 /* R54 final surface precedence: keep ordinary work surfaces calm after legacy overrides. */
-.glean-panel .glean-surf-card,
-.glean-panel .glean-card,
-.glean-panel .glean-tile,
-.glean-panel .glean-block,
-.glean-panel .glean-hl,
-.glean-panel .glean-set-group,
-.glean-panel .glean-set-row,
-.glean-panel .glean-rel {
-    box-shadow: var(--glean-elevation-none);
-}
-
-.glean-panel .glean-surf-card:hover,
-.glean-panel .glean-card:hover,
-.glean-panel .glean-tile:hover,
-.glean-panel .glean-block:hover,
-.glean-panel .glean-hl:hover,
-.glean-panel .glean-set-group:hover,
-.glean-panel .glean-set-row:hover,
-.glean-panel .glean-rel:hover {
-    transform: none;
-    box-shadow: var(--glean-elevation-none);
-}
-
-.glean-panel .glean-surf-card { animation: none; }
-.glean-panel .glean-surf-act:hover:not(:disabled),
-.glean-panel .glean-btn:hover:not(:disabled),
-.glean-panel .glean-primary-btn:hover:not(:disabled) { transform: none; filter: none; }
+/* Kept by the later R54 final-precedence block near the end of this file. */
 
 /* ============ R54 工作台收口（D-0209） ============
  * 结构借鉴系列插件的稳定页面壳，仍使用拾遗现有暖色和思源 b3 变量。
@@ -7082,7 +7049,6 @@ svg.glean-empty__mascot,
 .glean-lib--preview .glean-lib__main { min-width: 0; }
 .glean-preview-pane { --glean-preview-rail-width: 216px; flex-basis: calc((100% - var(--glean-preview-rail-width)) * var(--glean-preview-ratio)); flex-grow: 0; flex-shrink: 0; min-width: min(460px, 45%); min-height: 0; display: flex; }
 .glean-preview-pane--widen { flex-basis: 62% !important; flex-grow: 1 !important; min-width: min(580px, 55%) !important; }
-.glean-preview-pane { border-left: 1px solid color-mix(in srgb, var(--glean-line) 25%, transparent); background: color-mix(in srgb, var(--glean-app-background) 45%, var(--glean-card-surface)); }
 .glean-preview-separator { appearance: none; margin: 0; padding: 0; width: 8px; flex: 0 0 8px; cursor: col-resize; touch-action: none; background: color-mix(in srgb, var(--glean-app-background) 55%, var(--glean-card-surface)); border-inline: 1px solid color-mix(in srgb, var(--glean-line) 25%, transparent); }
 .glean-preview-separator::-webkit-slider-thumb { appearance: none; width: 8px; height: 36px; background: var(--glean-color-action); }
 .glean-preview-separator::-moz-range-thumb { width: 6px; height: 36px; border: 0; border-radius: 0; background: var(--glean-color-action); }
@@ -9667,10 +9633,6 @@ svg.glean-empty__mascot,
     box-shadow: var(--glean-shadow-inset-primary-bar);
 }
 
-.glean-settings .glean-set-row__lb {
-    overflow-wrap: anywhere;
-}
-
 .glean-settings .glean-mini-input,
 .glean-settings .b3-select {
     min-height: 34px;
@@ -11029,26 +10991,6 @@ svg.glean-empty__mascot,
     padding-inline: var(--glean-space-1);
 }
 
-.glean-stats table {
-    table-layout: fixed;
-}
-
-.glean-stats table th:first-child,
-.glean-stats table td:first-child {
-    width: 62%;
-}
-
-.glean-stats table td:last-child,
-.glean-stats table th:last-child {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.glean-stats__table-scroll {
-    scrollbar-gutter: stable;
-    overscroll-behavior: contain;
-}
-
 .glean-distribution__items {
     align-items: stretch;
     gap: var(--glean-space-2);
@@ -12030,10 +11972,6 @@ body.b3-theme-dark .glean-panel--mobile,
     border-color: var(--glean-border-soft);
     color: var(--glean-ink-2);
     background: color-mix(in srgb, var(--glean-card-surface) 72%, transparent);
-}
-
-.glean-preview-pane {
-    background: color-mix(in srgb, var(--glean-inset-surface) 92%, var(--glean-app-background));
 }
 
 .glean-preview__header {
@@ -19018,6 +18956,9 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     overflow-x: auto;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
+
+    .glean-gm-seg { flex-wrap: nowrap; width: max-content; min-width: 100%; }
+    .glean-gm-seg-btn { flex: 1 0 auto; }
 }
 
 .glean-gm-card {

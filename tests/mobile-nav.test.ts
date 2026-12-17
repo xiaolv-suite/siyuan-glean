@@ -47,6 +47,16 @@ test("topic#75 mobile scale: nav 44, topbar title 15, body not compressed", () =
     assert.match(styles, /--glean-mobile-nav-space:\s*calc\(58px \+/);
 });
 
+test("mobile home UI: 状态 tabs 单行横滑不换行 + 底栏 16px 安全区下限", () => {
+    const styles = read("src/index.scss");
+    assert.match(styles, /\.glean-gm-mobile-subbar\s*\{[\s\S]*?\.glean-gm-seg\s*\{[\s\S]*?flex-wrap:\s*nowrap;[\s\S]*?width:\s*max-content;[\s\S]*?min-width:\s*100%;/);
+    assert.match(styles, /\.glean-gm-mobile-subbar\s*\{[\s\S]*?\.glean-gm-seg-btn\s*\{[\s\S]*?flex:\s*1 0 auto;/);
+    assert.match(styles, /--glean-mobile-nav-space:\s*calc\(58px \+ max\(var\(--glean-safe-bottom, 0px\), 16px\) \+ var\(--glean-keyboard-inset, 0px\)\)/);
+    assert.match(styles, /\.glean-panel--mobile\s*\{[\s\S]*?\.glean-mobile-nav\s*\{[\s\S]*?max-height:\s*calc\(74px \+ max\(var\(--glean-safe-bottom, 0px\), 16px\)\)/);
+    assert.match(styles, /\.glean-panel--mobile\s*\{[\s\S]*?\.glean-mobile-nav\s*\{[\s\S]*?padding:[^;]*calc\(var\(--glean-space-1-5\) \+ max\(var\(--glean-safe-bottom, 0px\), 16px\)\)/);
+    assert.match(styles, /\.glean-gm-seg\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
+});
+
 
 test("mobile stats navigation returns focus after removing the More menu", () => {
     const source = read("src/ui/DockPanel.svelte");

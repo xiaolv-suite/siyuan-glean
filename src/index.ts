@@ -310,7 +310,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             this.settings = await loadSettings(this);
             if (!this.loaded) return;
             await this.refreshUnreadCount();
-            if (this.loaded) this.notifyDataChanged();
+            if (this.loaded) this.notifyDataChanged({ skipVault: true });
         } catch (error) { console.warn("[glean] onDataChanged 刷新失败:", error); }
     }
 
@@ -372,12 +372,12 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     dumpData(): Promise<Record<string, unknown>> { return this.backupRotation?.dumpData() ?? Promise.resolve({}); }
     restoreData(data: Record<string, unknown>): Promise<boolean> { return this.backupRotation?.restoreData(data) ?? Promise.resolve(false); }
 
-    notifyDataChanged(): void {
+    notifyDataChanged(options: { skipVault?: boolean } = {}): void {
         document.dispatchEvent(new CustomEvent("glean:data-changed"));
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
             window.dispatchEvent(new CustomEvent("lv-glean:data-changed", { detail: { v: 1, source: "siyuan-glean", type: "data-changed", at: new Date().toISOString() } }));
         }
-        if (this.loaded) scheduleVaultAutoBackup();
+        if (this.loaded && !options.skipVault) scheduleVaultAutoBackup();
         void this.refreshUnreadCount();
     }
 
@@ -614,7 +614,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         const action = parsed.searchParams.get("action");
         if (action === "capture") { void this.addCurrentDocToLibrary(); } else if (action) this.inboxSync.onPluginUrl(event);
     };
-    private readonly onSyncEnd = (): void => { if (this.loaded) this.notifyDataChanged(); };
+    private readonly onSyncEnd = (): void => { if (this.loaded) this.notifyDataChanged({ skipVault: true }); };
     enrichCurrentDoc(): Promise<void> { return this.inboxSync.enrichCurrentDoc(); }
     openOnboarding(): void { if (this.onboardingTimer !== null) { clearTimeout(this.onboardingTimer); this.onboardingTimer = null; } this.onboardingAutoPrompted = true; this.openOnboardingSingleton(undefined); }
     openWorkbenchPopup(initialPreviewId?: string): void { this.openWorkbenchPopupSingleton(initialPreviewId); void this.maybePromptOnboardingOnWorkspaceOpen(); }

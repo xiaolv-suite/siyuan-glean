@@ -1,4 +1,5 @@
 import type { Plugin } from "siyuan";
+import { listPluginStorage } from "../api/plugin-storage";
 import { BACKUP_FORMAT, backupFieldPatch, diffBackupAttrs, parseBackup, type BackupDocument, type BackupFieldDiff, type BackupPackage } from "../domain/backup";
 import { parseClipAttrs, type ClipPatch } from "../domain/schema";
 import { localDate } from "../domain/checkin";
@@ -26,7 +27,7 @@ export interface RestoreSession {
 }
 export interface RestoreReport { applied: number; processed: number; selected: number; stopped: boolean; indexFresh: boolean; settings: RestoreRowState; uiPrefs: RestoreRowState }
 
-export async function exportLibraryBackup(plugin: Plugin, settings: GleanSettings): Promise<string> {
+export async function exportLibraryBackup(plugin: Plugin, settings: GleanSettings, options: { compact?: boolean } = {}): Promise<string> {
     const index = await reconcileIndex(plugin, settings);
     const entries = Object.values(index.clips).filter((entry) => !entry.internal);
     const pairs = await batchReadClipAttrs(entries.map((entry) => entry.id));
@@ -51,7 +52,7 @@ export async function exportLibraryBackup(plugin: Plugin, settings: GleanSetting
         uiPrefs: { ...uiPrefs },
         index: { ...index },
     };
-    const content = JSON.stringify(backup, null, 2);
+    const content = options.compact ? JSON.stringify(backup) : JSON.stringify(backup, null, 2);
     parseBackup(content);
     return content;
 }
@@ -160,6 +161,26 @@ export async function applyBackupRestore(
     } finally { session.busy = false; }
 }
 
+const DAILY_BACKUP_FILE_RE = /^daily-backup-(\d{4}-\d{2}-\d{2})[^/\\]*\.json$/;
+const DAILY_BACKUP_RETENTION = 7;
+
+function dailyBackupDate(filename: string): string | null {
+    return DAILY_BACKUP_FILE_RE.exec(filename)?.[1] ?? null;
+}
+
+function sortDailyBackupFilenames(names: Iterable<string>): string[] {
+    return [...new Set(names)]
+        .map((name) => ({ name, date: dailyBackupDate(name) }))
+        .filter((entry): entry is { name: string; date: string } => Boolean(entry.date))
+        .sort((left, right) => right.date.localeCompare(left.date) || right.name.localeCompare(left.name))
+        .map((entry) => entry.name);
+}
+
+function pluginStorageDirectoryName(plugin: Plugin): string {
+    const raw = typeof (plugin as { name?: unknown }).name === "string" ? (plugin as { name: string }).name : "";
+    return /^[a-z0-9][a-z0-9_-]{0,127}$/i.test(raw) ? raw : "siyuan-glean";
+}
+
 /**
  * 每日启动时自动化本地轮转备份（BL-43）
  * 每天仅备份一次，并在 local storage 中保留最近 7 份历史快照
@@ -178,26 +199,45 @@ export async function runDailyAutoBackup(
     }
 
     try {
-        const content = await exportLibraryBackup(plugin, settings);
+        const content = await exportLibraryBackup(plugin, settings, { compact: true });
         const parsedBackup = JSON.parse(content) as { documents?: unknown[] };
         const documentCount = Array.isArray(parsedBackup.documents) ? parsedBackup.documents.length : 0;
         const filename = `daily-backup-${today}.json`;
         await plugin.saveData(filename, content);
-        const allSnapshots = [
-            { date: today, filename, count: documentCount, createdAt: new Date().toISOString() },
-            ...snapshots.filter((s) => s.filename !== filename),
-        ];
-        const nextSnapshots = allSnapshots.slice(0, 7);
-        const evictedSnapshots = allSnapshots.slice(7);
+        let directoryBackups: string[] = [];
+        try {
+            const entries = await listPluginStorage(pluginStorageDirectoryName(plugin));
+            directoryBackups = entries.filter((entry) => !entry.isDir).map((entry) => entry.name).filter((name) => Boolean(dailyBackupDate(name)));
+        } catch {
+            // 目录枚举不可用时退回索引列表清理，不阻断每日备份。
+        }
+        const candidateFiles = sortDailyBackupFilenames([
+            filename,
+            ...directoryBackups,
+            ...snapshots.map((snapshot) => snapshot.filename).filter((name): name is string => typeof name === "string"),
+        ]);
+        const retained = candidateFiles.slice(0, DAILY_BACKUP_RETENTION);
+        if (!retained.includes(filename)) {
+            if (retained.length >= DAILY_BACKUP_RETENTION) retained[retained.length - 1] = filename;
+            else retained.push(filename);
+        }
+        const retainedSorted = sortDailyBackupFilenames(retained);
+        const snapshotByFilename = new Map(snapshots.filter((snapshot) => snapshot && typeof snapshot.filename === "string").map((snapshot) => [snapshot.filename, snapshot]));
+        const todayEntry = { date: today, filename, count: documentCount, createdAt: new Date().toISOString() };
+        const nextSnapshots = retainedSorted.map((name) => {
+            if (name === filename) return todayEntry;
+            const existing = snapshotByFilename.get(name);
+            if (existing) return existing;
+            return { date: dailyBackupDate(name) ?? today, filename: name, count: 0, createdAt: "" };
+        });
         await plugin.saveData("daily-backup-index.json", { snapshots: nextSnapshots });
-        const retainedFilenames = new Set(nextSnapshots.map((s) => s.filename));
-        for (const evicted of evictedSnapshots) {
-            if (evicted?.filename && !retainedFilenames.has(evicted.filename) && typeof plugin.removeData === "function") {
-                try {
-                    await plugin.removeData(evicted.filename);
-                } catch (removeErr) {
-                    console.warn(`[glean] 清理过期自动备份文件失败 (${evicted.filename}):`, removeErr);
-                }
+        const retainedFilenames = new Set(retainedSorted);
+        for (const evicted of candidateFiles) {
+            if (evicted === filename || retainedFilenames.has(evicted) || typeof plugin.removeData !== "function") continue;
+            try {
+                await plugin.removeData(evicted);
+            } catch (removeErr) {
+                console.warn(`[glean] 清理过期自动备份文件失败 (${evicted}):`, removeErr);
             }
         }
         console.debug(`[LvGlean] 每日自动本地备份已完成（${filename}）`);

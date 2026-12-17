@@ -791,3 +791,22 @@ test("DisposerRegistry 统一注册表：LvGleanPlugin.disposer 接管生命周�
     assert.equal(cleanerRunCount, 1, "重复调用 onunload 不重复执行已清理项");
 });
 
+test("sync-end 与 onDataChanged 仅轻量刷新事件/未读，不排 vault 自动备份；真实写入通知仍排备份", async () => {
+    const { registerVaultAutoBackupHook } = await import("../src/services/vault-schedule.ts");
+    const plugin = new LvGleanPlugin({ app: {}, name: "siyuan-glean", displayName: "LvGlean", i18n: {} });
+    plugin.loaded = true;
+    globalThis.__gleanStartupTestDataLoader = async () => null;
+    let scheduled = 0;
+    registerVaultAutoBackupHook(() => { scheduled += 1; });
+    try {
+        plugin["onSyncEnd"]();
+        await plugin.onDataChanged("sync");
+        assert.equal(scheduled, 0, "sync-end/onDataChanged 不得排 vault 自动备份");
+        plugin.notifyDataChanged();
+        assert.equal(scheduled, 1, "真实写入后的数据变化通知仍应排 vault 备份");
+    } finally {
+        registerVaultAutoBackupHook(null);
+        await plugin.onunload();
+    }
+});
+

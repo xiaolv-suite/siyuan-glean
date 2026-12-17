@@ -324,3 +324,35 @@ test("saveUiPrefs：持久化分面侧栏宽度 railWidth 并遵守范围保护�
     assert.equal(prefs.railWidth, 420);
 });
 
+test("prefs 等值短路：saveLastViewPref/saveUiPrefs 未变化不写盘也不排 vault 备份", async () => {
+    let data: unknown = { lastView: "library" };
+    const saves: unknown[] = [];
+    const plugin = {
+        async loadData() {
+            return data;
+        },
+        async saveData(_name: string, value: unknown) {
+            saves.push(value);
+            data = value;
+        },
+    } as never;
+    const { registerVaultAutoBackupHook } = await import("../src/services/vault-schedule.ts");
+    let backups = 0;
+    registerVaultAutoBackupHook(() => { backups += 1; });
+    try {
+        const sameLastView = await saveLastViewPref(plugin, "library");
+        assert.equal(sameLastView.lastView, "library");
+        const sameUiPrefs = await saveUiPrefs(plugin, { lastView: "library" });
+        assert.equal(sameUiPrefs.lastView, "library");
+        assert.equal(saves.length, 0, "等值偏好不得重复写盘");
+        assert.equal(backups, 0, "等值偏好不得排 vault 备份");
+
+        const changed = await saveLastViewPref(plugin, "stats");
+        assert.equal(changed.lastView, "stats");
+        assert.equal(saves.length, 1, "真实偏好变更仍应落盘");
+        assert.equal(backups, 1, "真实偏好变更仍应排 vault 备份");
+    } finally {
+        registerVaultAutoBackupHook(null);
+    }
+});
+

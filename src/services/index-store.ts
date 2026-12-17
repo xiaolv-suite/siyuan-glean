@@ -136,81 +136,99 @@ export function isIndexCorrupted(): boolean {
     return indexCorrupted;
 }
 
+function normalizeStoredIndex(raw: unknown): GleanIndex {
+    const index = raw as Partial<GleanIndex>;
+    const rawCandidates = index.candidates && typeof index.candidates === "object" ? index.candidates : {};
+    const candidates: Record<string, CandidateEntry> = {};
+    for (const [id, value] of Object.entries(rawCandidates as Record<string, Partial<CandidateEntry>>)) {
+        if (!value || typeof value !== "object") continue;
+        candidates[id] = {
+            id: typeof value.id === "string" ? value.id : id,
+            title: typeof value.title === "string" ? value.title : "",
+            hpath: typeof value.hpath === "string" ? value.hpath : "",
+            box: typeof value.box === "string" ? value.box : "",
+            updated: typeof value.updated === "string" ? value.updated : "",
+            url: typeof value.url === "string" ? value.url : "",
+            site: typeof value.site === "string" ? value.site : "",
+            author: normalizeAuthor(value.author) ?? "",
+            tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
+            evidence: Array.isArray(value.evidence) ? value.evidence as CandidateEvidence[] : [],
+            missing: Array.isArray(value.missing) ? value.missing as CandidateMissing[] : ["status"],
+        };
+    }
+    const rawClips = index.clips && typeof index.clips === "object" ? index.clips : {};
+    const clips: Record<string, ClipIndexEntry> = {};
+    for (const [id, value] of Object.entries(rawClips as Record<string, Partial<ClipIndexEntry>>)) {
+        if (!value || typeof value !== "object") continue;
+        clips[id] = {
+            ...(value as ClipIndexEntry),
+            id: typeof value.id === "string" ? value.id : id,
+            title: typeof value.title === "string" ? value.title : "",
+            hpath: typeof value.hpath === "string" ? value.hpath : "",
+            box: typeof value.box === "string" ? value.box : "",
+            status: value.status ?? "",
+            url: typeof value.url === "string" ? value.url : "",
+            site: typeof value.site === "string" ? value.site : "",
+            author: normalizeAuthor(value.author) ?? "",
+            internal: value.internal === true,
+            tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
+            src: typeof value.src === "string" ? value.src : "",
+            time: typeof value.time === "string" ? value.time : "",
+            doneTime: typeof value.doneTime === "string" ? value.doneTime : "",
+            words: typeof value.words === "number" ? value.words : 0,
+            minutes: typeof value.minutes === "number" ? value.minutes : 0,
+            priority: typeof value.priority === "number" ? value.priority : 3,
+            rating: typeof value.rating === "number" ? value.rating : 0,
+            favorite: value.favorite === true,
+            surfaced: typeof value.surfaced === "string" ? value.surfaced : "",
+            pinned: typeof value.pinned === "string" ? value.pinned : "",
+            summary: typeof value.summary === "string" ? value.summary : "",
+            snapshot: typeof value.snapshot === "string" ? value.snapshot : "",
+            aiTags: Array.isArray(value.aiTags) ? value.aiTags.filter((tag): tag is string => typeof tag === "string") : [],
+            contentType: typeof value.contentType === "string" ? value.contentType : "",
+            timeSource: typeof value.timeSource === "string" ? value.timeSource : "",
+            updated: typeof value.updated === "string" ? value.updated : "",
+        };
+    }
+    return {
+        version: INDEX_VERSION,
+        updatedAt: typeof index.updatedAt === "string" ? index.updatedAt : "",
+        clips,
+        candidates,
+    };
+}
+
 export async function loadIndex(plugin: Plugin, options: { strict?: boolean; shouldPublish?: () => boolean } = {}): Promise<GleanIndex> {
     try {
         const raw = await plugin.loadData(INDEX_FILE);
         if (!raw || typeof raw !== "object") return emptyIndex();
-        const index = raw as Partial<GleanIndex>;
-        const rawCandidates = index.candidates && typeof index.candidates === "object" ? index.candidates : {};
-        const candidates: Record<string, CandidateEntry> = {};
-        for (const [id, value] of Object.entries(rawCandidates as Record<string, Partial<CandidateEntry>>)) {
-            if (!value || typeof value !== "object") continue;
-            candidates[id] = {
-                id: typeof value.id === "string" ? value.id : id,
-                title: typeof value.title === "string" ? value.title : "",
-                hpath: typeof value.hpath === "string" ? value.hpath : "",
-                box: typeof value.box === "string" ? value.box : "",
-                updated: typeof value.updated === "string" ? value.updated : "",
-                url: typeof value.url === "string" ? value.url : "",
-                site: typeof value.site === "string" ? value.site : "",
-                author: normalizeAuthor(value.author) ?? "",
-                tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
-                evidence: Array.isArray(value.evidence) ? value.evidence as CandidateEvidence[] : [],
-                missing: Array.isArray(value.missing) ? value.missing as CandidateMissing[] : ["status"],
-            };
-        }
-        const rawClips = index.clips && typeof index.clips === "object" ? index.clips : {};
-        const clips: Record<string, ClipIndexEntry> = {};
-        for (const [id, value] of Object.entries(rawClips as Record<string, Partial<ClipIndexEntry>>)) {
-            if (!value || typeof value !== "object") continue;
-            clips[id] = {
-                ...(value as ClipIndexEntry),
-                id: typeof value.id === "string" ? value.id : id,
-                title: typeof value.title === "string" ? value.title : "",
-                hpath: typeof value.hpath === "string" ? value.hpath : "",
-                box: typeof value.box === "string" ? value.box : "",
-                status: value.status ?? "",
-                url: typeof value.url === "string" ? value.url : "",
-                site: typeof value.site === "string" ? value.site : "",
-                author: normalizeAuthor(value.author) ?? "",
-                internal: value.internal === true,
-                tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
-                src: typeof value.src === "string" ? value.src : "",
-                time: typeof value.time === "string" ? value.time : "",
-                doneTime: typeof value.doneTime === "string" ? value.doneTime : "",
-                words: typeof value.words === "number" ? value.words : 0,
-                minutes: typeof value.minutes === "number" ? value.minutes : 0,
-                priority: typeof value.priority === "number" ? value.priority : 3,
-                rating: typeof value.rating === "number" ? value.rating : 0,
-                favorite: value.favorite === true,
-                surfaced: typeof value.surfaced === "string" ? value.surfaced : "",
-                pinned: typeof value.pinned === "string" ? value.pinned : "",
-                summary: typeof value.summary === "string" ? value.summary : "",
-                snapshot: typeof value.snapshot === "string" ? value.snapshot : "",
-                aiTags: Array.isArray(value.aiTags) ? value.aiTags.filter((tag): tag is string => typeof tag === "string") : [],
-                contentType: typeof value.contentType === "string" ? value.contentType : "",
-                timeSource: typeof value.timeSource === "string" ? value.timeSource : "",
-                updated: typeof value.updated === "string" ? value.updated : "",
-            };
-        }
+        const loaded = normalizeStoredIndex(raw);
         const canPublish = options.shouldPublish
             ? options.shouldPublish()
             : (plugin && "loaded" in plugin ? (plugin as { loaded?: boolean }).loaded !== false : true);
         if (canPublish) {
-            syncClipDocIds(Object.keys(clips));
+            syncClipDocIds(Object.keys(loaded.clips));
         }
-        return {
-            version: INDEX_VERSION,
-            updatedAt: typeof index.updatedAt === "string" ? index.updatedAt : "",
-            clips,
-            candidates,
-        };
+        return loaded;
     } catch (error) {
         indexCorrupted = true;
         console.warn("[glean] 索引读取失败，进入损坏保护（增量落盘暂停，等待完整对账/重建）:", error);
         if (options.strict) throw error;
         return emptyIndex();
     }
+}
+
+function stableValueSignature(value: unknown): string {
+    if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+    if (Array.isArray(value)) return `[${value.map(stableValueSignature).join(",")}]`;
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().filter((key) => record[key] !== undefined).map((key) => `${JSON.stringify(key)}:${stableValueSignature(record[key])}`).join(",")}}`;
+}
+
+function indexContentSignature(value: { clips?: unknown; candidates?: unknown }): string {
+    const clips = value.clips && typeof value.clips === "object" && !Array.isArray(value.clips) ? value.clips : {};
+    const candidates = value.candidates && typeof value.candidates === "object" && !Array.isArray(value.candidates) ? value.candidates : {};
+    return stableValueSignature({ clips, candidates });
 }
 
 export async function saveIndex(plugin: Plugin, index: GleanIndex, options: { repair?: boolean; shouldPublish?: () => boolean } = {}): Promise<GleanIndex> {
@@ -224,6 +242,21 @@ export async function saveIndex(plugin: Plugin, index: GleanIndex, options: { re
         : (plugin && "loaded" in plugin ? (plugin as { loaded?: boolean }).loaded !== false : true);
     if (canPublish) {
         syncClipDocIds(Object.keys(index.clips));
+    }
+    if (!indexCorrupted) {
+        try {
+            const raw = await plugin.loadData(INDEX_FILE);
+            if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+                const stored = normalizeStoredIndex(raw);
+                if (stored.updatedAt && indexContentSignature(stored) === indexContentSignature(index)) {
+                    index.version = INDEX_VERSION;
+                    index.updatedAt = stored.updatedAt;
+                    return index;
+                }
+            }
+        } catch {
+            // 无法确认已落盘内容时按变化处理，保证数据最终落盘。
+        }
     }
     index.version = INDEX_VERSION;
     index.updatedAt = new Date().toISOString();

@@ -89,6 +89,7 @@ function harness() {
     };
     let batchCount = 0;
     const plugin = {
+        name: "siyuan-glean",
         manifest: { version: "1.1.0" },
         async loadData(name) {
             loads.push(name);
@@ -158,6 +159,10 @@ function harness() {
             }
             case "/api/export/exportMdContent":
                 return { code: 0, data: { content: markdowns.get(body.id), hPath: documents.get(body.id)?.hpath } };
+            case "/api/file/readDir": {
+                assert.equal(body.path, "/data/storage/petal/siyuan-glean");
+                return { code: 0, data: [...files.keys()].map((name) => ({ name, isDir: false, isSymlink: false, updated: 0 })) };
+            }
             default: assert.fail(`Unexpected endpoint ${route}`);
         }
     };
@@ -780,7 +785,7 @@ test("设置更新回调收到预览原值和安全恢复值，仍需真实保�
     assert.equal(fixture.savedFiles("settings.json").length, 1);
 });
 
-test("runDailyAutoBackup 记录真实文档数量并在超过 7 份时调用 removeData 清理淘汰快照文件", async () => {
+test("runDailyAutoBackup 按实际目录保留最新 7 份、清理旧孤儿并 compact 落盘可解析恢复", async () => {
     const fixture = harness();
     const removed = [];
     fixture.plugin.removeData = async (name) => {
@@ -800,14 +805,44 @@ test("runDailyAutoBackup 记录真实文档数量并在超过 7 份时调用 rem
         });
     }
     fixture.files.set("daily-backup-index.json", { snapshots: existingSnapshots });
+    // 索引外孤儿：新版孤儿保留并补入索引；旧版过期孤儿应随目录枚举清理。
+    fixture.files.set("daily-backup-2026-10-08.json", "{}");
+    fixture.files.set("daily-backup-2025-01-01.json", "{}");
 
     const res = await runDailyAutoBackup(fixture.plugin, normalizeSettings(DEFAULT_SETTINGS));
     assert.equal(res.ok, true);
     assert.ok(res.filename);
+    assert.equal(res.skipped, undefined);
+
+    const storedContent = fixture.files.get(res.filename);
+    assert.equal(typeof storedContent, "string");
+    assert.equal(storedContent, JSON.stringify(JSON.parse(storedContent)), "每日自动备份应为 compact JSON 落盘");
+    const parsed = parseBackup(storedContent);
+    assert.equal(parsed.format, BACKUP_FORMAT);
+    const restoredPreview = await previewBackupRestore(fixture.plugin, storedContent);
+    assert.equal(restoredPreview.rows.length, parsed.documents.length, "compact 备份应可进入恢复预览");
 
     const updatedIndex = fixture.files.get("daily-backup-index.json");
     assert.equal(updatedIndex.snapshots.length, 7);
+    assert.equal(updatedIndex.snapshots[0].filename, res.filename);
     assert.equal(updatedIndex.snapshots[0].count, 1, "count 应反映真实备份文档数而非 settings 键数量");
-    assert.deepEqual(removed, ["daily-backup-2026-10-07.json"]);
-    assert.equal(fixture.files.has("daily-backup-2026-10-07.json"), false);
+    assert.deepEqual(updatedIndex.snapshots.map((snapshot) => snapshot.filename), [
+        res.filename,
+        "daily-backup-2026-10-08.json",
+        "daily-backup-2026-10-07.json",
+        "daily-backup-2026-10-06.json",
+        "daily-backup-2026-10-05.json",
+        "daily-backup-2026-10-04.json",
+        "daily-backup-2026-10-03.json",
+    ]);
+    const keptOrphan = updatedIndex.snapshots.find((snapshot) => snapshot.filename === "daily-backup-2026-10-08.json");
+    assert.equal(keptOrphan.date, "2026-10-08");
+    assert.deepEqual(removed, [
+        "daily-backup-2026-10-02.json",
+        "daily-backup-2026-10-01.json",
+        "daily-backup-2025-01-01.json",
+    ]);
+    for (const evicted of removed) assert.equal(fixture.files.has(evicted), false);
+    assert.equal(fixture.files.has("daily-backup-2026-10-03.json"), true);
+    assert.equal(fixture.files.has("settings.json"), true, "清理仅限每日备份文件");
 });

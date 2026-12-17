@@ -1,5 +1,5 @@
 /** Raw private-file responses have no code=0 envelope; see DATA-CONTRACT §5.1. */
-import { KernelRequestError, type KernelErrorKind } from "./client";
+import { KernelRequestError, kernelPost, type KernelErrorKind } from "./client";
 
 const GET_FILE_ROUTE = "/api/file/getFile";
 export const PLUGIN_JSON_READ_TIMEOUT_MS = 10_000;
@@ -53,4 +53,31 @@ export async function readPluginJsonFile(pluginName: string, filename: string): 
     } finally {
         clearTimeout(timer);
     }
+}
+
+export interface PluginStorageEntry {
+    name: string;
+    isDir: boolean;
+    updated?: number;
+}
+
+/** 枚举插件 petal 私有目录（只读，用于按实际文件清理每日备份）。 */
+export async function listPluginStorage(pluginName: string): Promise<PluginStorageEntry[]> {
+    if (typeof pluginName !== "string" || !/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(pluginName)) {
+        throw new KernelRequestError("/api/file/readDir", "protocol", "插件存储目录名非法", undefined, false);
+    }
+    const data = await kernelPost<unknown>("/api/file/readDir", { path: `/data/storage/petal/${pluginName}` });
+    if (!Array.isArray(data)) return [];
+    const entries: PluginStorageEntry[] = [];
+    for (const item of data) {
+        if (!item || typeof item !== "object") continue;
+        const record = item as { name?: unknown; isDir?: unknown; updated?: unknown };
+        if (typeof record.name !== "string" || !record.name.trim()) continue;
+        entries.push({
+            name: record.name.trim(),
+            isDir: record.isDir === true,
+            ...(typeof record.updated === "number" && Number.isFinite(record.updated) ? { updated: record.updated } : {}),
+        });
+    }
+    return entries;
 }

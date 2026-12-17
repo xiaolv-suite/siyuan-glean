@@ -196,6 +196,7 @@ export async function saveUiPrefs(plugin: Plugin, patch: UiPrefsPatch, options: 
             merged.onboardingHintDismissed = true;
         }
         const result = clonePrefs(merged);
+        if (JSON.stringify(current) === JSON.stringify(result)) return result;
         await plugin.saveData(PREFS_FILE, result);
         scheduleVaultAutoBackup();
         return result;
@@ -278,6 +279,7 @@ function queueViewPrefOp(
             merged.onboardingHintDismissed = true;
         }
         const result = clonePrefs(merged);
+        if (JSON.stringify(current) === JSON.stringify(result)) return result;
         await plugin.saveData(PREFS_FILE, result);
         scheduleVaultAutoBackup();
         return result;

@@ -268,7 +268,7 @@ test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/完整导出/零明文
         assert.equal(fresh.attrs.get("20261128000001-cardhl1")?.[ATTR.gleanCarded], "true");
         assert.ok(fresh.storage.getItem("glean_pos_20261128000001-clip001"));
 
-        // 4. 核心保存触发 scheduleAutoBackup + onunload 注销清理
+        // 4. 核心保存触发 scheduleAutoBackup；未变化索引保存不重复写盘/不排备份；onunload 注销清理
         let scheduleCalls = 0;
         const origSchedule = lvSnapshotVault.scheduleAutoBackup;
         lvSnapshotVault.scheduleAutoBackup = (pid?: string) => {
@@ -277,9 +277,20 @@ test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/完整导出/零明文
         try {
             await saveSettings(h.plugin as never, normalizeSettings(DEFAULT_SETTINGS));
             await saveUiPrefs(h.plugin as never, { lastView: "highlights" });
-            await saveIndex(h.plugin as never, await loadIndex(h.plugin as never));
+            const unchangedIndex = await loadIndex(h.plugin as never);
+            const unchangedAt = unchangedIndex.updatedAt;
+            const unchangedResult = await saveIndex(h.plugin as never, unchangedIndex);
+            assert.equal(unchangedResult.updatedAt, unchangedAt, "未变化索引保存不得刷新 updatedAt");
+            const scheduledByWrites = scheduleCalls;
+            const changedIndex = await loadIndex(h.plugin as never);
+            changedIndex.candidates["20261128000099-cand999"] = {
+                id: "20261128000099-cand999", title: "新候选", hpath: "/g/9", box: "nb-1", updated: "20261128010000",
+                url: "https://example.com/9", site: "example.com", tags: [], evidence: ["url"], missing: ["status"],
+            };
+            await saveIndex(h.plugin as never, changedIndex);
             await markHighlightCarded("20261128000001-cardhl1");
-            assert.equal(scheduleCalls >= 4, true, "核心保存后应节流调度 lvSnapshotVault.scheduleAutoBackup");
+            assert.equal(scheduleCalls - scheduledByWrites >= 2, true, "真实索引/高亮写入后应节流调度 lvSnapshotVault.scheduleAutoBackup");
+            assert.equal(scheduledByWrites >= 2, true, "设置/偏好真实写入应调度备份");
         } finally {
             lvSnapshotVault.scheduleAutoBackup = origSchedule;
         }
@@ -289,6 +300,120 @@ test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/完整导出/零明文
     } finally {
         if (prevStorage === undefined) delete (globalThis as { localStorage?: Storage }).localStorage;
         else (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+});
+
+test("Wave2-Vault-SyncChurn-1: exportSnapshot 无 exportedAt、相同数据稳定序列化、旧快照 exportedAt 容错", async () => {
+    const h = createPluginHarness();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    (globalThis as { localStorage?: Storage }).localStorage = h.storage;
+    try {
+        await saveSettings(h.plugin as never, normalizeSettings(DEFAULT_SETTINGS));
+        await saveUiPrefs(h.plugin as never, { lastView: "library" });
+        await saveIndex(h.plugin as never, {
+            version: 1,
+            updatedAt: "2026-11-28T05:00:00.000Z",
+            clips: {
+                "20261128000001-clip001": {
+                    id: "20261128000001-clip001", title: "文章", hpath: "/g/1", box: "nb-1", status: "reading",
+                    url: "https://example.com/1", site: "example.com", tags: [], src: "manual", time: "20261128000001",
+                    doneTime: "", words: 0, minutes: 0, priority: 3, rating: 0, favorite: false, surfaced: "",
+                    summary: "", snapshot: "", aiTags: [], contentType: "", timeSource: "", updated: "20261128010000",
+                },
+            },
+            candidates: {
+                "20261128000002-cand001": {
+                    id: "20261128000002-cand001", title: "候选一", hpath: "/g/2", box: "nb-1", updated: "20261128010000",
+                    url: "https://example.com/2", site: "example.com", tags: [], evidence: ["url"], missing: ["status"],
+                },
+            },
+        });
+        let carded = ["20261128000009-cardb", "20261128000008-carda"];
+        let highlights = [
+            { id: "20261128000009-cardb", rootId: "20261128000001-clip001", carded: true },
+            { id: "20261128000008-carda", rootId: "20261128000001-clip001", carded: false },
+        ];
+        const adapter = createGleanVaultAdapter(h.plugin as never, {
+            getStorage: () => h.storage,
+            queryCardedBlockIds: async () => carded.slice(),
+            queryHighlightIndex: async () => highlights.map((item) => ({ ...item })),
+        });
+        const first = await adapter.exportSnapshot();
+        assert.equal(Object.hasOwn(first, "exportedAt"), false, "快照 payload 不应包含易变 exportedAt");
+        carded = carded.slice().reverse();
+        highlights = highlights.slice().reverse();
+        const second = await adapter.exportSnapshot();
+        assert.equal(JSON.stringify(first), JSON.stringify(second), "相同数据每次序列化应稳定");
+        assert.deepEqual(first.cardedBlockIds, ["20261128000008-carda", "20261128000009-cardb"]);
+
+        const legacy = { ...first, exportedAt: "2026-01-01T00:00:00.000Z" };
+        const diff = await adapter.previewDiff(legacy);
+        assert.equal(diff.incomingCount, adapter.countRecords(first));
+        const fresh = createPluginHarness();
+        const freshAdapter = createGleanVaultAdapter(fresh.plugin as never, {
+            getStorage: () => fresh.storage,
+            queryCardedBlockIds: async () => [],
+            queryHighlightIndex: async () => [],
+        });
+        assert.equal(await freshAdapter.importMerge(legacy), true, "旧快照中的 exportedAt 应被安全忽略");
+    } finally {
+        if (prevStorage === undefined) delete (globalThis as { localStorage?: Storage }).localStorage;
+        else (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+});
+
+test("Wave2-Vault-SyncChurn-2: saveIndex 未变化不改 updatedAt/不写盘/不排备份，变化才写", async () => {
+    const h = createPluginHarness();
+    let indexSaves = 0;
+    const originalSave = h.plugin.saveData.bind(h.plugin);
+    h.plugin.saveData = async (name: string, value: unknown) => {
+        if (name === "glean-index.json") indexSaves += 1;
+        await originalSave(name, value);
+    };
+    const { registerVaultAutoBackupHook } = await import("../src/services/vault-schedule.ts");
+    let backups = 0;
+    registerVaultAutoBackupHook(() => { backups += 1; });
+    try {
+        const initial = await saveIndex(h.plugin as never, {
+            version: 1,
+            updatedAt: "old",
+            clips: {},
+            candidates: {
+                "20261128000002-cand001": {
+                    id: "20261128000002-cand001", title: "候选一", hpath: "/g/2", box: "nb-1", updated: "",
+                    url: "", site: "", tags: [], evidence: [], missing: ["status"],
+                },
+                "20261128000003-cand002": {
+                    id: "20261128000003-cand002", title: "候选二", hpath: "/g/3", box: "nb-1", updated: "",
+                    url: "", site: "", tags: [], evidence: [], missing: ["status"],
+                },
+            },
+        });
+        assert.equal(indexSaves, 1);
+        assert.equal(backups, 1);
+        const storedUpdatedAt = initial.updatedAt;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const loaded = await loadIndex(h.plugin as never);
+        const reordered = {
+            version: loaded.version,
+            updatedAt: "should-not-bump",
+            clips: loaded.clips,
+            candidates: Object.fromEntries(Object.entries(loaded.candidates).reverse()),
+        };
+        const same = await saveIndex(h.plugin as never, reordered);
+        assert.equal(indexSaves, 1, "未变化索引不得重复写盘");
+        assert.equal(backups, 1, "未变化索引不得排 vault 备份");
+        assert.equal(same.updatedAt, storedUpdatedAt, "未变化索引不得改 updatedAt");
+
+        const changed = await saveIndex(h.plugin as never, {
+            ...loaded,
+            candidates: { ...loaded.candidates, "20261128000004-cand003": { id: "20261128000004-cand003", title: "候选三", hpath: "/g/4", box: "nb-1", updated: "", url: "", site: "", tags: [], evidence: [], missing: ["status"] } },
+        });
+        assert.equal(indexSaves, 2, "内容变化仍应落盘");
+        assert.equal(backups, 2, "内容变化仍应排 vault 备份");
+        assert.notEqual(changed.updatedAt, storedUpdatedAt, "变化索引应刷新 updatedAt");
+    } finally {
+        registerVaultAutoBackupHook(null);
     }
 });
 
