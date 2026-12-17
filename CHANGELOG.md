@@ -13,7 +13,8 @@
 - **块助手与治理**：联系人互动多候选/冲突状态分派与异常不回退菜单；AI 伴读去拾遗与只读文案；Alt+B 改绑让位原生反链；release-gate 真话修复、真实 dist-chunk 冒烟、全产物基线与 artifact-meta 校验。
 - **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
 
-- **拾遗同步 churn 修复**：`onSyncEnd`/`onDataChanged` 刷新不排 vault 备份，真实写入仍排程；vault 导出移除易变 `exportedAt` 并排序 `cardedBlockIds`/`highlightIndex`/`readingPositions`；`saveUiPrefs`/视图偏好等值短路；每日自动备份按实际目录枚举保留最新 7 份并清孤儿（含索引外旧文件）、以 compact JSON 落盘（跨设备同名后缀按派工暂缓，未做）。
+- **拾遗同步 churn 修复**：`onSyncEnd`/`onDataChanged` 刷新不排 vault 备份，真实写入仍排程；vault 导出移除易变 `exportedAt` 并排序 `cardedBlockIds`/`highlightIndex`/`readingPositions`；`saveUiPrefs`/视图偏好等值短路（`saveIndex` 保持原行为）；每日自动备份按实际目录枚举保留最新 7 份并清孤儿（含索引外旧文件）、以 compact JSON 落盘（跨设备同名后缀按派工暂缓，未做）。
+- **WO-9 本地验证产物**：`dist/index.js` 615,303 B（gzip 197,973 B）、`dist/index.css` 574,345 B（gzip 77,292 B）、`package.zip` 2,486,233 B，SHA-256 `6579dbb826a194549e01610a1160f634fd74931577cedd0e794387e99971b87e`；`pnpm check:bundle` 16 文件全 PASS，`pnpm check:release` 通过（发行哈希以 tag CI 重构建为准）。
 - **拾遗手机首页 UI 修复**：移动分段筛选条作用域内单行 `nowrap` + 可横滑（360/390 四项不换行）；移动底栏与 panel 底部间距加 `max(..., 16px)` 安全区下限并同步 max-height；清理重复 CSS 后同管线估算 raw -546 B / gzip -43 B。
 
 ## v2026.12.19 - 2026-12-16

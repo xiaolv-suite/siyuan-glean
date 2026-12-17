@@ -37,8 +37,9 @@
 - **通知/搜索/速记/设置/恢复**：通知来源筛选与清空已读（保留未读）、动作按钮字号/触控达标；搜索接力可点并恢复查询词；速记入口改名分流保留旧别名；设置中心 9 分区与移动端去重；恢复校验 M-23 修复、导出失败清单入口与恢复结果面板。
 - **AI 与块助手与治理**：AI 诚实说明 Key 存储/清除 Key、公开池掩码范围与自配通道脱敏边界；块助手联系人多候选/冲突状态分派、AI 伴读去拾遗与 Alt+B 改绑让位原生反链；release-gate 真话修复、真实 dist-chunk 冒烟、全产物基线与 artifact-meta 校验。
 
-- **拾遗同步 churn 修复**：`onSyncEnd`/`onDataChanged` 刷新不排 vault 备份，真实写入仍排程；vault 导出移除易变 `exportedAt` 并排序 `cardedBlockIds`/`highlightIndex`/`readingPositions`；`saveUiPrefs`/视图偏好等值短路；每日自动备份按实际目录枚举保留最新 7 份并清孤儿（含索引外旧文件）、以 compact JSON 落盘（跨设备同名后缀按派工暂缓，未做）。
+- **拾遗同步 churn 修复**：`onSyncEnd`/`onDataChanged` 刷新不排 vault 备份，真实写入仍排程；vault 导出移除易变 `exportedAt` 并排序 `cardedBlockIds`/`highlightIndex`/`readingPositions`；`saveUiPrefs`/视图偏好等值短路（`saveIndex` 保持原行为）；每日自动备份按实际目录枚举保留最新 7 份并清孤儿（含索引外旧文件）、以 compact JSON 落盘（跨设备同名后缀按派工暂缓，未做）。
 - **拾遗手机首页 UI 修复**：移动分段筛选条作用域内单行 `nowrap` + 可横滑（360/390 四项不换行）；移动底栏与 panel 底部间距加 `max(..., 16px)` 安全区下限并同步 max-height；清理重复 CSS 后同管线估算 raw -546 B / gzip -43 B。
+- **验证**：`pnpm check`（0 error / 0 warning）、`pnpm build`、`pnpm check:bundle`（主包与 16 个分包/样式全 PASS）、`pnpm check:release`、`pnpm test` 均通过；本地产物字节与 SHA-256 见 `CHANGELOG.md` 与 `docs/CURRENT-STATUS.md`（正式发行哈希以 tag CI 重构建为准）。
 
 ## 📝 上一版｜2026.12.19 桌面直达阅读器、主包瘦身与分包预算
 
