@@ -9,3 +9,8 @@
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test` 结果以发版记录/CI 为准；本地构建 sidecar 仅供本地门禁，发行哈希以 tag CI 为准。
 - 已知边界：隔离真机走查未在本轮执行（遵守不碰 6806/6807/live）；LP5（块助手/低频工作台拆包）仍 blocked，不在本版；`chunks/dock-panel.js` gzip 与基线持平（+0 余量）。
 - 下一步：等待发版授权，由 tag CI 生成正式产物与 sidecar 后再同步 6806。
+
+## 开放待办与历史归档（G0-3，2026-12-17）
+
+- 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
+- 归档注记：已落地/需重评代表项：T-3548（阅读断点写回已接入 ReaderTab.svelte）已落地不再排期；T-3327 OCR 原「等待 3.8.7 正式版」条件已过时（当前宿主 3.9.0），仍属未开发但需重评。开放待办只在 docs/CURRENT-STATUS.md 维护。特殊说明：`TODO.md` 因 `tests/task-ledger.test.mjs` 在文件存在时会强制解析当前执行板（不改测试逻辑红线），归档后不在原路径保留指针文件，指针统一记录于本 README 与 docs/CURRENT-STATUS.md。

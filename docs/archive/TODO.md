@@ -1,3 +1,5 @@
+> **G0-3 归档注记（2026-12-17）**：本文件为历史 TODO/ROADMAP/待办池快照，已归档至 `docs/archive/`，不再作为当前执行池；开放待办仅在 [docs/CURRENT-STATUS.md](../CURRENT-STATUS.md) 维护。已落地/需重评代表项：T-3548（阅读断点写回已接入 ReaderTab.svelte）已落地不再排期；T-3327 OCR 原「等待 3.8.7 正式版」条件已过时（当前宿主 3.9.0），仍属未开发但需重评。开放待办只在 docs/CURRENT-STATUS.md 维护。特殊说明：`TODO.md` 因 `tests/task-ledger.test.mjs` 在文件存在时会强制解析当前执行板（不改测试逻辑红线），归档后不在原路径保留指针文件，指针统一记录于本 README 与 docs/CURRENT-STATUS.md。
+
 # 任务总账（TODO）
 
 > 编号 T-1000 起。状态：☐ 待办 / ◐ 进行中 / ✅ 完成 / ⏸ 延后（含原因）。
