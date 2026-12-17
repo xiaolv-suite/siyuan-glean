@@ -190,11 +190,6 @@ export async function saveUiPrefs(plugin: Plugin, patch: UiPrefsPatch, options: 
             ...current, ...safePatch,
             libraryRailGroups: { ...current.libraryRailGroups, ...safePatch.libraryRailGroups },
         });
-        if (merged.onboardingDone) {
-            merged.onboardingStep = 1;
-            merged.onboardingInterrupted = false;
-            merged.onboardingHintDismissed = true;
-        }
         const result = clonePrefs(merged);
         if (JSON.stringify(current) === JSON.stringify(result)) return result;
         await plugin.saveData(PREFS_FILE, result);
@@ -273,11 +268,6 @@ function queueViewPrefOp(
             throw new UiPrefsConflictError();
         }
         const merged = normalizeUiPrefs(mutate(current));
-        if (merged.onboardingDone) {
-            merged.onboardingStep = 1;
-            merged.onboardingInterrupted = false;
-            merged.onboardingHintDismissed = true;
-        }
         const result = clonePrefs(merged);
         if (JSON.stringify(current) === JSON.stringify(result)) return result;
         await plugin.saveData(PREFS_FILE, result);

@@ -332,7 +332,6 @@ test("对账查询、属性、索引保存和后续属性回读失败均拒绝�
         context.failures.delete(route);
     }
     const saveError = new Error("index save failed");
-    context.add(2);
     context.controls.saveError = saveError;
     await assert.rejects(context.bridge.listClips(), (actual) => actual === saveError);
     context.controls.saveError = null;
@@ -340,7 +339,7 @@ test("对账查询、属性、索引保存和后续属性回读失败均拒绝�
     context.failures.set("/api/attr/batchGetBlockAttrs", readError);
     await assert.rejects(context.bridge.listClips(), (actual) => actual === readError);
     context.failures.delete("/api/attr/batchGetBlockAttrs");
-    assert.equal((await context.bridge.listClips()).length, 2);
+    assert.equal((await context.bridge.listClips()).length, 1);
 });
 
 test("写开关默认关闭但读取始终可用，保存开启和关闭影响后续写入", async () => {

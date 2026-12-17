@@ -27,7 +27,7 @@ export interface RestoreSession {
 }
 export interface RestoreReport { applied: number; processed: number; selected: number; stopped: boolean; indexFresh: boolean; settings: RestoreRowState; uiPrefs: RestoreRowState }
 
-export async function exportLibraryBackup(plugin: Plugin, settings: GleanSettings, options: { compact?: boolean } = {}): Promise<string> {
+export async function exportLibraryBackup(plugin: Plugin, settings: GleanSettings): Promise<string> {
     const index = await reconcileIndex(plugin, settings);
     const entries = Object.values(index.clips).filter((entry) => !entry.internal);
     const pairs = await batchReadClipAttrs(entries.map((entry) => entry.id));
@@ -52,7 +52,7 @@ export async function exportLibraryBackup(plugin: Plugin, settings: GleanSetting
         uiPrefs: { ...uiPrefs },
         index: { ...index },
     };
-    const content = options.compact ? JSON.stringify(backup) : JSON.stringify(backup, null, 2);
+    const content = JSON.stringify(backup, null, 2);
     parseBackup(content);
     return content;
 }
@@ -199,7 +199,7 @@ export async function runDailyAutoBackup(
     }
 
     try {
-        const content = await exportLibraryBackup(plugin, settings, { compact: true });
+        const content = JSON.stringify(JSON.parse(await exportLibraryBackup(plugin, settings)));
         const parsedBackup = JSON.parse(content) as { documents?: unknown[] };
         const documentCount = Array.isArray(parsedBackup.documents) ? parsedBackup.documents.length : 0;
         const filename = `daily-backup-${today}.json`;
