@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.21** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,19 @@
 
 ---
 
-## 📝 最近更新｜2026.12.21 共享底座同步：确认框键盘安全、通知/搜索/设置/恢复/AI 诚实文案与块助手修复
+## 📝 最近更新｜2026.12.22 移动触控与空态收口、阅读清单主 CTA 与预览夹具修复
+
+**v2026.12.22（2026-12-17）**
+
+> 承接 `v2026.12.21`。本版聚焦拾遗移动端触控/空态收口与预览夹具测试债修复（GL-B1/B2/B3/B5）：移动空态、设置 8 tabs、恢复默认/隐藏提示等关键目标 ≥44px；阅读清单空态有待分拣时主 CTA 直去待分拣确认；桌面工具栏排序图标修复；`scripts/visual` 预览 mock 过期修复；不改用户 Markdown，不增主包与分包预算。
+
+- **GL-B1 触控 ≥44px**：移动空态引导按钮、设置 8 个 tab、底部恢复默认/取消/保存、查看完整引导、隐藏提示统一 44px 高；390 实测空态按钮 44、8 tabs 44、底栏 3 键 44、隐藏提示 68×44，无横向溢出。
+- **GL-B2 阅读清单空态主 CTA**：`triageCount>0`（inbox + 候选）时桌面/移动空态主按钮显示「去待分拣确认 N 篇」并 `openBucket("triage")`，无待分拣回退「查看使用引导」；新增中英 `library.triage`。
+- **GL-B3 桌面工具栏空白排序按钮**：根因是预览脚本从注释提取到空 SVG symbol；改为从 `src/bootstrap/icons.ts` 提取完整 symbol，1440 桌面阅读清单升/降序箭头现正常渲染。
+- **GL-B5 预览 mock 修复**：补齐 `Menu` 导出、更新 `initialView` 传参、中间件从 `dist/chunks` 提供懒分包、注入 `__lvSiyuan/__lvGleanNoticeKit` 与 data favicon；9 个预览视图 0 pageerror / 0 console.error / 0 HTTP≥400。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
+## 📝 上一版｜2026.12.21 共享底座同步：确认框键盘安全、通知/搜索/设置/恢复/AI 诚实文案与块助手修复
 
 **v2026.12.21（2026-12-17）**
 

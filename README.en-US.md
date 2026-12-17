@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.21**
+**Current version: v2026.12.22**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,19 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.21 Shared Base Sync: Safe Confirm Keyboard, Notice/Search/Settings/Recovery/AI Honest Copy & Block Assistant Fixes
+## 📝 Recent Updates · 2026.12.22 Mobile Touch & Empty-State Close-out, Library Primary CTA and Preview Fixture Fixes
+
+**v2026.12.22 (2026-12-17)**
+
+> Builds on `v2026.12.21`. This release closes out mobile touch targets/empty states and fixes preview fixture debt (GL-B1/B2/B3/B5): mobile empty-state actions, eight Settings tabs, restore-defaults/hide-hint targets are at least 44px; the empty Library primary CTA goes straight to triage confirmation when triage items exist; the desktop toolbar sort icon is fixed; the stale `scripts/visual` preview mock is repaired; user Markdown is unchanged and main/chunk budgets do not increase.
+
+- **GL-B1 touch targets ≥44px**: mobile empty-state guide buttons, eight Settings tabs, bottom restore-defaults/cancel/save, full guide link and hide hint are all 44px high; 390px measurements show 44px empty actions, eight 44px tabs, three 44px bottom keys and a 68×44 hide hint with no horizontal overflow.
+- **GL-B2 Library empty-state CTA**: when `triageCount>0` (inbox + candidates), the desktop/mobile empty-state primary button shows "Review N triage items" and opens `openBucket("triage")`; without triage items it falls back to the guide; adds zh/en `library.triage`.
+- **GL-B3 blank desktop sort button**: the root cause was the preview script extracting an empty SVG symbol from a comment; it now extracts complete symbols from `src/bootstrap/icons.ts`, so the 1440px desktop library asc/desc arrow renders.
+- **GL-B5 preview mock fix**: adds the `Menu` export, updates `initialView` passing, serves lazy chunks from `dist/chunks`, injects `__lvSiyuan/__lvGleanNoticeKit` and a data favicon; nine preview views report 0 pageerror / 0 console.error / 0 HTTP≥400.
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release` results per release record.
+
+## 📝 Previous Release · 2026.12.21 Shared Base Sync: Safe Confirm Keyboard, Notice/Search/Settings/Recovery/AI Honest Copy & Block Assistant Fixes
 
 **v2026.12.21 (2026-12-17)**
 

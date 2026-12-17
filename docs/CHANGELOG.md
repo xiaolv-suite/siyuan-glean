@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.22 - 2026-12-17
+
+> 承接 `v2026.12.21`。本版聚焦拾遗移动端触控/空态收口与预览夹具测试债修复（GL-B1/B2/B3/B5）：移动空态、设置 8 tabs、恢复默认/隐藏提示等关键目标 ≥44px；阅读清单空态有待分拣时主 CTA 直去待分拣确认；桌面工具栏排序图标修复；`scripts/visual` 预览 mock 过期修复；不改用户 Markdown，不增主包与分包预算。
+
+- **GL-B1 触控 ≥44px**：移动空态引导按钮、设置 8 个 tab、底部恢复默认/取消/保存、查看完整引导、隐藏提示统一 44px 高；390 实测空态按钮 44、8 tabs 44、底栏 3 键 44、隐藏提示 68×44，无横向溢出。
+- **GL-B2 阅读清单空态主 CTA**：`triageCount>0`（inbox + 候选）时桌面/移动一旦空态主按钮显示「去待分拣确认 N 篇」并 `openBucket("triage")`，无待分拣回退「查看使用引导」；新增中英 `library.triage`。
+- **GL-B3 桌面工具栏空白排序按钮**：根因是预览脚本从注释提取到空 SVG symbol；改为从 `src/bootstrap/icons.ts` 提取完整 symbol，1440 桌面阅读清单升/降序箭头现正常渲染。
+- **GL-B5 预览 mock 修复**：补齐 `Menu` 导出、更新 `initialView` 传参、中间件从 `dist/chunks` 提供懒分包、注入 `__lvSiyuan/__lvGleanNoticeKit` 与 data favicon；9 个预览视图 0 pageerror / 0 console.error / 0 HTTP≥400。
+- **测试**：`tests/ui-audit-batch1-glean.test.ts` 新增 GL-B1/B2/预览夹具 3 条；版本契约统一为 `2026.12.22`。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
 ## v2026.12.21 - 2026-12-17
 
 > 承接 `v2026.12.19`。本版含共享 lv-kit 底座同步（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线）（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线）；同时包含拾遗同步 churn 修复（sync-end/onDataChanged 不排 vault 备份、导出移除易变 exportedAt 并稳定排序、UI 偏好等值不写盘、每日备份按实际目录清理孤儿并 compact 落盘）与手机首页 UI 修复（分段筛选单行横滑、底栏 16px 安全区，CSS 预算净降）；不改用户 Markdown。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 不作为发行哈希。
