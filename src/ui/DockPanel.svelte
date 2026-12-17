@@ -3582,6 +3582,14 @@ const archivedCount = $derived(queueStats.counts.archived);
 const refArchiveCount = $derived(referenceCount + archivedCount);
 const doneCount = $derived(queueStats.counts.done);
 
+function emptyPrimaryText(): string {
+    return triageCount ? t(i18n, "library.triage", { n: triageCount }) : t(i18n, "panel.openOnboarding");
+}
+
+function emptyPrimaryAction(): void {
+    triageCount ? openBucket("triage") : facade.openOnboarding();
+}
+
 function entryDateLabel(entry: ClipIndexEntry): string {
     const raw = entry.updated || entry.time || "";
     if (/^\d{14}$/.test(raw)) {
@@ -5042,7 +5050,7 @@ $effect(() => {
                             </div>
                             {#if facade.settings.anchorNotebooks.length === 0}
                                 <div class="glean-empty__actions">
-                                    <button class="glean-btn glean-btn--pri" onclick={() => facade.openOnboarding()}>{t(i18n, "panel.openOnboarding")}</button>
+                                    <button class="glean-btn glean-btn--pri" onclick={emptyPrimaryAction}>{emptyPrimaryText()}</button>
                                     <button class="glean-btn glean-btn--ghost" onclick={() => facade.openSettings()}>{t(i18n, "panel.setupAnchor")}</button>
                                 </div>
                             {:else if !hasFilters && totalClips === 0}
@@ -5070,7 +5078,7 @@ $effect(() => {
                                     </button>
                                 </div>
                                 <div class="glean-empty__actions">
-                                    <button class="glean-btn glean-btn--pri" onclick={() => facade.openOnboarding()}>{t(i18n, "panel.openOnboarding")}</button>
+                                    <button class="glean-btn glean-btn--pri" onclick={emptyPrimaryAction}>{emptyPrimaryText()}</button>
                                 </div>
                             {:else if hasFilters}
                                 <button class="glean-btn glean-btn--ghost glean-empty__clear-btn" onclick={clearUserFilters}>{t(i18n, "library.clearFilters")}</button>
@@ -5376,12 +5384,12 @@ $effect(() => {
                         </div>
                         {#if facade.settings.anchorNotebooks.length === 0}
                             <div class="glean-empty__actions">
-                                <button class="glean-btn glean-btn--pri glean-empty__action" onclick={() => facade.openOnboarding()}>{t(i18n, "panel.openOnboarding")}</button>
+                                <button class="glean-btn glean-btn--pri glean-empty__action" onclick={emptyPrimaryAction}>{emptyPrimaryText()}</button>
                                 <button class="glean-btn glean-btn--ghost glean-empty__action" onclick={() => facade.openSettings()}>{t(i18n, "panel.setupAnchor")}</button>
                             </div>
                         {:else if !hasFilters && totalClips === 0}
                             <div class="glean-empty__actions">
-                                <button class="glean-btn glean-btn--pri glean-empty__action" onclick={() => facade.openOnboarding()}>{t(i18n, "panel.openOnboarding")}</button>
+                                <button class="glean-btn glean-btn--pri glean-empty__action" onclick={emptyPrimaryAction}>{emptyPrimaryText()}</button>
                             </div>
                         {:else if hasFilters}
                             <button class="glean-btn glean-btn--ghost glean-empty__action" onclick={clearUserFilters}>{t(i18n, "library.clearFilters")}</button>

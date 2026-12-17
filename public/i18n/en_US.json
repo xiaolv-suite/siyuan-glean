@@ -1224,6 +1224,7 @@
   "library.directionAscending": "Ascending",
   "library.directionDescending": "Descending",
   "library.clearFilters": "Clear filters",
+  "library.triage": "Confirm ${n} in Triage",
   "library.filteredNotice": "Kanban is currently filtered (${count} matched)",
   "library.selectionSummary": "${total} selected · ${filtered} in the current filter",
   "library.selectionHidden": "${n} selected articles are outside the current filter and will still be included in batch actions",

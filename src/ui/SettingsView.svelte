@@ -2051,7 +2051,7 @@ async function openVaultRestoreWizard() {
         .glean-settings__tab {
             width: auto;
             flex: 0 0 auto;
-            min-height: 40px;
+            min-height: 44px;
             padding: 6px 12px;
             border-radius: var(--glean-radius-md);
         }
@@ -2114,5 +2114,12 @@ async function openVaultRestoreWizard() {
     .glean-settings .glean-btn--pri:hover:not(:disabled) {
         background: var(--glean-gm-primary-hover, #2C3445);
         border-color: var(--glean-gm-primary-hover, #2C3445);
+    }
+
+    @media (max-width: 640px) {
+        .glean-settings .glean-btn,
+        .glean-settings .glean-linkish {
+            min-height: 44px;
+        }
     }
 </style>

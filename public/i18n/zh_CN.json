@@ -1224,6 +1224,7 @@
   "library.directionAscending": "升序",
   "library.directionDescending": "降序",
   "library.clearFilters": "清除筛选",
+  "library.triage": "去待分拣确认 ${n} 篇",
   "library.filteredNotice": "看板正在应用筛选（共 ${count} 篇）",
   "library.selectionSummary": "已选择 ${total} 篇 · 当前筛选内 ${filtered} 篇",
   "library.selectionHidden": "其中 ${n} 篇不在当前筛选中，仍会参与批量操作",

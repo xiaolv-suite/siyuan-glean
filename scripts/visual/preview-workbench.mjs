@@ -5,7 +5,7 @@
  * context 专用状态还支持 unknown|source-missing，包含长标题/主题和标签刷新按钮。
  * &canvas=tab|dock|mobile&theme=light|dark
  */
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, build } from "vite";
@@ -18,7 +18,7 @@ const args = process.argv.slice(2);
 const portIndex = args.indexOf("--port");
 const port = portIndex < 0 ? 4179 : Number(args[portIndex + 1]);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("端口必须为 1–65535");
-const symbols = readFileSync(resolve(repo, "src/index.ts"), "utf8").match(/<symbol\b[\s\S]*?<\/symbol>/g)?.join("\n") ?? "";
+const symbols = readFileSync(resolve(repo, "src/bootstrap/icons.ts"), "utf8").match(/<symbol\b[\s\S]*?<\/symbol>/g)?.join("\n") ?? "";
 
 const config = {
     configFile: false,
@@ -32,6 +32,22 @@ const config = {
             name: "glean-isolated-preview",
             transformIndexHtml(html) { return html.replace("<!-- GLEAN_ICONS -->", `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">${symbols}</svg>`); },
             configureServer(server) {
+                // 懒分包（stats-view/highlight-view 等）由已有 dist 构建产物提供；预览只需组件与真实分包同源。
+                server.middlewares.use((req, res, next) => {
+                    const pathname = (req.url ?? "").split("?")[0];
+                    const match = pathname.match(/^\/(?:plugins\/siyuan-glean\/)?chunks\/([a-z0-9-]+\.(?:js|css))$/i);
+                    if (!match) return next();
+                    const file = resolve(repo, "dist/chunks", match[1]);
+                    if (!existsSync(file)) {
+                        res.statusCode = 404;
+                        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+                        res.end("隔离预览分包尚未构建：请先运行 pnpm build");
+                        return;
+                    }
+                    res.statusCode = 200;
+                    res.setHeader("Content-Type", match[1].endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8");
+                    res.end(readFileSync(file));
+                });
                 // 本服务器从未配置 proxy。任何漏出 mock 的内核请求明确拒绝。
                 server.middlewares.use((req, res, next) => {
                     if (!req.url?.startsWith("/api/")) return next();

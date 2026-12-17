@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { onMount } from "svelte";
     import DockPanel from "../../../src/ui/DockPanel.svelte";
     import SettingsView from "../../../src/ui/SettingsView.svelte";
     import ContextPreview from "./ContextPreview.svelte";
@@ -58,13 +57,6 @@
 
     const syntheticLabel = `合成数据 · ${canvas} · ${state}`;
     function reload() { location.reload(); }
-    onMount(() => {
-        if (view === "context" || view === "resurface" || canvas === "mobile") return;
-        const labels: Record<string, string> = { library: "库", stats: "统计", highlights: "高亮" };
-        const label = labels[view];
-        if (!label) return;
-        requestAnimationFrame(() => Array.from(document.querySelectorAll<HTMLButtonElement>(".glean-workbench-rail__item")).find((button) => button.textContent?.trim() === label)?.click());
-    });
 </script>
 
 <svelte:head><title>小驴拾遗 · R54 隔离预览</title></svelte:head>
@@ -82,7 +74,7 @@
         {:else if view === "settings"}
             <SettingsView {facade} />
         {:else}
-            <DockPanel {facade} />
+            <DockPanel {facade} initialView={view} />
         {/if}
     </div>
     {#if contextMessages.length > 0}

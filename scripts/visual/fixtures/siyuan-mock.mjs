@@ -61,6 +61,14 @@ export class Dialog {
 
 export class Protyle {}
 
+export class Menu {
+  constructor(_id) {}
+  addItem(_item) {}
+  addSeparator() {}
+  open(_position) {}
+  close() {}
+}
+
 export function __previewStore() {
   return store;
 }
