@@ -1,6 +1,6 @@
 # 发布候选复核
 
-> **v2026.12.21 发布候选（2026-12-17）**：承接 `v2026.12.19`，以共享 lv-kit 底座同步为主（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线），不新增拾遗业务功能，不改用户 Markdown，8 仓业务 UX 留下一版。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.21`；正式构建产物与 SHA 由 tag CI 回填，本地 sidecar 不作为发行哈希。
+> **v2026.12.21 发布候选（2026-12-17）**：承接 `v2026.12.19`，以共享 lv-kit 底座同步为主（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线），同时包含拾遗同步 churn 修复（sync-end/onDataChanged 不排 vault 备份、导出移除易变 exportedAt 并稳定排序、saveIndex/预设置等值不写盘、每日备份按实际目录清理孤儿并 compact 落盘）与手机首页 UI 修复（分段筛选单行横滑、底栏 16px 安全区，CSS 预算净降）；不改用户 Markdown。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.21`；正式构建产物与 SHA 由 tag CI 回填，本地 sidecar 不作为发行哈希。
 >
 > **v2026.12.19 发布候选（2026-12-16）**：承接 `v2026.12.18`，完成桌面端【开始阅读/继续阅读】默认直达拾遗阅读器（D-0427）、GL-07 主包瘦身与分包只降不升预算门禁、`ingestClip` 冲突不写属性（M-11）与罗盘 D4 同步。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.19`；正式构建产物与 SHA 由 tag CI 回填，本地 sidecar 不作为发行哈希。
 >
