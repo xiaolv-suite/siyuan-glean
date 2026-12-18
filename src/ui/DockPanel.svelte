@@ -199,7 +199,7 @@ function triggerSilentWechatScan(): void {
             const knownWithAuthors = libraryItems.filter((entry) => isWechatEntry(entry) && Boolean(displayWechatAuthor(entry.author)));
             const result = await batchRecognizeWechatAuthors(facade.pluginInstance, [...knownWithAuthors, ...batch]);
             if (result.detectedCount > 0 && !disposed && rootEl) {
-                console.debug(`[LvGlean] 后台自动识别微信公众号作者：已完成 ${result.detectedCount} 篇`);
+                console.debug(`[LvGlean] 公众号作者完成 ${result.detectedCount}`);
                 facade.notifyDataChanged();
                 await reload();
             }
@@ -207,7 +207,7 @@ function triggerSilentWechatScan(): void {
                 triggerSilentWechatScan();
             }
         } catch (error) {
-            console.debug("[LvGlean] 后台自动识别微信公众号轻量处理:", error);
+            console.debug("[LvGlean] 公众号轻量处理:", error);
         }
     }, 2500);
 }
@@ -531,7 +531,7 @@ async function submitCaptureUrl(): Promise<void> {
         openBucket("triage");
         await reload();
     } catch (error) {
-        console.warn("[glean] 网页收录失败:", error);
+        console.warn("[glean] 收录失败:", error);
         showNotice(t(i18n, "msg.captureFailed"), 3500, "error");
     } finally {
         captureUrlBusy = false;
@@ -860,7 +860,7 @@ async function startBatchWechatScan(): Promise<void> {
             duration: 5000,
         });
     } catch (error) {
-        console.warn("[LvGlean] 批量识别微信公众号失败:", error);
+        console.warn("[LvGlean] 批识别公众号失败:", error);
         showNotice(t(i18n, "reader.actionFailed"), 3000, "error");
     } finally {
         wechatScanning = false;
@@ -995,7 +995,7 @@ async function doArchiveStale() {
         if (result.ok > 0) facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[glean] 超龄文章归档失败:", error);
+        console.warn("[glean] 超龄归档失败:", error);
         showMessage(t(i18n, "msg.actionFailed"), 4000);
     } finally {
         archivingStale = false;
@@ -1447,7 +1447,7 @@ async function markGroupArticlesDone(group: RailGroupKey, value: string): Promis
     try {
         res = await batchSetStatusDetailed(facade.pluginInstance, ids, "done");
     } catch (error) {
-        console.warn("[glean] 分组标记已读失败:", error);
+        console.warn("[glean] 标记已读失败:", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
     }
@@ -1517,7 +1517,7 @@ async function batchAddTag(tag: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchTagsApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[LvGlean] 批量打标签失败:", err);
+        console.warn("[LvGlean] 批打标签失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1653,7 +1653,7 @@ async function batchFavorite(nextFav: boolean): Promise<void> {
         }
         showMessage(t(i18n, nextFav ? "library.batchFavoriteAdded" : "library.batchFavoriteRemoved", { n: count }), 2500);
     } catch (err) {
-        console.warn("[LvGlean] 批量收藏失败:", err);
+        console.warn("[LvGlean] 批收藏失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1679,7 +1679,7 @@ async function batchSetPriority(priority: number): Promise<void> {
         }
         showMessage(t(i18n, "library.batchPrioritySet", { n: count, p: priority }), 2500);
     } catch (err) {
-        console.warn("[LvGlean] 批量设置优先级失败:", err);
+        console.warn("[LvGlean] 批设优先级失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1705,7 +1705,7 @@ async function batchSetRating(rating: number): Promise<void> {
         }
         showMessage(t(i18n, "library.batchRatingSet", { n: count, r: rating }), 2500);
     } catch (err) {
-        console.warn("[LvGlean] 批量设置评分失败:", err);
+        console.warn("[LvGlean] 批设评分失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1760,7 +1760,7 @@ async function batchExportCsv(): Promise<void> {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         showMessage(t(i18n, "library.batchExportedCsv", { n: ids.length }), 2500);
     } catch (err) {
-        console.warn("[LvGlean] 批量导出 CSV 失败:", err);
+        console.warn("[LvGlean] 批导出失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         batchBusy = false;
@@ -1821,7 +1821,7 @@ async function batchPurifyWechat(): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "wechat.batchPurifyMetadataDone", { count }), 3500);
     } catch (err) {
-        console.warn("[glean] 批量提纯失败:", err);
+        console.warn("[glean] 批提纯失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1845,7 +1845,7 @@ async function batchSetAuthor(author: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchAuthorApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[LvGlean] 批量设置作者失败:", err);
+        console.warn("[LvGlean] 批设作者失败:", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1941,7 +1941,7 @@ const reload = createRefreshQueue(async () => {
         }).catch(() => undefined);
     } catch (error) {
         if (seq !== reloadSeq) return;
-        console.warn("[glean] 读库对账失败:", error);
+        console.warn("[glean] 对账失败:", error);
         loadError = true;
     } finally {
         if (seq === reloadSeq) loading = false;
@@ -2065,7 +2065,7 @@ $effect(() => {
     // 读取失败时拒绝写回（T-3317）；视图条目的增删改由各操作精确写回（T-3318），此处只同步 lastView
     if (prefsLoading || prefsLoadFailed) return;
     void saveLastViewPref(facade.pluginInstance, view).catch((error) => {
-        console.warn("[glean] 工作台视图偏好保存失败:", error);
+        console.warn("[glean] 视图偏好保存失败:", error);
     });
 });
 
@@ -2175,7 +2175,7 @@ function saveCurrentView(): void {
     savedViewId = created.id;
     savedViewName = "";
     void upsertSavedViewPref(facade.pluginInstance, created).catch((error) => {
-        console.warn("[glean] 保存视图写回失败:", error);
+        console.warn("[glean] 视图写回失败:", error);
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2299,7 +2299,7 @@ function removeSavedView(): void {
     const removedId = savedViewId;
     savedViewId = "";
     void deleteSavedViewPref(facade.pluginInstance, removedId).catch((error) => {
-        console.warn("[glean] 保存视图删除写回失败:", error);
+        console.warn("[glean] 视图删除写回失败:", error);
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2346,7 +2346,7 @@ async function collapseAllGroups(): Promise<void> {
     try {
         await saveUiPrefs(facade.pluginInstance, { libraryRailGroups: next });
     } catch (error) {
-        console.debug("[glean] 全部折叠偏好保存失败:", error);
+        console.debug("[glean] 折叠偏好保存失败:", error);
     }
 }
 
@@ -2364,7 +2364,7 @@ async function expandAllGroups(): Promise<void> {
             libraryRailGroups: next,
         });
     } catch (error) {
-        console.debug("[glean] 全部展开偏好保存失败:", error);
+        console.debug("[glean] 展开偏好保存失败:", error);
     }
 }
 
