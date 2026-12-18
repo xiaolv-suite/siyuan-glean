@@ -1,5 +1,13 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.28 - 2026-12-18
+
+> 承接 `v2026.12.22`。本版不新增功能：同步共享 lv-kit 本轮 K-01（通知套件零行为瘦身）与 K-02（罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单补 `lv-kit-capture.js`；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到 gzip/raw 预算内（无行为变化）；不改用户 Markdown，不改预算基线。
+
+- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身（minified 184,122→178,050 B）；罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`；`plugin.json publish.resources` 与 `scripts/check-release.mjs` 白名单同步登记 `lv-kit-capture.js`，K-01 类型谓词同步。
+- **分包预算守卫**：等量置换 `dock-panel`/`highlight-view` 日志文案，使两项分包回到 gzip/raw 预算内，无行为变化。
+- **验证**：版本契约统一为 `2026.12.28`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
 ## v2026.12.22 - 2026-12-17
 
 > 承接 `v2026.12.21`。本版聚焦拾遗移动端触控/空态收口与预览夹具测试债修复（GL-B1/B2/B3/B5）：移动空态、设置 8 tabs、恢复默认/隐藏提示等关键目标 ≥44px；阅读清单空态有待分拣时主 CTA 直去待分拣确认；桌面工具栏排序图标修复；`scripts/visual` 预览 mock 过期修复；不改用户 Markdown，不增主包与分包预算。

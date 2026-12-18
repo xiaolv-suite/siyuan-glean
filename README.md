@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.28** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,17 @@
 
 ---
 
-## 📝 最近更新｜2026.12.22 移动触控与空态收口、阅读清单主 CTA 与预览夹具修复
+## 📝 最近更新｜2026.12.28 共享底座 K-01/K-02 分包同步与发布门禁白名单对齐
+
+**v2026.12.28（2026-12-18）**
+
+> 承接 `v2026.12.22`。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单同步登记新分包；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到预算内；不改用户 Markdown，不改预算基线。
+
+- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身；罗盘拆出 `lv-kit-capture.js` 懒分包、备份/恢复族并入 `lv-kit-vault.js`；`publish.resources` 与 `scripts/check-release.mjs` 白名单同步登记。
+- **分包预算守卫**：等量置换 `dock-panel`/`highlight-view` 日志文案，回到 gzip/raw 预算内，无行为变化。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
+## 📝 上一版｜2026.12.22 移动触控与空态收口、阅读清单主 CTA 与预览夹具修复
 
 **v2026.12.22（2026-12-17）**
 

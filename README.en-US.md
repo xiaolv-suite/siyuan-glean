@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.22**
+**Current version: v2026.12.28**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,17 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.22 Mobile Touch & Empty-State Close-out, Library Primary CTA and Preview Fixture Fixes
+## 📝 Recent Updates · 2026.12.28 Shared Base K-01/K-02 Chunk Sync & Release Gate Whitelist Alignment
+
+**v2026.12.28 (2026-12-18)**
+
+> Builds on `v2026.12.22`. No new features: syncs the shared lv-kit K-01 notice-kit zero-behavior slimming and the K-02 Compass `lv-kit-capture.js` lazy chunk (backup/restore moved into `lv-kit-vault.js`), and registers the new chunk in the release gate whitelist; equal-length log copy replacement keeps `dock-panel`/`highlight-view` chunks within budget; user Markdown and budget baselines are unchanged.
+
+- **Shared base (K-01/K-02)**: zero-behavior slimming of `lv-notice-kit`; Compass splits out `lv-kit-capture.js` with backup/restore in `lv-kit-vault.js`; `publish.resources` and `scripts/check-release.mjs` whitelist updated.
+- **Chunk budget guard**: equal-length log copy replacement in `dock-panel`/`highlight-view` restores gzip/raw budgets with no behavior change.
+- **Verification**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release` results per release record.
+
+## 📝 Previous Release · 2026.12.22 Mobile Touch & Empty-State Close-out, Library Primary CTA and Preview Fixture Fixes
 
 **v2026.12.22 (2026-12-17)**
 
