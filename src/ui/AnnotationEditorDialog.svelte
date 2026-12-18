@@ -585,7 +585,7 @@
     .glean-ann-editor-backdrop {
         position: fixed;
         inset: 0;
-        z-index: var(--glean-z-modal, 10000);
+        z-index: var(--glean-z-modal, 1300);
         display: grid;
         place-items: center;
         padding: var(--glean-space-4, 16px);

@@ -364,7 +364,8 @@
     --glean-z-overlay: 5;
     --glean-z-tooltip: 7;
     --glean-z-popover: 8;
-    --glean-z-modal: 10000;
+    /* Q-01：统一到全生态模态令牌（1300），低于确认框 1350；局部别名保留兼容 */
+    --glean-z-modal: var(--lv-z-modal, 1300);
     /* Component aliases: new controls should consume these instead of
        inventing another padding/radius/shadow combination. */
     --glean-btn-height-sm: 30px;
@@ -15504,7 +15505,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 .glean-mobile-sheet-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    /* Q-01：统一模态层令牌（1300），低于确认框 1350 */
+    z-index: var(--lv-z-modal, 1300);
     background: rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;

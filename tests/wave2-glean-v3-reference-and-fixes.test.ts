@@ -558,10 +558,29 @@ test("8. Neon P0/P1/P2 回归：MobileReadingBar body Portal 避让 #mobileBotto
     assert.match(readerSrc, /scrollToTop\(\)[\s\S]*?resolveActiveScrollContainer/);
 
     const indexScss = read("src/index.scss");
-    assert.match(indexScss, /\.glean-mobile-sheet-backdrop\s*\{[^}]*z-index:\s*1000/);
+    assert.match(indexScss, /\.glean-mobile-sheet-backdrop\s*\{[^}]*z-index:\s*var\(--lv-z-modal,\s*1300\)/);
     assert.match(indexScss, /\.glean-action-popover__body \.glean-btn\s*\{[^}]*justify-content:\s*flex-start/);
 
     const dockSrc = read("src/ui/DockPanel.svelte");
     assert.doesNotMatch(dockSrc, /<span>· \{t\(i18n, "panel\.minutes"/);
     assert.doesNotMatch(dockSrc, /<span>· \{dateStr\}<\/span>/);
+});
+
+test("Q-01 拾遗模态/底部抽屉统一到 --lv-z-modal（1300）令牌，不再写死 10000", () => {
+    const indexScss = read("src/index.scss");
+    assert.match(indexScss, /--glean-z-modal:\s*var\(--lv-z-modal,\s*1300\);/);
+    assert.doesNotMatch(indexScss, /--glean-z-modal:\s*10000/);
+    assert.doesNotMatch(indexScss, /z-index:\s*10000\b/);
+    assert.match(indexScss, /\.glean-mobile-sheet-backdrop\s*\{[^}]*z-index:\s*var\(--lv-z-modal,\s*1300\)/);
+    assert.match(indexScss, /\.glean-tag-alias-backdrop\s*\{[^}]*z-index:\s*var\(--glean-z-modal\)/);
+
+    const annotation = read("src/ui/AnnotationEditorDialog.svelte");
+    assert.match(annotation, /z-index:\s*var\(--glean-z-modal,\s*1300\);/);
+    assert.doesNotMatch(annotation, /10000/);
+    assert.match(annotation, /lvSurfaceStack\.push/, "批注编辑模态仍须注册浮层栈以保持 Esc 只关栈顶");
+    assert.match(annotation, /installModalFocus/, "批注编辑模态仍须保留焦点陷阱");
+
+    const modalSrc = read("src/index.scss").match(/--glean-z-modal:\s*var\(--lv-z-modal,\s*(\d+)\)/);
+    assert.equal(Number(modalSrc?.[1]), 1300);
+    assert.ok(Number(modalSrc?.[1]) < 1350, "局部模态层必须低于全生态确认框令牌 1350");
 });
