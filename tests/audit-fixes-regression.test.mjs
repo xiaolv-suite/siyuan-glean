@@ -15,6 +15,12 @@ registerHooks({
         if (specifier === "svelte") return { url: "glean-audit-reg:svelte", shortCircuit: true };
         if (specifier.endsWith("plugin.json")) return { url: "glean-audit-reg:manifest", shortCircuit: true };
         if (specifier.endsWith(".svelte")) return { url: "glean-audit-reg:svelte-comp", shortCircuit: true };
+        if (specifier === "../services/resurface-service.ts" && context.parentURL?.includes("reader-actions")) {
+            return { url: "glean-audit-reg:resurface", shortCircuit: true };
+        }
+        if (specifier === "../libs/notice.ts" && context.parentURL?.includes("reader-actions")) {
+            return { url: "glean-audit-reg:notice", shortCircuit: true };
+        }
         if (specifier.startsWith(".") && !/\.[cm]?[jt]s$/.test(specifier)) {
             return nextResolve(`${specifier}.ts`, context);
         }
@@ -27,7 +33,7 @@ registerHooks({
                 source: [
                     "export const fetchSyncPost = (...args) => globalThis.__gleanAuditPost(...args);",
                     "export const getFrontend = () => 'desktop';",
-                    "export const getAllEditor = () => [];",
+                    "export const getAllEditor = () => globalThis.__gleanPhase1?.editors ?? [];",
                     "export const showMessage = () => {};",
                     "export const openTab = () => {};",
                     "export const openMobileFileById = () => {};",
@@ -57,6 +63,20 @@ registerHooks({
                 shortCircuit: true,
             };
         }
+        if (url === "glean-audit-reg:resurface") {
+            return {
+                format: "module",
+                source: "export const pickNextUnread = async (_plugin, excludeDocId) => { globalThis.__gleanPhase1.excludeCalls.push(excludeDocId); return globalThis.__gleanPhase1.nextUnread ?? ''; };",
+                shortCircuit: true,
+            };
+        }
+        if (url === "glean-audit-reg:notice") {
+            return {
+                format: "module",
+                source: "export const showMessage = (message) => { globalThis.__gleanPhase1.messages.push(message); }; export const showNotice = showMessage;",
+                shortCircuit: true,
+            };
+        }
         return nextLoad(url, context);
     },
 });
@@ -65,6 +85,7 @@ const { executeGhostreader } = await import("../src/services/ghostreader-service
 const { DEFAULT_SETTINGS, normalizeSettings } = await import("../src/services/settings.ts");
 const { todayStamp } = await import("../src/domain/resurface.ts");
 const { createReaderActions } = await import("../src/coordinators/reader-actions.ts");
+const { registerCommands } = await import("../src/bootstrap/commands.ts");
 
 function createAiHarness(overrides = {}) {
     const files = new Map();
@@ -296,4 +317,189 @@ test("审核回归静态与 Svelte 编译守门：重试封顶、Onboarding 保�
         const compiled = compile(src, { filename: name, generate: "client" });
         assert.ok(compiled.js.code.length > 0, `${name} 应成功编译`);
     }
+});
+
+class Phase1FakeElement {
+    constructor(name = "") {
+        this.name = name;
+        this.children = [];
+    }
+    contains(node) {
+        return node === this || this.children.some((child) => child.contains(node));
+    }
+}
+
+function installPhase1Dom() {
+    const state = {
+        editors: [],
+        excludeCalls: [],
+        messages: [],
+        nextUnread: "",
+        selection: null,
+        activeElement: null,
+    };
+    const previous = {
+        window: globalThis.window,
+        document: globalThis.document,
+        Element: globalThis.Element,
+        __gleanPhase1: globalThis.__gleanPhase1,
+    };
+    globalThis.Element = Phase1FakeElement;
+    globalThis.document = {};
+    Object.defineProperty(globalThis.document, "activeElement", {
+        get: () => state.activeElement,
+        set: (value) => { state.activeElement = value; },
+    });
+    globalThis.window = { getSelection: () => globalThis.__gleanPhase1.selection };
+    globalThis.__gleanPhase1 = state;
+    return {
+        state,
+        restore() {
+            for (const [key, value] of Object.entries(previous)) {
+                if (value === undefined) delete globalThis[key];
+                else globalThis[key] = value;
+            }
+        },
+    };
+}
+
+function createPhase1Host(overrides = {}) {
+    return {
+        pluginInstance: { app: {}, loaded: true },
+        i18n: {},
+        settings: DEFAULT_SETTINGS,
+        notifyDataChanged() {},
+        openReadingDocument() {},
+        openPanel() {},
+        addCurrentDocToLibrary: async () => {},
+        enrichCurrentDoc: async () => {},
+        recentReadingDocuments: () => [],
+        lastReadingDocId: "",
+        ...overrides,
+    };
+}
+
+test("G-01 阅读器页签登记上下文后，命令目标优先落在当前阅读文档且模拟页签 editors 暴露", () => {
+    const { state, restore } = installPhase1Dom();
+    try {
+        const nativeElement = new Phase1FakeElement("native-protyle");
+        state.editors = [{ protyle: { block: { rootID: "native-doc" }, element: nativeElement } }];
+        const readerElement = new Phase1FakeElement("reader-root");
+        const readerProtyle = { protyle: { block: { rootID: "reader-doc" }, element: readerElement } };
+        const coordinator = createReaderActions(createPhase1Host());
+        const tabModel = {};
+        coordinator.attachReaderTabModel("reader-tab-1", tabModel);
+        assert.deepEqual(tabModel.editors, []);
+        coordinator.setReaderTabContext("reader-tab-1", {
+            docId: "reader-doc",
+            element: readerElement,
+            protyle: readerProtyle,
+        });
+        assert.deepEqual(tabModel.editors, [readerProtyle], "自定义页签必须暴露 editors 数组供 SiYuan getAllEditor() 收集");
+
+        // ReaderTab 打开后会主动聚焦根容器，焦点在根容器上而非原生编辑器；此时命令必须命中阅读文档。
+        state.activeElement = readerElement;
+        assert.equal(coordinator.currentDocId(), "reader-doc");
+
+        // 非折叠选区落在阅读器容器内时同样优先命中阅读文档。
+        state.activeElement = null;
+        state.selection = { isCollapsed: false, anchorNode: readerElement };
+        assert.equal(coordinator.currentDocId(), "reader-doc");
+
+        // 焦点回到原生编辑器时仍以原生编辑器为准。
+        state.selection = null;
+        state.activeElement = nativeElement;
+        assert.equal(coordinator.currentDocId(), "native-doc");
+
+        // 关闭/卸载阅读页签后上下文与 editors 清理，回退原生页签。
+        coordinator.detachReaderTab("reader-tab-1");
+        assert.deepEqual(tabModel.editors, []);
+        state.activeElement = readerElement;
+        assert.equal(coordinator.currentDocId(), "native-doc");
+    } finally {
+        restore();
+    }
+});
+
+test("G-01/G-03 cmd.markDone / cmd.markLater / cmd.archiveCurrent / cmd.readNext 在 ReaderTab 下作用于当前阅读文档", async () => {
+    const { state, restore } = installPhase1Dom();
+    try {
+        const nativeElement = new Phase1FakeElement("native-protyle");
+        state.editors = [{ protyle: { block: { rootID: "native-doc" }, element: nativeElement } }];
+        const readerElement = new Phase1FakeElement("reader-root");
+        const baseHost = createPhase1Host();
+        const coordinator = createReaderActions(baseHost);
+        baseHost.currentDocId = () => coordinator.currentDocId();
+        coordinator.setReaderTabContext("reader-tab-1", { docId: "reader-doc", element: readerElement, protyle: null });
+        state.activeElement = readerElement;
+
+        const commands = new Map();
+        const statusCalls = [];
+        const archiveCalls = [];
+        const opened = [];
+        baseHost.openReadingDocument = (id) => opened.push(id);
+        const host = {
+            addCommand(command) { commands.set(command.langKey, command); },
+            openPanel() {},
+            currentDocId: () => coordinator.currentDocId(),
+            recentReadingDocuments: () => [],
+            lastReadingDocId: "",
+            openReadingDocument: (id) => opened.push(id),
+            addCurrentDocToLibrary: async () => {},
+            openMigrate() {},
+            makeCardFromSelection: async () => {},
+            markCurrentStatus: async (status) => { statusCalls.push([status, coordinator.currentDocId()]); },
+            readNextArticle: () => coordinator.readNextArticle(),
+            requireCurrentDoc: () => coordinator.currentDocId(),
+            openArchiveDialog: (id) => archiveCalls.push(id),
+            openCurrentSource: async () => {},
+            excerptQuoteFromSelection: async () => {},
+            showReaderHelp() {},
+            triggerRoamingPick: async () => {},
+        };
+        registerCommands(host);
+
+        commands.get("cmd.markDone").callback();
+        commands.get("cmd.markLater").callback();
+        commands.get("cmd.archiveCurrent").callback();
+        await Promise.resolve();
+        assert.deepEqual(statusCalls, [["done", "reader-doc"], ["later", "reader-doc"]]);
+        assert.deepEqual(archiveCalls, ["reader-doc"]);
+
+        state.nextUnread = "next-doc";
+        commands.get("cmd.readNext").callback();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(state.excludeCalls, ["reader-doc"]);
+        assert.deepEqual(opened, ["next-doc"]);
+    } finally {
+        restore();
+    }
+});
+
+test("G-01 源码接线：ReaderTab 登记上下文与清理，index.ts 将自定义页签模型暴露给 getAllEditor", () => {
+    const reader = readFileSync(resolve(root, "src/ui/ReaderTab.svelte"), "utf8");
+    const index = readFileSync(resolve(root, "src/index.ts"), "utf8");
+    const types = readFileSync(resolve(root, "src/types.ts"), "utf8");
+    assert.match(reader, /facade\.setReaderTabContext\?\.\(tabId,\s*\{/);
+    assert.match(reader, /facade\.clearReaderTabContext\?\.\(tabId\)/);
+    assert.match(index, /attachReaderTabModel\?\.\(this\.tab\.id,\s*this\)/);
+    assert.match(index, /detachReaderTab\?\.\(this\.tab\.id\)/);
+    assert.match(types, /setReaderTabContext\?\(/);
+    assert.match(types, /clearReaderTabContext\?\(/);
+});
+
+test("G-03/G-12 390 粗指针下阅读条胶囊、上下文胶囊与站点链接热区均 ≥44px，桌面基线不受影响且无 :has(", () => {
+    const scss = readFileSync(resolve(root, "src/index.scss"), "utf8");
+    const touchStart = scss.lastIndexOf("@media (max-width: 680px), (pointer: coarse)");
+    assert.ok(touchStart >= 0);
+    const touchRules = scss.slice(touchStart, scss.indexOf("\n}", touchStart));
+    assert.match(touchRules, /\.glean-mobile-reading-bar-capsule,[^{]*\.glean-reading-context--pill\s*\{[^}]*min-height:\s*44px/);
+    assert.match(touchRules, /\.glean-reading-context--pill\s*\{[^}]*height:\s*44px/);
+    assert.match(touchRules, /\.glean-panel \.glean-card__site-btn\s*\{[^}]*min-height:\s*44px/);
+
+    // 桌面基线仍保持原尺寸（不在手机媒体块里直接膨胀）。
+    const capsuleBlock = scss.slice(scss.indexOf(".glean-mobile-reading-bar-capsule {"), scss.indexOf(".glean-mobile-reading-bar-backdrop"));
+    assert.match(capsuleBlock, /min-height:\s*40px/);
+    assert.match(scss, /\.glean-reading-context--pill \{[^}]*height:\s*36px !important/);
+    assert.equal(scss.includes(":has("), false);
 });

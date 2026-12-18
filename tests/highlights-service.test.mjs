@@ -19,7 +19,7 @@ registerHooks({
 
 const {
     addAnnotationReply, copyHighlights, deleteAnnotation, exportHighlightsCsv, highlightDocumentTitle, listDocHighlights, listLibraryHighlights,
-    listLibraryQuotes, listQuoteRoots, getQuoteColor, setAnnotationTag, setQuoteColor,
+    listLibraryQuotes, listQuoteRoots, getQuoteColor, removeAnnotationReply, setAnnotationColor, setAnnotationTag, setQuoteColor,
     prepareHighlightExport, revalidateHighlights, saveHighlightDraft, updateHighlightMemo,
 } = await import("../src/services/highlights.ts");
 const { listHighlightBlocks, getHighlightBlocks, listHighlightDocuments } = await import("../src/api/client.ts");
@@ -604,6 +604,98 @@ test("P0-GLEAN-NATIVE-MEMO: 删除原文档引述块上的原生 Memo 或非插�
     await deleteAnnotation(pluginItem, "delete-block");
     assert.equal(fixture.block(pluginExcerptQuoteId), undefined, "插件独立摘录块允许被删除");
     assert.ok(fixture.calls.some((c) => c.route === "/api/block/deleteBlock" && c.body?.id === pluginExcerptQuoteId));
+});
+
+function delayAttributeReadsOnce(ms = 15) {
+    const originalPost = globalThis.__gleanHighlightsPost;
+    globalThis.__gleanHighlightsPost = async (route, body) => {
+        if (route === "/api/attr/getBlockAttrs") {
+            const snapshot = await originalPost(route, body);
+            await new Promise((resolve) => setTimeout(resolve, ms));
+            return snapshot;
+        }
+        return originalPost(route, body);
+    };
+    return { restore() { globalThis.__gleanHighlightsPost = originalPost; } };
+}
+
+test("G-02 并发批注回复读改写经 withDocLock 串行化，不互相覆盖", async () => {
+    const fixture = harness();
+    const targetId = quoteId(301);
+    fixture.addBlock(targetId, originalId);
+    const item = { id: targetId, annotationKind: "glean", rootId: originalId, replies: [] };
+    const race = delayAttributeReadsOnce(15);
+    try {
+        await Promise.all([
+            addAnnotationReply(item, "并行回复 A"),
+            addAnnotationReply(item, "并行回复 B"),
+        ]);
+    } finally {
+        race.restore();
+    }
+    const stored = JSON.parse(String(fixture.attributes.get(targetId)["custom-clip-hl-replies"] ?? "[]"));
+    assert.deepEqual(stored.map((entry) => entry.md).sort(), ["并行回复 A", "并行回复 B"]);
+});
+
+test("G-02 并发删除回复串行且清空时以 null 清键", async () => {
+    const fixture = harness();
+    const targetId = quoteId(302);
+    fixture.addBlock(targetId, originalId);
+    const replies = [
+        { id: "r1", md: "第一条" },
+        { id: "r2", md: "第二条" },
+    ];
+    fixture.setAttrs(targetId, { "custom-clip-hl-replies": JSON.stringify(replies) });
+    const item = { id: targetId, annotationKind: "glean", rootId: originalId, replies };
+    const race = delayAttributeReadsOnce(15);
+    try {
+        await Promise.all([
+            removeAnnotationReply(item, "r1"),
+            removeAnnotationReply(item, "r2"),
+        ]);
+    } finally {
+        race.restore();
+    }
+    assert.equal(fixture.attributes.get(targetId)["custom-clip-hl-replies"] ?? null, null);
+    const lastWrite = fixture.calls.filter((call) => call.route === "/api/attr/setBlockAttrs").at(-1);
+    assert.equal(lastWrite?.body?.attrs?.["custom-clip-hl-replies"], null);
+});
+
+test("G-02 鲸鱼批注颜色清空自定义色键改传 null", async () => {
+    const fixture = harness();
+    const whaleId = quoteId(303);
+    fixture.addBlock(whaleId, originalId);
+    await setAnnotationColor({ id: whaleId, annotationKind: "siyuan-comment", color: "yellow" }, "red");
+    const write = fixture.calls.filter((call) => call.route === "/api/attr/setBlockAttrs").at(-1);
+    assert.equal(write?.body?.attrs?.["custom-comment-highlight-style"], "red");
+    assert.equal(write?.body?.attrs?.["custom-comment-highlight-custom-color"], null);
+});
+
+test("G-02 并发删除鲸鱼批注时 custom-comment-refs 读改写串行不丢引用", async () => {
+    const fixture = harness();
+    const sourceId = quoteId(313);
+    const firstId = quoteId(311);
+    const secondId = quoteId(312);
+    fixture.addBlock(sourceId, originalId);
+    fixture.addBlock(firstId, originalId);
+    fixture.addBlock(secondId, originalId);
+    fixture.setAttrs(sourceId, { "custom-comment-refs": `${firstId},${secondId}` });
+    const items = [firstId, secondId].map((id) => ({
+        id,
+        commentBlockId: id,
+        sourceBlockId: sourceId,
+        annotationKind: "siyuan-comment",
+        rootId: originalId,
+    }));
+    const race = delayAttributeReadsOnce(15);
+    try {
+        await Promise.all(items.map((item) => deleteAnnotation(item, "delete-block")));
+    } finally {
+        race.restore();
+    }
+    assert.equal(fixture.attributes.get(sourceId)["custom-comment-refs"] ?? "", "");
+    assert.equal(fixture.block(firstId), undefined);
+    assert.equal(fixture.block(secondId), undefined);
 });
 
 

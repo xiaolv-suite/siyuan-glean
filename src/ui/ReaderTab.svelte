@@ -600,6 +600,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             selectionBarLockTimer = null;
             root?.removeEventListener("keydown", onReaderKey);
             window.removeEventListener("resize", checkShortHeight);
+            facade.clearReaderTabContext?.(tabId);
         };
     });
 
@@ -2262,6 +2263,21 @@ import { aiFailureKey } from "../libs/ai-feedback";
             stopSpeech();
             outlineGeneration += 1;
         };
+    });
+
+    // 命令上下文登记：阅读器是自定义页签，SiYuan getAllEditor() 只收暴露 editors 的自定义页签；
+    // 同时把当前阅读文档与根容器登记给全局命令，快捷键在 ReaderTab 下作用于正在阅读的文档。
+    $effect(() => {
+        const id = docId;
+        if (!id) {
+            facade.clearReaderTabContext?.(tabId);
+            return;
+        }
+        const root = readerRoot;
+        const candidate = protyleInstance as { protyle?: { block?: { rootID?: string } } } | null;
+        const protyleRoot = candidate?.protyle?.block?.rootID;
+        const editor = protyleRoot && protyleRoot !== id ? null : candidate ?? null;
+        facade.setReaderTabContext?.(tabId, { docId: id, element: root ?? null, protyle: editor });
     });
 
     // 页签聚焦与尺寸事件由壳派发；数据变化后只刷新伴生栏，不动正文实例。

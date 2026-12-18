@@ -242,8 +242,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
         this.addTab({
             type: READER_TAB_TYPE,
-            init(this: { element: Element; tab: { id: string }; __gleanReaderInstance?: unknown }) {
+            init(this: { element: Element; tab: { id: string }; editors?: unknown[]; __gleanReaderInstance?: unknown }) {
                 plugin.destroyedReaderTabIds.delete(this.tab.id);
+                plugin.attachReaderTabModel?.(this.tab.id, this);
                 const container = document.createElement("div"); container.className = "glean-tab-root fn__flex-1"; this.element.appendChild(container);
                 // 阅读页整页在 reader-dialogs 懒分包里：只有真正打开阅读页签时才加载，
                 // 主包不再为 357 KB 的 ReaderTab 付首屏代价。契约与弹层同一套（四态 + 重试）。
@@ -258,7 +259,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
                     },
                 });
             },
-            destroy(this: any) { plugin.pendingReaderDocIds.delete(this.tab.id); plugin.pendingReaderFocusBlocks.delete(this.tab.id); plugin.destroyedReaderTabIds.add(this.tab.id); if (this.__gleanReaderInstance) { unmount(this.__gleanReaderInstance as ReturnType<typeof mount>); this.__gleanReaderInstance = null; } },
+            destroy(this: any) { plugin.pendingReaderDocIds.delete(this.tab.id); plugin.pendingReaderFocusBlocks.delete(this.tab.id); plugin.destroyedReaderTabIds.add(this.tab.id); plugin.detachReaderTab?.(this.tab.id); if (this.__gleanReaderInstance) { unmount(this.__gleanReaderInstance as ReturnType<typeof mount>); this.__gleanReaderInstance = null; } },
         });
 
         this.disposeReadingContext = installReadingContext(this);
@@ -326,7 +327,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.tickerUnsubscribe?.(); this.tickerUnsubscribe = undefined;
         this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined;
         this.readerOpenRequest += 1; this.libraryOpenRequest += 1; this.pendingLibraryDocIds.clear(); this.destroyedLibraryTabIds.clear();
-        this.pendingReaderDocIds.clear(); this.pendingReaderFocusBlocks.clear(); this.destroyedReaderTabIds.clear();
+        this.pendingReaderDocIds.clear(); this.pendingReaderFocusBlocks.clear(); this.destroyedReaderTabIds.clear(); this.readerActions?.clearAllReaderTabs?.();
         if (this.onboardingTimer !== null) { clearTimeout(this.onboardingTimer); this.onboardingTimer = null; }
         this.onboardingAutoPrompted = false;
         if (typeof window !== "undefined" && typeof window.removeEventListener === "function" && this.cardsReviewedHandler) {
@@ -395,6 +396,10 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     searchClips(keyword: string) { return this.launchpadBadge?.searchClips(keyword) ?? Promise.resolve([]); }
     openClipDoc(docId: string): void { this.openReadingDocument(docId); }
     currentDocId(): string { return this.readerActions?.currentDocId() ?? ""; }
+    attachReaderTabModel(tabId: string, model: { editors?: unknown[] }): void { this.readerActions.attachReaderTabModel(tabId, model); }
+    setReaderTabContext(tabId: string, context: { docId: string; element?: Element | null; protyle?: unknown }): void { this.readerActions.setReaderTabContext(tabId, context); }
+    clearReaderTabContext(tabId: string): void { this.readerActions.clearReaderTabContext(tabId); }
+    detachReaderTab(tabId: string): void { this.readerActions.detachReaderTab(tabId); }
 
     openReadingDocument(docId: string, focusBlockId?: string): void {
         if (!docId) return; this.lastReadingDocId = docId; this.recordRecentReading(docId);

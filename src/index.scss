@@ -19244,6 +19244,21 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         height: 44px;
         min-height: 44px;
     }
+
+    .glean-mobile-reading-bar-capsule,
+    .glean-reading-context--pill {
+        min-height: 44px !important;
+    }
+
+    .glean-reading-context--pill {
+        height: 44px !important;
+    }
+
+    .glean-panel .glean-card__site-btn {
+        min-height: 44px;
+        padding-block: 13px;
+        margin-block: -13px;
+    }
 }
 
 /* Mobile-B (topic#116) 移动端触控与可读性收口：卡片标题 44px 热区、元信息 ≥12px、更多菜单不贴边、收录按钮 ≥44px。 */

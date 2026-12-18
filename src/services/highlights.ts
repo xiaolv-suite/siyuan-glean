@@ -25,6 +25,18 @@ export { CLIP_HIGHLIGHT_COLORS as HL_COLORS } from "../domain/schema";
 export type { ClipHighlightColor as HlColor } from "../domain/schema";
 
 export type { HighlightItem, HighlightExportLabels } from "../domain/highlights";
+
+function annotationTargetId(item: HighlightItem): string {
+    return item.commentBlockId || item.id;
+}
+
+function invalidAnnotationId(): never {
+    throw new Error("无效批注块 ID");
+}
+
+function withAnnotationLock<T>(item: HighlightItem, targetId: string, task: () => Promise<T>): Promise<T> {
+    return withDocLock(item.commentDocId || item.rootId || targetId, task);
+}
 export type HighlightExportReason = "changed" | "readFailed" | "empty" | "invalid";
 export type HighlightSaveReason = HighlightExportReason | "busy" | "createUnknown" | "markFailed";
 
@@ -609,10 +621,10 @@ export async function resolveExcerptBlockId(
 /** 更新批注想法（支持拾遗引述块 💡 批注、原生 memo 属性块与鲸鱼批注正文）。 */
 export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: string, app?: App | null): Promise<string> {
     const nextMemo = nextMemoRaw.trim();
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
 
-    return withDocLock(item.commentDocId || item.rootId || targetId, async () => {
+    return withAnnotationLock(item, targetId, async () => {
         if (item.annotationKind === "siyuan-comment") {
             const liveAttrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
             const commentSource = String(liveAttrs?.["custom-comment-source"] ?? "").trim();
@@ -674,8 +686,8 @@ export async function updateHighlightMemo(item: HighlightItem, nextMemoRaw: stri
 
 /** 为批注设置或清除分类标签（📌置顶 / ⭐重要 / 📖阅读 / ✔️待办 / ❓存疑 或鲸鱼自定义标签）。 */
 export async function setAnnotationTag(item: HighlightItem, nextTag: string, app?: App | null): Promise<string> {
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
     const cleanTag = nextTag.trim();
 
     if (item.annotationKind === "siyuan-comment") {
@@ -697,41 +709,43 @@ export async function setAnnotationTag(item: HighlightItem, nextTag: string, app
 export async function addAnnotationReply(item: HighlightItem, replyMdRaw: string, app?: App | null): Promise<AnnotationReply[]> {
     const md = replyMdRaw.trim();
     if (!md) return item.replies ?? [];
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
 
-    if (item.annotationKind === "siyuan-comment") {
-        const whale = getSiyuanCommentPlugin(app);
-        if (whale && typeof whale.addReply === "function") {
-            await whale.addReply(targetId, md);
-            const attrs = await getBlockAttrs(targetId).catch(() => ({}));
-            const fresh = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)["custom-comment-replies"] ?? ""));
-            if (fresh.length > 0) return fresh;
+    return withAnnotationLock(item, targetId, async () => {
+        if (item.annotationKind === "siyuan-comment") {
+            const whale = getSiyuanCommentPlugin(app);
+            if (whale && typeof whale.addReply === "function") {
+                await whale.addReply(targetId, md);
+                const attrs = await getBlockAttrs(targetId).catch(() => ({}));
+                const fresh = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)["custom-comment-replies"] ?? ""));
+                if (fresh.length > 0) return fresh;
+            }
         }
-    }
 
-    const attrKey = item.annotationKind === "siyuan-comment" ? "custom-comment-replies" : "custom-clip-hl-replies";
-    const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
-    const fromAttrs = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)[attrKey] ?? ""));
-    const existing = fromAttrs.length > 0 ? fromAttrs : (item.replies ?? []);
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    const user = typeof window !== "undefined"
-        ? ((window as unknown as { siyuan?: { user?: { userName?: string } } }).siyuan?.user?.userName ?? "")
-        : "";
-    const nextEntry: AnnotationReply = {
-        id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-        time,
-        author: user || undefined,
-        md,
-    };
-    const nextList = [...existing, nextEntry];
-    await writeAnnotationAttrs(targetId, { [attrKey]: JSON.stringify(nextList) });
-    if (item.annotationKind === "siyuan-comment") {
-        notifyWhaleCommentUpdated();
-    }
-    return nextList;
+        const attrKey = item.annotationKind === "siyuan-comment" ? "custom-comment-replies" : "custom-clip-hl-replies";
+        const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
+        const fromAttrs = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)[attrKey] ?? ""));
+        const existing = fromAttrs.length > 0 ? fromAttrs : (item.replies ?? []);
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const time = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const user = typeof window !== "undefined"
+            ? ((window as unknown as { siyuan?: { user?: { userName?: string } } }).siyuan?.user?.userName ?? "")
+            : "";
+        const nextEntry: AnnotationReply = {
+            id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+            time,
+            author: user || undefined,
+            md,
+        };
+        const nextList = [...existing, nextEntry];
+        await writeAnnotationAttrs(targetId, { [attrKey]: JSON.stringify(nextList) });
+        if (item.annotationKind === "siyuan-comment") {
+            notifyWhaleCommentUpdated();
+        }
+        return nextList;
+    });
 }
 
 /** 切换批注颜色（拾遗写 custom-clip-hl-color，鲸鱼写 custom-comment-highlight-style + 颜色）。 */
@@ -739,12 +753,12 @@ export async function setAnnotationColor(
     item: HighlightItem,
     nextColor: "yellow" | "red" | "blue" | "green",
 ): Promise<"yellow" | "red" | "blue" | "green"> {
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
     if (item.annotationKind === "siyuan-comment") {
         await writeAnnotationAttrs(targetId, {
             "custom-comment-highlight-style": nextColor,
-            "custom-comment-highlight-custom-color": "",
+            "custom-comment-highlight-custom-color": null,
         });
         notifyWhaleCommentUpdated();
         return nextColor;
@@ -758,18 +772,20 @@ export async function removeAnnotationReply(
     item: HighlightItem,
     replyId: string,
 ): Promise<AnnotationReply[]> {
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
-    const attrKey = item.annotationKind === "siyuan-comment" ? "custom-comment-replies" : "custom-clip-hl-replies";
-    const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
-    const fromAttrs = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)[attrKey] ?? ""));
-    const existing = fromAttrs.length > 0 ? fromAttrs : (item.replies ?? []);
-    const nextList = existing.filter((entry) => entry.id !== replyId);
-    await writeAnnotationAttrs(targetId, { [attrKey]: nextList.length ? JSON.stringify(nextList) : "" });
-    if (item.annotationKind === "siyuan-comment") {
-        notifyWhaleCommentUpdated();
-    }
-    return nextList;
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
+    return withAnnotationLock(item, targetId, async () => {
+        const attrKey = item.annotationKind === "siyuan-comment" ? "custom-comment-replies" : "custom-clip-hl-replies";
+        const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
+        const fromAttrs = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)[attrKey] ?? ""));
+        const existing = fromAttrs.length > 0 ? fromAttrs : (item.replies ?? []);
+        const nextList = existing.filter((entry) => entry.id !== replyId);
+        await writeAnnotationAttrs(targetId, { [attrKey]: nextList.length ? JSON.stringify(nextList) : null });
+        if (item.annotationKind === "siyuan-comment") {
+            notifyWhaleCommentUpdated();
+        }
+        return nextList;
+    });
 }
 
 function isMissingBlockError(error: unknown): boolean {
@@ -783,82 +799,84 @@ export async function deleteAnnotation(
     mode: "delete-block" | "unmark" = "delete-block",
     options: { clearNativeMemo?: boolean } = {},
 ): Promise<void> {
-    const targetId = item.commentBlockId || item.id;
-    if (!isHighlightId(targetId)) throw new Error("无效批注块 ID");
+    const targetId = annotationTargetId(item);
+    if (!isHighlightId(targetId)) invalidAnnotationId();
 
-    if (item.annotationKind === "siyuan-comment") {
-        // 清理源块上的 custom-comment-refs 与批注块本身
-        if (item.sourceBlockId && isHighlightId(item.sourceBlockId) && item.sourceBlockId !== targetId) {
-            try {
-                const srcAttrs = await getBlockAttrs(item.sourceBlockId);
-                const rawRefs = String((srcAttrs as Record<string, unknown>)["custom-comment-refs"] ?? "");
-                if (rawRefs) {
-                    const nextRefs = rawRefs.split(",").map((s) => s.trim()).filter((id) => id && id !== targetId);
-                    await writeAnnotationAttrs(item.sourceBlockId, { "custom-comment-refs": nextRefs.join(",") });
+    return withAnnotationLock(item, targetId, async () => {
+        if (item.annotationKind === "siyuan-comment") {
+            // 清理源块上的 custom-comment-refs 与批注块本身
+            if (item.sourceBlockId && isHighlightId(item.sourceBlockId) && item.sourceBlockId !== targetId) {
+                try {
+                    const srcAttrs = await getBlockAttrs(item.sourceBlockId);
+                    const rawRefs = String((srcAttrs as Record<string, unknown>)["custom-comment-refs"] ?? "");
+                    if (rawRefs) {
+                        const nextRefs = rawRefs.split(",").map((s) => s.trim()).filter((id) => id && id !== targetId);
+                        await writeAnnotationAttrs(item.sourceBlockId, { "custom-comment-refs": nextRefs.join(",") });
+                    }
+                } catch {
+                    /* 源块可能已被删除 */
                 }
-            } catch {
-                /* 源块可能已被删除 */
             }
+            try {
+                await deleteBlock(targetId);
+            } catch (err) {
+                if (!item.sourceMissing && !isMissingBlockError(err)) throw err;
+            }
+            notifyWhaleCommentUpdated();
+            return;
+        }
+
+        let canDeleteBlock = mode === "delete-block" && item.source?.type === "b" && item.annotationKind !== "native-memo";
+        let liveHasNativeMemo = false;
+        if (canDeleteBlock) {
+            const hasItemMarker = Boolean(item.source?.highlight?.trim());
+            let hasAttrMarker = false;
+            try {
+                const liveAttrs = await getBlockAttrs(targetId);
+                if (liveAttrs && typeof liveAttrs === "object") {
+                    const gleanFlag = String((liveAttrs as Record<string, unknown>)[ATTR.gleanHighlight] ?? "").trim();
+                    const clipFlag = String((liveAttrs as Record<string, unknown>)["custom-clip-highlight"] ?? "").trim();
+                    hasAttrMarker = Boolean(gleanFlag || clipFlag);
+                    liveHasNativeMemo = !hasAttrMarker && Boolean(String((liveAttrs as Record<string, unknown>).memo ?? "").trim());
+                }
+            } catch (err) {
+                if (!item.sourceMissing && !isMissingBlockError(err)) {
+                    hasAttrMarker = false;
+                } else if (hasItemMarker) {
+                    hasAttrMarker = true;
+                }
+            }
+            if (!hasAttrMarker && !hasItemMarker) {
+                canDeleteBlock = false;
+            }
+        }
+
+        if (!canDeleteBlock) {
+            const markUnmarked = mode === "unmark" || item.source?.type === "b";
+            // 保护思源原生 memo：unmark（取消高亮 / 移出拾遗标记）仅剥离拾遗自有标记并置 custom-clip-unmarked="true"，绝不误删文档原本的原生 memo
+            const clearNativeMemo = Boolean(
+                options.clearNativeMemo || (mode !== "unmark" && (item.annotationKind === "native-memo" || liveHasNativeMemo)),
+            );
+            try {
+                await writeAnnotationAttrs(targetId, {
+                    "custom-clip-highlight": null,
+                    "custom-clip-hl-color": null,
+                    "custom-clip-hl-tag": null,
+                    "custom-clip-hl-replies": null,
+                    "custom-lv-glean-highlight": null,
+                    "custom-clip-unmarked": markUnmarked ? "true" : null,
+                    ...(clearNativeMemo ? { memo: null } : {}),
+                });
+            } catch (err) {
+                if (!item.sourceMissing && !isMissingBlockError(err)) throw err;
+            }
+            return;
         }
         try {
             await deleteBlock(targetId);
         } catch (err) {
             if (!item.sourceMissing && !isMissingBlockError(err)) throw err;
         }
-        notifyWhaleCommentUpdated();
-        return;
-    }
-
-    let canDeleteBlock = mode === "delete-block" && item.source?.type === "b" && item.annotationKind !== "native-memo";
-    let liveHasNativeMemo = false;
-    if (canDeleteBlock) {
-        const hasItemMarker = Boolean(item.source?.highlight?.trim());
-        let hasAttrMarker = false;
-        try {
-            const liveAttrs = await getBlockAttrs(targetId);
-            if (liveAttrs && typeof liveAttrs === "object") {
-                const gleanFlag = String((liveAttrs as Record<string, unknown>)[ATTR.gleanHighlight] ?? "").trim();
-                const clipFlag = String((liveAttrs as Record<string, unknown>)["custom-clip-highlight"] ?? "").trim();
-                hasAttrMarker = Boolean(gleanFlag || clipFlag);
-                liveHasNativeMemo = !hasAttrMarker && Boolean(String((liveAttrs as Record<string, unknown>).memo ?? "").trim());
-            }
-        } catch (err) {
-            if (!item.sourceMissing && !isMissingBlockError(err)) {
-                hasAttrMarker = false;
-            } else if (hasItemMarker) {
-                hasAttrMarker = true;
-            }
-        }
-        if (!hasAttrMarker && !hasItemMarker) {
-            canDeleteBlock = false;
-        }
-    }
-
-    if (!canDeleteBlock) {
-        const markUnmarked = mode === "unmark" || item.source?.type === "b";
-        // 保护思源原生 memo：unmark（取消高亮 / 移出拾遗标记）仅剥离拾遗自有标记并置 custom-clip-unmarked="true"，绝不误删文档原本的原生 memo
-        const clearNativeMemo = Boolean(
-            options.clearNativeMemo || (mode !== "unmark" && (item.annotationKind === "native-memo" || liveHasNativeMemo)),
-        );
-        try {
-            await writeAnnotationAttrs(targetId, {
-                "custom-clip-highlight": null,
-                "custom-clip-hl-color": null,
-                "custom-clip-hl-tag": null,
-                "custom-clip-hl-replies": null,
-                "custom-lv-glean-highlight": null,
-                "custom-clip-unmarked": markUnmarked ? "true" : null,
-                ...(clearNativeMemo ? { memo: null } : {}),
-            });
-        } catch (err) {
-            if (!item.sourceMissing && !isMissingBlockError(err)) throw err;
-        }
-        return;
-    }
-    try {
-        await deleteBlock(targetId);
-    } catch (err) {
-        if (!item.sourceMissing && !isMissingBlockError(err)) throw err;
-    }
+    });
 }
 

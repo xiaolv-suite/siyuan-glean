@@ -63,6 +63,10 @@ export interface GleanFacade {
     consumeReaderFocus(tabId: string): string;
     /** 懒分包阅读页签挂载晚于 focus 事件时补取定位块（没有则空串） */
     consumeReaderFocusBlock?(tabId: string): string;
+    /** 登记阅读页签上下文（当前阅读文档、根容器、Protyle 实例）；命令路径与自定义页签 editors 暴露复用。 */
+    setReaderTabContext?(tabId: string, context: { docId: string; element?: Element | null; protyle?: unknown }): void;
+    /** 移除阅读页签上下文（切换/卸载/清空时）。 */
+    clearReaderTabContext?(tabId: string): void;
     /** 从原生正文返回读库并定位到同一篇文章。 */
     openLibraryArticle(docId: string): Promise<void>;
     /** 只有 openTab 返回的确切工作台可消费返回请求；Dock/浮窗不消费。 */

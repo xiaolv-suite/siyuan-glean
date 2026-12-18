@@ -20,13 +20,81 @@ export type ReaderActionsHost = GleanFacade & {
     requireCurrentDoc: () => string;
 };
 
+export interface ReaderTabContextPatch {
+    docId: string;
+    element?: Element | null;
+    protyle?: unknown;
+}
+
+export interface ReaderTabModelLike {
+    editors?: unknown[];
+}
+
+interface ReaderTabContextEntry {
+    docId: string;
+    element: Element | null;
+    protyle: unknown | null;
+}
+
 export class ReaderActionsCoordinator {
     private readonly plugin: ReaderActionsHost;
     private readonly statusBusyDocIds = new Set<string>();
     private readonly openDialogDocIds = new Set<string>();
+    private readonly readerModels = new Map<string, ReaderTabModelLike>();
+    private readonly readerContexts = new Map<string, ReaderTabContextEntry>();
 
     constructor(plugin: ReaderActionsHost) {
         this.plugin = plugin;
+    }
+
+    /** 登记自定义阅读页签模型，并暴露 editors 数组供 SiYuan getAllEditor() 收集其 Protyle。 */
+    attachReaderTabModel(tabId: string, model: ReaderTabModelLike): void {
+        if (!tabId) return;
+        this.readerModels.set(tabId, model);
+        model.editors = [];
+    }
+
+    /** 更新阅读页签当前文档、根容器与 Protyle；命令上下文与页签 editors 同步登记。 */
+    setReaderTabContext(tabId: string, patch: ReaderTabContextPatch): void {
+        if (!tabId) return;
+        const previous = this.readerContexts.get(tabId);
+        const entry: ReaderTabContextEntry = {
+            docId: patch.docId ?? "",
+            element: patch.element !== undefined ? patch.element : previous?.element ?? null,
+            protyle: patch.protyle !== undefined ? patch.protyle : previous?.protyle ?? null,
+        };
+        if (!entry.docId) {
+            this.readerContexts.delete(tabId);
+            this.syncReaderModelEditors(tabId, null);
+            return;
+        }
+        this.readerContexts.set(tabId, entry);
+        this.syncReaderModelEditors(tabId, entry.protyle);
+    }
+
+    clearReaderTabContext(tabId: string): void {
+        this.readerContexts.delete(tabId);
+        this.syncReaderModelEditors(tabId, null);
+    }
+
+    detachReaderTab(tabId: string): void {
+        this.readerContexts.delete(tabId);
+        const model = this.readerModels.get(tabId);
+        if (model) {
+            model.editors = [];
+            this.readerModels.delete(tabId);
+        }
+    }
+
+    clearAllReaderTabs(): void {
+        for (const model of this.readerModels.values()) model.editors = [];
+        this.readerModels.clear();
+        this.readerContexts.clear();
+    }
+
+    private syncReaderModelEditors(tabId: string, protyle: unknown | null): void {
+        const model = this.readerModels.get(tabId);
+        if (model) model.editors = protyle ? [protyle] : [];
     }
 
     async markCurrentStatus(status: "done" | "later" | "archived"): Promise<void> {
@@ -98,7 +166,7 @@ export class ReaderActionsCoordinator {
 
     async readNextArticle(): Promise<void> {
         try {
-            const next = await pickNextUnread(this.plugin.pluginInstance, "");
+            const next = await pickNextUnread(this.plugin.pluginInstance, this.plugin.currentDocId());
             if (!next) {
                 showMessage(t(this.plugin.i18n, "reader.noNext"), 3000);
                 return;
@@ -341,18 +409,24 @@ export class ReaderActionsCoordinator {
 
     currentDocId(): string {
         const editors = getAllEditor().filter((item): item is NonNullable<typeof item> & { protyle: { block: { rootID: string }; element: Element } } => Boolean(item?.protyle?.block?.rootID && item?.protyle?.element));
-        if (editors.length <= 1) return editors[0]?.protyle?.block?.rootID ?? "";
-        const selection = window.getSelection();
+        const selection = typeof window !== "undefined" && typeof window.getSelection === "function" ? window.getSelection() : null;
+        const belongs = (element: Element | null | undefined, node: Node | null | undefined): boolean => Boolean(element && node && typeof element.contains === "function" && element.contains(node));
         if (selection && !selection.isCollapsed) {
+            for (const entry of this.readerContexts.values()) {
+                if (entry.docId && belongs(entry.element, selection.anchorNode)) return entry.docId;
+            }
             const anchored = editors.find((item) => item.protyle.element?.contains(selection.anchorNode));
             if (anchored) return anchored.protyle.block.rootID;
         }
-        const active = document.activeElement;
-        if (active instanceof Element) {
+        const active = typeof document !== "undefined" ? document.activeElement : null;
+        if (typeof Element !== "undefined" && active instanceof Element) {
+            for (const entry of this.readerContexts.values()) {
+                if (entry.docId && belongs(entry.element, active)) return entry.docId;
+            }
             const focused = editors.find((item) => item.protyle.element?.contains(active));
             if (focused) return focused.protyle.block.rootID;
         }
-        return editors[0].protyle.block.rootID;
+        return editors[0]?.protyle?.block?.rootID ?? "";
     }
 }
 
