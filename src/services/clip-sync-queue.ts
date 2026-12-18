@@ -163,7 +163,7 @@ function savePendingClips(items: PendingClipItem[]): void {
     memoryQueueMirror = items.map((item) => ({ ...item }));
     if (hasPluginSave) {
         void boundPlugin!.saveData!(PLUGIN_QUEUE_FILE, items).catch((err) => {
-            console.warn("[glean] 离线剪藏持久化写入插件存储失败:", err);
+            console.warn("[g] offline persist fail:", err);
         });
     }
     notifyQueueChanged();
@@ -834,7 +834,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
                     retryCount: nextRetries,
                     shouldNotify: nextRetries === 1 || nextRetries % 3 === 0,
                 });
-                console.debug("[glean] 离线剪藏转入退避重试（继续处理后续队列）:", item.title, err);
+                console.debug("[g] offline retry:", item.title, err);
                 continue;
             }
         }

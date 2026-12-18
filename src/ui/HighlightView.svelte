@@ -248,7 +248,7 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
                 try {
                     title = await highlightDocumentTitle(docId);
                 } catch (titleError) {
-                    console.warn("[glean] 标题查询失败:", titleError);
+                    console.warn("[g] title query fail:", titleError);
                 }
             }
         }
@@ -274,7 +274,7 @@ async function loadHighlights(targetScope: "current" | "library", docId: string,
                 void loadHighlights(targetScope, docId, settings, retryAttempt + 1);
                 return;
             }
-            console.warn("[glean] 加载失败:", error);
+            console.warn("[g] load fail:", error);
             loadError = t(i18n, "highlight.loadFailed");
         }
     } finally {
@@ -369,7 +369,7 @@ async function submitEditMemo(item: HighlightItem): Promise<void> {
         facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.memoSaved"), 2000);
     } catch (error) {
-        console.warn("[glean] 保存想法失败:", error);
+        console.warn("[g] note save fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         editingMemoBusy = false;
@@ -386,7 +386,7 @@ async function applyTag(item: HighlightItem, nextTag: string): Promise<void> {
         facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.tagUpdated"), 1800);
     } catch (error) {
-        console.warn("[glean] 更新标记失败:", error);
+        console.warn("[g] mark update fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     }
 }
@@ -403,7 +403,7 @@ async function submitReply(item: HighlightItem): Promise<void> {
         facade.notifyDataChanged();
         showMessage(t(i18n, "highlight.replyAdded"), 2000);
     } catch (error) {
-        console.warn("[glean] 追加追记失败:", error);
+        console.warn("[g] reply add fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         replyBusy = false;
@@ -426,7 +426,7 @@ async function handleDelete(item: HighlightItem, immediate = false): Promise<voi
         showMessage(t(i18n, "highlight.deleted"), 2000);
         facade.notifyDataChanged();
     } catch (error) {
-        console.warn("[glean] 删除批注失败:", error);
+        console.warn("[g] annotation del fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         deletingId = "";
@@ -478,7 +478,7 @@ async function runExport(action: "copy" | "csv" | "markdown" | "preview") {
             session = await prepareHighlightExport(items, selected, labels);
         }
     } catch (error) {
-        console.warn("[glean] 导出失败:", error);
+        console.warn("[g] export fail:", error);
         exportError = error instanceof HighlightExportError ? reasonText(error.reason) : t(i18n, "msg.actionFailed");
     } finally {
         exportBusy = false;
@@ -562,7 +562,7 @@ async function save() {
             exportError = reasonText(result.reason ?? "readFailed");
         }
     } catch (error) {
-        console.warn("[glean] 制卡失败:", error);
+        console.warn("[g] card fail:", error);
         exportError = t(i18n, "msg.actionFailed");
     } finally {
         exportBusy = false;
@@ -769,7 +769,7 @@ async function copyArticleQuotes(group: ArticleHighlightGroup): Promise<void> {
             showMessage(t(i18n, "highlight.clipboardUnavailable"), 3000);
         }
     } catch (error) {
-        console.warn("[glean] 复制失败:", error);
+        console.warn("[g] copy fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         exportBusy = false;
@@ -792,7 +792,7 @@ function exportArticleQuotes(group: ArticleHighlightGroup): void {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         showMessage(t(i18n, "highlight.exported"), 2500);
     } catch (error) {
-        console.warn("[glean] 导出失败:", error);
+        console.warn("[g] export fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         exportBusy = false;
@@ -812,7 +812,7 @@ async function createDocFromArticleQuotes(group: ArticleHighlightGroup): Promise
             showMessage(t(i18n, "msg.actionFailed"), 3000);
         }
     } catch (error) {
-        console.warn("[glean] 建笔记失败:", error);
+        console.warn("[g] note create fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         exportBusy = false;
@@ -858,7 +858,7 @@ async function batchMakeFlashcards(): Promise<void> {
             showMessage(t(i18n, "highlight.batchCardedResult", { n: count }), 2800);
         }
     } catch (err) {
-        console.warn("[glean] 制卡失败:", err);
+        console.warn("[g] card fail:", err);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         batchCarding = false;
@@ -901,7 +901,7 @@ async function makeFlashcardFromHighlight(item: HighlightItem): Promise<void> {
             }
         }
     } catch (err) {
-        console.warn("[glean] 制卡失败:", err);
+        console.warn("[g] card fail:", err);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     } finally {
         cardingPipelineId = "";
@@ -1066,7 +1066,7 @@ async function triggerRoaming(): Promise<void> {
             showMessage(t(i18n, "roaming.emptyPool"), 2500);
         }
     } catch (error) {
-        console.warn("[glean] 漫游异常:", error);
+        console.warn("[g] roam fail:", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
     }
 }

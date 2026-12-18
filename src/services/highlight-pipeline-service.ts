@@ -117,7 +117,7 @@ export async function dispatchHighlightToFlashcard(
         showMessage(t(i18n, "pipeline.cardCopiedFallback"), 3000);
         return { success: true, mode: "clipboard" };
     } catch (error) {
-        console.warn("[glean] 复制降级失败:", error);
+        console.warn("[g] copy fallback fail:", error);
         showMessage(t(i18n, "pipeline.copyFailed"), 3000);
         return { success: false, mode: "failed" };
     }

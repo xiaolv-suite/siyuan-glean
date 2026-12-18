@@ -176,7 +176,7 @@
             }
             return true;
         } catch (error) {
-            console.warn("[glean] 批注保存失败:", error);
+            console.warn("[g] annotation save fail:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
             return false;
         } finally {
@@ -233,7 +233,7 @@
             onUpdated({ ...item, replies: nextReplies });
             showMessage(t(i18n, "highlight.replyAdded"), 1800);
         } catch (error) {
-            console.warn("[glean] 追记失败:", error);
+            console.warn("[g] reply fail:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             replyBusy = false;
@@ -249,7 +249,7 @@
             onUpdated({ ...item, replies: nextReplies });
             showMessage(t(i18n, "annotationEditor.replyDeleted"), 1800);
         } catch (error) {
-            console.warn("[glean] 删追记失败:", error);
+            console.warn("[g] reply del fail:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             replyBusy = false;
@@ -270,7 +270,7 @@
             onDeleted(item.id);
             onClose();
         } catch (error) {
-            console.warn("[glean] 删批注失败:", error);
+            console.warn("[g] annotation del fail:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             deleting = false;

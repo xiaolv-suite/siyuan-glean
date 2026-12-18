@@ -132,11 +132,11 @@ export async function recordReadingDone(
         });
         if (logged) return "recorded";
     } catch (e) {
-        console.warn("[LvGlean-checkin] logCheckinEventSafely fallback:", e);
+        console.warn("[g] checkin fallback:", e);
     }
     const checkin = await readyApi("events.record");
     if (!checkin?.recordEvent) {
-        console.warn("[LvGlean-checkin] events.record 不可用，跳过打卡记录");
+        console.warn("[g] events.record off");
         return "unavailable";
     }
     try {
@@ -154,7 +154,7 @@ export async function recordReadingDone(
         // recordEvent 单条兼容语义：事件副本=recorded、重复=已有副本、undefined=未写入
         return result ? "recorded" : "rejected";
     } catch (error) {
-        console.warn(`[glean-checkin] recordEvent 失败（保留 externalRef 待重试: ${externalRef}）`, error);
+        console.warn(`[g] recordEvent fail ${externalRef}`, error);
         return "unavailable";
     }
 }

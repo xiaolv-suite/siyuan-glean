@@ -226,7 +226,7 @@ export async function dispatchUnifiedAiChat(
                             source: "gateway",
                         };
                     }
-                    console.warn("[LvGlean] lvAi.chat 网关调度失败，自动降级:", error);
+                    console.warn("[g] ai.gateway fail:", error);
                 }
                 if (options.signal?.aborted) {
                     return { ok: false, aborted: true, source: "gateway" };
@@ -286,7 +286,7 @@ export async function dispatchUnifiedAiChat(
                         source: "gateway",
                     };
                 }
-                console.warn("[LvGlean] 生态统一 AI 网关响应异常，自动降级:", error);
+                console.warn("[g] ai.gateway bad:", error);
             }
             if (options.signal?.aborted) {
                 return { ok: false, aborted: true, source: "gateway" };

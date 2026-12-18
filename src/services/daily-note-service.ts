@@ -132,7 +132,7 @@ async function writeDailyNoteReadingEntry(
             return { ok: true, dailyDocId, blockId: createdBlockId, updated: false };
         });
     } catch (error) {
-        console.warn("[glean] 记录阅读足迹至今日日记失败:", error);
+        console.warn("[g] footprint fail:", error);
         return { ok: false, error: error instanceof Error ? error.message : "记录失败" };
     }
 }

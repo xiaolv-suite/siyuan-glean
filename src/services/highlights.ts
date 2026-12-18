@@ -592,7 +592,7 @@ export async function createArticleHighlightsDoc(
         await writeClip(plugin, docId, { internal: true });
         return { ok: true, docId };
     } catch (error) {
-        console.warn("[glean] 建笔记失败:", error);
+        console.warn("[g] note create fail:", error);
         return { ok: false, reason: "error" };
     }
 }

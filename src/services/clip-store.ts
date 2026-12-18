@@ -224,7 +224,7 @@ export async function syncReadingBookmark(targetBlockId: string, previousBlockId
             }
         }
     } catch (e) {
-        console.debug("[glean] 原生 bookmark 属性同步降级:", e);
+        console.debug("[g] bookmark fallback:", e);
     }
 }
 
@@ -375,7 +375,7 @@ export async function saveReadPoint(plugin: Plugin, docId: string, blockId: stri
         rememberReadPoint(plugin, docId, blockId);
         return true;
     } catch (e) {
-        console.debug("[glean] 视口断点保存失败:", docId, blockId, e);
+        console.debug("[g] viewport fail:", docId, blockId, e);
         return false;
     }
 }

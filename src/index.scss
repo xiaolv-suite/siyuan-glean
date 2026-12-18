@@ -6354,30 +6354,7 @@ svg.glean-empty__mascot,
     border: 0;
 }
 
-/* 滚动条（面板内） */
-.glean-panel,
-.glean-tab-root {
-    ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: color-mix(in srgb, var(--glean-ink-2) 18%, transparent);
-        border-radius: var(--glean-radius-4);
-        border: 2px solid transparent;
-        background-clip: padding-box;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background: color-mix(in srgb, var(--glean-ink-2) 30%, transparent);
-        background-clip: padding-box;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: transparent;
-    }
-}
+/* 滚动条（面板内）样式统一见下方 v2 视觉收口块（覆盖 panel/tab/dialog，后者全量接管） */
 
 /* 旧类名兼容（弹窗根） */
 .glean-dialog-root {
@@ -12340,10 +12317,7 @@ body.b3-theme-dark .glean-panel--mobile,
         justify-content: flex-start;
     }
 
-    .glean-flashcard-recovery__id {
-        flex: 1 1 100%;
-        max-width: 100%;
-    }
+    /* .glean-flashcard-recovery__id 的移动端规则已在前一处 @media (max-width: 560px) 给出，此处不再重复。 */
 
     .glean-flashcard-recovery__actions .glean-btn {
         flex: 1 1 132px;

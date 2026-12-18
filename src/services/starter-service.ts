@@ -166,7 +166,7 @@ export async function createStarterArticles(
 
             return { ok: true, createdCount: docIds.length, docIds };
         } catch (e) {
-            console.warn("[glean] 创建示范文章异常:", e);
+            console.warn("[g] seed fail:", e);
             return { ok: false, createdCount: 0, docIds: [] };
         }
     });

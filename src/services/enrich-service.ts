@@ -309,7 +309,7 @@ export function autoEnrich(plugin: Plugin, docId: string, settings: GleanSetting
     void enrichClip(plugin, docId, settings).then((result) => {
         if (result.ok) onChanged?.();
     }).catch((err) => {
-        console.warn("[glean] autoEnrich 失败:", err);
+        console.warn("[g] enrich fail:", err);
     });
 }
 

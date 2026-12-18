@@ -99,7 +99,7 @@ export async function syncMetaCalloutToDocument(
                 return { ok: true, blockId: newId, created: true };
             }
         } catch (error) {
-            console.warn("[glean] 同步导读卡片至正文失败:", error);
+            console.warn("[g] callout fail:", error);
             return { ok: false, error: error instanceof Error ? error.message : "同步失败" };
         }
     });

@@ -86,7 +86,7 @@ export async function scanAndFillWechatAuthor(
             await writeClip(plugin, docId, patch, { force: true });
             return patch.author ?? null;
         } catch (error) {
-            console.warn("[LvGlean] 微信公众号回填写入失败:", docId, error);
+            console.warn("[g] wechat writeback fail:", docId, error);
             return null;
         }
     }
@@ -246,7 +246,7 @@ export async function purifyWechatArticle(
             series: detectedSeries || undefined,
         };
     } catch (error) {
-        console.warn("[glean] 微信文章深度提纯失败:", docId, error);
+        console.warn("[g] wechat enrich fail:", docId, error);
         return { ok: false, modified: false };
     }
 }
