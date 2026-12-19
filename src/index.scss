@@ -18297,14 +18297,14 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     min-height: 360px;
 
     &.glean-lib--preview {
-        grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
+        grid-template-columns: minmax(700px, 64fr) minmax(0, 36fr);
     }
 
     &.glean-lib--has-facet-rail {
         grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 1fr);
 
         &.glean-lib--preview {
-            grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 64fr) minmax(0, 36fr);
+            grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(700px, 64fr) minmax(0, 36fr);
         }
     }
 
@@ -18329,6 +18329,27 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-gm-lib-sheet .glean-gm-preview-pane {
         display: none !important;
     }
+}
+
+/* 列表保底 700px：画布放不下并排速览时折叠为右侧浮层，不再挤压阅读清单（清单 #18）。 */
+.glean-gm-lib-sheet.glean-lib--preview-drawer {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.glean-gm-lib-sheet.glean-lib--preview-drawer.glean-lib--has-facet-rail {
+    grid-template-columns: var(--glean-rail-w, 204px) 6px minmax(0, 1fr) !important;
+}
+
+.glean-gm-lib-sheet.glean-lib--preview-drawer > .glean-gm-preview-pane {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(400px, 48%) !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    z-index: 6;
+    overflow-y: auto;
+    box-shadow: -16px 0 36px -18px rgba(15, 23, 42, 0.28);
 }
 
 .glean-gm-list-pane {
@@ -18583,6 +18604,12 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+.glean-gm-preview-eyebrow-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .glean-gm-preview-title {

@@ -30,7 +30,7 @@ import { moveLibraryCursor, resolveLibraryShortcut, moveKanbanCursor2D, moveKanb
 import LibraryFilters from "./LibraryFilters.svelte";
 import ActionPopover from "./ActionPopover.svelte";
 import { libraryFilterChips, removeLibraryFilter, type FilterChipKey } from "../domain/library-filter-chips.ts";
-import { nextPreviewId, normalizePreviewRatio } from "../domain/workbench-preview.ts";
+import { nextPreviewId, normalizePreviewRatio, resolvePreviewPaneMode } from "../domain/workbench-preview.ts";
 import { archiveStaleCandidates, setSurfacePinned } from "../services/resurface-service";
 import { computeDailyFromIndex } from "../services/resurface-service";
 import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref, saveUiPrefs, setDefaultSavedViewPref, TagAliasConflictError, upsertSavedViewPref, upsertTagAliasPref } from "../services/prefs";
@@ -299,6 +299,7 @@ let previewRevision = $state(0);
 let previewEnabled = $state(true);
 let previewRatio = $state(normalizePreviewRatio(undefined));
 let previewPrefsTouched = false;
+let previewSheetWidth = $state(0);
 let previewSplit = $state<HTMLDivElement | null>(null);
 let previewDialog = $state<HTMLDivElement | null>(null);
 let previewReturnFocus: HTMLElement | null = null;
@@ -3050,6 +3051,17 @@ function previewPaneUsable(): boolean {
     return width > 640;
 }
 
+/** 列表保底 700px：画布放不下并排的速览栏时折叠为右侧浮层，不再挤压清单（清单 #18）。 */
+const previewPaneMode = $derived(resolvePreviewPaneMode(previewSheetWidth, facetRailOpen && !railCollapsed ? railWidth + 6 : 0, previewEnabled));
+$effect(() => {
+    const root = previewSplit;
+    if (!root || typeof ResizeObserver !== "function") return;
+    previewSheetWidth = root.clientWidth;
+    const observer = new ResizeObserver(() => { previewSheetWidth = root.clientWidth; });
+    observer.observe(root);
+    return () => observer.disconnect();
+});
+
 function articleActionLabel(title: string, preview = false): string {
     const key = preview && previewPaneUsable() ? "preview.title" : "action.openDoc";
     return `${t(i18n, key)}: ${title || t(i18n, "panel.untitled")}`;
@@ -4983,6 +4995,7 @@ $effect(() => {
                 class="glean-lib glean-gm-lib-sheet"
                 class:glean-lib--preview={previewEnabled}
                 class:glean-lib--widen={previewWiden}
+                class:glean-lib--preview-drawer={previewPaneMode === "drawer"}
                 class:glean-lib--has-facet-rail={facetRailOpen && !railCollapsed}
                 style="--glean-rail-w: {railWidth}px; --glean-preview-rail-width: {facetRailOpen && !railCollapsed ? railWidth : 0}px;"
                 bind:this={previewSplit}
@@ -5251,7 +5264,7 @@ $effect(() => {
                         {/if}
                     {/if}
                 </div>
-                {#if previewEnabled && !facade.isMobile}
+                {#if previewEnabled && !facade.isMobile && (previewPaneMode === "split" || (previewPaneMode === "drawer" && previewId))}
                     <aside class="glean-preview-pane glean-gm-preview-pane" style:--glean-preview-ratio={previewRatio} aria-label={t(i18n, "library.previewOverview")}>
                         {#if previewEntry}
                             {#if fullPreviewMode}
@@ -5282,7 +5295,12 @@ $effect(() => {
                                 <div class="glean-gm-preview-card">
                                     <div class="glean-gm-preview-eyebrow">
                                         <span>{t(i18n, "library.previewOverview")}</span>
-                                        <span class="glean-gm-pill">{previewEntry.kind === "candidate" ? t(i18n, "candidate.pending") : queueLabel(previewEntry.status)}</span>
+                                        <span class="glean-gm-preview-eyebrow-meta">
+                                            <span class="glean-gm-pill">{previewEntry.kind === "candidate" ? t(i18n, "candidate.pending") : queueLabel(previewEntry.status)}</span>
+                                            {#if previewPaneMode === "drawer"}
+                                                <button type="button" class="glean-icon-btn glean-icon-btn--sm" aria-label={t(i18n, "preview.close")} title={t(i18n, "preview.close")} onclick={closePreview}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanClose" /></svg></button>
+                                            {/if}
+                                        </span>
                                     </div>
                                     <h4 class="glean-gm-preview-title">{previewEntry.title || t(i18n, "panel.untitled")}</h4>
                                     <div class="glean-gm-preview-meta">

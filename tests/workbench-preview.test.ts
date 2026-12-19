@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { createSourceFile, isCallExpression, isExpressionStatement, isFunctionDeclaration, ScriptTarget, transpileModule } from "typescript";
 import { filterAndSortLibrary } from "../src/domain/library-view.ts";
-import { normalizePreviewRatio, previewRatioFromPointer, nextPreviewId } from "../src/domain/workbench-preview.ts";
+import { normalizePreviewRatio, previewRatioFromPointer, nextPreviewId, resolvePreviewPaneMode, PREVIEW_MIN_LIST_WIDTH, PREVIEW_MIN_PANE_WIDTH } from "../src/domain/workbench-preview.ts";
 import { normalizeUiPrefs, loadUiPrefs, saveUiPrefs } from "../src/services/prefs.ts";
 import { createProtyleController, type ProtyleInstance } from "../src/libs/protyle-controller.ts";
 
@@ -283,6 +283,35 @@ test("预览宽度：有限比例、边界和无效拖动尺寸", () => {
     assert.equal(previewRatioFromPointer(0, 1000, 1000), 0.65);
     assert.equal(previewRatioFromPointer(550, 1000, 0), null);
     assert.equal(previewRatioFromPointer(NaN, 1000, 1000), null);
+});
+
+test("阅读清单速览布局（清单 #18）：列表保底 700px，放不下才并排，否则折叠为右侧浮层", () => {
+    assert.equal(PREVIEW_MIN_LIST_WIDTH, 700);
+    assert.equal(PREVIEW_MIN_PANE_WIDTH, 280);
+    // 画布至少 700 列表 + 280 速览才并排；1440 带文档树（表宽约 900）落在浮层档，列表占满
+    assert.equal(resolvePreviewPaneMode(980, 0, true), "split");
+    assert.equal(resolvePreviewPaneMode(979, 0, true), "drawer");
+    assert.equal(resolvePreviewPaneMode(1190, 210, true), "split");
+    assert.equal(resolvePreviewPaneMode(1189, 210, true), "drawer");
+    assert.equal(resolvePreviewPaneMode(900, 210, true), "drawer");
+    assert.equal(resolvePreviewPaneMode(900, NaN, true), "drawer");
+    assert.equal(resolvePreviewPaneMode(1200, NaN, true), "split");
+    assert.equal(resolvePreviewPaneMode(640, 0, true), "hidden");
+    assert.equal(resolvePreviewPaneMode(1200, 0, false), "hidden");
+
+    const dock = readFileSync(resolve(import.meta.dirname, "../src/ui/DockPanel.svelte"), "utf8");
+    const scss = readFileSync(resolve(import.meta.dirname, "../src/index.scss"), "utf8");
+    assert.match(dock, /const previewPaneMode = \$derived\(resolvePreviewPaneMode\(previewSheetWidth,/);
+    assert.match(dock, /new ResizeObserver\(\(\) => \{ previewSheetWidth = root\.clientWidth; \}\)/);
+    assert.match(dock, /class:glean-lib--preview-drawer=\{previewPaneMode === "drawer"\}/);
+    assert.match(dock, /previewPaneMode === "split" \|\| \(previewPaneMode === "drawer" && previewId\)/);
+    assert.match(dock, /previewPaneMode === "drawer"[\s\S]*?onclick=\{closePreview\}/);
+    // 基础并排：列表轨道保底 700px；浮层档：单列 + 绝对定位速览，≤640 仍整栏隐藏
+    assert.match(scss, /&\.glean-lib--preview \{\s*grid-template-columns: minmax\(700px, 64fr\) minmax\(0, 36fr\);/);
+    assert.match(scss, /&\.glean-lib--preview \{\s*grid-template-columns: var\(--glean-rail-w, 204px\) 6px minmax\(700px, 64fr\) minmax\(0, 36fr\);/);
+    assert.match(scss, /\.glean-gm-lib-sheet\.glean-lib--preview-drawer \{\s*position: relative;\s*grid-template-columns: minmax\(0, 1fr\) !important;/);
+    assert.match(scss, /\.glean-gm-lib-sheet\.glean-lib--preview-drawer > \.glean-gm-preview-pane \{\s*position: absolute;[\s\S]*?width: min\(400px, 48%\) !important;/);
+    assert.match(scss, /@container glean-workbench \(max-width: 640px\) \{\s*\.glean-gm-lib-sheet\.glean-lib--preview \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.glean-gm-preview-pane \{\s*display: none !important;/);
 });
 
 test("连续分拣：按操作前顺序选仍可见下一项，末项回到上一项，无候选关闭", () => {
