@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.28** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.29** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,8 +26,19 @@
 
 ---
 
-## 📝 最近更新｜2026.12.28 共享底座 K-01/K-02 分包同步与发布门禁白名单对齐
+## 📝 最近更新｜2026.12.29 Q 波体验修复：阅读器上下文与标注锁、层级令牌、44px 触控
 
+**v2026.12.29（2026-12-19）**
+
+> 承接 `v2026.12.28`。本版聚焦 Q 波体验修复：阶段 1 G-01/G-02/G-03/G-12（阅读器上下文、标注锁、44px 触控）、Q-01 拾遗弹层映射共享 `lv-z-modal 1300`、Q-02 移动端字号 ≥12px 与 44px 触控底座、`dock-panel`/`highlight-view` 日志文案精简与被覆盖 CSS 去重回补预算；不改用户 Markdown，不改预算基线。
+
+- **阶段 1 G 系列**：阅读器上下文、标注锁与 44px 触控目标。
+- **Q-01 层级令牌**：弹层映射共享 `lv-z-modal 1300`，移除高值硬编码 z-index。
+- **Q-02 移动端**：字号 ≥12px；390 布局站点按钮与粗指针下拉 44px。
+- **分包预算守卫**：精简调试日志文案并去重被覆盖的滚动条/移动端 CSS，回补分包与样式预算余量。
+- **共享底座**：lv-kit Wave1 K-03~K-06 同步；新增只读 Linux zip preflight 工作流。
+
+## 📝 上一版｜2026.12.28 共享底座 K-01/K-02 分包同步与发布门禁白名单对齐
 **v2026.12.28（2026-12-18）**
 
 > 承接 `v2026.12.22`。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单同步登记新分包；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到预算内；不改用户 Markdown，不改预算基线。

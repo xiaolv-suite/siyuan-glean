@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.29 - 2026-12-19
+
+> 承接 `v2026.12.28`。本版聚焦 Q 波体验修复：G 系列阶段 1（阅读器上下文、标注锁、44px 触控）、Q-01 弹层层级令牌对齐共享 `lv-z-modal 1300`、Q-02 移动端 <12px 字号清零与 44px 触控底座（站点按钮/粗指针下拉）、分包与样式预算回补；不改用户 Markdown，不改预算基线口径。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 不作为发行哈希。
+
+- **阶段 1 G 系列（G-01/G-02/G-03/G-12）**：阅读器上下文、标注锁与 44px 触控目标。
+- **Q-01 层级令牌**：拾遗弹层映射到共享 `lv-z-modal 1300`，移除高值硬编码 z-index。
+- **Q-02 移动端**：字号 ≥12px；390 布局站点按钮与粗指针下拉 44px 触控。
+- **分包预算守卫**：精简 `dock-panel`/`highlight-view` 调试日志文案并去重被覆盖的滚动条/移动端 CSS，回补分包与样式预算余量。
+- **共享底座**：lv-kit Wave1 K-03~K-06 同步（含 sponsor-card 无损重压）。
+- **构建/CI**：新增只读 Linux zip preflight 工作流。
+- **验证**：版本契约统一为 `2026.12.29`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
 ## v2026.12.28 - 2026-12-18
 
 > 承接 `v2026.12.22`。本版不新增功能：同步共享 lv-kit 本轮 K-01（通知套件零行为瘦身）与 K-02（罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单补 `lv-kit-capture.js`；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到 gzip/raw 预算内（无行为变化）；不改用户 Markdown，不改预算基线。
