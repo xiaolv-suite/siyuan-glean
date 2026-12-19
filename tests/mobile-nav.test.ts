@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve, relative, join } from "node:path";
 import { isMobileKeyboardOpen, mobileKeyboardInset } from "../src/domain/mobile-viewport.ts";
 import { clampSurfaceSwipe, resolveSurfaceSwipe } from "../src/domain/surface-swipe.ts";
 
@@ -664,4 +664,58 @@ test("topic#10293: 原生底栏 86→58 落位期间胶囊不接点击，稳定�
     assert.match(bar, /if \(!isPointerFrozen\(\)\) \{[\s\S]*?nativeBarOffset = shouldHide \? 0 : computeNativeBottomBarOffset\(\);/);
     assert.match(bar, /pointerup: \(\) => releasePointer\(\)/);
     assert.match(bar, /pointerdown: \(\) => \{ pointerActive = true; \}/);
+});
+
+test("Q-02: 手机/窄屏查询内字号不低于 12px，阅读主操作与批量操作保持 44px 热区", () => {
+    const styles = read("src/index.scss");
+    // 阅读器窄屏主操作按钮与批量操作按钮的触控热区
+    assert.match(styles, /\.glean-reader__toolbar-primary\s*\{[\s\S]*?height:\s*44px;[\s\S]*?min-height:\s*44px\s*!important;[\s\S]*?font-size:\s*12px;/);
+    assert.match(styles, /\.glean-bb\s*\{\s*min-height:\s*44px;[\s\S]{0,120}?font-size:\s*12px;/);
+    assert.match(styles, /\.glean-reader__side-close\s*\{[\s\S]*?width:\s*44px;[\s\S]*?height:\s*44px;[\s\S]*?min-width:\s*44px;[\s\S]*?min-height:\s*44px;/);
+
+    // 扫描 src 下 SCSS 与 Svelte 组件样式，任何 max-width 媒体/容器查询内不得出现 <12px 字号声明
+    const files: string[] = [];
+    const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (/\.(scss|svelte)$/.test(entry.name)) files.push(full);
+        }
+    };
+    walk(resolve(root, "src"));
+    const hits: string[] = [];
+    for (const file of files) {
+        let source = readFileSync(file, "utf8");
+        if (file.endsWith(".svelte")) {
+            const style = source.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1];
+            if (!style) continue;
+            source = style;
+        }
+        const clean = source
+            .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+            .replace(/(^|[^:])\/\/[^\n]*/g, (m, prefix: string) => prefix + m.slice(prefix.length).replace(/[^\n]/g, " "));
+        const stack: string[] = [];
+        let boundary = 0;
+        for (let i = 0; i < clean.length; i++) {
+            const ch = clean[i];
+            if (ch === "{") {
+                stack.push(clean.slice(boundary, i).trim().replace(/\s+/g, " "));
+                boundary = i + 1;
+            } else if (ch === "}") {
+                stack.pop();
+                boundary = i + 1;
+            } else if (ch === ";") {
+                const declaration = clean.slice(boundary, i);
+                const size = declaration.match(/font-size\s*:\s*([0-9.]+)px/);
+                if (size && Number(size[1]) < 12) {
+                    const narrowAtRule = stack.filter((prelude) => prelude.startsWith("@") && /max-width/.test(prelude));
+                    if (narrowAtRule.length > 0) {
+                        hits.push(`${relative(root, file)}:${clean.slice(0, i).split("\n").length} ${size[1]}px (${narrowAtRule[narrowAtRule.length - 1]})`);
+                    }
+                }
+                boundary = i + 1;
+            }
+        }
+    }
+    assert.deepEqual(hits, [], `窄屏查询内仍有 <12px 字号: ${hits.join("; ")}`);
 });

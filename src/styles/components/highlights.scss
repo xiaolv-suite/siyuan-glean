@@ -572,7 +572,7 @@
         button {
             min-height: 24px !important;
             padding-inline: 6px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             flex: 1 1 auto !important;
             text-align: center !important;
         }
@@ -587,7 +587,7 @@
         }
 
         .glean-stat-strip__lbl {
-            font-size: 10px !important;
+            font-size: 12px !important;
             margin-top: 0 !important;
         }
 
@@ -618,7 +618,7 @@
             display: flex !important;
             flex-direction: column !important;
             gap: 2px !important;
-            font-size: 10px !important;
+            font-size: 12px !important;
             min-width: 0 !important;
 
             select {
@@ -626,7 +626,7 @@
                 height: 26px !important;
                 min-height: 26px !important;
                 padding: 0 4px !important;
-                font-size: 11px !important;
+                font-size: 12px !important;
                 border-radius: var(--glean-radius-sm) !important;
             }
         }
@@ -635,7 +635,7 @@
             height: 26px !important;
             min-height: 26px !important;
             padding: 0 6px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             grid-column: 1 / -1 !important;
             justify-content: center !important;
         }
@@ -645,7 +645,7 @@
             height: 24px !important;
             min-height: 24px !important;
             padding: 0 !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
         }
     }
 
@@ -679,12 +679,12 @@
 
     .glean-highlights__memo-bubble {
         padding: 4px 8px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         line-height: 1.35 !important;
     }
 
     .glean-highlights__meta {
-        font-size: 10px !important;
+        font-size: 12px !important;
         gap: 4px !important;
         margin-left: 0 !important;
     }
@@ -698,7 +698,7 @@
         button {
             min-height: 28px !important;
             padding: 2px 8px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
         }
     }
     }

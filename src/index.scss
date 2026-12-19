@@ -3904,7 +3904,7 @@ mark.glean-search-highlight {
         min-width: 0;
         min-height: 28px !important;
         padding: 4px 2px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         line-height: 1.1 !important;
         white-space: nowrap !important;
         text-overflow: ellipsis !important;
@@ -3950,7 +3950,7 @@ mark.glean-search-highlight {
     }
 
     .glean-brand__sub {
-        font-size: 10px !important;
+        font-size: 12px !important;
         line-height: 1.2 !important;
     }
 
@@ -4047,7 +4047,7 @@ mark.glean-search-highlight {
         height: 24px !important;
         min-height: 24px !important;
         padding: 0 8px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         border-radius: var(--glean-radius-sm) !important;
     }
 
@@ -8900,7 +8900,7 @@ svg.glean-empty__mascot,
     }
 
     .glean-reading-context__meta {
-        font-size: 11px !important;
+        font-size: 12px !important;
         margin-top: 2px !important;
     }
 
@@ -8922,7 +8922,7 @@ svg.glean-empty__mascot,
         height: 24px !important;
         min-height: 24px !important;
         padding: 0 8px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         flex-shrink: 0 !important;
         white-space: nowrap !important;
         line-height: 22px !important;
@@ -13252,7 +13252,7 @@ body.b3-theme-dark .glean-panel--mobile,
     .glean-filters--compact .glean-filter {
         min-width: 0;
         flex: 1 1 calc(50% - var(--glean-space-1));
-        font-size: 11px;
+        font-size: 12px;
         padding-inline: var(--glean-space-1-5) var(--glean-space-4);
     }
 
@@ -13266,7 +13266,7 @@ body.b3-theme-dark .glean-panel--mobile,
     }
 
     .glean-drow__meta {
-        font-size: 11px;
+        font-size: 12px;
         gap: var(--glean-space-1);
     }
 
@@ -14540,10 +14540,10 @@ body.b3-theme-dark .glean-panel--mobile,
         flex: 0 0 auto !important;
         max-width: 88px;
         min-width: 0;
-        height: 32px;
-        min-height: 32px !important;
+        height: 44px;
+        min-height: 44px !important;
         padding: 0 8px !important;
-        font-size: 11.5px;
+        font-size: 12px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -14593,10 +14593,10 @@ body.b3-theme-dark .glean-panel--mobile,
 
         .glean-reader__side-close {
             display: inline-flex;
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
-            min-height: 36px;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            min-height: 44px;
         }
     }
 }
@@ -14648,10 +14648,10 @@ body.b3-theme-dark .glean-panel--mobile,
         flex: 0 0 auto !important;
         max-width: 88px;
         min-width: 0;
-        height: 32px;
-        min-height: 32px !important;
+        height: 44px;
+        min-height: 44px !important;
         padding: 0 8px !important;
-        font-size: 11.5px;
+        font-size: 12px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -14701,10 +14701,10 @@ body.b3-theme-dark .glean-panel--mobile,
 
         .glean-reader__side-close {
             display: inline-flex;
-            width: 36px;
-            height: 36px;
-            min-width: 36px;
-            min-height: 36px;
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            min-height: 44px;
         }
     }
 }
@@ -16001,7 +16001,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     .glean-views__btn {
         padding: 4px 6px;
-        font-size: 11px;
+        font-size: 12px;
         white-space: nowrap;
         flex: 1 0 auto;
     }
@@ -16033,7 +16033,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-surf-step__circle {
         width: 20px;
         height: 20px;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .glean-surf-ops-bar {
@@ -16051,9 +16051,9 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         }
 
         .glean-bb {
-            min-height: 30px;
+            min-height: 44px;
             padding: 2px 8px;
-            font-size: 11px;
+            font-size: 12px;
             flex: 1 1 72px;
         }
     }
@@ -17314,7 +17314,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         flex: 0 0 auto !important;
         padding: 4px 5px !important;
         gap: 2px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         white-space: nowrap;
 
         span {
