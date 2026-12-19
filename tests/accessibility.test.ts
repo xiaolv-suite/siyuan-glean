@@ -524,3 +524,35 @@ test("设置弹窗标题只出现一次，工作区 tab 计数徽标有可读说
         assert.match(i18n["settings.anchorBadgeHint"], /\$\{n\}/, `${file} 徽标说明需含 n 占位`);
     }
 });
+
+test("首次引导步骤 1：2×2 路线卡填满首屏空白，页脚只留一个次级退出 + 一个主按钮（拾遗-1/2）", () => {
+    const onboarding = read("src/ui/OnboardingDialog.svelte");
+    // 欢迎页专属根类：其他步骤仍保持原步进条与页脚布局。
+    assert.match(onboarding, /class:glean-onboarding--welcome=\{step === 1\}/);
+    const step1Start = onboarding.indexOf("{:else if step === 1}");
+    const step1End = onboarding.indexOf("{:else if step === 2}");
+    assert.ok(step1Start > 0 && step1End > step1Start);
+    const step1 = onboarding.slice(step1Start, step1End);
+    const footer = step1.slice(step1.indexOf('<div class="glean-migrate__ops">'));
+    // 页脚最多 1 个次级退出 + 1 个主按钮；「跳过引导」降为 Hero 内不抢眼的文字链接（去 markDone，保留可跳过）。
+    assert.equal((footer.match(/<button/g) ?? []).length, 2, "步骤 1 页脚只保留 2 个动作按钮");
+    assert.match(footer, /onboarding\.continueLater[\s\S]*?onboarding\.next/);
+    assert.doesNotMatch(footer, /onboarding\.skip/);
+    assert.match(step1, /class="glean-linkish glean-onb-skip"[\s\S]*?onclick=\{\(\) => void skip\(\)\}>\{t\(i18n, "onboarding\.skip"\)\}<\/button>/);
+    assert.match(onboarding, /function continueLater\(\): void \{\s*onClose\(\);\s*\}/);
+    assert.match(onboarding, /if \(event\.key === "Escape"\) \{[\s\S]*?continueLater\(\);/);
+    // 路线卡样式：步骤 1 进度条排成 2×2 网格并吃满剩余高度，连线隐藏、页脚不再被 margin-top:auto 推离。
+    for (const pattern of [
+        /\.glean-onboarding--welcome > \.glean-onb-hero \{\s*order: 1;/,
+        /\.glean-onboarding--welcome > \.glean-onb-progress \{[\s\S]*?order: 2;[\s\S]*?flex: 1 1 auto;[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*?grid-auto-rows: minmax\(56px, 1fr\);[\s\S]*?align-items: stretch;/,
+        /\.glean-onboarding--welcome > \.glean-onb-progress \.glean-onb-progress__line \{\s*display: none;/,
+        /\.glean-onboarding--welcome > \.glean-migrate__ops \{\s*order: 3;\s*margin-top: 0;/,
+        /@media \(max-width: 640px\) \{\s*\.glean-onboarding--welcome > \.glean-onb-progress \.glean-onb-progress__item \{\s*flex-direction: column;/,
+    ]) assert.match(onboarding, pattern, `缺少欢迎页路线卡布局规则：${pattern}`);
+    for (const file of ["public/i18n/zh_CN.json", "public/i18n/en_US.json"]) {
+        const i18n = JSON.parse(readFileSync(resolve(root, file), "utf8"));
+        for (const key of ["onboarding.skip", "onboarding.continueLater", "onboarding.next", "onboarding.step1", "onboarding.step4"]) {
+            assert.equal(typeof i18n[key], "string", `${file} 缺少 ${key}`);
+        }
+    }
+});

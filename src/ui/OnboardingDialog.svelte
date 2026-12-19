@@ -333,7 +333,7 @@ $effect(() => {
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<div class="glean-migrate glean-onboarding" bind:this={rootEl} class:glean-onboarding--scanning={scanning} aria-labelledby={titleId} aria-describedby={descId} aria-busy={scanning || actionBusy}>
+<div class="glean-migrate glean-onboarding" bind:this={rootEl} class:glean-onboarding--scanning={scanning} class:glean-onboarding--welcome={step === 1} aria-labelledby={titleId} aria-describedby={descId} aria-busy={scanning || actionBusy}>
     <div class="glean-dlg-head">
         <div class="glean-brand__mark glean-dlg-head__mark">
             <svg aria-hidden="true"><use href="#iconGleanWheat" /></svg>
@@ -383,12 +383,10 @@ $effect(() => {
                 <span class="glean-badge glean-onb-hero__badge"><span class="glean-dot glean-dot--live"></span>{t(i18n, "onboarding.heroBadge2")}</span>
                 <span class="glean-badge glean-onb-hero__badge"><span class="glean-dot glean-dot--live"></span>{t(i18n, "onboarding.heroBadge3")}</span>
             </div>
+            <button type="button" class="glean-linkish glean-onb-skip" disabled={actionBusy || scanning} onclick={() => void skip()}>{t(i18n, "onboarding.skip")}</button>
         </div>
         <div class="glean-migrate__ops">
             <button class="glean-linkish glean-onb-pause" disabled={actionBusy} onclick={continueLater}>{t(i18n, "onboarding.continueLater")}</button>
-            <button class="glean-btn glean-btn--ghost" disabled={actionBusy || scanning} aria-busy={actionBusy} onclick={() => void skip()}>
-                {t(i18n, "onboarding.skip")}
-            </button>
             <button class="glean-btn glean-btn--pri" disabled={actionBusy || scanning} aria-busy={actionBusy} onclick={() => void moveTo(2)}>{t(i18n, "onboarding.next")}</button>
         </div>
     {:else if step === 2}
@@ -556,5 +554,94 @@ $effect(() => {
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+
+    /* 步骤 1 欢迎页：把步进条排成 2×2 路线卡并让其吃满剩余高度，消除 Hero 与页脚间约 130px 空白（拾遗-1）。 */
+    .glean-onboarding--welcome > .glean-onb-hero {
+        order: 1;
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress {
+        order: 2;
+        flex: 1 1 auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: minmax(56px, 1fr);
+        align-items: stretch;
+        gap: 10px;
+        padding: 0;
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__line {
+        display: none;
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--glean-border-soft);
+        border-radius: var(--glean-radius-md);
+        background: var(--glean-section-surface);
+        text-align: left;
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__item--current {
+        border-color: color-mix(in srgb, var(--glean-color-action) 34%, var(--glean-border-soft));
+        background: color-mix(in srgb, var(--glean-color-action) 7%, var(--glean-card-surface));
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__text {
+        display: block;
+        margin-left: 0;
+        color: var(--glean-ink);
+        font-weight: var(--glean-weight-medium);
+        white-space: normal;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__item--current .glean-onb-progress__text {
+        font-weight: var(--glean-weight-semibold);
+    }
+
+    .glean-onboarding--welcome > .glean-migrate__ops {
+        order: 3;
+        margin-top: 0;
+    }
+
+    .glean-onb-skip {
+        margin-top: var(--glean-space-2);
+        font-size: var(--glean-text-xs);
+        color: var(--glean-ink-2);
+        opacity: 0.82;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+
+    .glean-onb-skip:hover {
+        opacity: 1;
+        color: var(--glean-ink);
+    }
+
+    @media (max-width: 640px) {
+        .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__item {
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px;
+        }
+
+        .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__dot {
+            width: 36px;
+            height: 36px;
+            font-size: var(--glean-text-sm);
+        }
+
+        .glean-onboarding--welcome > .glean-onb-progress .glean-onb-progress__text {
+            font-size: var(--glean-text-sm);
+        }
     }
 </style>
