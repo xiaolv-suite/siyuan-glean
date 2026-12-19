@@ -243,7 +243,7 @@
         border-radius: var(--glean-radius-pill, 999px);
         background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
         color: var(--glean-color-action);
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .glean-unregistered-list__ops {

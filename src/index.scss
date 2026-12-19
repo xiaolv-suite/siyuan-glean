@@ -258,8 +258,8 @@
     --glean-text-md: 13px;
     --glean-text-lg: 15px;
     --glean-text-xl: 17px;
-    --glean-text-2xs: 9px;
-    --glean-text-2xs-plus: 9.5px;
+    --glean-text-2xs: 12px;
+    --glean-text-2xs-plus: 12px;
     --glean-text-caption: 12px;
     --glean-text-caption-plus: 12px;
     --glean-text-xs-plus: 12px;
@@ -396,7 +396,7 @@
     --glean-space-0-5: 2px;
     --glean-shadow-floating: 0 8px 24px rgba(16, 18, 23, 0.08);
     --glean-radius-dialog: 12px;
-    --glean-text-meta: 11px;
+    --glean-text-meta: 12px;
     --glean-text-body: 13px;
     --glean-motion-fast: 140ms;
     --glean-radius-s: 8px;
@@ -2444,7 +2444,7 @@ mark.glean-search-highlight {
     line-height: 1;
     vertical-align: middle;
     box-sizing: border-box;
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 2px 6px;
     border-radius: var(--glean-radius-sm);
     background: var(--glean-inset-surface);
@@ -2665,7 +2665,7 @@ mark.glean-search-highlight {
     line-height: 1;
     vertical-align: middle;
     box-sizing: border-box;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: var(--glean-weight-bold);
     padding: 2px 5px;
     border-radius: var(--glean-radius-pill);
@@ -3757,7 +3757,7 @@ mark.glean-search-highlight {
     }
     .glean-workbench-rail__item svg { width: 18px; height: 18px; flex: 0 0 18px; fill: currentColor; }
     .glean-workbench-rail__item span {
-        font-size: 10px;
+        font-size: 12px;
         line-height: 1.1;
         font-weight: var(--glean-weight-medium);
         white-space: nowrap;
@@ -4381,7 +4381,7 @@ mark.glean-search-highlight {
 
 .glean-reader__empty-art { font-size: 34px; }
 .glean-reader__empty-title { font-size: 13px; font-weight: 600; }
-.glean-reader__empty-hint { font-size: 11px; opacity: 0.72; }
+.glean-reader__empty-hint { font-size: 12px; opacity: 0.72; }
 
 /* D-0030：伴生栏摘录段与 AI 段 */
 .glean-reader__section {
@@ -7075,7 +7075,7 @@ svg.glean-empty__mascot,
     height: 24px !important;
     min-height: 24px !important;
     padding: 0 8px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     border-radius: var(--glean-radius-sm) !important;
 }
 .glean-preview__header strong { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.35; }
@@ -9554,7 +9554,7 @@ svg.glean-empty__mascot,
 .glean-settings__section--integration > .glean-set-title,
 .glean-settings__section--experimental > .glean-set-title {
     color: color-mix(in srgb, var(--glean-ink-2) 84%, transparent);
-    font-size: calc(var(--glean-text-xs) - 1px);
+    font-size: var(--glean-text-xs);
 }
 
 .glean-settings__section--advanced > .glean-set-group,
@@ -11567,7 +11567,7 @@ svg.glean-empty__mascot,
         padding: 2px 8px !important;
         min-height: 24px !important;
         height: 24px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
     }
 }
 
@@ -14022,7 +14022,7 @@ body.b3-theme-dark .glean-panel--mobile,
     gap: 2px;
     padding: 2px 6px;
     border-radius: var(--glean-radius-pill);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
     color: var(--glean-color-action);
@@ -14056,7 +14056,7 @@ body.b3-theme-dark .glean-panel--mobile,
     gap: 2px;
     padding: 1px 6px;
     border-radius: var(--glean-radius-pill);
-    font-size: 10px;
+    font-size: 12px;
     background: var(--glean-inset-surface);
     color: var(--glean-ink-2);
     border: 1px solid var(--glean-border-soft);
@@ -14106,7 +14106,7 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-annotation-reply__meta {
-    font-size: 10px;
+    font-size: 12px;
     opacity: 0.65;
 }
 
@@ -14135,7 +14135,7 @@ body.b3-theme-dark .glean-panel--mobile,
     border: 1px solid var(--glean-border-soft);
     background: var(--glean-card-surface);
     color: var(--glean-ink-2);
-    font-size: 11px;
+    font-size: 12px;
     cursor: pointer;
 
     &--active {
@@ -14158,7 +14158,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-margin-note-card__replies {
     margin-top: 3px;
-    font-size: 10px;
+    font-size: 12px;
     color: var(--glean-color-action);
 }
 
@@ -14308,7 +14308,7 @@ body.b3-theme-dark .glean-panel--mobile,
     background: rgba(220, 38, 38, 0.08);
     color: #DC2626;
     font-family: "Songti SC", "SimSun", serif;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.1;
     text-align: center;
@@ -14408,7 +14408,7 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-reader__toolbar-meta {
-    font-size: 11px;
+    font-size: 12px;
     opacity: 0.65;
     white-space: nowrap;
 }
@@ -15337,7 +15337,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     span {
-        font-size: 11px;
+        font-size: 12px;
         line-height: 1.1;
         font-weight: 500;
         white-space: nowrap;
@@ -15473,7 +15473,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     span {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-2);
         opacity: 0.8;
     }
@@ -16576,7 +16576,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 }
 
 .glean-reading-context__words {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--glean-ink-3);
     font-variant-numeric: tabular-nums;
 }
@@ -16604,7 +16604,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         line-height: 1 !important;
         padding: 0 9px !important;
         border-radius: var(--glean-radius-sm, 8px) !important;
-        font-size: 11.5px !important;
+        font-size: 12px !important;
         font-weight: 500;
         white-space: nowrap !important;
     }
@@ -16804,7 +16804,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 }
 
 .glean-reader__toolbar-meta {
-    font-size: 11px !important;
+    font-size: 12px !important;
     color: var(--glean-ink-3) !important;
     opacity: 0.85 !important;
 }
@@ -16946,7 +16946,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         height: 28px !important;
         min-height: 28px !important;
         padding: 0 10px !important;
-        font-size: 11.5px !important;
+        font-size: 12px !important;
         font-weight: 550 !important;
         color: var(--glean-ink, #0f172a) !important;
         border-radius: var(--glean-radius-pill) !important;
@@ -17031,7 +17031,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         flex: 1 0 auto;
         padding: 6px 6px !important;
         border-radius: 8px !important;
-        font-size: 11.5px !important;
+        font-size: 12px !important;
         justify-content: center;
     }
 
@@ -17360,7 +17360,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
             height: 26px !important;
             min-height: 26px !important;
             padding: 0 6px !important;
-            font-size: 11px !important;
+            font-size: 12px !important;
             border-radius: var(--glean-radius-sm, 8px) !important;
         }
     }
@@ -17379,7 +17379,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         background: color-mix(in srgb, var(--glean-color-action) 9%, var(--glean-inset-surface));
         border: 1px solid color-mix(in srgb, var(--glean-color-action) 20%, transparent);
         color: var(--glean-color-action);
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 500;
         box-sizing: border-box;
 
@@ -17496,7 +17496,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     &::after {
         content: "▸";
-        font-size: 11px;
+        font-size: 12px;
         opacity: 0.7;
         transition: transform 140ms ease;
     }
@@ -17521,7 +17521,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     border-radius: var(--glean-radius-sm, 8px);
     background: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-inset-surface));
     border: 1px solid color-mix(in srgb, var(--glean-color-action) 20%, transparent);
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.4;
     color: var(--glean-ink-2);
 }
@@ -17766,7 +17766,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         flex: 0 0 auto !important;
         padding: 4px 5px !important;
         gap: 2px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
     }
 
     .glean-reader__tab-panel,
@@ -17933,7 +17933,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
         .glean-gm-brand-sub {
             display: block;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--glean-gm-muted);
             margin-top: 2px;
         }
@@ -17981,7 +17981,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
         .glean-gm-rail-sec {
             padding: 8px 9px 4px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             color: var(--glean-gm-muted);
         }
@@ -18053,7 +18053,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         }
 
         .glean-gm-rail-count {
-            font-size: 11px !important;
+            font-size: 12px !important;
             color: var(--glean-gm-muted);
             flex-shrink: 0;
             font-variant-numeric: tabular-nums;
@@ -18261,7 +18261,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     border-radius: 999px;
     background: var(--glean-gm-accent);
     color: var(--glean-gm-primary-fg, #ffffff);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -18598,7 +18598,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 }
 
 .glean-gm-preview-eyebrow {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--glean-gm-muted);
     display: flex;
@@ -18646,7 +18646,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     b {
         display: block;
-        font-size: 11.5px;
+        font-size: 12px;
         color: var(--glean-gm-muted);
         margin-bottom: 4px;
         font-weight: 600;
@@ -18738,7 +18738,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     border: 1px solid transparent;
     background: transparent;
     color: var(--glean-gm-muted);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 550;
     padding: 4px 6px;
     border-radius: 5px;

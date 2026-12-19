@@ -648,7 +648,7 @@
     }
 
     .glean-ann-editor__pager-pos {
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--glean-ink-2);
         font-variant-numeric: tabular-nums;
@@ -672,7 +672,7 @@
         border: 1px solid var(--glean-border-soft);
         background: var(--glean-inset-surface);
         color: var(--glean-ink-2);
-        font-size: 11px;
+        font-size: 12px;
         cursor: pointer;
         touch-action: manipulation;
         transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
@@ -728,7 +728,7 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 6px;
-        font-size: 11.5px;
+        font-size: 12px;
         color: var(--glean-ink-2);
     }
 
@@ -774,7 +774,7 @@
     }
 
     .glean-ann-editor__hint {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-3);
     }
 
@@ -805,7 +805,7 @@
         background: transparent;
         padding: 2px 6px;
         border-radius: var(--glean-radius-pill);
-        font-size: 11.5px;
+        font-size: 12px;
         color: var(--glean-color-action);
         cursor: pointer;
         transition: background 140ms ease;
@@ -967,7 +967,7 @@
     }
 
     .glean-ann-editor__reply-meta {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-3);
     }
 

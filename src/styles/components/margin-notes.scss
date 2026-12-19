@@ -55,7 +55,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-2);
         opacity: 0.8;
     }
@@ -66,7 +66,7 @@
     }
 
     &__text {
-        font-size: 11.5px;
+        font-size: 12px;
         line-height: 1.45;
         color: var(--glean-ink);
         display: -webkit-box;
@@ -76,7 +76,7 @@
     }
 
     &__memo {
-        font-size: 11px;
+        font-size: 12px;
         line-height: 1.4;
         color: var(--glean-color-action);
         background: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-card-surface));
@@ -107,7 +107,7 @@
         border: none;
         padding: 2px 6px;
         border-radius: var(--glean-radius-pill, 999px);
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-2);
         opacity: 0.75;
         cursor: pointer;

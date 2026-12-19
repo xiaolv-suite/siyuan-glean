@@ -540,7 +540,7 @@
                     onclick={() => { mobileMetaOpen = !mobileMetaOpen; }}
                 >
                     <span>{attrs?.status ? t(i18n, `queue.${attrs.status}`) : t(i18n, "preview.statusBtn")}</span>
-                    <span style="font-size: 8px;">{mobileMetaOpen ? "▲" : "▼"}</span>
+                    <span style="font-size: 12px;">{mobileMetaOpen ? "▲" : "▼"}</span>
                 </button>
                 <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" onclick={onClose} aria-label={t(i18n, "preview.close")}>✕</button>
             </div>

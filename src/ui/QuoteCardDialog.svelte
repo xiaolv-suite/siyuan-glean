@@ -913,7 +913,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 11px;
+        font-size: 12px;
         padding: 2px 8px;
         border-radius: var(--glean-radius-pill);
         background: color-mix(in srgb, currentColor 8%, transparent);
@@ -962,7 +962,7 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 10.5px;
+        font-size: 12px;
         padding-top: var(--glean-space-2);
         border-top: 1px dashed color-mix(in srgb, currentColor 20%, transparent);
         font-variant-numeric: tabular-nums;

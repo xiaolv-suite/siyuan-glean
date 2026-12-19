@@ -402,7 +402,7 @@
         padding: 2px 8px;
         border-radius: 999px;
         border: 1px solid var(--glean-border-soft, var(--b3-border-color));
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
     }
     .glean-qa-panel__badge.is-warn {
@@ -490,7 +490,7 @@
         text-decoration: underline;
     }
     .glean-qa-panel__kind {
-        font-size: 11px;
+        font-size: 12px;
         padding: 1px 6px;
         border-radius: 4px;
         border: 1px solid var(--glean-border-soft, var(--b3-border-color));
@@ -510,7 +510,7 @@
         flex-wrap: wrap;
     }
     .glean-qa-panel__ref {
-        font-size: 11px;
+        font-size: 12px;
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;

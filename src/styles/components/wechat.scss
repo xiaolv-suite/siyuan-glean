@@ -104,7 +104,7 @@
 .glean-wechat-publisher__btn {
     height: 24px;
     padding: 0 var(--glean-space-2);
-    font-size: 11px;
+    font-size: 12px;
     border-radius: var(--glean-radius-pill);
     display: inline-flex;
     align-items: center;
@@ -132,7 +132,7 @@
         min-width: 120px;
 
         .glean-btn {
-            font-size: 11px;
+            font-size: 12px;
             height: 24px;
             justify-content: flex-start;
         }
@@ -149,7 +149,7 @@
 }
 
 .glean-wechat-publisher__series-title {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--glean-ink-2);
     opacity: 0.75;
 }
@@ -166,7 +166,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     padding: var(--glean-space-1) var(--glean-space-2-5);
-    font-size: 11px;
+    font-size: 12px;
     line-height: var(--glean-leading-compact);
     border-radius: var(--glean-radius-pill);
     color: var(--glean-ink-2);
@@ -319,7 +319,7 @@
 .glean-weread-url-text {
     flex: 1;
     min-width: 0;
-    font-size: 11px;
+    font-size: 12px;
     font-family: monospace;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -389,7 +389,7 @@
 
         p {
             margin: 0;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--glean-ink-2);
             line-height: 1.4;
             opacity: 0.85;

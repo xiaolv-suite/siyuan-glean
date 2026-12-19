@@ -1614,7 +1614,7 @@ async function openVaultRestoreWizard() {
         border-radius: var(--glean-radius-pill, 999px);
         background: var(--glean-inset-surface);
         color: var(--glean-ink-2);
-        font-size: 11px;
+        font-size: 12px;
         font-variant-numeric: tabular-nums;
         line-height: 20px;
     }
@@ -1912,7 +1912,7 @@ async function openVaultRestoreWizard() {
         display: inline-flex;
         align-items: center;
         gap: var(--glean-space-1);
-        font-size: 11px;
+        font-size: 12px;
         color: var(--glean-ink-2);
         opacity: 0.85;
         white-space: nowrap;

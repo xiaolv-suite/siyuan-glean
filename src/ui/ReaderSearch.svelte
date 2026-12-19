@@ -269,7 +269,7 @@
         height: 24px;
         min-width: 24px;
         padding: 0 4px;
-        font-size: 11px;
+        font-size: 12px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
