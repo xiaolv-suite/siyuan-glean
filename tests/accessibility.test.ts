@@ -506,3 +506,21 @@ test("workbench preference reads expose retry feedback", () => {
     assert.match(source, /msg\.actionFailed/);
     assert.match(source, /restorePreferences/);
 });
+
+test("设置弹窗标题只出现一次，工作区 tab 计数徽标有可读说明（拾遗-20）", () => {
+    const settings = read("src/ui/SettingsView.svelte");
+    const index = read("src/index.ts");
+    const scss = read("src/index.scss");
+    // 外层弹窗标题由 svelteDialog 提供；侧栏品牌在弹窗宿主内收为 sr-only，不再出现第二个可见标题。
+    // SiYuan 3.9 的 Dialog.element 是外层容器（.glean-dialog-host 与 .b3-dialog 不在同一节点），两种结构都要覆盖。
+    assert.match(index, /openSettings\(\)[\s\S]*?svelteDialog\(\{ title: t\(this\.i18n, "settings\.title"\)/);
+    assert.match(scss, /\.b3-dialog\.glean-dialog-host \.glean-settings__brand,\s*\.glean-dialog-host \.glean-settings__brand \{\s*position: absolute !important;[\s\S]*?clip: rect\(0, 0, 0, 0\) !important;/);
+    assert.equal((settings.match(/class="glean-settings__brand-title"/g) ?? []).length, 1);
+    // 工作区 tab 计数徽标：数字带 role=status + title/aria-label，文案走 i18n 双语词典。
+    assert.match(settings, /class="glean-settings__tab-badge" role="status" title=\{t\(i18n, "settings\.anchorBadgeHint", \{ n: anchorNotebooks\.length \}\)\} aria-label=\{t\(i18n, "settings\.anchorBadgeHint", \{ n: anchorNotebooks\.length \}\)\}>\{anchorNotebooks\.length\}</);
+    for (const file of ["public/i18n/zh_CN.json", "public/i18n/en_US.json"]) {
+        const i18n = JSON.parse(readFileSync(resolve(root, file), "utf8"));
+        assert.equal(typeof i18n["settings.anchorBadgeHint"], "string", `${file} 缺少 settings.anchorBadgeHint`);
+        assert.match(i18n["settings.anchorBadgeHint"], /\$\{n\}/, `${file} 徽标说明需含 n 占位`);
+    }
+});

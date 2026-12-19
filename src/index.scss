@@ -15872,18 +15872,21 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
     }
+}
 
-    .glean-settings__brand {
-        position: absolute !important;
-        width: 1px !important;
-        height: 1px !important;
-        padding: 0 !important;
-        margin: -1px !important;
-        overflow: hidden !important;
-        clip: rect(0, 0, 0, 0) !important;
-        white-space: nowrap !important;
-        border: 0 !important;
-    }
+/* 弹窗外层标题已显示「小驴拾遗设置」：侧栏品牌（SettingsView 782-790）收为 sr-only，避免标题出现两次。
+   SiYuan 3.9 的 Dialog.element 是外层容器（.glean-dialog-host 在此，.b3-dialog 在内层），两种结构都覆盖。 */
+.b3-dialog.glean-dialog-host .glean-settings__brand,
+.glean-dialog-host .glean-settings__brand {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
 }
 
 /* ══════════ 窄屏次级弹窗与桌面窄 Dock (240px~300px) 专项适配 ══════════ */

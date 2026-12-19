@@ -805,7 +805,7 @@ async function openVaultRestoreWizard() {
                         <svg class="glean-icon glean-icon--sm glean-settings__tab-icon" aria-hidden="true"><use href={section.iconHref} /></svg>
                         <span class="glean-settings__tab-label">{t(i18n, section.labelKey)}</span>
                         {#if section.id === "workspace" && anchorNotebooks.length > 0}
-                            <span class="glean-settings__tab-badge">{anchorNotebooks.length}</span>
+                            <span class="glean-settings__tab-badge" role="status" title={t(i18n, "settings.anchorBadgeHint", { n: anchorNotebooks.length })} aria-label={t(i18n, "settings.anchorBadgeHint", { n: anchorNotebooks.length })}>{anchorNotebooks.length}</span>
                         {/if}
                     </button>
                 {/each}

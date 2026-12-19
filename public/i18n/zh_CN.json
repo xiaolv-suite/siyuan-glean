@@ -65,6 +65,7 @@
   "settings.anchorSearch": "搜索笔记本…",
   "settings.anchorSearchClear": "清空搜索",
   "settings.anchorSelected": "已选 ${n} / ${total}",
+  "settings.anchorBadgeHint": "已选 ${n} 个读库笔记本",
   "settings.bridgeWriteEnable": "允许其他插件修改阅读状态",
   "settings.bridgeWriteEnableDesc": "默认关闭。开启后，对外桥接仅允许修改已收录文章的五态，不提供正文或任意属性写入。",
   "review.title": "阅读回顾",

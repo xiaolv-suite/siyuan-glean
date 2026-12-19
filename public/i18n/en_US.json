@@ -65,6 +65,7 @@
   "settings.anchorSearch": "Search notebooks…",
   "settings.anchorSearchClear": "Clear search",
   "settings.anchorSelected": "${n} of ${total} selected",
+  "settings.anchorBadgeHint": "${n} library notebooks selected",
   "settings.bridgeWriteEnable": "Allow other plugins to change reading status",
   "settings.bridgeWriteEnableDesc": "Off by default. The bridge can change only the five reading states of confirmed articles; it cannot write body content or arbitrary attributes.",
   "review.title": "Reading review",
