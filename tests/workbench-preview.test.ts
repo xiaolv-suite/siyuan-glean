@@ -312,6 +312,10 @@ test("阅读清单速览布局（清单 #18）：列表保底 700px，放不下�
     assert.match(scss, /\.glean-gm-lib-sheet\.glean-lib--preview-drawer \{\s*position: relative;\s*grid-template-columns: minmax\(0, 1fr\) !important;/);
     assert.match(scss, /\.glean-gm-lib-sheet\.glean-lib--preview-drawer > \.glean-gm-preview-pane \{\s*position: absolute;[\s\S]*?width: min\(400px, 48%\) !important;/);
     assert.match(scss, /@container glean-workbench \(max-width: 640px\) \{\s*\.glean-gm-lib-sheet\.glean-lib--preview \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.glean-gm-preview-pane \{\s*display: none !important;/);
+    // 宽清单（≥700px）操作按钮与标题同行：行高从约 108px 降到约 66px，首屏可完整展示 ≥8 条
+    const wideRow = scss.match(/@container glean-list-pane \(min-width: (\d+)px\) \{\s*\.glean-panel \.glean-drow\.glean-gm-row \{\s*flex-wrap: nowrap;[\s\S]*?\.glean-drow__ops \{\s*flex: 0 0 auto !important;\s*width: auto !important;/);
+    assert.ok(wideRow, "缺少宽清单行内操作区规则");
+    assert.equal(Number(wideRow[1]), PREVIEW_MIN_LIST_WIDTH);
 });
 
 test("连续分拣：按操作前顺序选仍可见下一项，末项回到上一项，无候选关闭", () => {

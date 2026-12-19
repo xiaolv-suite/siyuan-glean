@@ -18454,6 +18454,21 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 }
 
+/* 清单达到 700px 保底宽度后：标题元信息与操作按钮同一行，首屏可完整展示 ≥8 条（拾遗-18）。 */
+@container glean-list-pane (min-width: 700px) {
+    .glean-panel .glean-drow.glean-gm-row {
+        flex-wrap: nowrap;
+        align-items: center;
+
+        .glean-drow__ops {
+            flex: 0 0 auto !important;
+            width: auto !important;
+            align-self: center;
+            justify-content: flex-end !important;
+        }
+    }
+}
+
 @container glean-list-pane (max-width: 480px) {
     .glean-panel .glean-drow.glean-gm-row {
         .glean-drow__ops {
