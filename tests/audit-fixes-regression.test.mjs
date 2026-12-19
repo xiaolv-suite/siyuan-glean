@@ -503,3 +503,33 @@ test("G-03/G-12 390 粗指针下阅读条胶囊、上下文胶囊与站点链接
     assert.match(scss, /\.glean-reading-context--pill \{[^}]*height:\s*36px !important/);
     assert.equal(scss.includes(":has("), false);
 });
+
+test("390 移动触控收口：站点按钮有效热区 ≥44×44，粗指针评分/外观下拉 ≥44px，桌面基线不变", () => {
+    const scss = readFileSync(resolve(root, "src/index.scss"), "utf8");
+
+    // 体验门禁真实 390×844 实测：.glean-card__site-btn 高 44 但宽仅 24/36，点不中。
+    const touchStart = scss.lastIndexOf("@media (max-width: 680px), (pointer: coarse)");
+    assert.ok(touchStart >= 0);
+    const touchRules = scss.slice(touchStart, scss.indexOf("\n}", touchStart));
+    const siteRule = touchRules.match(/\.glean-panel \.glean-card__site-btn\s*\{([^}]*)\}/);
+    assert.ok(siteRule, "移动/粗指针块需保留站点按钮热区规则");
+    assert.match(siteRule[1], /min-width:\s*44px/);
+    assert.match(siteRule[1], /min-height:\s*44px/);
+    assert.match(siteRule[1], /justify-content:\s*center/);
+
+    // 体验门禁静态粗指针审计两项：评分下拉 40px、外观排版下拉 36px。
+    const rankRule = scss.match(/@media \(hover: none\), \(pointer: coarse\)\s*\{\s*\.glean-rank-controls__field \.b3-select\s*\{([^}]*)\}/);
+    assert.ok(rankRule, "评分下拉粗指针块需存在");
+    assert.match(rankRule[1], /min-height:\s*44px/);
+    assert.doesNotMatch(rankRule[1], /min-height:\s*40px/);
+
+    const appearanceRule = scss.match(/@media \(max-width: 640px\), \(pointer: coarse\)\s*\{\s*\.glean-reader__appearance-popover \.glean-reader__appearance-row select\s*\{([^}]*)\}/);
+    assert.ok(appearanceRule, "外观排版下拉窄屏/粗指针块需存在");
+    assert.match(appearanceRule[1], /height:\s*44px/);
+    assert.doesNotMatch(appearanceRule[1], /height:\s*36px/);
+
+    // 桌面基线仍保持原尺寸（媒体块外不膨胀）。
+    assert.match(scss, /\.glean-rank-controls__field\s*\{[\s\S]*?\.b3-select\s*\{[^}]*height:\s*24px/);
+    assert.match(scss, /\.glean-reader__appearance-row\s*\{[\s\S]*?select\s*\{[^}]*height:\s*30px/);
+    assert.equal(scss.includes(":has("), false);
+});

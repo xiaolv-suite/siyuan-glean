@@ -5246,7 +5246,7 @@ mark.glean-search-highlight {
 }
 
 @media (hover: none), (pointer: coarse) {
-    .glean-rank-controls__field .b3-select { min-height: 40px; }
+    .glean-rank-controls__field .b3-select { min-height: 44px; }
 }
 
 /* 卡片/行表原本只在 hover 显示图标；状态动作和评分在触屏上也必须可见。 */
@@ -14462,7 +14462,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 @media (max-width: 640px), (pointer: coarse) {
     .glean-reader__appearance-popover .glean-reader__appearance-row select {
-        height: 36px;
+        height: 44px;
         /* ≥16px 防 iOS 聚焦自动放大 */
         font-size: 16px;
     }
@@ -19257,9 +19257,11 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     .glean-panel .glean-card__site-btn {
+        min-width: 44px;
         min-height: 44px;
         padding-block: 13px;
         margin-block: -13px;
+        justify-content: center;
     }
 }
 
