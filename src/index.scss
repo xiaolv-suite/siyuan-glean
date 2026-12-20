@@ -12060,7 +12060,9 @@ body.b3-theme-dark .glean-panel--mobile,
 
 @media (max-width: 560px) {
     .glean-settings .glean-btn,
-    .glean-settings .glean-seg__btn {
+    .glean-settings .glean-seg__btn,
+    .glean-onboarding .glean-btn,
+    .glean-migrate .glean-btn {
         min-height: 44px;
     }
 
