@@ -453,9 +453,17 @@ test("第三阶段 AI 统一网关：lvAi 并发限流与全局共享配置", as
         removeItem: (k: string) => { mockStorage.delete(k); },
     };
 
+    let secretItems: Array<{ name: string; value: string }> = [];
     globalThis.fetch = async (url: any, opts: any) => {
+        if (String(url).includes("/api/system/getConf")) {
+            return { ok: true, status: 200, json: async () => ({ code: 0, data: { conf: { secrets: { items: secretItems.map((it) => ({ ...it })) } } } }) } as any;
+        }
         if (String(url).includes("/api/setting/setSecrets")) {
-            return { ok: true, status: 200, json: async () => ({ code: 0, data: null }) } as any;
+            try {
+                const body = opts?.body ? JSON.parse(opts.body) : null;
+                if (body && Array.isArray(body.items)) secretItems = body.items.map((it: any) => ({ ...it }));
+            } catch { /* ignore */ }
+            return { ok: true, status: 200, json: async () => ({ code: 0, data: { items: secretItems.map((it) => ({ ...it })) } }) } as any;
         }
         fetchCalled = true;
         fetchHeaders = opts.headers;
