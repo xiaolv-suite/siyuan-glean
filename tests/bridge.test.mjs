@@ -15,28 +15,44 @@ for (const sourceUrl of [bridgeUrl, indexUrl]) {
 }
 
 const manifest = JSON.parse(readFileSync(new URL("../plugin.json", import.meta.url), "utf8"));
-const indexDependencies = new Map();
-for (const imported of transformedSources.get(indexUrl).matchAll(/import\s+(?:\{([^}]+)\}|([\w]+))\s+from\s+["']([^"']+)["']/g)) {
-    const [, named, defaultName, specifier] = imported;
+/* 同一 specifier 可能有多条 import（如 KIT-10 的 lv-ai-router 同时导入 helper 与 runtime installer）；
+   先按 specifier 归并所有 named/default，避免后一条覆盖前一条导致 stub 缺导出。 */
+const indexImportBindings = new Map();
+for (const imported of transformedSources.get(indexUrl).matchAll(/import\s+(?:\{([^}]+)\}|(\*\s+as\s+[\w$]+)|([\w$]+))\s+from\s+["']([^"']+)["']/g)) {
+    const [, named, namespaceClause, defaultName, specifier] = imported;
     if (["siyuan", "./services/bridge", "./services/settings"].includes(specifier)) continue;
+    const bindings = indexImportBindings.get(specifier) || {named: new Set(), hasDefault: false};
+    if (named) {
+        for (const entry of named.split(",")) {
+            const name = entry.trim().split(/\s+as\s+/)[0];
+            if (!name || name === "default" || name.startsWith("type ")) continue;
+            bindings.named.add(name);
+        }
+    }
+    if (namespaceClause) bindings.hasNamespace = true;
+    if (defaultName) bindings.hasDefault = true;
+    indexImportBindings.set(specifier, bindings);
+}
+const stubNamedExport = (name) => {
+    if (name === "lvNotify") return `export const lvNotify = { registerPlugin: () => () => undefined, card: () => "", capsule: () => "", silent: () => {}, inline: () => {} };`;
+    if (name === "lvActivity") return `export const lvActivity = { record: () => {}, getTodayRecords: () => [], onActivity: () => () => {}, formatAsMarkdown: () => "" };`;
+    if (name === "installReadingContext") return `export const ${name} = () => () => undefined;`;
+    if (name === "ensurePresetActions") return `export const ${name} = async () => undefined;`;
+    if (name === "createDisposer") return `export const createDisposer = () => { const make = () => { let disposed = false; const items = []; const run = (fn) => { try { if (typeof fn === "function") fn(); else if (fn && typeof fn.dispose === "function") fn.dispose(); else if (fn && typeof fn.destroy === "function") fn.destroy(); } catch {} }; return { get isDisposed() { return disposed; }, add(fn) { if (!fn) return () => {}; if (disposed) { run(fn); return () => {}; } items.push(fn); return () => { const index = items.indexOf(fn); if (index >= 0) items.splice(index, 1); }; }, addTimeout() {}, addInterval() {}, addEventListener() {}, createChild() { return make(); }, dispose() { if (disposed) return; disposed = true; for (const fn of items.splice(0).reverse()) run(fn); } }; }; return make(); };`;
+    /* KIT 运行时接线会把这批 installer 返回值交给 disposer.add，必须是返回清理函数的函数。 */
+    if (name.startsWith("installLv")) return `export const ${name} = () => () => undefined;`;
+    return `export const ${name} = () => undefined;`;
+};
+const indexDependencies = new Map();
+for (const [specifier, bindings] of indexImportBindings) {
     let source;
     if (specifier === "../plugin.json") {
         source = `export default ${JSON.stringify(manifest)};`;
-    } else if (defaultName) {
-        source = "export default {};";
     } else {
-        source = named.split(",").map((entry) => {
-            const name = entry.trim().split(/\s+as\s+/)[0];
-            return name === "lvNotify"
-                ? `export const lvNotify = { registerPlugin: () => () => undefined, card: () => "", capsule: () => "", silent: () => {}, inline: () => {} };`
-                : name === "lvActivity"
-                ? `export const lvActivity = { record: () => {}, getTodayRecords: () => [], onActivity: () => () => {}, formatAsMarkdown: () => "" };`
-                : name === "installReadingContext"
-                ? `export const ${name} = () => () => undefined;`
-                : name === "ensurePresetActions"
-                ? `export const ${name} = async () => undefined;`
-                : `export const ${name} = () => undefined;`;
-        }).join("\n");
+        const exports = [];
+        if (bindings.hasDefault) exports.push("export default {};");
+        for (const name of bindings.named) exports.push(stubNamedExport(name));
+        source = exports.join("\n") || "export {};";
     }
     indexDependencies.set(specifier, `data:text/javascript,${encodeURIComponent(source)}`);
 }
