@@ -7,7 +7,7 @@
  * - 移动端阅读断点缓存（localStorage glean_pos_*）与离线暂存队列（glean_pending_clip_queue）
  * - 阅读器/工作台界面偏好（ui-prefs.json）与设置（settings.json）
  *
- * 安全红线：导出前严格剔除任何 AI API Key / Webhook / 认证 Token / 明文密钥特征。
+ * KIT-02：快照/DR 导出为无损深拷贝，普通文本/字段逐字节保留（不再启发式剥离 API Key / Webhook / Token 文本）。
  */
 import type { Plugin } from "siyuan";
 import { batchGetBlockAttrs, querySql } from "../api/client.ts";
@@ -29,69 +29,27 @@ export const GLEAN_VAULT_PLUGIN_ID = "siyuan-glean";
 export const GLEAN_VAULT_LABEL = "小驴拾遗";
 export const GLEAN_VAULT_SCHEMA_VERSION = 1;
 
-const SECRET_ALLOW_KEYS = /^(?:hasSecret|secretSlot|secretSlots|configuredSecretSlots|secretSlotsToRebind|tokenCount|totalTokens|promptTokens|completionTokens|maxTokens|tokensUsed|tokenUsage|tokenBudget|tokenLimit|tokensPerMinute)$/i;
-const SECRET_KEY_EXACT = /^(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|aiKey|backupKey|wereadApiKey|wereadIntegration|webhookUrl|barkUrl|token|secret)$/i;
-const SECRET_KEY_PARTIAL = /(?:api[-_]?key|fallback[-_]?key|access[-_]?token|refresh[-_]?token|auth[-_]?token|bearer[-_]?token|gist[-_]?token|bot[-_]?token|client[-_]?secret|app[-_]?secret|secret[-_]?key|private[-_]?key|password|passwd|credential|webhookUrl)$/i;
-const PLAINTEXT_SECRET_PATTERNS = [
-    /sk-[A-Za-z0-9_-]{8,}/g,
-    /Bearer\s+[A-Za-z0-9._-]{6,}/gi,
-    /ghp_[A-Za-z0-9]{10,}/g,
-    /xox[baprs]-[A-Za-z0-9-]{8,}/g,
-];
-
-const NODE_ID_RE = /^\d{14}-[0-9a-z]{7}$/;
-const POS_KEY_PREFIX = "glean_pos_";
-const PENDING_QUEUE_STORAGE_KEY = "glean_pending_clip_queue";
-
-function isSecretField(key: string, value: unknown): boolean {
-    if (SECRET_ALLOW_KEYS.test(key)) return false;
-    if (SECRET_KEY_EXACT.test(key) || SECRET_KEY_PARTIAL.test(key)) {
-        return !(typeof value === "number" || typeof value === "boolean");
-    }
-    return typeof value === "string"
-        && /(?:token|secret|key|password)$/i.test(key)
-        && !/(?:count|limit|budget|usage|slot|slots|name|label|mode|type)$/i.test(key);
-}
-
-function redactSecretString(raw: string): string {
-    let out = raw;
-    for (const pattern of PLAINTEXT_SECRET_PATTERNS) {
-        out = out.replace(pattern, "[REDACTED_SECRET]");
-    }
-    // 剔除 URL 查询参数中可能夹带的 key/token/secret
-    if (/^https?:\/\//i.test(out) && out.includes("?")) {
-        try {
-            const url = new URL(out);
-            let changed = false;
-            for (const paramKey of Array.from(url.searchParams.keys())) {
-                if (/(?:api[-_]?key|token|secret|password|key)/i.test(paramKey)) {
-                    url.searchParams.delete(paramKey);
-                    changed = true;
-                }
-            }
-            if (changed) out = url.toString();
-        } catch {
-            // 非完整 URL 时保留脱敏后的字符串
-        }
-    }
-    return out;
-}
-
-/** 递归剔除任何敏感凭据键与明文密钥模式，确保快照零明文 Key/Token。 */
-export function sanitizeSnapshotValue<T>(value: T): T {
+function cloneSnapshotValue<T>(value: T): T {
     if (value === null || value === undefined) return value;
-    if (typeof value === "string") return redactSecretString(value) as unknown as T;
-    if (Array.isArray(value)) return value.map((item) => sanitizeSnapshotValue(item)) as unknown as T;
+    if (Array.isArray(value)) return value.map((item) => cloneSnapshotValue(item)) as unknown as T;
     if (typeof value === "object") {
         const out: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-            if (isSecretField(k, v)) continue;
-            out[k] = sanitizeSnapshotValue(v);
+            out[k] = cloneSnapshotValue(v);
         }
         return out as T;
     }
     return value;
 }
+
+/** KIT-02：快照/DR 用无损深拷贝（保留函数名/导出兼容；普通文本与字段不再被启发式清洗）。 */
+export function sanitizeSnapshotValue<T>(value: T): T {
+    return cloneSnapshotValue(value);
+}
+
+const NODE_ID_RE = /^\d{14}-[0-9a-z]{7}$/;
+const POS_KEY_PREFIX = "glean_pos_";
+const PENDING_QUEUE_STORAGE_KEY = "glean_pending_clip_queue";
 
 export interface GleanVaultHost extends Plugin {
     settings?: GleanSettings;

@@ -72,7 +72,7 @@ const {
     getLvEcosystemToggles,
     resolveLvAiDestinationLabel,
 } = await import("../src/libs/notice.ts");
-const { createGleanVaultAdapter, installGleanVaultAdapter } = await import("../src/services/vault-adapter.ts");
+const { createGleanVaultAdapter, installGleanVaultAdapter, sanitizeSnapshotValue } = await import("../src/services/vault-adapter.ts");
 const { saveIndex, loadIndex } = await import("../src/services/index-store.ts");
 const { saveSettings, DEFAULT_SETTINGS, normalizeSettings } = await import("../src/services/settings.ts");
 const { saveUiPrefs } = await import("../src/services/prefs.ts");
@@ -152,7 +152,7 @@ function createPluginHarness() {
     };
 }
 
-test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/完整导出/零明文Key/diff预览/幂等合并/onunload清理", async () => {
+test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/无损导出（显式 schema 边界）/diff预览/幂等合并/onunload清理", async () => {
     const h = createPluginHarness();
     const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
     (globalThis as { localStorage?: Storage }).localStorage = h.storage;
@@ -231,10 +231,35 @@ test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/完整导出/零明文
         const snap = await fullAdapter.exportSnapshot();
         const serialized = JSON.stringify(snap);
 
-        // 零明文 Key/Token 检查
-        assert.doesNotMatch(serialized, /sk-leakedkey|sk-querysecret|ghp_leakedtoken|Bearer\s+should-not-leak|hooks\.example\.com/);
+        // KIT-02：快照无损保留普通文本/字段（settings model 自身 schema 未保存未知 aiKey/token/webhookUrl）
+        assert.ok(serialized.includes("sk-querysecret123456"), "customBaseUrl 查询串中的普通文本原样保留");
+        assert.ok(serialized.includes("Bearer should-not-leak-token123"), "clip summary 普通文本原样保留");
+        assert.equal(
+            (snap.settings as { ai: { customBaseUrl?: string } }).ai.customBaseUrl,
+            "https://api.example.com/v1?api_key=sk-querysecret123456&model=qwen",
+        );
+        assert.equal(
+            (snap.index.clips["20261128000001-clip001"] as { summary?: string }).summary,
+            "摘要 Bearer should-not-leak-token123",
+        );
         assert.equal((snap.settings as { ai: { apiKey?: string; token?: string; webhookUrl?: string } }).ai.apiKey, undefined);
         assert.equal((snap.settings as { ai: { apiKey?: string; token?: string; webhookUrl?: string } }).ai.webhookUrl, undefined);
+        assert.deepEqual(
+            sanitizeSnapshotValue({
+                apiKey: "sk-direct",
+                token: "Bearer direct-token",
+                secret: "secret-value",
+                password: "p@ssw0rd!",
+                note: "task-list-template risk-assessment-2025",
+            }),
+            {
+                apiKey: "sk-direct",
+                token: "Bearer direct-token",
+                secret: "secret-value",
+                password: "p@ssw0rd!",
+                note: "task-list-template risk-assessment-2025",
+            },
+        );
 
         // 精确统计: 1 reading + 1 candidate + 1 archived + 1 carded = 4
         assert.equal(fullAdapter.countRecords(snap), 4);
