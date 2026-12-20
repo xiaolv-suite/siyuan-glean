@@ -1,24 +1,24 @@
 {
-  "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。",
+  "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。2026-12-20 经孙堃批准一次性上调 6 个条目（2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；policy 仍为只降不升。",
   "metric": "raw bytes + node:zlib gzipSync(bytes, { level: 6 }).length",
-  "policy": "只降不升：任何分包或 index.css 的 raw/gzip 均不得超过本基线；--update-baseline 只允许下调已有条目、登记新分包或清理已删除分包，拒绝任何上调。新增能力一律进既有懒包/新分包，绝不进 index.ts 主入口。",
-  "updatedAt": "2026-12-16",
+  "policy": "只降不升：任何分包或 index.css 的 raw/gzip 均不得超过本基线；--update-baseline 只允许下调已有条目、登记新分包或清理已删除分包，拒绝任何上调。新增能力一律进既有懒包/新分包，绝不进 index.ts 主入口。2026-12-20 经孙堃批准一次性上调 6 个条目（dock-panel/onboarding/settings/reader-dialogs/import-dialog/stats-view，用于 2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；一次性例外，policy 仍为只降不升。",
+  "updatedAt": "2026-12-20",
   "files": {
     "index.css": { "raw": 574891, "gzip": 77322 },
     "chunks/ai-batch.js": { "raw": 183070, "gzip": 60369 },
     "chunks/annotation-editor.js": { "raw": 83748, "gzip": 29597 },
-    "chunks/dock-panel.js": { "raw": 581133, "gzip": 173650 },
+    "chunks/dock-panel.js": { "raw": 581387, "gzip": 173650 },
     "chunks/highlight-view.js": { "raw": 329284, "gzip": 102352 },
-    "chunks/import-dialog.js": { "raw": 149219, "gzip": 50649 },
+    "chunks/import-dialog.js": { "raw": 149269, "gzip": 50649 },
     "chunks/library-qa.js": { "raw": 183808, "gzip": 63343 },
     "chunks/lifecycle-dialogs.js": { "raw": 130340, "gzip": 43789 },
     "chunks/migrate.js": { "raw": 149003, "gzip": 47635 },
-    "chunks/onboarding.js": { "raw": 113403, "gzip": 39345 },
+    "chunks/onboarding.js": { "raw": 113630, "gzip": 39345 },
     "chunks/quote-card.js": { "raw": 83727, "gzip": 29127 },
-    "chunks/reader-dialogs.js": { "raw": 654592, "gzip": 200484 },
+    "chunks/reader-dialogs.js": { "raw": 654682, "gzip": 200484 },
     "chunks/roaming-dialog.js": { "raw": 98605, "gzip": 32814 },
-    "chunks/settings.js": { "raw": 297635, "gzip": 93123 },
-    "chunks/stats-view.js": { "raw": 235449, "gzip": 74196 },
+    "chunks/settings.js": { "raw": 297889, "gzip": 93161 },
+    "chunks/stats-view.js": { "raw": 235492, "gzip": 74196 },
     "chunks/workbench-preview.js": { "raw": 410072, "gzip": 131558 }
   }
 }
