@@ -1357,6 +1357,19 @@ async function indexFromScopes(scopes: ScanDocScopes): Promise<GleanIndex> {
     return indexFromRows(scopes.all, attrPairs);
 }
 
+const SOURCE_PROBE_NEG_CACHE_MAX = 4000;
+/** 负探针缓存：键 = notebook(box) + 文档 ID + updated；仅缓存“导出正文后仍无任何剪藏证据”的结果。 */
+const sourceProbeNegativeCache = new Map<string, true>();
+
+/** 显式清空来源探针负缓存（测试/用户显式重建等失效入口）。 */
+export function clearClipSourceProbeCache(): void {
+    sourceProbeNegativeCache.clear();
+}
+
+function sourceProbeCacheKey(row: DocRow): string {
+    return `${row.box || ""}\u0000${row.id}\u0000${row.updated || ""}`;
+}
+
 export async function indexFromRows(rows: DocRow[], attrPairs: Awaited<ReturnType<typeof batchReadClipAttrs>>): Promise<GleanIndex> {
     const index = emptyIndex();
     const attrsById = new Map(attrPairs.map((pair) => [pair.id, pair.attrs]));
@@ -1374,18 +1387,29 @@ export async function indexFromRows(rows: DocRow[], attrPairs: Awaited<ReturnTyp
         // For an unconfirmed document with no URL or exact tag, the official
         // clipper template in the first lines is the only remaining evidence.
         if (!ial[ATTR.status] && !ial[ATTR.url] && !probe.url && !probe.internal && !probe.excluded && !probe.unregistered) {
-            try {
-                markdown = (await exportMdContent(row.id))?.content ?? "";
-            } catch (error) {
-                throw new Error(`无法检查文档 ${row.id} 的剪藏来源: ${String(error)}`);
+            const cacheKey = sourceProbeCacheKey(row);
+            if (!sourceProbeNegativeCache.has(cacheKey)) {
+                try {
+                    markdown = (await exportMdContent(row.id))?.content ?? "";
+                } catch (error) {
+                    throw new Error(`无法检查文档 ${row.id} 的剪藏来源: ${String(error)}`);
+                }
+                probe = inspectCandidate({
+                    ial,
+                    markdown,
+                    title: row.content || "",
+                    hpath: row.hpath || "",
+                    tags: exactTags,
+                });
+                // 只有确认“无证据”才进负缓存；有证据文档正常产出候选且下次仍可重判。
+                if (probe.evidence.length === 0) {
+                    if (sourceProbeNegativeCache.size >= SOURCE_PROBE_NEG_CACHE_MAX) {
+                        const oldest = sourceProbeNegativeCache.keys().next().value;
+                        if (oldest !== undefined) sourceProbeNegativeCache.delete(oldest);
+                    }
+                    sourceProbeNegativeCache.set(cacheKey, true);
+                }
             }
-            probe = inspectCandidate({
-                ial,
-                markdown,
-                title: row.content || "",
-                hpath: row.hpath || "",
-                tags: exactTags,
-            });
         }
         return { row, ial, probe };
     }, 4);
@@ -1558,6 +1582,8 @@ function rowToMeta(row: DocRow): DocMeta {
 
 /** 全量重建：完整分页重扫三类范围并写入新索引。不动文档属性。 */
 export async function rebuildIndex(plugin: Plugin, settings: GleanSettings): Promise<GleanIndex> {
+    // 显式全量重建是对账的强失效入口：清空来源探针负缓存，保证按最新正文重新取证。
+    clearClipSourceProbeCache();
     const generation = nextReconcileGeneration(plugin);
     const scopes = await scanDocScopes(settings);
     const index = await indexFromScopes(scopes);

@@ -31,7 +31,7 @@ registerHooks({
     },
 });
 
-const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, findClipUrlConflict, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
+const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, clearClipSourceProbeCache, findClipUrlConflict, indexFromRows, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
     "../src/services/clip-store.ts"
 );
 const { readClipAuthor, saveClipAuthor } = await import("../src/services/clip-store.ts");
@@ -721,6 +721,52 @@ test("大量普通笔记模板检查最多并发四篇，不退化为串行导�
     for (let index = 0; index < 12; index += 1) h.add(`ordinary-${index}`, "box-1", {}, `普通笔记 ${index}`);
     await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
     assert.equal(h.maxMarkdownExports(), 4);
+});
+
+test("GL-01 负探针缓存：两次 indexFromRows 对无证据文档只导出一次，updated 变化后重探，有证据文档正常索引", async () => {
+    const h = harness();
+    const api = (globalThis as Record<string, unknown>).__gleanTestApi as IndexTestApi;
+    const originalExport = api.exportMdContent;
+    const exportCounts = new Map<string, number>();
+    api.exportMdContent = async (id: string) => {
+        exportCounts.set(id, (exportCounts.get(id) ?? 0) + 1);
+        return originalExport(id);
+    };
+    clearClipSourceProbeCache();
+    try {
+        h.add("neg-doc", "box-1", {}, "# 普通笔记\n没有任何剪藏证据");
+        h.add("evid-doc", "box-1", {}, "# 文章\n- [https://example.com/evidence](https://example.com/evidence)\n正文");
+        const rows = [h.docs.get("neg-doc")!, h.docs.get("evid-doc")!];
+        const attrs = [{id: "neg-doc", attrs: {}}, {id: "evid-doc", attrs: {}}];
+
+        const first = await indexFromRows(rows, attrs);
+        assert.equal(exportCounts.get("neg-doc"), 1, "首次对账无证据文档导出一次");
+        assert.equal(exportCounts.get("evid-doc"), 1, "有证据文档首次也正常导出检查");
+        assert.equal(first.candidates["evid-doc"]?.url, "https://example.com/evidence", "有证据文档正常索引为候选");
+        assert.equal(first.candidates["neg-doc"], undefined, "无证据普通笔记不进索引");
+
+        const second = await indexFromRows(rows, attrs);
+        assert.equal(exportCounts.get("neg-doc"), 1, "row 未变时第二次对账命中负缓存，不再导出无证据文档");
+        assert.equal(second.candidates["evid-doc"]?.url, "https://example.com/evidence", "有证据文档索引结果保持");
+        assert.equal(second.candidates["neg-doc"], undefined);
+
+        // row.updated 变化 → 缓存键失效，必须重新探测
+        h.docs.get("neg-doc")!.updated = "20260930120000";
+        await indexFromRows([h.docs.get("neg-doc")!], [{id: "neg-doc", attrs: {}}]);
+        assert.equal(exportCounts.get("neg-doc"), 2, "row.updated 变化后必须重新导出探测");
+
+        // 原本无证据的文档在 updated 变化后出现模板证据 → 正常索引为候选
+        h.docs.get("neg-doc")!.updated = "20261001120000";
+        const markdownsApi = api.exportMdContent;
+        api.exportMdContent = async (id: string) => id === "neg-doc"
+            ? { content: "# 文章\n- [https://example.com/later](https://example.com/later)\n正文" }
+            : markdownsApi(id);
+        const revived = await indexFromRows([h.docs.get("neg-doc")!], [{id: "neg-doc", attrs: {}}]);
+        assert.equal(revived.candidates["neg-doc"]?.url, "https://example.com/later", "updated 变化后真正有证据的文档必须正常索引");
+    } finally {
+        api.exportMdContent = originalExport;
+        clearClipSourceProbeCache();
+    }
 });
 
 test("扫描读取全部分页并按 ID 去重，跨笔记本标签也在范围中", async () => {
