@@ -7,6 +7,7 @@
 - **移动端密度收紧**：`.glean-panel--mobile` 下顶栏 48px、筛选摘要 40px、筛选触发器视觉 34px、列表间距 6px、卡片 padding 8/10px、卡片高度 109px、标题两行截断；390 浅色/深色/阅读库三视图一致，首屏可见卡片 3→5 张。
 - **44px 真实命中与窄屏适配**：视觉 34px 的触发器/底部按钮/列表更多按钮以真实 `::after` 提供 44px 热区，标题与站点按钮 44px；`@container glean-workbench (max-width:340px)` 收紧间距，320px 与 130% 字号无横向溢出。
 - **回归与门禁**：新增 `tests/topic151-mobile-density.test.ts` 契约与 Svelte 编译零警告检查，保留 `perf-css-has-zero`/`font-size-floor`/`wave6`/`mobile-nav`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+- **发布资产**：v2026.12.33 Release（2026-12-21，tag CI Linux，release id 490178005）：`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`；本地 Windows 快照 SHA-256 `e43203c53637267f35a1e5d58976e84f040856dbd9a4bb28ecf757c35be67a90` 字节数相同、哈希不同、内容等价；`package.zip.sha256` 已按 Release 实际资产回写。
 
 ## v2026.12.32 - 2026-12-20
 
