@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.30**
+**Current version: v2026.12.31**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,17 +26,16 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.30 UI Walkthrough Fixes: Reading List & Mobile Touch, Settings & Onboarding
+## 📝 Recent Updates · 2026.12.31 Data Safety & P1 Fixes: KIT-02 Lossless Redaction, GL-01/02/03
 
-**v2026.12.30 (2026-12-20)**
+**v2026.12.31 (2026-12-20)**
 
-> Builds on `v2026.12.29`. This release focuses on UI walkthrough fixes across the plugin suite: 700px minimum reading-list width with an overlay preview drawer, repo-wide ≥12px font floor with a static gate, a single settings dialog title and readable workspace badge labels, 2×2 roadmap cards on onboarding step 1 with a single secondary footer exit, and 44px touch targets for mobile ≤560 onboarding/import/migrate/settings buttons; shared lv-kit B-scheme floating buttons/controls and 44px touch areas are synced as well. User Markdown and budget baselines are unchanged.
+> Builds on `v2026.12.30`. This release absorbs code-review findings: KIT-02 lossless snapshot/DR redaction, GL-01 negative-probe cache for unconfirmed anchor docs, GL-02 import dedup against the pre-collected URL set, and GL-03 `isLoaded` unload checks across batch writes/import/flush/archive. User Markdown and budget baselines are unchanged.
 
-- **Reading list**: 700px minimum list width; the preview collapses into a right-side overlay drawer when space is tight; 1440 shows 8 full rows on the first screen.
-- **Font floor**: all sub-12px fonts cleared to 12px with a static gate.
-- **Settings & onboarding**: settings dialog title appears once, workspace badges get readable explanations; onboarding step 1 fills the blank area with 2×2 roadmap cards, with a single secondary footer exit.
-- **Mobile 44px touch**: ≤560 onboarding/import/migrate/settings buttons at 44px; coarse-pointer attachment/document pickers and sheet history/recent chips also reach 44px.
-- **Shared base**: lv-kit B-scheme floating buttons and controls rebuilt as modern cards.
+- **KIT-02 shared base**: lossless snapshot/DR redaction no longer corrupts ordinary text or fields.
+- **GL-01 reconciliation**: `row.updated` negative-probe cache for docs without evidence prevents repeated full exports.
+- **GL-02 import**: batch import dedups with the pre-collected URL set instead of scanning the whole library per row.
+- **GL-03 unload guard**: batch writes/import/flush/archive check `isLoaded` and resume from checkpoints.
 
 ## 📝 Previous Release · 2026.12.28 Shared Base K-01/K-02 Chunk Sync & Release Gate Whitelist Alignment
 **v2026.12.28 (2026-12-18)**
