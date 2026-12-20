@@ -1,25 +1,30 @@
 import {
-    bindTrustedBridgeCaller,
-    unbindTrustedBridgeCaller,
+    createBridgeCallerProofSession,
     type BridgeCallerProof,
+    type BridgeCallerProofSession,
 } from "../libs/ecosystem-bridge-kit";
 
-let gleanCallerProof: BridgeCallerProof | undefined;
+let gleanCallerProofSession: BridgeCallerProofSession | null = null;
+let gleanCallerProofPlugin: unknown;
 
 export function initGleanBridgeCallerProof(plugin: unknown): BridgeCallerProof | undefined {
-    try {
-        gleanCallerProof = bindTrustedBridgeCaller(plugin);
-    } catch {
-        gleanCallerProof = undefined;
+    if (!gleanCallerProofSession || gleanCallerProofPlugin !== plugin) {
+        gleanCallerProofSession?.dispose();
+        gleanCallerProofPlugin = plugin;
+        gleanCallerProofSession = createBridgeCallerProofSession(plugin, { source: "glean" });
     }
-    return gleanCallerProof;
+    return gleanCallerProofSession.ensureBound();
 }
 
 export function clearGleanBridgeCallerProof(plugin: unknown): void {
-    unbindTrustedBridgeCaller(plugin);
-    gleanCallerProof = undefined;
+    if (!gleanCallerProofSession) return;
+    if (plugin === undefined || plugin === gleanCallerProofPlugin) {
+        gleanCallerProofSession.dispose();
+        gleanCallerProofSession = null;
+        gleanCallerProofPlugin = undefined;
+    }
 }
 
 export function getGleanBridgeCallerProof(): BridgeCallerProof | undefined {
-    return gleanCallerProof;
+    return gleanCallerProofSession?.getProof();
 }

@@ -4,7 +4,7 @@
  * externalRef 幂等：glean:<docId>:<localDate>（domain/checkin.ts）。
  */
 import { readingEventNote, readingEventRef } from "../domain/checkin";
-import { logCheckinEventSafely } from "../libs/ecosystem-bridge-kit";
+import { logCheckinEventOutcome } from "../libs/ecosystem-bridge-kit";
 import { getGleanBridgeCallerProof } from "./bridge-caller-proof";
 
 /** window.siyuanCheckin v5 的最小消费切片（防御式 any 进、规范对象出）。 */
@@ -122,7 +122,7 @@ export async function recordReadingDone(
     const note = readingEventNote(docTitle, isDurationTarget ? value : undefined);
 
     try {
-        const logged = await logCheckinEventSafely({
+        const outcome = await logCheckinEventOutcome({
             itemId,
             value,
             unit,
@@ -130,7 +130,22 @@ export async function recordReadingDone(
             note,
             callerProof: getGleanBridgeCallerProof(),
         });
-        if (logged) return "recorded";
+        if (outcome.state === "applied" && outcome.data === true) return "recorded";
+        if (outcome.state === "unknown") {
+            // KIT-13：桥写结果 unknown 时用同一 externalRef 幂等补一次；仍未知则不落旧单条 API，避免重复记录/双写。
+            const retry = await logCheckinEventOutcome({
+                itemId,
+                value,
+                unit,
+                externalRef,
+                note,
+                callerProof: getGleanBridgeCallerProof(),
+            });
+            if (retry.state === "applied" && retry.data === true) return "recorded";
+            console.warn("[g] checkin write unconfirmed:", externalRef, retry.message || outcome.message || "unknown");
+            return "unavailable";
+        }
+        // rejected/unavailable/not_ready/unsupported：继续尝试旧自研/兼容 recordEvent，保持向后兼容。
     } catch (e) {
         console.warn("[g] checkin fallback:", e);
     }
