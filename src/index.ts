@@ -7,9 +7,50 @@ const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
 type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
+import { getSharedAiRouter } from "./libs/lv-ai-router";
+import {
+    appendPersonFactSafely,
+    captureQuoteToCommonSafely,
+    createBridgeCallerProofSession,
+    createCardSafely,
+    ensurePersonSafely,
+    formatTaskHorizonItem,
+    getBridgeSafely,
+    getCardsDueSummarySafely,
+    logCheckinEventOutcome,
+    openCardsReviewSafely,
+    registerRaikiriModuleSafely,
+    searchPersonSafely,
+    sendExtractToCardsSafely,
+} from "./libs/ecosystem-bridge-kit";
+import { getLvSecretHostService } from "./libs/lv-secret-host";
+const lvSecretHostNamespace = { getLvSecretHostService };
+const lvAiRouterNamespace = { getSharedAiRouter };
+const lvEcosystemBridgeNamespace = {
+    appendPersonFactSafely,
+    captureQuoteToCommonSafely,
+    createBridgeCallerProofSession,
+    createCardSafely,
+    ensurePersonSafely,
+    formatTaskHorizonItem,
+    getBridgeSafely,
+    getCardsDueSummarySafely,
+    logCheckinEventOutcome,
+    openCardsReviewSafely,
+    registerRaikiriModuleSafely,
+    searchPersonSafely,
+    sendExtractToCardsSafely,
+};
+const gleanSharedGlobals = {
+    __lvSiyuan: siyuanNamespace,
+    __lvGleanNoticeKit: lvNoticeKitNamespace,
+    __lvGleanSecretHost: lvSecretHostNamespace,
+    __lvGleanAiRouter: lvAiRouterNamespace,
+    __lvGleanEcosystemBridge: lvEcosystemBridgeNamespace,
+};
 if (typeof window !== "undefined") {
-    Object.assign(window, { __lvSiyuan: siyuanNamespace, __lvGleanNoticeKit: lvNoticeKitNamespace });
-    Object.assign(globalThis, { __lvSiyuan: siyuanNamespace, __lvGleanNoticeKit: lvNoticeKitNamespace });
+    Object.assign(window, gleanSharedGlobals);
+    Object.assign(globalThis, gleanSharedGlobals);
 }
 import { mount, unmount } from "svelte";
 import "./index.scss";

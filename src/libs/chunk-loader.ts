@@ -47,6 +47,9 @@ declare global {
         __lvChunks?: Record<string, any>;
         __lvSiyuan?: unknown;
         __lvGleanNoticeKit?: unknown;
+        __lvGleanSecretHost?: unknown;
+        __lvGleanAiRouter?: unknown;
+        __lvGleanEcosystemBridge?: unknown;
     }
 }
 

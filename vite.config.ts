@@ -71,11 +71,11 @@ export default defineConfig(chunkTarget ? {
             cssFileName: chunkTarget,
         },
         rollupOptions: {
-            external: ["siyuan", "process", "lv-glean-notice-kit"],
+            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge"],
             output: {
                 entryFileNames: `chunks/${chunkTarget}.js`,
                 assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
-                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit" },
+                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge" },
             },
         },
     },
@@ -174,18 +174,25 @@ function ensureChunkCss(chunkName: string): Plugin {
 }
 
 function externalizeGleanNoticeKit(): Plugin {
-    const targetAbs = resolve(import.meta.dirname, "src/libs/lv-notice-kit.ts").replace(/\\/g, "/");
+    const externalTargets = [
+        { file: "lv-notice-kit", module: "@/libs/lv-notice-kit", globalId: "lv-glean-notice-kit" },
+        { file: "lv-secret-host", module: "@/libs/lv-secret-host", globalId: "lv-glean-secret-host" },
+        { file: "lv-ai-router", module: "@/libs/lv-ai-router", globalId: "lv-glean-ai-router" },
+        { file: "ecosystem-bridge-kit", module: "@/libs/ecosystem-bridge-kit", globalId: "lv-glean-ecosystem-bridge" },
+    ].map((t) => ({ ...t, abs: resolve(import.meta.dirname, `src/libs/${t.file}.ts`).replace(/\\/g, "/") }));
     return {
-        name: "externalize-glean-notice-kit",
+        name: "externalize-glean-shared-kits",
         enforce: "pre",
         resolveId(source, importer) {
-            if (source === "@/libs/lv-notice-kit") {
-                return { id: "lv-glean-notice-kit", external: true };
-            }
-            if (importer && (source.endsWith("/lv-notice-kit") || source.endsWith("/lv-notice-kit.ts"))) {
-                const resolved = resolve(dirname(importer), source).replace(/\\/g, "/");
-                if (resolved === targetAbs || `${resolved}.ts` === targetAbs) {
-                    return { id: "lv-glean-notice-kit", external: true };
+            for (const t of externalTargets) {
+                if (source === t.module) {
+                    return { id: t.globalId, external: true };
+                }
+                if (importer && (source.endsWith(`/${t.file}`) || source.endsWith(`/${t.file}.ts`))) {
+                    const resolved = resolve(dirname(importer), source).replace(/\\/g, "/");
+                    if (resolved === t.abs || `${resolved}.ts` === t.abs) {
+                        return { id: t.globalId, external: true };
+                    }
                 }
             }
             return null;

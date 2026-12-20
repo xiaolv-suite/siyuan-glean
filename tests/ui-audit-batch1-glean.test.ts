@@ -151,3 +151,20 @@ test("隔离视觉预览夹具：注入完整 icons.ts symbol、mock 导出 Menu
     assert.match(fixture, /<DockPanel \{facade\} initialView=\{view\} \/>/);
     assert.doesNotMatch(fixture, /library: "库", stats: "统计", highlights: "高亮"/);
 });
+
+test("共享套件分包外置：secret-host/router/bridge 由主入口挂全局，避免懒分包重复打包", () => {
+    const vite = read("vite.config.ts");
+    const index = read("src/index.ts");
+    for (const globalId of ["lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge"]) {
+        assert.ok(vite.includes(`"${globalId}"`), `vite 配置缺少外置模块 ${globalId}`);
+    }
+    for (const key of ["__lvGleanNoticeKit", "__lvGleanSecretHost", "__lvGleanAiRouter", "__lvGleanEcosystemBridge"]) {
+        assert.ok(index.includes(key), `主入口缺少共享全局 ${key}`);
+    }
+    assert.match(index, /getSharedAiRouter/);
+    assert.doesNotMatch(index, /import \* as lvAiRouter/, "不得把 router 全量命名空间（含 resolveTier2ApiKey）挂到全局");
+    const fixture = read("scripts/visual/fixtures/main.mjs");
+    assert.match(fixture, /globalThis\.__lvGleanSecretHost = /);
+    assert.match(fixture, /globalThis\.__lvGleanAiRouter = /);
+    assert.match(fixture, /globalThis\.__lvGleanEcosystemBridge = /);
+});
