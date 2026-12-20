@@ -5745,4 +5745,192 @@ $effect(() => {
 
 <style>
     /* 样式集中在 src/index.scss（设计系统），组件内不再重复 */
+    /* topic#151 移动端密度 v1：随 dock-panel 分包下发，主包 index.css 预算不增长。 */
+    :global {
+        @media (max-width: 640px) {
+            .glean-panel--mobile.glean-gm-shell .glean-mobile-topbar {
+                height: 48px !important;
+                min-height: 48px !important;
+                padding: 2px 8px !important;
+                gap: 4px !important;
+                box-sizing: border-box;
+            }
+
+            .glean-panel--mobile .glean-mobile-topbar__more .glean-mobile-more {
+                top: 48px !important;
+            }
+
+            .glean-panel--mobile .glean-mobile-filter-summary {
+                height: 40px;
+                min-height: 40px;
+                padding: 3px calc(10px + var(--glean-safe-right, 0px)) 3px calc(10px + var(--glean-safe-left, 0px)) !important;
+                gap: 8px !important;
+                box-sizing: border-box;
+            }
+
+            .glean-panel--mobile .glean-mobile-filter-trigger {
+                position: relative;
+                height: 34px !important;
+                min-height: 34px !important;
+                padding: 0 10px !important;
+                gap: 6px !important;
+                box-sizing: border-box;
+                font-size: 12px !important;
+                line-height: 1 !important;
+            }
+
+            .glean-panel--mobile .glean-mobile-filter-trigger::after {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: -1px;
+                right: -1px;
+                height: var(--lv-m-hit, 44px);
+                transform: translateY(-50%);
+                border-radius: inherit;
+            }
+
+            .glean-panel--mobile .glean-mobile-filter-results {
+                font-size: 12px !important;
+            }
+
+            .glean-panel--mobile .glean-list {
+                padding: 4px calc(10px + var(--glean-safe-right, 0px)) calc(8px + var(--glean-safe-bottom, 0px)) calc(10px + var(--glean-safe-left, 0px)) !important;
+                gap: 6px !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-list > .glean-card {
+                padding: 8px 10px !important;
+                gap: 0 !important;
+                margin-bottom: 0 !important;
+                border-radius: 10px !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__title {
+                min-height: 44px !important;
+                margin: -8px 0 0 !important;
+                padding: 10px 0 0 !important;
+                font-size: 13px !important;
+                line-height: 17px !important;
+                -webkit-line-clamp: 2 !important;
+                line-clamp: 2 !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__meta {
+                margin-top: 2px !important;
+                gap: 4px 6px !important;
+                font-size: 12px !important;
+                line-height: 1.25 !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__meta .glean-card__site-btn {
+                position: relative;
+                z-index: 2;
+                height: 44px !important;
+                min-height: 44px !important;
+                margin-block: -14.5px !important;
+                padding-block: 0 !important;
+                display: inline-flex !important;
+                align-items: center;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot {
+                margin-top: 2px !important;
+                padding-top: 1px !important;
+                gap: 6px !important;
+                min-height: 36px !important;
+                align-items: center !important;
+                box-sizing: border-box;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-left {
+                flex: 0 0 auto;
+                min-width: 0;
+                gap: 4px !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-left .glean-gm-pill {
+                padding: 2px 6px !important;
+                font-size: 12px !important;
+                line-height: 1.2 !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-right {
+                flex: 1 1 auto;
+                min-width: 0;
+                justify-content: flex-end;
+                gap: 6px !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-right > .glean-btn,
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-right .glean-action-popover__trigger {
+                position: relative;
+                height: 34px !important;
+                min-height: 34px !important;
+                padding: 0 6px !important;
+                font-size: 12px !important;
+                line-height: 1 !important;
+                border-radius: 8px !important;
+            }
+
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-right > .glean-btn::after,
+            .glean-panel--mobile.glean-gm-shell .glean-card__foot-right .glean-action-popover__trigger::after {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: -1px;
+                right: -1px;
+                height: var(--lv-m-hit, 44px);
+                transform: translateY(-50%);
+                border-radius: inherit;
+            }
+
+            .glean-panel--mobile .glean-list-more {
+                padding: 3px calc(10px + var(--glean-safe-right, 0px)) 3px calc(10px + var(--glean-safe-left, 0px)) !important;
+                gap: 6px !important;
+                min-height: 40px;
+                box-sizing: border-box;
+            }
+
+            .glean-panel--mobile .glean-list-more .glean-btn {
+                position: relative;
+                height: 34px !important;
+                min-height: 34px !important;
+                padding: 0 10px !important;
+                font-size: 12px !important;
+                line-height: 1 !important;
+                border-radius: 8px !important;
+            }
+
+            .glean-panel--mobile .glean-list-more .glean-btn::after {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: -1px;
+                right: -1px;
+                height: var(--lv-m-hit, 44px);
+                transform: translateY(-50%);
+                border-radius: inherit;
+            }
+
+            @container glean-workbench (max-width: 340px) {
+                .glean-panel--mobile.glean-gm-shell .glean-card__foot {
+                    gap: 4px !important;
+                }
+
+                .glean-panel--mobile.glean-gm-shell .glean-card__foot-left .glean-gm-pill {
+                    padding: 2px 3px !important;
+                }
+
+                .glean-panel--mobile.glean-gm-shell .glean-card__foot-right {
+                    gap: 4px !important;
+                }
+
+                .glean-panel--mobile.glean-gm-shell .glean-card__foot-right > .glean-btn,
+                .glean-panel--mobile.glean-gm-shell .glean-card__foot-right .glean-action-popover__trigger {
+                    padding: 0 2px !important;
+                }
+            }
+        }
+    }
 </style>
