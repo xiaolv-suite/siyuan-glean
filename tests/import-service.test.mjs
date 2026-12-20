@@ -275,6 +275,38 @@ test("导入查重读完 500 条后的下一页，避免创建重复 URL", async
     assert.ok(h.calls.some((call) => call.route === "/api/query/sql" && /OFFSET 500/.test(call.body.stmt)));
 });
 
+test("GL-02 多新 URL 导入不再逐条全库查重（O(1) 级扫描），已有 URL 仍判重复不重复建文", async () => {
+    const h = harness();
+    h.attrs.set("20261004110000-exist01", { "custom-clip-url": "https://example.com/already", "custom-clip-status": "later" });
+    const rows = [
+        importRow("new-one"),
+        { title: "已有文章", url: "https://example.com/already#section", site: "example.com", time: "", tags: [], status: "inbox", duplicate: false },
+        importRow("new-two"),
+        importRow("new-three"),
+        importRow("new-four"),
+        importRow("new-five"),
+        importRow("new-six"),
+    ];
+    const summary = await runImport(h.plugin, rows, importOptions);
+
+    assert.equal(summary.imported, 6, "6 条新 URL 全部建文收录");
+    assert.equal(summary.skippedDuplicate, 1, "已有 URL（含 fragment 归一化）仍判重复");
+    assert.equal(h.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 6, "重复项不得重复建文");
+    const sqlScans = h.calls.filter((call) => call.route === "/api/query/sql"
+        && /custom-clip-status|custom-clip-url/i.test(String(call.body?.stmt ?? "")));
+    assert.ok(sqlScans.length <= 2, `导入 N 个新 URL 不应逐 URL 全库扫描查重，实际查重 SQL ${sqlScans.length} 次`);
+});
+
+test("GL-02 同一批内后出现的重复 URL 依赖本次已写入集合判重，不重复建文", async () => {
+    const h = harness();
+    const first = { title: "同批第一篇", url: "https://example.com/same-batch", site: "example.com", time: "", tags: [], status: "inbox", duplicate: false };
+    const second = { title: "同批第二篇", url: "https://example.com/same-batch#dup", site: "example.com", time: "", tags: [], status: "inbox", duplicate: false };
+    const summary = await runImport(h.plugin, [first, second], importOptions);
+    assert.equal(summary.imported, 1);
+    assert.equal(summary.skippedDuplicate, 1);
+    assert.equal(h.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1);
+});
+
 test("建文档返回空 ID 时保留真实创建为未知并推进进度", async () => {
     const h = harness({ createEmpty: true });
     const progress = [];

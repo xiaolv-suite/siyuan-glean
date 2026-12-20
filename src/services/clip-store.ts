@@ -849,6 +849,8 @@ export async function captureClip(
         clearExcluded?: boolean;
         /** 用户明确选择保留一篇同来源的第二份副本。 */
         allowDuplicate?: boolean;
+        /** 调用方已完成 URL 冲突预检并保证同批唯一（如批量导入预收集集合）时跳过内部全库查重扫描。 */
+        skipUrlConflictCheck?: boolean;
         /** 是否启用自动分拣规则（默认遵循设置 autoTriageEnabled，且仅在未显式指定 status 时生效）。 */
         autoTriage?: boolean;
         /** 导入时导出文件提供的可靠已读时间（Pocket time_read）；仅首次收录写入。 */
@@ -874,7 +876,7 @@ export async function captureClip(
     const patch: ClipPatch = {};
     const metadata = inspectClipMarkdown(options.markdown ?? "", { url: ial[ATTR.url] || options.url, contentType: options.contentType });
     const effectiveUrl = ial[ATTR.url] || options.url || metadata.url;
-    if (effectiveUrl && !options.allowDuplicate) {
+    if (effectiveUrl && !options.allowDuplicate && !options.skipUrlConflictCheck) {
         const conflict = await findClipUrlConflict(effectiveUrl, docId, plugin);
         if (conflict) return { captured: false, attrs: current, conflict };
     }

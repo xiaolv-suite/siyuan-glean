@@ -12,7 +12,7 @@ import type { ImportFormat, ImportedItem, ImportSourceIssue } from "../domain/im
 import { parseImport } from "../domain/importers";
 import { canonicalUrlKey, normalizeUrl } from "../domain/url";
 import { canonicalWechatUrlKey } from "../domain/wechat";
-import { batchReadClipAttrs, captureClip, ClipRestoreError, findClipUrlConflict, listClipDocs, readClipAttributeSnapshot, writeClip } from "./clip-store";
+import { batchReadClipAttrs, captureClip, ClipRestoreError, listClipDocs, readClipAttributeSnapshot, writeClip } from "./clip-store";
 import { ImportProgressError, isImportFingerprint, isImportId, normalizeImportFolder, recoverImportProgress, type ImportFailureReason, type ImportProgress } from "../domain/import-progress";
 import { isInternalDocument } from "../domain/candidate-policy";
 import { fingerprintImportSource, readImportProgress, saveImportProgress, withImportLock } from "./import-progress";
@@ -224,11 +224,12 @@ export async function runImport(
             const urlKey = normalizeUrl(row.url);
             const canonicalKey = canonicalUrlKey(row.url);
             const wechatKey = canonicalWechatUrlKey(row.url);
+            // GL-02：循环内只依赖循环前预收集的 existingUrls（含本次已写入 URL 的归一化/规范/微信键），
+            // 不再为每个新 URL 调 findClipUrlConflict 做全库属性+SQL 扫描；冲突语义与以前一致。
             if (!entry.docId && (
                 existingUrls.has(urlKey)
                 || (canonicalKey && existingUrls.has(canonicalKey))
                 || (wechatKey && existingUrls.has(wechatKey))
-                || await findClipUrlConflict(row.url, undefined, plugin)
             )) {
                 entry.state = "duplicate";
                 entry.reason = "";
@@ -266,7 +267,7 @@ export async function runImport(
                         const repaired = await writeClip(plugin, entry.docId, {}, { expectedLocation, expectedAttrs });
                         if (repaired.indexSyncFailed) throw new ImportRowError("capture");
                     } else {
-                        const captured = await captureClip(plugin, entry.docId, { url: row.url, site: row.site || siteFromUrl(row.url), author: row.author, src: formatToSrc(options.format), time: row.time || siyuanTimestamp(), timeSource: row.time ? "source" : "capture", status: row.status, doneTime: row.status === "done" ? row.doneTime : "", contentType: "link", markdown: buildImportMarkdown(row.title || row.url, row.url, row.site, row.time, row.tags, row.doneTime, row.highlights), expectedLocation, expectedAttrs });
+                        const captured = await captureClip(plugin, entry.docId, { url: row.url, site: row.site || siteFromUrl(row.url), author: row.author, src: formatToSrc(options.format), time: row.time || siyuanTimestamp(), timeSource: row.time ? "source" : "capture", status: row.status, doneTime: row.status === "done" ? row.doneTime : "", contentType: "link", markdown: buildImportMarkdown(row.title || row.url, row.url, row.site, row.time, row.tags, row.doneTime, row.highlights), expectedLocation, expectedAttrs, ...(createdNow ? { skipUrlConflictCheck: true } : {}) });
                         if (captured.conflict) throw new ImportRowError("conflict");
                         if (!captured.captured) throw new ImportRowError("changed");
                         if (captured.indexSyncFailed) throw new ImportRowError("capture");
@@ -275,6 +276,8 @@ export async function runImport(
                     entry.state = "applied";
                     entry.reason = "";
                     existingUrls.add(urlKey);
+                    if (canonicalKey) existingUrls.add(canonicalKey);
+                    if (wechatKey) existingUrls.add(wechatKey);
                     summary.imported += 1;
                     summary.docIds.push(entry.docId);
                 } catch (error) {
