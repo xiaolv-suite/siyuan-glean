@@ -1,7 +1,7 @@
 # 小驴拾遗当前状态
 
 更新：2026-12-20（已发布 `v2026.12.29`；本地候选已升版 `2026.12.30` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-20，v2026.12.30 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；已发布 v2026.12.29 Release 实际构建（2026-12-19，tag CI Linux）：`package.zip` 2487023 B / SHA-256 `a2a8c6fdf21542ab80187dd13905428645576e436c4488f0d89013abf107aae7`（留档）。
+- 本地候选构建（2026-12-20，v2026.12.30 本地 Windows 构建）：`dist/index.js` 611741 B（gzip 198335 B）、`dist/index.css` 574641 B、`package.zip` 2492486 B / SHA-256 `27ec7a44fd73a72664b251c7bf88a4bd2a074ebdeffd80302483274c4632f65e`（`package.zip.sha256` 已按本地构建回填）；已发布 v2026.12.29 Release 实际构建（2026-12-19，tag CI Linux）：`package.zip` 2487023 B / SHA-256 `a2a8c6fdf21542ab80187dd13905428645576e436c4488f0d89013abf107aae7`（留档）。
 
 > **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.29`（GitHub Release）。当前本地 HEAD（本轮文档提交前为 `05a67fd`）领先 `v2026.12.29` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.30`（发版准备中）。本地候选增量单列见文末。
 
