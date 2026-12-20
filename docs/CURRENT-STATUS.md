@@ -1,7 +1,7 @@
 # 小驴拾遗当前状态
 
 更新：2026-12-20（已发布 `v2026.12.32`；本地候选已升版 `2026.12.33` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-20，v2026.12.33 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；已发布 v2026.12.32 Release 实际构建（2026-12-20，tag CI Linux）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2333107 B / SHA-256 `6df995a8c1ce4f80afdc2a4f0c5edfd37737065778c84f70d5ef299dbfa99ac7`（release id 490011804，留档）。
+- 本地候选构建（2026-12-20，v2026.12.33 本地 Windows 构建）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e43203c53637267f35a1e5d58976e84f040856dbd9a4bb28ecf757c35be67a90`（`package.zip.sha256` 已按本地构建回填）；按需分包 `dist/chunks/dock-panel.css` 4484 B（gzip 877 B，未入 chunk-budget.json）；`check:bundle` 主包与 16 分包/全局 CSS 全 PASS；已发布 v2026.12.32 Release 实际构建（2026-12-20，tag CI Linux）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2333107 B / SHA-256 `6df995a8c1ce4f80afdc2a4f0c5edfd37737065778c84f70d5ef299dbfa99ac7`（release id 490011804，留档）。
 
 > **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.32`（GitHub Release）。当前本地 HEAD（本轮文档提交前为 `e0a419b`）领先 `v2026.12.32` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.33`（发版准备中）。本地候选增量单列见文末。
 
@@ -11,7 +11,7 @@
 - v2026.12.28 Release 实际构建（Linux CI，2026-12-18）：`dist/index.js` 609308 B、`dist/index.css` 574378 B、`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`（`package.zip.sha256` 已按 Release 回填）。
 - 历史：v2026.12.22 Release 实际构建（Linux CI，2026-12-17）：`dist/index.js` 615303 B（gzip 197973 B）、`dist/index.css` 574378 B（gzip 77305 B）、`package.zip` 2487691 B / SHA-256 `ac6c4d3296139067066de384f86e9687034e99b9866436f1d4a7e2affda8ec30`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test` 结果以发版记录/CI 为准；本地构建 sidecar 仅供本地门禁，发行哈希以 tag CI 为准。
-- 已知边界：隔离真机走查未在本轮执行（遵守不碰 6806/6807/live）；LP5（块助手/低频工作台拆包）仍 blocked，不在本版；`chunks/dock-panel.js` gzip 144,533 B vs 基线 173,650 B（余 29,117 B）；16 个分包与 `index.css` 全部低于已批准基线（raw 3,705,144 B、gzip 1,067,009 B），无预算调整。
+- 已知边界：隔离真机走查未在本轮执行（遵守不碰 6806/6807/live）；LP5（块助手/低频工作台拆包）仍 blocked，不在本版；`chunks/dock-panel.js` gzip 144,533 B vs 基线 173,650 B（余 29,117 B）；16 个分包与 `index.css` 全部低于已批准基线（raw 3,705,144 B、gzip 1,067,009 B），无预算调整；按需分包 `chunks/dock-panel.css` +4,484 B raw（877 B gzip）未纳入 chunk-budget.json。
 - 下一步：live 同步与发版后复核由 lead 另行安排。
 
 ## 开放待办与历史归档（G0-3，2026-12-17）
