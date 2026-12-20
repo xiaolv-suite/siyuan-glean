@@ -8,6 +8,9 @@ type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
 import { getSharedAiRouter } from "./libs/lv-ai-router";
+import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
+import { installLvAiRouterRuntime } from "./libs/lv-ai-router";
+import { installLvUiPrefsRuntime } from "./libs/lv-ui-prefs";
 import {
     appendPersonFactSafely,
     captureQuoteToCommonSafely,
@@ -209,6 +212,10 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             this.backupRotation = this.createBackupRotationCoordinator();
             this.launchpadBadge = this.createLaunchpadBadgeCoordinator();
         }
+        // KIT-10：共享 kit 显式 owner 安装（随 disposer 统一释放）
+        this.disposer.add(installLvAiGateRuntime("siyuan-glean"));
+        this.disposer.add(installLvAiRouterRuntime("siyuan-glean"));
+        this.disposer.add(installLvUiPrefsRuntime("siyuan-glean"));
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();
