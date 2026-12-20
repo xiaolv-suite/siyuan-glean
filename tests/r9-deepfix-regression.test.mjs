@@ -468,28 +468,60 @@ test("P1-R9-GLEAN-3: ai-gateway 不再判已剥离的 lvAi.getConfig()?.apiKey�
     };
 
     let calledAuth = "";
+    const hostSecrets = { items: [] };
     globalThis.fetch = async (url, opts) => {
-        if (String(url).includes("/chat/completions")) {
+        const href = String(url);
+        if (href.includes("/api/system/getConf")) {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    code: 0,
+                    data: { conf: { secrets: { items: hostSecrets.items.map((it) => ({ ...it })) } } },
+                }),
+            };
+        }
+        if (href.includes("/api/setting/setSecrets")) {
+            const payload = JSON.parse(opts?.body || "{}");
+            hostSecrets.items = Array.isArray(payload.items) ? payload.items.map((it) => ({ ...it })) : [];
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ code: 0, data: { items: hostSecrets.items.map((it) => ({ ...it })) } }),
+            };
+        }
+        if (href.includes("/chat/completions")) {
             calledAuth = opts.headers.Authorization;
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ choices: [{ message: { content: "网关成功返回" } }] }),
+            };
         }
         return {
             ok: true,
             status: 200,
-            json: async () => ({ choices: [{ message: { content: "网关成功返回" } }] }),
+            json: async () => ({ code: 0, data: null }),
         };
     };
 
     try {
-        // 模拟真实浏览器环境：setConfig 会剥离明文 apiKey，仅留 hasSecret=true + endpoint
-        globalThis.window = {};
+        // 模拟真实浏览器环境：setConfig 会剥离明文 apiKey，宿主安全库写入后仅留 hasSecret=true + endpoint
+        globalThis.window = { siyuan: { config: { secrets: { items: [] } } } };
         lvAi.setConfig({
             endpoint: "https://api.example.com/v1",
             apiKey: "sk-stripped-from-getconfig",
             model: "test-model",
         });
+        await lvAi.waitForLegacyMigration?.();
         await new Promise((r) => setTimeout(r, 20));
         const cfg = lvAi.getConfig();
         assert.equal(cfg?.apiKey, undefined, "浏览器态 getConfig() 已剥离明文 apiKey");
+        assert.equal(
+            hostSecrets.items.some((it) => it.name === "lv_ai_secret_tier2_apikey" && it.value === "sk-stripped-from-getconfig"),
+            true,
+            "setConfig 必须经 secret-host 将 Key 写入宿主 /api/setting/setSecrets 槽位",
+        );
         assert.equal(cfg?.hasSecret, true);
 
         const res = await dispatchUnifiedAiChat({ getSecret: () => "" }, DEFAULT_SETTINGS, "测试无明文apiKey配置");
