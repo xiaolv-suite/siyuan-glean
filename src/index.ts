@@ -7,6 +7,7 @@ const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
 type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
+import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
 import { getSharedAiRouter } from "./libs/lv-ai-router";
 import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
 import { installLvAiRouterRuntime } from "./libs/lv-ai-router";
@@ -216,6 +217,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.disposer.add(installLvAiGateRuntime("siyuan-glean"));
         this.disposer.add(installLvAiRouterRuntime("siyuan-glean"));
         this.disposer.add(installLvUiPrefsRuntime("siyuan-glean"));
+        this.disposer.add(installLvNoticeRuntime("siyuan-glean"));
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();

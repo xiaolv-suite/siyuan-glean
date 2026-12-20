@@ -72,6 +72,7 @@ const {
 } = await import("../src/libs/notice.ts");
 const { dispatchUnifiedAiChat, getUnifiedAiGateway } = await import("../src/services/ai-gateway.ts");
 const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
+const { installLvNoticeRuntime } = await import("../src/libs/lv-notice-kit.ts");
 
 test("统一通知套件：Node 环境基础防崩溃降级", () => {
     // 在纯 Node 环境下，不抛出任何异常，防御性降级
@@ -360,14 +361,19 @@ test("系统资源与并发加固：lvSurfaceStack 栈顶精准逐层关闭且�
     const originalWindow = globalThis.window;
 
     let keydownListener: ((e: any) => void) | null = null;
+    const keydownRecords: Array<{ fn: any; options: any }> = [];
     const mockWin: any = {
-        addEventListener: (event: string, fn: any) => {
-            if (event === "keydown") keydownListener = fn;
+        addEventListener: (event: string, fn: any, options?: any) => {
+            if (event === "keydown") {
+                keydownRecords.push({ fn, options });
+                if (options === true) keydownListener = fn;
+            }
         },
         removeEventListener: () => {},
     };
 
     (globalThis as any).window = mockWin;
+    const disposeNoticeRuntime = installLvNoticeRuntime("test-unified-notice");
 
     try {
         let bottomDismissed = false;
@@ -427,6 +433,7 @@ test("系统资源与并发加固：lvSurfaceStack 栈顶精准逐层关闭且�
         popTop();
         popBottom();
     } finally {
+        disposeNoticeRuntime();
         globalThis.window = originalWindow;
     }
 });
