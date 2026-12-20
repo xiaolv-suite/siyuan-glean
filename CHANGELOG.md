@@ -9,6 +9,7 @@
 - **KIT-04/05 安全收口**：原生 snackbar 先投递后仅在替代可见时隐藏；外部弹窗收拢默认关闭、显式 true 开启，压缩块删除自动 `.click()` 代点并保留可恢复隐藏。
 - **拾遗分包与回归**：`lv-notice-kit`/`lv-secret-host`/`lv-ai-router`/`ecosystem-bridge-kit` 分包外置到主入口全局；r9 `hasSecret` 语义与 bridge 测试 stub 适配 KIT-10 多导入。
 - **验证**：版本契约统一为 `2026.12.32`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+- **发布资产**：v2026.12.32 Release（2026-12-20，tag CI Linux，release id 490011804）：`package.zip` 2333107 B / SHA-256 `6df995a8c1ce4f80afdc2a4f0c5edfd37737065778c84f70d5ef299dbfa99ac7`；本地 Windows 快照 SHA-256 `3fd63fb115a2b1449cba9c972942c36c227dfeb87e90534262003b5f91a489f8` 字节数相同、哈希不同、内容等价；`package.zip.sha256` 已按 Release 实际资产回写。
 
 ## v2026.12.31 - 2026-12-20
 
