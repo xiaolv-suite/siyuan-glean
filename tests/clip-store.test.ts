@@ -968,3 +968,28 @@ test("findClipUrlConflict 跳过派生索引中已删除文档的游离条目而
     assert.equal((await findClipUrlConflict("https://example.com/live", undefined, h.plugin as never))?.id, liveId);
 });
 
+test("GL-03 batchSetStatusDetailed：循环头 isLoaded=false 即停，后续篇目不写属性；plugin.loaded=false 整批跳过", async () => {
+    const h = harness();
+    h.add("stop-a", "box-1", { "custom-clip-status": "inbox" });
+    h.add("stop-b", "box-1", { "custom-clip-status": "inbox" });
+    h.add("stop-c", "box-1", { "custom-clip-status": "inbox" });
+    let checks = 0;
+    const result = await batchSetStatusDetailed(h.plugin as never, ["stop-a", "stop-b", "stop-c"], "done", {
+        isLoaded: () => {
+            checks += 1;
+            return checks <= 1;
+        },
+    });
+    assert.equal(result.ok, 1);
+    assert.deepEqual(result.succeeded, ["stop-a"]);
+    assert.equal(h.attrs.get("stop-a")["custom-clip-status"], "done");
+    assert.equal(h.attrs.get("stop-b")["custom-clip-status"], "inbox", "卸载后第 2 篇不得写入");
+    assert.equal(h.attrs.get("stop-c")["custom-clip-status"], "inbox", "卸载后第 3 篇不得写入");
+
+    const skipped = await batchSetStatusDetailed({ ...h.plugin, loaded: false } as never, ["stop-b", "stop-c"], "archived");
+    assert.equal(skipped.ok, 0);
+    assert.deepEqual(skipped.succeeded, []);
+    assert.equal(h.attrs.get("stop-b")["custom-clip-status"], "inbox");
+    assert.equal(h.attrs.get("stop-c")["custom-clip-status"], "inbox");
+});
+

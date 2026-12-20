@@ -1032,3 +1032,38 @@ test("导入弹窗保存阶段失败时保留服务确认结果与错误，不�
     assert.equal(dialog.state.progressRecord.rows[0].state, "created");
     assert.equal(dialog.state.progressError, "import.progress.error.save");
 });
+
+test("GL-03 runImport：循环中途 isLoaded=false 安全停在上个检查点，余项保留可续跑且不重复建文", async () => {
+    const context = harness();
+    let loaded = true;
+    const rows = [importRow("stop-first"), importRow("stop-second")];
+    const first = await runImport(context.plugin, rows, {
+        ...importOptions,
+        isLoaded: () => loaded,
+        onProgress: (done) => { if (done >= 1) loaded = false; },
+    });
+    assert.equal(first.stopped, true, "卸载中断必须标记 stopped");
+    assert.equal(first.imported, 1, "卸载前只完成第一行");
+    assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1, "卸载后不得为第二行建文");
+
+    const checkpoint = context.files.get(IMPORT_PROGRESS_FILE);
+    assert.equal(checkpoint.rows[0].state, "applied", "已写条目保留 append 检查点");
+    assert.equal(checkpoint.rows[1].state, "pending", "未处理行保持 pending 可续跑");
+    assert.equal(checkpoint.rows[1].docId, "");
+
+    loaded = true;
+    const resumed = await runImport(context.plugin, rows, {
+        ...importOptions,
+        resumeTaskId: first.taskId,
+        isLoaded: () => loaded,
+    });
+    assert.equal(resumed.stopped, false);
+    assert.equal(resumed.imported, 1, "续跑只处理剩余一行");
+    assert.deepEqual(resumed.docIds, [documentId(2)]);
+    assert.equal(resumed.skippedDuplicate, 0);
+    assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 2, "首行不重复建文，续跑仅新建第二行");
+    const done = context.files.get(IMPORT_PROGRESS_FILE);
+    assert.equal(done.state, "finished");
+    assert.deepEqual(done.rows.map((row) => row.state), ["applied", "applied"]);
+    assert.equal(done.fingerprint, importOptions.fingerprint);
+});

@@ -329,3 +329,62 @@ test("P2-R9-GLEAN: 冲洗期间点立即重试排队不丢，且 URL 冲突时�
         delete globalThis.__gleanQueuePost;
     }
 });
+
+test("GL-03 flushPendingClips：循环中途 isLoaded=false 即停，不继续建文，余项保留可续跑", async () => {
+    const originalLocalStorage = globalThis.localStorage;
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, String(v)); },
+        removeItem: (k: string) => { store.delete(k); },
+    };
+    let loaded = true;
+    let createCount = 0;
+    const createdIds: string[] = [];
+    const createdMarkdown = new Map<string, string>();
+    globalThis.__gleanQueuePost = async (route, body) => {
+        if (route === "/api/notebook/lsNotebooks") return { code: 0, data: { notebooks: [{ id: "nb-001", name: "测试", closed: false }] } };
+        if (route === "/api/filetree/getIDsByHPath") return { code: 0, data: [] };
+        if (route === "/api/filetree/createDocWithMd") {
+            createCount += 1;
+            const id = body.id || `20261125101010-ok0000${createCount}`;
+            createdIds.push(id);
+            createdMarkdown.set(id, String(body.markdown ?? ""));
+            if (createCount === 1) loaded = false; // 第一篇建文后模拟插件卸载
+            return { code: 0, data: id };
+        }
+        if (route === "/api/export/exportMdContent") return { code: 0, data: { content: createdMarkdown.get(body.id) ?? "正文" } };
+        if (route === "/api/attr/getBlockAttrs") return { code: 0, data: {} };
+        if (route === "/api/attr/batchGetBlockAttrs") return { code: 0, data: {} };
+        if (route === "/api/attr/setBlockAttrs") return { code: 0, data: null };
+        if (route === "/api/query/sql") return { code: 0, data: [] };
+        return { code: 0, data: null };
+    };
+    try {
+        enqueuePendingClip({ notebookId: "nb-001", title: "卸载前第一篇", md: "正文一", isUrl: false });
+        enqueuePendingClip({ notebookId: "nb-001", title: "卸载后第二篇", md: "正文二", isUrl: false });
+        const fakeFacade = {
+            pluginInstance: { async loadData() { return undefined; }, async saveData() {} },
+            settings: { anchorNotebooks: ["nb-001"] },
+            openReadingDocument() {},
+            notifyDataChanged() {},
+        } as any;
+
+        const first = await flushPendingClips(fakeFacade, { force: true, isLoaded: () => loaded });
+        assert.equal(first, 1, "卸载后只同步已处理的上一篇");
+        assert.equal(createCount, 1, "isLoaded=false 后必须停止，不得为第二篇建文");
+        const remaining = getPendingClips();
+        assert.equal(remaining.length, 1, "未处理项必须保留在队列中");
+        assert.equal(remaining[0].title, "卸载后第二篇");
+
+        loaded = true;
+        const second = await flushPendingClips(fakeFacade, { force: true, isLoaded: () => loaded });
+        assert.equal(second, 1, "重新加载后续跑处理剩余项");
+        assert.equal(createCount, 2, "续跑只为剩余项建文一次，不重复处理已同步项");
+        assert.equal(new Set(createdIds).size, 2);
+        assert.equal(getPendingClips().length, 0);
+    } finally {
+        globalThis.localStorage = originalLocalStorage;
+        delete globalThis.__gleanQueuePost;
+    }
+});

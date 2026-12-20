@@ -39,7 +39,7 @@ registerHooks({
     },
 });
 
-const { computeDailyFromIndex, actOnSurface, setSurfacePinned, undoSurfaceAction } = await import("../src/services/resurface-service.ts");
+const { archiveStaleCandidates, computeDailyFromIndex, actOnSurface, setSurfacePinned, undoSurfaceAction } = await import("../src/services/resurface-service.ts");
 const clipStore = await import("glean-resurface:clip-store");
 
 function clip(id, status, doneTime, extra = {}) {
@@ -524,4 +524,25 @@ test("写入和撤销失败期间主动移焦，错误回执不抢回焦点", as
     await pendingUndo;
     assert.equal(undoControls.focusDocument.activeElement, editor);
     assert.equal(undoControls.calls.focusedTitle, 0);
+});
+
+test("GL-03 archiveStaleCandidates：循环头 isLoaded=false 即停、剩余篇目不写；plugin.loaded=false 整批跳过", async () => {
+    let checks = 0;
+    const plugin = {};
+    const result = await archiveStaleCandidates(plugin, ["stop-doc-1", "stop-doc-2", "stop-doc-3"], {
+        isLoaded: () => {
+            checks += 1;
+            return checks <= 1;
+        },
+    });
+    assert.equal(checks, 2, "第一篇写入后第二轮循环头读到 false 即停止，不再检查/处理后续篇目");
+    assert.equal(result.ok, 1, "成功数只统计真实写入的篇目");
+    assert.deepEqual(result.succeeded, ["stop-doc-1"]);
+    assert.equal((await clipStore.readClip("stop-doc-1")).status, "archived");
+    assert.equal((await clipStore.readClip("stop-doc-2")).status, undefined, "卸载后第 2 篇不得写入");
+    assert.equal((await clipStore.readClip("stop-doc-3")).status, undefined, "卸载后第 3 篇不得写入");
+
+    const unloaded = await archiveStaleCandidates({ loaded: false }, ["stop-doc-4"]);
+    assert.deepEqual(unloaded, { ok: 0, succeeded: [], indexSyncFailed: [] });
+    assert.equal((await clipStore.readClip("stop-doc-4")).status, undefined);
 });

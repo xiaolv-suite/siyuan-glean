@@ -141,6 +141,8 @@ export interface ImportOptions {
     /** 进度回调（已完成条数, 总数） */
     onProgress?: (done: number, total: number) => void;
     signal?: { aborted: boolean };
+    /** 插件已卸载检查；每行循环头调用，返回 false 则在上个检查点安全停止并保留续跑状态。 */
+    isLoaded?: () => boolean;
     retryFailures?: readonly ImportFailure[];
 }
 
@@ -176,6 +178,10 @@ export async function runImport(
     options: ImportOptions
 ): Promise<ImportSummary> {
     return withImportLock(plugin, async () => {
+        const stillLoaded = (): boolean => {
+            if (typeof options.isLoaded === "function") return options.isLoaded() !== false;
+            return (plugin as { loaded?: boolean } | null | undefined)?.loaded !== false;
+        };
         if (!isImportFingerprint(options.fingerprint)) throw new ImportProgressError("file");
         if (!isImportId(options.notebookId)) throw new ImportProgressError("target");
         // 3.9 加密本准入：目标笔记本是加密本时立即停止，避免写第一个文档就被内核拒绝。
@@ -214,12 +220,18 @@ export async function runImport(
         };
         const retryUrls = options.retryFailures ? new Set(options.retryFailures.map((item) => normalizeUrl(item.url))) : null;
         const pending = progress.rows.map((entry, index) => ({ entry, row: keyedRows[index].row })).filter(({ entry, row }) => !["applied", "duplicate"].includes(entry.state) && (!retryUrls || retryUrls.has(normalizeUrl(row.url))));
+        if (!stillLoaded()) {
+            summary.stopped = true;
+            return summary;
+        }
         const existingUrls = await collectExistingUrls(new Set(progress.rows.map((entry) => entry.docId).filter(Boolean)));
         progress.state = "running";
         await checkpoint();
         let done = 0;
         for (const { entry, row } of pending) {
             if (options.signal?.aborted) { summary.stopped = true; break; }
+            // GL-03：每行循环头检查插件卸载；已卸载即安全停在上个检查点，不继续建文/写属性。
+            if (!stillLoaded()) { summary.stopped = true; break; }
             if (entry.state === "unknown") { summary.unknown += 1; done += 1; options.onProgress?.(done, pending.length); continue; }
             const urlKey = normalizeUrl(row.url);
             const canonicalKey = canonicalUrlKey(row.url);
@@ -292,9 +304,13 @@ export async function runImport(
             done += 1;
             options.onProgress?.(done, pending.length);
         }
-        summary.stopped ||= Boolean(options.signal?.aborted);
-        progress.state = progress.rows.every((entry) => entry.state === "applied" || entry.state === "duplicate") ? "finished" : "paused";
-        await checkpoint();
+        const unloadedAtEnd = !stillLoaded();
+        summary.stopped ||= Boolean(options.signal?.aborted) || unloadedAtEnd;
+        if (!unloadedAtEnd) {
+            progress.state = progress.rows.every((entry) => entry.state === "applied" || entry.state === "duplicate") ? "finished" : "paused";
+            await checkpoint();
+        }
+        // 已卸载：停在上个行检查点（不追加存储写入）；恢复时 recoverImportProgress 会把 running 归为 paused。
         return summary;
     });
 }

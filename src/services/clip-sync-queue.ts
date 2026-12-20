@@ -546,8 +546,13 @@ function isValidBlockIdPattern(value: unknown): value is string {
 }
 
 /** 静默刷新并重试离线队列 */
-export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean } = {}): Promise<number> {
+export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean; isLoaded?: () => boolean } = {}): Promise<number> {
     if (facade?.pluginInstance) bindPendingClipPlugin(facade.pluginInstance);
+    const stillLoaded = (): boolean => {
+        if (typeof options.isLoaded === "function") return options.isLoaded() !== false;
+        const plugin = facade?.pluginInstance as { loaded?: boolean } | null | undefined;
+        return plugin?.loaded !== false;
+    };
     if (isFlushing) {
         hasPendingReflush = true;
         if (options.force) pendingReflushForce = true;
@@ -568,6 +573,7 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
     };
 
     const runPass = async (passOptions: { force?: boolean }): Promise<number> => {
+        if (!stillLoaded()) return 0;
         const items = getPendingClips();
         if (items.length === 0) return 0;
 
@@ -586,6 +592,8 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
         const notebooks = await listNotebooks().catch(() => []);
 
         for (const item of items) {
+            // GL-03：每行循环头检查插件是否已卸载；卸载后安全停在上个检查点，队列保留可续跑。
+            if (!stillLoaded()) break;
             const wasReview = item.status === "needs-review";
 
             // 旧队列（12.17 及更早）没有建文凭证：自动触发路径一律不建文、不写属性、不删除。
@@ -847,19 +855,19 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
         let totalSynced = 0;
         try {
             totalSynced += await runPass(options);
-            while (hasPendingReflush) {
+            while (hasPendingReflush && stillLoaded()) {
                 const nextForce = pendingReflushForce;
                 hasPendingReflush = false;
                 pendingReflushForce = false;
                 totalSynced += await runPass({ force: nextForce });
             }
-            emitFlushSummary(facade, summary);
+            if (stillLoaded()) emitFlushSummary(facade, summary);
         } finally {
             isFlushing = false;
             hasPendingReflush = false;
             pendingReflushForce = false;
             if (activeFlushPromise === task) activeFlushPromise = null;
-            if (totalSynced > 0) {
+            if (totalSynced > 0 && stillLoaded()) {
                 facade.notifyDataChanged();
             }
         }

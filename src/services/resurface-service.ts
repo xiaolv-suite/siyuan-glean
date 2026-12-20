@@ -180,11 +180,18 @@ export function staleCandidatesFromIndex(index: GleanIndex, settings: GleanSetti
  */
 export async function archiveStaleCandidates(
     plugin: Plugin,
-    docIds: string[]
+    docIds: string[],
+    options: { isLoaded?: () => boolean } = {},
 ): Promise<{ ok: number; succeeded: string[]; indexSyncFailed: string[] }> {
+    const stillLoaded = (): boolean => {
+        if (typeof options.isLoaded === "function") return options.isLoaded() !== false;
+        return (plugin as { loaded?: boolean } | null | undefined)?.loaded !== false;
+    };
     const succeeded: string[] = [];
     const indexSyncFailed: string[] = [];
     for (const docId of docIds) {
+        // GL-03：批量归档逐篇循环头检查插件是否已卸载；已卸载即停，成功数只统计真实写入。
+        if (!stillLoaded()) break;
         try {
             const result = await writeClip(plugin, docId, { status: "archived" }, { force: true });
             succeeded.push(docId);

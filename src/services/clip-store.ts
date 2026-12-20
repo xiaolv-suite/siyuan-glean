@@ -1122,9 +1122,10 @@ export async function listUnregisteredDocs(limit = 500, offset = 0): Promise<Unr
 export async function batchSetStatus(
     plugin: Plugin,
     docIds: string[],
-    status: ClipStatus
+    status: ClipStatus,
+    options: { isLoaded?: () => boolean } = {},
 ): Promise<number> {
-    return (await batchSetStatusDetailed(plugin, docIds, status)).ok;
+    return (await batchSetStatusDetailed(plugin, docIds, status, options)).ok;
 }
 
 /** 批量状态动作的详细结果；UI 需要知道哪些文档确实写成功，才能触发外部协同。 */
@@ -1132,8 +1133,9 @@ export async function batchSetStatusDetailed(
     plugin: Plugin,
     docIds: string[],
     status: ClipStatus,
+    options: { isLoaded?: () => boolean } = {},
 ): Promise<StatusWriteResult> {
-    const run = () => runBatchSetStatusDetailed(plugin, docIds, status);
+    const run = () => runBatchSetStatusDetailed(plugin, docIds, status, options);
     const canSnapshot = lvSnapshotVault.getAdapters().some((adapter) => adapter.pluginId === "siyuan-glean");
     if (docIds.length < 2 || !canSnapshot) return run();
     // EN-03：批量状态修复前强制快照；备份失败 fail-closed，0 篇写入。
@@ -1148,11 +1150,18 @@ async function runBatchSetStatusDetailed(
     plugin: Plugin,
     docIds: string[],
     status: ClipStatus,
+    options: { isLoaded?: () => boolean } = {},
 ): Promise<StatusWriteResult> {
+    const stillLoaded = (): boolean => {
+        if (typeof options.isLoaded === "function") return options.isLoaded() !== false;
+        return (plugin as { loaded?: boolean } | null | undefined)?.loaded !== false;
+    };
     const succeeded: string[] = [];
     const failures: StatusWriteFailure[] = [];
     const indexSyncFailed: string[] = [];
     for (const docId of docIds) {
+        // GL-03：批量写入逐篇循环头检查插件是否已卸载；已卸载即停，不继续写属性。
+        if (!stillLoaded()) break;
         try {
             // 这是用户显式状态动作，不适用自动写入的手填字段保护。
             // 标记读完同时记录完成时间（D-0028）：归档/恢复不抹除，再次标记读完覆盖。
