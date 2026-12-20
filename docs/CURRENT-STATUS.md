@@ -1,13 +1,13 @@
 # 小驴拾遗当前状态
 
-更新：2026-12-20（已发布 `v2026.12.31`；Release 实际资产已回写 sidecar，本机 live 待同步）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-20，v2026.12.31 本地 Windows 构建）：`dist/index.js` 610868 B（gzip 198050 B）、`dist/index.css` 574641 B、`package.zip` 2492951 B / SHA-256 `b060339b56c027951870ebb7a964dcc6f82a153e16b2e2e7dafd957044a42490`（本地快照留档）；Release 实际构建（2026-12-20，v2026.12.31 tag CI Linux）：`package.zip` 2492951 B / SHA-256 `277d6878b1f84b3d813829bb4a8273bd34bf0bf47735aef2a72b2da9834c5024`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）；v2026.12.30 Release 实际构建（2026-12-20，tag CI Linux）：`package.zip` 2492486 B / SHA-256 `b69e5ee9c7186cc6874ff5c9393517d67401bd4acad7ff0b3f3f83eb7c15fda4`（留档）。
+更新：2026-12-20（已发布 `v2026.12.31`；本地候选已升版 `2026.12.32` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
+- 本地候选构建（2026-12-20，v2026.12.32 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；已发布 v2026.12.31 Release 实际构建（2026-12-20，tag CI Linux）：`dist/index.js` 610868 B（gzip 198050 B）、`dist/index.css` 574641 B、`package.zip` 2492951 B / SHA-256 `277d6878b1f84b3d813829bb4a8273bd34bf0bf47735aef2a72b2da9834c5024`（留档）。
 
-> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.31`（GitHub Release）。本地提交与 tag `v2026.12.31` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
+> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.31`（GitHub Release）。当前本地 HEAD（本轮文档提交前为 `d45c769`）领先 `v2026.12.31` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.32`（发版准备中）。本地候选增量单列见文末。
 
-- 源码版本：`2026.12.31`（已发布；live 待同步）。
+- 源码版本：`2026.12.32`（发版准备中）。
 - 发布/安装：v2026.12.28 已发布 GitHub Release（`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`）；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
-- 本版内容：不新增功能；同步共享 lv-kit K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单同步登记 `lv-kit-capture.js`；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到预算内；不改用户 Markdown，不增预算。阶段 1 项按 cut line 顺延。
+- 本版内容：KIT P1 共享层与 CI 收口（KIT-01/06/07/08/13、统一 secret-host 单写入口、分包外置与预算门禁）；补充批 KIT-09/10/11/04/05（reader 释放与仅 404/405 回退、router/gate/ui-prefs 显式 owner 生命周期、notice 监听随 owner 启停、snackbar 先投递后隐藏、外部弹窗收拢默认关闭且只隐藏不代点）；不改用户 Markdown，不改预算数值。
 - v2026.12.28 Release 实际构建（Linux CI，2026-12-18）：`dist/index.js` 609308 B、`dist/index.css` 574378 B、`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`（`package.zip.sha256` 已按 Release 回填）。
 - 历史：v2026.12.22 Release 实际构建（Linux CI，2026-12-17）：`dist/index.js` 615303 B（gzip 197973 B）、`dist/index.css` 574378 B（gzip 77305 B）、`package.zip` 2487691 B / SHA-256 `ac6c4d3296139067066de384f86e9687034e99b9866436f1d4a7e2affda8ec30`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test` 结果以发版记录/CI 为准；本地构建 sidecar 仅供本地门禁，发行哈希以 tag CI 为准。
@@ -19,10 +19,10 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：已落地/需重评代表项：T-3548（阅读断点写回已接入 ReaderTab.svelte）已落地不再排期；T-3327 OCR 原「等待 3.8.7 正式版」条件已过时（当前宿主 3.9.0），仍属未开发但需重评。开放待办只在 docs/CURRENT-STATUS.md 维护。说明：`TODO.md` 因 CI `task:ledger --check` 契约已在发布前恢复原路径。
 
-## v2026.12.31 发布记录（已发布，live 待同步）
+## 下一版本候选（已升版 2026.12.32，发版准备中：未 push、未打 tag）
 
-- tag `v2026.12.30` 之后的本地提交：KIT-02 共享快照/DR 脱敏无损化；GL-01 对账无证据锚点文档 `row.updated` 负探针缓存；GL-02 批量导入预收集 URL 集合查重；GL-03 批量写入/导入/flush/归档接入 `isLoaded` 卸载中断检查；chunk 预算经孙堃 2026-12-20 批准一次性上调 6 条目（policy 仍为只降不升）。
-- 以上为 v2026.12.31 已发布内容记录；本机 live 同步与发布后复核由后续发布流程执行。
+- tag `v2026.12.31` 之后的本地提交：KIT P1 共享层与 CI 收口（KIT-01/06/07/08/13、统一 secret-host 单写入口、拾遗分包外置共享套件）；补充批 KIT-09/10/11/04/05（reader 释放与仅 404/405 回退、router/gate/ui-prefs 显式 owner 生命周期、notice 监听随 owner 启停、snackbar 先投递后隐藏、外部弹窗收拢默认关闭且只隐藏不代点）；拾遗 r9 hasSecret 语义与 bridge 多导入 stub 对齐。
+- 以上仅为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
 ## 遗留编号速查（本仓相关）
 

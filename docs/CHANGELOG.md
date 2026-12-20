@@ -1,5 +1,15 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.32 - 2026-12-20
+
+> 承接 `v2026.12.31`。本版完成 KIT P1 共享层/CI 收口与补充批 KIT-09/10/11/04/05：顶栏收敛与 owner 恢复、bridge 重入防护、AI 路由策略拒绝降级与 source 感知、统一 secret-host 单写入口与 gate 默认拒绝；流式 reader try/finally 释放与仅 404/405 回退；router/gate/ui-prefs 显式 install/卸载生命周期与全局别名恢复；notice 监听随最后 owner 摘除并可重装；原生 snackbar 先投递后隐藏；外部弹窗收拢默认关闭、显式开启且压缩块只隐藏不代点。拾遗同步将共享套件分包外置到主入口全局并补齐回归；不改用户 Markdown，不改预算数值。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 作为本地门禁记录。
+
+- **KIT P1 共享底座**：KIT-01 顶栏收敛 8 插件白名单与最后 owner 恢复；KIT-06 AI 路由策略拒绝降级不中断；KIT-13 bridge 循环/重入防护与 caller-proof；KIT-07/08 统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 12px 对齐。
+- **KIT-09/10/11 生命周期**：流式 reader 在 finally 释放；gate/router/ui-prefs 显式 owner 安装、跨 bundle 恢复全局；notice 监听与副作用随最后 owner 清理并可重载。
+- **KIT-04/05 安全收口**：原生 snackbar 先投递后仅在替代可见时隐藏；外部弹窗收拢默认关闭、显式 true 开启，压缩块删除自动 `.click()` 代点并保留可恢复隐藏。
+- **拾遗分包与回归**：`lv-notice-kit`/`lv-secret-host`/`lv-ai-router`/`ecosystem-bridge-kit` 分包外置到主入口全局；r9 `hasSecret` 语义与 bridge 测试 stub 适配 KIT-10 多导入。
+- **验证**：版本契约统一为 `2026.12.32`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
 ## v2026.12.31 - 2026-12-20
 
 > 承接 `v2026.12.30`。本版聚焦代码审查清单（P0/P1 快修）吸收：KIT-02 共享快照/DR 脱敏无损化；GL-01 对账无证据锚点文档负探针缓存（按 `row.updated`）；GL-02 批量导入仅用预收集 URL 集合查重，跳过逐条全库扫描；GL-03 批量写入/导入/flush/归档接入 `isLoaded` 卸载中断检查；不改用户 Markdown，不改预算基线口径。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 作为本地门禁记录。

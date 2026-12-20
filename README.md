@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.31** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.32** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,16 +26,16 @@
 
 ---
 
-## 📝 最近更新｜2026.12.31 数据安全与 P1 快修：KIT-02 无损脱敏、GL-01/02/03
+## 📝 最近更新｜2026.12.32 共享层生命周期与安全收口：KIT P1 + KIT-09/10/11/04/05
 
-**v2026.12.31（2026-12-20）**
+**v2026.12.32（2026-12-20）**
 
-> 承接 `v2026.12.30`。本版聚焦代码审查清单吸收：KIT-02 共享快照/DR 脱敏无损化；GL-01 对账无证据锚点文档负探针缓存；GL-02 批量导入预收集 URL 集合查重；GL-03 批量写入/导入/flush/归档接入 isLoaded 卸载中断检查；不改用户 Markdown，不改预算基线。
+> 承接 `v2026.12.31`。本版完成 KIT P1 共享层与 CI 收口，并纳入补充批 KIT-09/10/11/04/05：流式 reader 释放与仅 404/405 回退、router/gate/ui-prefs 显式 owner 生命周期、notice 监听随 owner 启停、snackbar 先投递后隐藏、外部弹窗收拢默认关闭且只隐藏不代点；拾遗同步完成共享套件分包外置与回归；不改用户 Markdown，不改预算数值。
 
-- **KIT-02 共享底座**：快照/DR 脱敏无损化，不再误伤普通文本与字段。
-- **GL-01 对账**：无证据锚点文档加 `row.updated` 负探针缓存，避免每轮重复全文导出。
-- **GL-02 导入**：批量导入仅用预收集 URL 集合查重，跳过逐条全库扫描。
-- **GL-03 卸载中断**：批量写入/导入/flush/归档接入 `isLoaded` 检查，检查点续跑。
+- **KIT P1 共享底座**：KIT-01 顶栏收敛与最后 owner 恢复；KIT-06 AI 路由策略拒绝降级不中断；KIT-13 bridge 重入防护与 caller-proof；KIT-07/08 统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 12px 对齐。
+- **KIT-09/10/11 生命周期**：流式 reader 在 finally cancel/releaseLock 且仅 404/405 回退；router/gate/ui-prefs 显式 install 与最后 owner 恢复全局/跨 bundle 兼容；notice 监听与副作用随 owner 清理并可重载。
+- **KIT-04/05 安全收口**：原生 snackbar 先投递后仅在替代可见时隐藏；外部弹窗收拢默认关闭、显式开启，压缩块删除自动 `.click()` 代点并保留可恢复隐藏。
+- **拾遗分包与回归**：共享套件外置到主入口全局，r9 `hasSecret` 语义与 bridge stub 对齐 KIT-10 多导入；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
 
 ## 📝 上一版｜2026.12.28 共享底座 K-01/K-02 分包同步与发布门禁白名单对齐
 **v2026.12.28（2026-12-18）**

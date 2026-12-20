@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.31**
+**Current version: v2026.12.32**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,16 +26,16 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.31 Data Safety & P1 Fixes: KIT-02 Lossless Redaction, GL-01/02/03
+## 📝 Recent Updates · 2026.12.32 Shared Lifecycle & Security Close-out: KIT P1 + KIT-09/10/11/04/05
 
-**v2026.12.31 (2026-12-20)**
+**v2026.12.32 (2026-12-20)**
 
-> Builds on `v2026.12.30`. This release absorbs code-review findings: KIT-02 lossless snapshot/DR redaction, GL-01 negative-probe cache for unconfirmed anchor docs, GL-02 import dedup against the pre-collected URL set, and GL-03 `isLoaded` unload checks across batch writes/import/flush/archive. User Markdown and budget baselines are unchanged.
+> Builds on `v2026.12.31`. This release completes the KIT P1 shared-layer/CI close-out and includes the KIT-09/10/11/04/05 follow-up batch: streaming reader release and 404/405-only fallback, explicit owner lifecycle for router/gate/ui-prefs, notice listeners bound to owners, snackbar post-then-hide, and external modal harmonization off by default with hide-only/no auto-click behavior; Lv Glean also externalizes shared kits for chunk builds and aligns regressions. User Markdown and budget values are unchanged.
 
-- **KIT-02 shared base**: lossless snapshot/DR redaction no longer corrupts ordinary text or fields.
-- **GL-01 reconciliation**: `row.updated` negative-probe cache for docs without evidence prevents repeated full exports.
-- **GL-02 import**: batch import dedups with the pre-collected URL set instead of scanning the whole library per row.
-- **GL-03 unload guard**: batch writes/import/flush/archive check `isLoaded` and resume from checkpoints.
+- **KIT P1 shared base**: KIT-01 topbar convergence and last-owner restore; KIT-06 AI route-policy denial fallback without interruption; KIT-13 bridge cycle/re-entry protection and caller-proof; KIT-07/08 unified secret-host write path, gate default-deny, router/notice integration, and 12px alignment.
+- **KIT-09/10/11 lifecycle**: streaming reader cancels/releases in finally and falls back only on 404/405; router/gate/ui-prefs install explicitly and restore globals across bundles; notice listeners and side effects clean up with owners and support reload.
+- **KIT-04/05 safety**: native snackbar posts first and hides only when a visible replacement exists; external modal harmonization is off by default and explicit opt-in, with the compressed chunk removing auto-click and keeping recoverable hiding.
+- **Lv Glean chunks & regressions**: shared kits externalized to main-entry globals; r9 `hasSecret` semantics and bridge stub aligned with KIT-10 multi-import; results for `pnpm check`, `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release` per release record.
 
 ## 📝 Previous Release · 2026.12.28 Shared Base K-01/K-02 Chunk Sync & Release Gate Whitelist Alignment
 **v2026.12.28 (2026-12-18)**
