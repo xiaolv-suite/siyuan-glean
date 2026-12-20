@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.32** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.33** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,17 @@
 
 ---
 
-## 📝 最近更新｜2026.12.32 共享层生命周期与安全收口：KIT P1 + KIT-09/10/11/04/05
+## 📝 最近更新｜2026.12.33 移动端空间与密度规范 v1 第二批：顶栏/筛选/卡片收紧与 44px 真热区
+
+**v2026.12.33（2026-12-20）**
+
+> 承接 `v2026.12.32`。本版落地小驴拾遗移动端空间与密度规范 v1 第二批：待分拣/阅读库顶栏 53→48px、筛选摘要 46→40px、筛选触发器视觉 34px 配真实 44px 热区，卡片 126.4/147.1→109px、首屏可见 3→5 张、底部三按钮同行不换行；修复 320px 与 130% 字号横溢，深浅主题回归通过，桌面 1440×900 像素一致；新增规则只进入按需分包 `dist/chunks/dock-panel.css`（+4,484 B，未入 chunk-budget.json），不改用户 Markdown，不改预算数值。
+
+- **卡片与顶栏密度**：移动端顶栏 48px、筛选摘要 40px、筛选触发器/底部按钮视觉 34px、卡片 109px、标题两行 44px 截断；390 首屏可见卡片 3→5 张，浅色/深色/阅读库三视图一致。
+- **44px 命中与窄屏**：触发器、底部三按钮与列表更多按钮以真实 `::after` 维持 44px 热区，390×844 命中矩阵 20 控件 × 9 点 bad=0；320px 与 130% 字号无横向溢出；桌面 1440×900 截图 Before/After 字节一致。
+- **门禁与验证**：新增 `tests/topic151-mobile-density.test.ts`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
+## 📝 上一版｜2026.12.32 共享层生命周期与安全收口：KIT P1 + KIT-09/10/11/04/05
 
 **v2026.12.32（2026-12-20）**
 

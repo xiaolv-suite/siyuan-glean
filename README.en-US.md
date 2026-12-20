@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.32**
+**Current version: v2026.12.33**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,17 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.32 Shared Lifecycle & Security Close-out: KIT P1 + KIT-09/10/11/04/05
+## 📝 Recent Updates · 2026.12.33 Mobile Space & Density Spec v1 Batch 2: Tighter Topbar/Filters/Cards and Real 44px Hit Targets
+
+**v2026.12.33 (2026-12-20)**
+
+> Builds on `v2026.12.32`. This release lands Lv Glean's mobile space & density spec v1 batch 2: the mobile Triage/Library topbar drops 53→48px, filter summary 46→40px, filter trigger visual 34px with a real 44px hit area, cards 126.4/147.1→109px, first-screen visible cards 3→5, and the three footer actions stay on one row; 320px and 130% font overflow is fixed, light/dark regressions pass, and desktop 1440×900 remains pixel-identical. New rules ship only in the lazy `dist/chunks/dock-panel.css` (+4,484 B raw, not tracked by chunk-budget.json); user Markdown and budget values are unchanged.
+
+- **Tighter cards & topbar**: mobile topbar 48px, filter summary 40px, trigger/footer buttons visually 34px, cards 109px, two-line clamped 44px title; first-screen visible cards 3→5 across light, dark, and library views.
+- **44px hits & narrow screens**: trigger, footer actions, and list-more button keep 44px hit areas via real `::after` pseudo-elements; 390×844 hit matrix 20 controls × 9 points bad=0; 320px and 130% font have no horizontal overflow; desktop 1440×900 Before/After screenshots are byte-identical.
+- **Gates & verification**: adds `tests/topic151-mobile-density.test.ts`; results for `pnpm check`, `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release` per release record.
+
+## 📝 Previous Release · 2026.12.32 Shared Lifecycle & Security Close-out: KIT P1 + KIT-09/10/11/04/05
 
 **v2026.12.32 (2026-12-20)**
 

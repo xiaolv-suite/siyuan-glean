@@ -1,5 +1,13 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.33 - 2026-12-20
+
+> 承接 `v2026.12.32`。本版落地移动端空间与密度规范 v1 第二批（小驴拾遗）：移动端待分拣/阅读库顶栏 53→48px、筛选摘要 46→40px、筛选触发器视觉 34px 配真实 44px 热区，卡片 126.4/147.1→109px、首屏可见卡片 3→5 张、底部三按钮同行不换行且保持 44px 命中，修复 320px 与 130% 字号横向溢出，深色与浅色视图回归通过，桌面 1440×900 像素一致；新增移动规则仅进入按需分包 `dist/chunks/dock-panel.css`（+4,484 B raw / 877 B gzip，未入 chunk-budget.json），主入口 `dist/index.css` 保持 574,641 B 不变；不改用户 Markdown，不改预算数值。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 作为本地门禁记录。
+
+- **移动端密度收紧**：`.glean-panel--mobile` 下顶栏 48px、筛选摘要 40px、筛选触发器视觉 34px、列表间距 6px、卡片 padding 8/10px、卡片高度 109px、标题两行截断；390 浅色/深色/阅读库三视图一致，首屏可见卡片 3→5 张。
+- **44px 真实命中与窄屏适配**：视觉 34px 的触发器/底部按钮/列表更多按钮以真实 `::after` 提供 44px 热区，标题与站点按钮 44px；`@container glean-workbench (max-width:340px)` 收紧间距，320px 与 130% 字号无横向溢出。
+- **回归与门禁**：新增 `tests/topic151-mobile-density.test.ts` 契约与 Svelte 编译零警告检查，保留 `perf-css-has-zero`/`font-size-floor`/`wave6`/`mobile-nav`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
+
 ## v2026.12.32 - 2026-12-20
 
 > 承接 `v2026.12.31`。本版完成 KIT P1 共享层/CI 收口与补充批 KIT-09/10/11/04/05：顶栏收敛与 owner 恢复、bridge 重入防护、AI 路由策略拒绝降级与 source 感知、统一 secret-host 单写入口与 gate 默认拒绝；流式 reader try/finally 释放与仅 404/405 回退；router/gate/ui-prefs 显式 install/卸载生命周期与全局别名恢复；notice 监听随最后 owner 摘除并可重装；原生 snackbar 先投递后隐藏；外部弹窗收拢默认关闭、显式开启且压缩块只隐藏不代点。拾遗同步将共享套件分包外置到主入口全局并补齐回归；不改用户 Markdown，不改预算数值。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 作为本地门禁记录。
