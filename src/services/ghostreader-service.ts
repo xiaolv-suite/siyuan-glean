@@ -238,7 +238,9 @@ export async function executeGhostreader(
         }
 
         const policyBlockedEntry = aiResponse.fallbackHistory?.find((h) =>
-            /仅允许思源本体 AI|未被授权读取生态共享 AI Key|目标域名已偏离/.test(h?.error || "")
+            h?.error === "ai_policy_blocked"
+            || Boolean(h?.policyCode)
+            || /仅允许思源本体 AI|未被授权读取生态共享 AI Key|目标域名已偏离/.test(h?.error || "")
         );
         const rawAnswer = (accumulated || aiResponse.content || "").trim();
         const answer = rawAnswer || "暂无解读内容";
