@@ -1,11 +1,11 @@
 # 小驴拾遗当前状态
 
-更新：2026-12-21（已发布 `v2026.12.33`、`v2026.12.33.1`；现进入 `v2026.12.34` 版本与文档升版：WP2 对比度/reduced-motion/死 token/ink 回退补丁已 ff 并入本地 main，构建/门禁进行中，未 push、未打 tag；v2026.12.33.1 Release 实际资产已回写 sidecar，本机 live 待同步）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-21，v2026.12.34 本地 Windows 构建）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574731 B、`package.zip` 2331860 B / SHA-256 `a218a48ee6603bcd94e303d650c483626e54b136a4ee87bf6c7c469a30199c3f`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215554 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；已发布 v2026.12.33.1 Release 实际构建（2026-12-21，tag CI Linux，release id 490781030）：`package.zip` 2330781 B / SHA-256 `68a2e586ef1a050054914074b99257d08b69838777b783f7fada40874fa65f7b`（`package.zip.sha256` 已按 Release 实际资产回写）；已发布 v2026.12.33 Release 实际构建（2026-12-21，tag CI Linux，release id 490178005）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`（留档）。
+更新：2026-12-21（已发布 `v2026.12.33`、`v2026.12.33.1`、`v2026.12.34`；v2026.12.34 Release 实际资产已回写 sidecar，本机 live 待同步）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
+- 本地候选构建（2026-12-21，v2026.12.34 本地 Windows 构建）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574731 B、`package.zip` 2331860 B / SHA-256 `a218a48ee6603bcd94e303d650c483626e54b136a4ee87bf6c7c469a30199c3f`（本地快照留档）；`check:bundle` 主包 215554 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；Release 实际构建（2026-12-21，v2026.12.34 tag CI Linux，release id 491277558）：`package.zip` 2331829 B / SHA-256 `55be77761a2b7300398da2ba75911994f9d28fd1aa147e2a4bcba918da754ad3`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2331860 B / SHA-256 不同，平台构建差异，以 Release 为准）；已发布 v2026.12.33.1 Release 实际构建（2026-12-21，tag CI Linux，release id 490781030）：`package.zip` 2330781 B / SHA-256 `68a2e586ef1a050054914074b99257d08b69838777b783f7fada40874fa65f7b`；已发布 v2026.12.33 Release 实际构建（2026-12-21，tag CI Linux，release id 490178005）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`（留档）。
 
-> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.33.1`（GitHub Release）。当前本地 HEAD（含 12.34 WP2 对比度/reduced-motion/死 token/ink 回退集成）领先 `v2026.12.33.1` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.34`（发版准备中）。本地候选增量单列见文末。
+> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.34`（GitHub Release，Release id 491277558）。本地提交与 tag `v2026.12.34` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
-- 源码版本：`2026.12.34`（发版准备中；承接 `v2026.12.33.1`）。
+- 源码版本：`2026.12.34`（已发布；live 待同步）。
 - 发布/安装：v2026.12.28 已发布 GitHub Release（`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`）；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 - 本版内容：WP2 对比度与样式卫生收口——5 项对比度达 AA 4.5（teal brand `#5564CE`、`--glean-color-wechat-ink` 替换微信生态绿文字、状态文本改用 `--glean-st-inbox-text`/`--glean-st-done-text`/`--glean-gm-muted`）；reduced-motion 统一 `animation: none !important` 并保留 opacity 淡入、`transition: all` 改为显式属性过渡；移除零引用 `--glean-gm-faint`；待复核标题改用 `--glean-ink-2` 并保留回退；新增 `tests/a11y-glean-styles.test.ts` 对比度矩阵与 `tests/accessibility.test.ts` reduced-motion 守卫；不改用户 Markdown，不改预算数值。
 - v2026.12.28 Release 实际构建（Linux CI，2026-12-18）：`dist/index.js` 609308 B、`dist/index.css` 574378 B、`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`（`package.zip.sha256` 已按 Release 回填）。
@@ -19,10 +19,10 @@
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：已落地/需重评代表项：T-3548（阅读断点写回已接入 ReaderTab.svelte）已落地不再排期；T-3327 OCR 原「等待 3.8.7 正式版」条件已过时（当前宿主 3.9.0），仍属未开发但需重评。开放待办只在 docs/CURRENT-STATUS.md 维护。说明：`TODO.md` 因 CI `task:ledger --check` 契约已在发布前恢复原路径。
 
-## 下一版本候选（已升版 2026.12.34，发版准备中：未 push、未打 tag）
+## v2026.12.34 发布记录（已发布，live 待同步）
 
 - tag `v2026.12.33.1` 之后的本地提交：拾遗 12.34 四分支集成（`chore/158-glean-dead-tokens` + `fix/158-glean-reduced-motion` + `fix/158-glean-contrast` + `fix/158-glean-ink-fallback`，集成 HEAD `e94960a5`）——WP2 对比度 5 项达 AA 4.5、reduced-motion 统一与 `transition: all` 清理、死 token `--glean-gm-faint` 清理、待复核标题 `--glean-ink-2` 回退；不改用户 Markdown、不改预算 JSON/共享 kit。
-- 以上仅为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需全量门禁、构建与验收复核。
+- 以上为 v2026.12.34 已发布内容记录；Release 资产 `package.zip` 2331829 B / SHA-256 `55be77761a2b7300398da2ba75911994f9d28fd1aa147e2a4bcba918da754ad3`（tag CI Linux，release id 491277558；`package.zip.sha256` 已按 Release 实际资产回写）；本机 live 同步与发布后复核由后续发布流程执行。
 
 ## v2026.12.33.1 发布记录（已发布，live 待同步）
 

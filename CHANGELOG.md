@@ -11,6 +11,7 @@
 - **死 token 与待复核标题回退**：移除零引用 `--glean-gm-faint`（`src/index.scss`、`src/styles/tokens.scss`）；待复核标题改用已定义 `--glean-ink-2`（其余 `--glean-ink-1` 用法保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退）；`tests/a11y-glean-styles.test.ts` 增补断言。
 - **验证口径**：`pnpm check`、全量 `pnpm test`（2181 tests / 2181 pass / 0 fail / 0 skipped）、`pnpm build`、`pnpm check:bundle`（16 个受控分包与主包/`index.css` 均低于既有 baseline，未调预算 JSON）、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
 - **本地构建（2026-12-21）**：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574731 B、`package.zip` 2331860 B / SHA-256 `a218a48ee6603bcd94e303d650c483626e54b136a4ee87bf6c7c469a30199c3f`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215554 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）。
+- **发布资产**：v2026.12.34 Release（2026-12-21，tag CI Linux，release id 491277558）：`package.zip` 2331829 B / SHA-256 `55be77761a2b7300398da2ba75911994f9d28fd1aa147e2a4bcba918da754ad3`（`package.zip.sha256` 已按 Release 实际资产回写）；本地 Windows 快照 2331860 B / SHA-256 `a218a48ee6603bcd94e303d650c483626e54b136a4ee87bf6c7c469a30199c3f`（平台构建差异，大小/哈希略不同，以 Release 为准）。
 
 ## v2026.12.33.1 - 2026-12-21
 
