@@ -12,6 +12,7 @@
 - **回调接线与提示**：`AnnotationEditorDialog` 改为 `whaleUsable` + `onOpenWhale/onUpdateMemo/onSetColor/onSetTag/onAddReply/onRemoveReply/onDelete` 回调注入（分包不再直接 import highlights/桥接），`HighlightView` 与 `ReaderTab` 两处调用父组件传齐回调；孤儿/原文档已删在边距注记与伴生栏列表展示「原文档已删」。
 - **已知边界（如实保留）**：① 读态点「🐋 批注」仍需切到编辑态并恢复阅读锚点（鲸鱼 v3.1.0 要求 preview 块带 `data-node-id`，无法做到真正不跳编辑；定位失败提示 `reader.whaleLocateFailed` 并返回，无死循环）；② 3 处无公开 API 的直接 IAL/删块保留受控降级；③ 群组（group）批注删除仅处理目标块；④ 历史拾遗自有批注不会出现在鲸鱼侧栏；⑤ 本版不包含 3.9.0「编辑→阅读」崩溃的防御性加固（重启后未再复现，候选加固评估留后续单独立项）；⑥ 鲸鱼 `handleAddComment` 在用户完成/取消批注编辑前 Promise 保持 pending，实机验收只验证路由切编辑+锚点可见+调用发生。
 - **验证**：`pnpm check`、全量 `pnpm test`（单元 2175 + 生态 81）、`pnpm build`、`pnpm check:bundle`（16 个受控分包与主包/`index.css` 均低于既有 baseline，未调预算 JSON）、`pnpm check:chunks`、`pnpm check:release` 全绿，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；另用家电脑真实思源 3.9.0 Electron 自动实机验收 `glean-whale` 场景（分支 `e504e4b` dist）PASS：未装鲸鱼走原生批注并真实写入、未激活伴生栏降级+原生可用、试用/永久激活可用时选择条仅单个 🐋 批注、点击路由切编辑+选中文本锚点可见+鲸鱼 `handleAddComment` 被调用、编辑↔阅读 3 轮切换无崩溃与 console/pageerror（22 项检查、7 张截图）。
+- **发布资产**：v2026.12.33.1 Release（2026-12-21，tag CI Linux，release id 490781030）：`package.zip` 2330781 B / SHA-256 `68a2e586ef1a050054914074b99257d08b69838777b783f7fada40874fa65f7b`；本地 Windows 快照 SHA-256 `7775080f5b6f6b1c1a65df227c2924aa4a53dfb65916e1c7efe8b644c554c794` 字节数相同、哈希不同、内容等价；`package.zip.sha256` 已按 Release 实际资产回写。
 
 ## v2026.12.33 - 2026-12-20
 
