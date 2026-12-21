@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.33.1** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.34** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,18 @@
 
 ---
 
-## 📝 最近更新｜2026.12.33.1 鲸鱼批注 v3.1.0 深度适配：可用性门禁、主批注路由与写回收敛
+## 📝 最近更新｜2026.12.34 可访问性与样式卫生收口：WP2 对比度 AA、reduced-motion 统一与死 token 清理
+
+**v2026.12.34（2026-12-21）**
+
+> 承接 `v2026.12.33.1`。本版聚焦可访问性与样式卫生：WP2 对比度 5 项达 AA 4.5、reduced-motion 统一关闭动画并保留 opacity 淡入、清理死 token `--glean-gm-faint`、待复核标题改用已定义 `--glean-ink-2`（保留回退）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`），不改共享 kit 与生态测试计数。
+
+- **WP2 对比度 AA 4.5**：teal 品牌强调色 `#5B6AD0→#5564CE`；新增 `--glean-color-wechat-ink`（浅 `#0B7A3E` / 深 `#34D399`）替换微信生态绿文字；状态文本改用 `--glean-st-inbox-text` / `--glean-st-done-text` / `--glean-gm-muted`；新增 `tests/a11y-glean-styles.test.ts` 对比度矩阵并更新主题色测试。
+- **reduced-motion 统一**：`prefers-reduced-motion` 统一 `animation: none !important` 并保留 `opacity` 淡入，`transition: all` 清理为显式属性过渡；`tests/accessibility.test.ts` 守卫。
+- **死 token 与标题回退**：移除零引用 `--glean-gm-faint`；待复核标题改用 `--glean-ink-2` 并保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退。
+- **验证**：`pnpm check`、全量 `pnpm test`（2181 tests / 2180 pass / 0 fail / 1 skipped）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；本地构建实测值在 build commit 回填，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+
+## 📝 上一版｜2026.12.33.1 鲸鱼批注 v3.1.0 深度适配：可用性门禁、主批注路由与写回收敛
 
 **v2026.12.33.1（2026-12-21）**
 

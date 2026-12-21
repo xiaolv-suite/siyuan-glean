@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.33.1**
+**Current version: v2026.12.34**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,18 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.33.1 Whale Quick Comment v3.1.0 Deep Integration: Usability Gate, Primary Annotation Routing & Converged Write-back
+## 📝 Recent Updates · 2026.12.34 Accessibility & Style Hygiene Close-out: WP2 AA Contrast, Unified reduced-motion and Dead Token Cleanup
+
+**v2026.12.34 (2026-12-21)**
+
+> Follows `v2026.12.33.1`. This release focuses on accessibility and style hygiene: five WP2 contrast fixes now meet AA 4.5, reduced-motion disables animations while keeping opacity fades, dead token `--glean-gm-faint` is removed, and pending-review titles use the defined `--glean-ink-2` token (fallback preserved). User Markdown, budget values (`chunk-budget.json`/`bundle-budget.json`), shared kit and ecosystem test counts are unchanged.
+
+- **WP2 contrast AA 4.5**: teal brand accent `#5B6AD0→#5564CE`; new `--glean-color-wechat-ink` (light `#0B7A3E` / dark `#34D399`) replaces WeChat-green text; status text switches to `--glean-st-inbox-text` / `--glean-st-done-text` / `--glean-gm-muted`; adds the `tests/a11y-glean-styles.test.ts` contrast matrix and updates theme-palette tests.
+- **Unified reduced-motion**: the `prefers-reduced-motion` block uses `animation: none !important` while keeping opacity fades, and `transition: all` is replaced with explicit property transitions; guarded by `tests/accessibility.test.ts`.
+- **Dead token & title fallback**: removes the unused `--glean-gm-faint`; pending-review titles use `--glean-ink-2` while keeping the `var(--glean-ink-1, var(--glean-ink-2))` fallback.
+- **Verification**: `pnpm check`, full `pnpm test` (2181 tests / 2180 pass / 0 fail / 1 skipped), `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks`, `pnpm check:release` all green with no budget JSON changes; local build measurements are filled in the build commit, see `docs/CURRENT-STATUS.md` and `docs/RELEASE-CANDIDATE.md`.
+
+## 📝 Previous Release · 2026.12.33.1 Whale Quick Comment v3.1.0 Deep Integration: Usability Gate, Primary Annotation Routing & Converged Write-back
 
 **v2026.12.33.1 (2026-12-21)**
 

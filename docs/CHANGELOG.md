@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.34 - 2026-12-21
+
+### 可访问性与样式卫生收口：WP2 对比度 AA、reduced-motion 统一、死 token 清理与待复核标题回退
+
+> 承接 `v2026.12.33.1`。本版聚焦拾遗可访问性与样式卫生：WP2 对比度 5 项达 AA 4.5（teal 品牌强调色与状态文本/微信生态绿对比度收敛）、reduced-motion 统一关闭动画并保留 opacity 淡入、清理零引用死 token `--glean-gm-faint`、待复核标题改用已定义 `--glean-ink-2`（保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`），不改共享 kit 与生态测试计数。
+
+- **WP2 对比度 5 项达 AA 4.5**：`src/domain/theme-palette.ts` teal brand/preview 由 `#5B6AD0` 调整为 `#5564CE`；新增 `--glean-color-wechat-ink`（浅色 `#0B7A3E` / 深色 `#34D399`）替换微信生态绿直接作文字的 4 处，状态文本改用 `--glean-st-inbox-text`（color-mix 72%→68%）、`--glean-st-done-text` 与 `--glean-gm-muted`（`src/index.scss`、`src/styles/tokens.scss`、`src/styles/components/{dialogs,slicing,wechat}.scss`、`src/ui/AiBatchPanel.svelte`、`src/ui/WorkbenchPreview.svelte`）；浅/深主题文本对比度均 ≥4.5:1，新增 `tests/a11y-glean-styles.test.ts` 矩阵并更新 `tests/theme-palette.test.ts`。
+- **reduced-motion 统一**：`@media (prefers-reduced-motion: reduce)` 全局块改为 `animation: none !important; transition-property: opacity !important;`（保留 opacity 淡入），`highlights.scss` 3 处与 `index.scss` 1 处 `transition: all` 改为显式 `background-color`/`border-color`/`color`/`transform`/`box-shadow` 过渡；`tests/accessibility.test.ts` 新增守卫。
+- **死 token 与待复核标题回退**：移除零引用 `--glean-gm-faint`（`src/index.scss`、`src/styles/tokens.scss`）；待复核标题改用已定义 `--glean-ink-2`（其余 `--glean-ink-1` 用法保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退）；`tests/a11y-glean-styles.test.ts` 增补断言。
+- **验证口径**：`pnpm check`、全量 `pnpm test`（2181 tests / 2180 pass / 0 fail / 1 skipped）、`pnpm build`、`pnpm check:bundle`（16 个受控分包与主包/`index.css` 均低于既有 baseline，未调预算 JSON）、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；本地构建实测值在 build commit 回填。
+
 ## v2026.12.33.1 - 2026-12-21
 
 ### 鲸鱼批注 v3.1.0 深度适配（P0+P1）：可用性门禁、阅读态主批注路由与写回收敛
