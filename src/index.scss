@@ -9176,10 +9176,9 @@ svg.glean-empty__mascot,
     .glean-dialog-root *,
     .glean-dialog-root *::before,
     .glean-dialog-root *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
+        animation: none !important;
+        transition-property: opacity !important;
         scroll-behavior: auto !important;
-        transition-duration: 0.01ms !important;
     }
 }
 
@@ -16953,7 +16952,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         font-weight: 550 !important;
         color: var(--glean-ink, #0f172a) !important;
         border-radius: var(--glean-radius-pill) !important;
-        transition: all 0.15s ease !important;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease !important;
 
         &:hover:not(:disabled) {
             background: var(--glean-gm-accent-wash, #EEF0FD) !important;
