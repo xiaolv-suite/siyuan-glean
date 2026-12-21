@@ -35,7 +35,7 @@
 - **WP2 对比度 AA 4.5**：teal 品牌强调色 `#5B6AD0→#5564CE`；新增 `--glean-color-wechat-ink`（浅 `#0B7A3E` / 深 `#34D399`）替换微信生态绿文字；状态文本改用 `--glean-st-inbox-text` / `--glean-st-done-text` / `--glean-gm-muted`；新增 `tests/a11y-glean-styles.test.ts` 对比度矩阵并更新主题色测试。
 - **reduced-motion 统一**：`prefers-reduced-motion` 统一 `animation: none !important` 并保留 `opacity` 淡入，`transition: all` 清理为显式属性过渡；`tests/accessibility.test.ts` 守卫。
 - **死 token 与标题回退**：移除零引用 `--glean-gm-faint`；待复核标题改用 `--glean-ink-2` 并保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退。
-- **验证**：`pnpm check`、全量 `pnpm test`（2181 tests / 2180 pass / 0 fail / 1 skipped）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；本地构建实测值在 build commit 回填，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **验证**：`pnpm check`、全量 `pnpm test`（2181 tests / 2181 pass / 0 fail / 0 skipped）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；本地构建实测值见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
 
 ## 📝 上一版｜2026.12.33.1 鲸鱼批注 v3.1.0 深度适配：可用性门禁、主批注路由与写回收敛
 

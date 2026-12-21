@@ -35,7 +35,7 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 - **WP2 contrast AA 4.5**: teal brand accent `#5B6AD0→#5564CE`; new `--glean-color-wechat-ink` (light `#0B7A3E` / dark `#34D399`) replaces WeChat-green text; status text switches to `--glean-st-inbox-text` / `--glean-st-done-text` / `--glean-gm-muted`; adds the `tests/a11y-glean-styles.test.ts` contrast matrix and updates theme-palette tests.
 - **Unified reduced-motion**: the `prefers-reduced-motion` block uses `animation: none !important` while keeping opacity fades, and `transition: all` is replaced with explicit property transitions; guarded by `tests/accessibility.test.ts`.
 - **Dead token & title fallback**: removes the unused `--glean-gm-faint`; pending-review titles use `--glean-ink-2` while keeping the `var(--glean-ink-1, var(--glean-ink-2))` fallback.
-- **Verification**: `pnpm check`, full `pnpm test` (2181 tests / 2180 pass / 0 fail / 1 skipped), `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks`, `pnpm check:release` all green with no budget JSON changes; local build measurements are filled in the build commit, see `docs/CURRENT-STATUS.md` and `docs/RELEASE-CANDIDATE.md`.
+- **Verification**: `pnpm check`, full `pnpm test` (2181 tests / 2181 pass / 0 fail / 0 skipped), `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks`, `pnpm check:release` all green with no budget JSON changes; local build measurements are in `docs/CURRENT-STATUS.md` and `docs/RELEASE-CANDIDATE.md`.
 
 ## 📝 Previous Release · 2026.12.33.1 Whale Quick Comment v3.1.0 Deep Integration: Usability Gate, Primary Annotation Routing & Converged Write-back
 
