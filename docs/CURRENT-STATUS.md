@@ -1,7 +1,7 @@
 # 小驴拾遗当前状态
 
 更新：2026-12-21（已发布 `v2026.12.33`；现进入 `v2026.12.33.1` 单仓小版本发版准备：鲸鱼批注 v3.1.0 适配 P0+P1 已 ff 并入本地 main，版本与文档已升版，构建/门禁进行中，未 push、未打 tag；v2026.12.33 Release 实际资产已回写 sidecar，本机 live 待同步）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-21，v2026.12.33.1 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；已发布 v2026.12.33 Release 实际构建（2026-12-21，tag CI Linux，release id 490178005）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`（留档）。
+- 本地候选构建（2026-12-21，v2026.12.33.1 本地 Windows 构建）：`dist/index.js` 670222 B（gzip 215555 B）、`dist/index.css` 574641 B、`package.zip` 2330781 B / SHA-256 `7775080f5b6f6b1c1a65df227c2924aa4a53dfb65916e1c7efe8b644c554c794`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215555 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686545 B、gzip 1060059 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；已发布 v2026.12.33 Release 实际构建（2026-12-21，tag CI Linux，release id 490178005）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`（留档）。
 
 > **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.33`（GitHub Release）。当前本地 HEAD（含鲸鱼批注 P0+P1 提交 `e504e4b`）领先 `v2026.12.33` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.33.1`（发版准备中）。本地候选增量单列见文末。
 
