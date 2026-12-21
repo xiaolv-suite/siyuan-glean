@@ -239,6 +239,34 @@ test("HighlightView 兼容显示 siyuan-comment 鲸鱼批注与思源原生块�
     assert.match(view, /openDoc\(group\.rootId, item\.sourceBlockId \|\| item\.id\)/);
 });
 
+test("鲸鱼 v3.1.0 可用性门禁、读态主批注路由与批注互认契约", () => {
+    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const bridge = readFileSync(new URL("../src/services/siyuan-comment-bridge.ts", import.meta.url), "utf8");
+    const svc = readFileSync(new URL("../src/services/highlights.ts", import.meta.url), "utf8");
+    const editor = readFileSync(new URL("../src/ui/AnnotationEditorDialog.svelte", import.meta.url), "utf8");
+    // 可用性必须同时考虑激活/试用与 3.9 版本门槛，不只看 installed
+    assert.match(bridge, /export function isWhalePluginUsable/);
+    assert.match(bridge, /siyuanVersionBlocked === true/);
+    assert.match(bridge, /usable:/);
+    assert.match(bridge, /export async function deleteWhaleReply/);
+    assert.doesNotMatch(bridge, /plugin\.currentDocId\s*=/);
+    // 阅读态主批注动作按鲸鱼可用→鲸鱼 / 否则拾遗原生路由，不再并排两套批注
+    assert.match(reader, /whaleStatus\.usable/);
+    assert.match(reader, /reader\.whaleUnavailable/);
+    assert.match(reader, /reader\.whaleFailed/);
+    assert.doesNotMatch(reader, /\{#if whaleStatus\.installed\}[\s\S]{0,260}reader\.whaleComment"/);
+    // 写回收敛：鲸鱼回复删除优先公开方法；旧自定义色读取/展示兜底保留
+    assert.match(svc, /deleteWhaleReply\(app, targetId, replyId\)/);
+    assert.match(svc, /styleColor === "default"\) return ""/);
+    assert.match(svc, /styleColor === "purple" \|\| styleColor === "cyan"/);
+    assert.match(svc, /color === "red"\) return "pink"/);
+    assert.match(editor, /removeAnnotationReply\(\{ \.\.\.item, replies: repliesDraft \}, replyId\)/);
+    assert.match(editor, /onRemoveReply/);
+    assert.match(editor, /whaleUsable/);
+    assert.doesNotMatch(editor, /whaleInstalled/);
+    assert.doesNotMatch(editor, /from "\.\.\/services\/highlights";[\s\S]{0,80}addAnnotationReply/);
+});
+
 test("siyuan-comment IAL 实体解码、追记解析、自定义标签与来源筛选", () => {
     const encoded = "第一行 &quot;重点&quot;_esc_newline_第二行 &lt;tag&gt; &amp; &#65;";
     assert.equal(decodeSiyuanCommentIalValue(encoded), "第一行 \"重点\"\n第二行 <tag> & A");

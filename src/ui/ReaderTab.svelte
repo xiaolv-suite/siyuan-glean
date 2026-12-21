@@ -66,7 +66,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { loadReadingOutline } from "../services/outline-service";
     import { listDocHighlights, type HighlightItem } from "../services/highlights";
     import {
-        addAnnotationReply, createArticleHighlightsDoc, deleteAnnotation,
+        addAnnotationReply, createArticleHighlightsDoc, deleteAnnotation, removeAnnotationReply,
         resolveExcerptBlockId, setAnnotationColor, setAnnotationTag, updateHighlightMemo,
     } from "../services/highlights";
     import {
@@ -1291,17 +1291,30 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function handleToggleWhaleSlide(): void {
+        if (!whaleStatus.usable) {
+            showMessage(t(i18n, whaleStatus.installed ? "reader.whaleUnavailable" : "reader.whaleNotInstalled"), 2500);
+            return;
+        }
         const res = toggleWhaleSlideMode(facade.pluginInstance.app);
         if (!res.ok) {
-            showMessage(t(i18n, "reader.whaleNotInstalled"), 2500);
+            showMessage(t(i18n, "reader.whaleUnavailable"), 2500);
             return;
         }
         whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
         showMessage(t(i18n, res.active ? "reader.whaleSlideOn" : "reader.whaleSlideOff"), 2200);
     }
 
+    function refreshWhaleStatusAfterFailure(): void {
+        whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
+        showMessage(t(i18n, whaleStatus.installed && !whaleStatus.usable ? "reader.whaleUnavailable" : "reader.whaleFailed"), 3000);
+    }
+
     async function invokeWhaleCommentFromSelection(): Promise<void> {
         if (!docId || !excerpt?.text) return;
+        if (!whaleStatus.usable) {
+            refreshWhaleStatusAfterFailure();
+            return;
+        }
         if (!(await ensureWritableDoc())) return;
         const savedText = excerpt.text;
         const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
@@ -1330,13 +1343,21 @@ import { aiFailureKey } from "../libs/ai-feedback";
             window.setTimeout(() => { if (docId) void loadDocHighlights(docId); }, 450);
         } else if (res.reason === "not-installed") {
             showMessage(t(i18n, "reader.whaleNotInstalled"), 3000);
+        } else if (res.reason === "unavailable") {
+            refreshWhaleStatusAfterFailure();
         } else if (res.reason === "no-range") {
             showMessage(t(i18n, "reader.whaleLocateFailed"), 3000);
+        } else {
+            showMessage(t(i18n, "reader.whaleFailed"), 3000);
         }
     }
 
     async function invokeWhaleAiFromSelection(): Promise<void> {
         if (!docId || !excerpt?.text) return;
+        if (!whaleStatus.usable) {
+            refreshWhaleStatusAfterFailure();
+            return;
+        }
         const savedText = excerpt.text;
         const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
         let rangeToUse = excerptRange;
@@ -1348,10 +1369,16 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (matched) rangeToUse = matched;
         }
         const res = triggerWhaleAiExplain(facade.pluginInstance.app, protyleInstance, rangeToUse);
-        if (!res.ok && res.reason === "not-installed") {
-            showMessage(t(i18n, "reader.whaleNotInstalled"), 3000);
-        } else if (!res.ok && res.reason === "no-range") {
-            showMessage(t(i18n, "reader.whaleLocateFailed"), 3000);
+        if (!res.ok) {
+            if (res.reason === "not-installed") {
+                showMessage(t(i18n, "reader.whaleNotInstalled"), 3000);
+            } else if (res.reason === "unavailable") {
+                refreshWhaleStatusAfterFailure();
+            } else if (res.reason === "no-range") {
+                showMessage(t(i18n, "reader.whaleLocateFailed"), 3000);
+            } else {
+                showMessage(t(i18n, "reader.whaleFailed"), 3000);
+            }
         }
     }
 
@@ -2311,7 +2338,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
             }
         };
         const onVisibility = () => syncReadingTimer();
-        const onWindowFocus = () => syncReadingTimer();
+        const onWindowFocus = () => {
+            syncReadingTimer();
+            whaleStatus = getWhaleBridgeStatus(facade.pluginInstance.app);
+        };
         const onWindowBlur = () => syncReadingTimer();
         let selectTimer: number | null = null;
         const applySelection = () => {
@@ -4003,7 +4033,17 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             </button>
                         {/each}
                     </div>
-                    {#if !memoInputOpen}
+                    {#if whaleStatus.usable}
+                        <button
+                            type="button"
+                            class="glean-btn glean-btn--ghost glean-reader__selection-btn glean-reader__selection-btn--whale"
+                            disabled={excerptBusy}
+                            onclick={() => void invokeWhaleCommentFromSelection()}
+                            title={t(i18n, "reader.whaleCommentHint")}
+                        >
+                            <span>🐋 {t(i18n, "reader.memoAction")}</span>
+                        </button>
+                    {:else if !memoInputOpen}
                         <button type="button" class="glean-btn glean-btn--ghost glean-reader__selection-btn" disabled={excerptBusy} onclick={() => { memoInputOpen = true; memoDraft = ""; }} title={t(i18n, "reader.memoAction")}>
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                             <span>{t(i18n, "reader.memoAction")}</span>
@@ -4054,19 +4094,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href={excerptIsCarded ? "#iconGleanCheck" : "#iconGleanCard"} /></svg>
                         <span>{excerptIsCarded ? t(i18n, "pipeline.cardCreatedBadge") : t(i18n, "flashcard.inPlaceAction")}</span>
                     </button>
-                    {#if whaleStatus.installed}
-                        <button
-                            type="button"
-                            class="glean-btn glean-btn--ghost glean-reader__selection-btn glean-reader__selection-btn--whale"
-                            disabled={excerptBusy}
-                            onclick={() => void invokeWhaleCommentFromSelection()}
-                            title={t(i18n, "reader.whaleCommentHint")}
-                        >
-                            <span>{t(i18n, "reader.whaleComment")}</span>
-                        </button>
-                    {/if}
                     <ActionPopover label={t(i18n, "library.moreActions")} compact>
-                        {#if whaleStatus.installed && whaleStatus.aiAssistantEnabled}
+                        {#if whaleStatus.usable && whaleStatus.aiAssistantEnabled}
                             <button
                                 type="button"
                                 class="glean-btn glean-btn--ghost"
@@ -4340,6 +4369,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <span>{formatHighlightTime(hl.id)}</span>
                             </div>
                             <div class="glean-margin-note-card__text">{hl.text}</div>
+                            {#if hl.sourceMissing}
+                                <div class="glean-margin-note-card__replies">{t(i18n, "highlight.sourceDeleted")}</div>
+                            {/if}
                             {#if hl.memo}
                                 <div class="glean-margin-note-card__memo"><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg> <span>{hl.memo}</span></div>
                             {/if}
@@ -4356,7 +4388,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 >
                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                                 </button>
-                                {#if hl.annotationKind === "siyuan-comment" && whaleStatus.installed}
+                                {#if hl.annotationKind === "siyuan-comment" && whaleStatus.usable}
                                     <button
                                         type="button"
                                         class="glean-margin-note-card__btn"
@@ -5056,7 +5088,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <use href="#iconGleanRefresh" />
                         </svg>
                     </button>
-                    {#if docHighlights.length > 0 || whaleStatus.installed}
+                    {#if docHighlights.length > 0 || whaleStatus.usable}
                         <ActionPopover label={t(i18n, "library.moreActions")} compact>
                             {#if docHighlights.length > 0}
                                 <button
@@ -5080,7 +5112,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                     <span>{t(i18n, "highlight.createArticleDoc")}</span>
                                 </button>
                             {/if}
-                            {#if whaleStatus.installed}
+                            {#if whaleStatus.usable}
                                 <button
                                     type="button"
                                     class="glean-btn glean-btn--ghost glean-reader__whale-slide-btn"
@@ -5099,6 +5131,9 @@ import { aiFailureKey } from "../libs/ai-feedback";
             {#snippet highlightsBody()}
                 <div class="glean-reader__notes-guide">
                     <span class="glean-reader__notes-guide-text">{t(i18n, "reader.notesGuideHint")}</span>
+                    {#if whaleStatus.installed && !whaleStatus.usable}
+                        <span class="glean-reader__notes-guide-text">{t(i18n, "reader.whaleUnavailable")}</span>
+                    {/if}
                     {#if mode === "read"}
                         <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" onclick={() => setMode("edit")}>
                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
@@ -5201,6 +5236,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                             <span class="glean-annotation-kind" title={t(i18n, "highlight.kindMemoHint")}>{t(i18n, "highlight.kindMemo")}</span>
                                         {/if}
                                         <span class="glean-reader__highlight-time">{formatHighlightTime(hl.id)}</span>
+                                        {#if hl.sourceMissing}<span class="glean-reader__highlight-time">{t(i18n, "highlight.sourceDeleted")}</span>{/if}
                                     </div>
                                     <div class="glean-reader__highlight-text">"{hl.text}"</div>
                                     {#if editingMemoId === hl.id}
@@ -5288,7 +5324,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                     <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanComment" /></svg>
                                                     <span>{t(i18n, "highlight.addReply")}</span>
                                                 </button>
-                                                {#if hl.annotationKind === "siyuan-comment" && whaleStatus.installed}
+                                                {#if hl.annotationKind === "siyuan-comment" && whaleStatus.usable}
                                                     <button class="glean-btn glean-btn--ghost" type="button" onclick={(e) => openWhaleCommentEditor(facade.pluginInstance.app, hl.commentBlockId || hl.id, e.currentTarget as HTMLElement)}>
                                                         <span>🐋 {t(i18n, "highlight.whaleEdit")}</span>
                                                     </button>
@@ -5702,7 +5738,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 i18n,
                 app: facade.pluginInstance.app,
                 whaleTags: whaleCustomTags,
-                whaleInstalled: whaleStatus.installed,
+                whaleUsable: whaleStatus.usable,
+                onOpenWhale: (hl: HighlightItem, anchor: HTMLElement) => { openWhaleCommentEditor(facade.pluginInstance.app, hl.commentBlockId || hl.id, anchor); },
+                onUpdateMemo: (hl: HighlightItem, memo: string) => updateHighlightMemo(hl, memo, facade.pluginInstance.app),
+                onSetColor: (hl: HighlightItem, color: "yellow" | "red" | "blue" | "green") => setAnnotationColor(hl, color),
+                onSetTag: (hl: HighlightItem, tag: string) => setAnnotationTag(hl, tag, facade.pluginInstance.app),
+                onAddReply: (hl: HighlightItem, md: string) => addAnnotationReply(hl, md, facade.pluginInstance.app),
+                onRemoveReply: (hl: HighlightItem, replyId: string) => removeAnnotationReply(hl, replyId, facade.pluginInstance.app),
+                onDelete: (hl: HighlightItem, mode: "delete-block" | "unmark") => deleteAnnotation(hl, mode),
                 onSelectItem: (next: HighlightItem | null) => { editingAnnotation = next; },
                 onClose: () => { editingAnnotation = null; },
                 onUpdated: (next: HighlightItem) => {

@@ -8,12 +8,7 @@
         formatHighlightShare, formatHighlightTime, resolveAnnotationTagDisplay,
         type AnnotationTagDef,
     } from "../domain/highlights";
-    import {
-        addAnnotationReply, deleteAnnotation, removeAnnotationReply,
-        setAnnotationColor, setAnnotationTag, updateHighlightMemo,
-        type HighlightItem,
-    } from "../services/highlights";
-    import { openWhaleCommentEditor } from "../services/siyuan-comment-bridge";
+    import type { HighlightItem } from "../services/highlights";
 
     interface Props {
         item: HighlightItem | null;
@@ -21,7 +16,14 @@
         i18n: I18nBundle;
         app?: App | null;
         whaleTags: readonly AnnotationTagDef[];
-        whaleInstalled?: boolean;
+        whaleUsable?: boolean;
+        onOpenWhale?: (item: HighlightItem, anchor: HTMLElement) => void;
+        onUpdateMemo?: (item: HighlightItem, memo: string) => Promise<string>;
+        onSetColor?: (item: HighlightItem, color: "yellow" | "red" | "blue" | "green") => Promise<"yellow" | "red" | "blue" | "green">;
+        onSetTag?: (item: HighlightItem, tag: string) => Promise<string>;
+        onAddReply?: (item: HighlightItem, md: string) => Promise<NonNullable<HighlightItem["replies"]>>;
+        onRemoveReply?: (item: HighlightItem, replyId: string) => Promise<NonNullable<HighlightItem["replies"]>>;
+        onDelete?: (item: HighlightItem, mode: "delete-block" | "unmark") => Promise<void>;
         onClose: () => void;
         onSelectItem?: (next: HighlightItem) => void;
         onUpdated: (next: HighlightItem) => void;
@@ -34,9 +36,15 @@
         item,
         items = [],
         i18n,
-        app = null,
         whaleTags,
-        whaleInstalled = false,
+        whaleUsable = false,
+        onOpenWhale,
+        onUpdateMemo,
+        onSetColor,
+        onSetTag,
+        onAddReply,
+        onRemoveReply,
+        onDelete,
         onClose,
         onSelectItem,
         onUpdated,
@@ -150,6 +158,26 @@
         }
     }
 
+    /** 服务层动作由父视图注入，批注精修分包不直接引入批注服务与鲸鱼桥接（守分包预算）。 */
+    async function updateHighlightMemo(target: HighlightItem, memo: string): Promise<string> {
+        return onUpdateMemo ? onUpdateMemo(target, memo) : (target.memo || "");
+    }
+    async function setAnnotationColor(target: HighlightItem, color: "yellow" | "red" | "blue" | "green"): Promise<"yellow" | "red" | "blue" | "green"> {
+        return onSetColor ? onSetColor(target, color) : color;
+    }
+    async function setAnnotationTag(target: HighlightItem, tag: string): Promise<string> {
+        return onSetTag ? onSetTag(target, tag) : tag;
+    }
+    async function addAnnotationReply(target: HighlightItem, md: string): Promise<NonNullable<HighlightItem["replies"]>> {
+        return onAddReply ? onAddReply(target, md) : (target.replies ?? []);
+    }
+    async function removeAnnotationReply(target: HighlightItem, replyId: string): Promise<NonNullable<HighlightItem["replies"]>> {
+        return onRemoveReply ? onRemoveReply(target, replyId) : (target.replies ?? []).filter((entry) => entry.id !== replyId);
+    }
+    async function deleteAnnotation(target: HighlightItem, mode: "delete-block" | "unmark"): Promise<void> {
+        if (onDelete) await onDelete(target, mode);
+    }
+
     async function saveChanges(closeAfter = true): Promise<boolean> {
         if (!item || saving) return false;
         saving = true;
@@ -158,7 +186,7 @@
             const baseColor = (item.color === "red" || item.color === "blue" || item.color === "green") ? item.color : "yellow";
 
             if (memoDraft.trim() !== (item.memo || "").trim()) {
-                const savedMemo = await updateHighlightMemo(nextItem, memoDraft, app);
+                const savedMemo = await updateHighlightMemo(nextItem, memoDraft);
                 nextItem = { ...nextItem, memo: savedMemo || undefined };
             }
             if (colorDraft !== baseColor) {
@@ -166,7 +194,7 @@
                 nextItem = { ...nextItem, color: savedColor, customColor: undefined };
             }
             if (tagDraft !== (item.annotationTag || "")) {
-                const savedTag = await setAnnotationTag(nextItem, tagDraft, app);
+                const savedTag = await setAnnotationTag(nextItem, tagDraft);
                 nextItem = { ...nextItem, annotationTag: savedTag || undefined };
             }
             onUpdated(nextItem);
@@ -227,7 +255,7 @@
         if (!item || replyBusy || !replyInput.trim()) return;
         replyBusy = true;
         try {
-            const nextReplies = await addAnnotationReply({ ...item, replies: repliesDraft }, replyInput, app);
+            const nextReplies = await addAnnotationReply({ ...item, replies: repliesDraft }, replyInput);
             repliesDraft = nextReplies;
             replyInput = "";
             onUpdated({ ...item, replies: nextReplies });
@@ -548,12 +576,12 @@
                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanTrash" /></svg>
                         <span>{t(i18n, confirmDelete ? "highlight.deleteConfirm" : "highlight.deleteAnnotation")}</span>
                     </button>
-                    {#if item.annotationKind === "siyuan-comment" && whaleInstalled}
+                    {#if item.annotationKind === "siyuan-comment" && whaleUsable}
                         <button
                             type="button"
                             class="glean-btn glean-btn--ghost glean-btn--sm"
                             onclick={(e) => {
-                                if (item) openWhaleCommentEditor(app, item.commentBlockId || item.id, e.currentTarget as HTMLElement);
+                                if (item) onOpenWhale?.(item, e.currentTarget as HTMLElement);
                                 onClose();
                             }}
                         >

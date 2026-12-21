@@ -661,14 +661,17 @@ test("G-02 并发删除回复串行且清空时以 null 清键", async () => {
     assert.equal(lastWrite?.body?.attrs?.["custom-clip-hl-replies"], null);
 });
 
-test("G-02 鲸鱼批注颜色清空自定义色键改传 null", async () => {
+test("G-02 鲸鱼批注颜色按 v3.1.0 调色板映射（red→pink）并清空自定义色键", async () => {
     const fixture = harness();
     const whaleId = quoteId(303);
     fixture.addBlock(whaleId, originalId);
     await setAnnotationColor({ id: whaleId, annotationKind: "siyuan-comment", color: "yellow" }, "red");
     const write = fixture.calls.filter((call) => call.route === "/api/attr/setBlockAttrs").at(-1);
-    assert.equal(write?.body?.attrs?.["custom-comment-highlight-style"], "red");
+    assert.equal(write?.body?.attrs?.["custom-comment-highlight-style"], "pink");
     assert.equal(write?.body?.attrs?.["custom-comment-highlight-custom-color"], null);
+    await setAnnotationColor({ id: whaleId, annotationKind: "siyuan-comment", color: "red" }, "green");
+    const writeGreen = fixture.calls.filter((call) => call.route === "/api/attr/setBlockAttrs").at(-1);
+    assert.equal(writeGreen?.body?.attrs?.["custom-comment-highlight-style"], "green");
 });
 
 test("G-02 并发删除鲸鱼批注时 custom-comment-refs 读改写串行不丢引用", async () => {

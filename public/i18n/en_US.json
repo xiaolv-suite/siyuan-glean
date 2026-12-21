@@ -1870,6 +1870,8 @@
   "reader.whaleSlideOn": "Whale slide-to-annotate enabled",
   "reader.whaleSlideOff": "Whale slide-to-annotate disabled",
   "reader.whaleNotInstalled": "Whale Quick Comment (siyuan-comment) is not installed or disabled",
+  "reader.whaleUnavailable": "Whale Quick Comment is not activated or is incompatible with this SiYuan version; using Glean's built-in annotation",
+  "reader.whaleFailed": "Whale annotation was not completed. Retry or use Glean's built-in annotation",
   "annotationEditor.title": "Annotation Studio",
   "annotationEditor.quoteLabel": "Highlighted Excerpt",
   "annotationEditor.thoughtLabel": "Annotation Thought",

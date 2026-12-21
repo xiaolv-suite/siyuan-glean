@@ -16,8 +16,8 @@ import {
 } from "../domain/highlights";
 import {
     addAnnotationReply, copyHighlights, createArticleHighlightsDoc, deleteAnnotation, exportHighlightsCsv, HighlightExportError,
-    highlightDocumentTitle, listDocHighlights, listLibraryHighlights, prepareHighlightExport, saveHighlightDraft,
-    setAnnotationTag, updateHighlightMemo, type HighlightExportSession, type HighlightItem, type HighlightSaveReason,
+    highlightDocumentTitle, listDocHighlights, listLibraryHighlights, prepareHighlightExport, removeAnnotationReply, saveHighlightDraft,
+    setAnnotationColor, setAnnotationTag, updateHighlightMemo, type HighlightExportSession, type HighlightItem, type HighlightSaveReason,
 } from "../services/highlights";
 import { getWhaleBridgeStatus, loadWhaleCustomTags, openWhaleCommentEditor, refreshWhaleDecorationsInProtyle } from "../services/siyuan-comment-bridge";
 import { findRelatedOutcome, type RelatedReason } from "../services/enrich-service";
@@ -1398,7 +1398,7 @@ function focusHighlightRow(id: string): void {
                                         <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanComment" /></svg>
                                         <span>{t(i18n, "highlight.addReply")}</span>
                                     </button>
-                                    {#if item.annotationKind === "siyuan-comment" && whaleStatus.installed}
+                                    {#if item.annotationKind === "siyuan-comment" && whaleStatus.usable}
                                         <button type="button" class="glean-btn glean-btn--ghost" onclick={(e) => openWhaleCommentEditor(facade.pluginInstance.app, item.commentBlockId || item.id, e.currentTarget as HTMLElement)}>🐋 {t(i18n, "highlight.whaleEdit")}</button>
                                     {/if}
                                     <button type="button" class="glean-btn glean-btn--ghost" onclick={() => quoteCard(item)}>
@@ -1595,7 +1595,7 @@ function focusHighlightRow(id: string): void {
                                                 <button type="button" class="glean-btn glean-btn--ghost glean-highlights__edit-btn" onclick={() => { editingAnnotation = item; }}><span>{t(i18n, "highlight.editMemo")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { tagPickerId = tagPickerId === item.id ? "" : item.id; replyingId = ""; }}><span>{t(i18n, "highlight.filterAnnotationTag")}</span></button>
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => { replyingId = replyingId === item.id ? "" : item.id; replyDraft = ""; tagPickerId = ""; }}><span>{t(i18n, "highlight.addReply")}</span></button>
-                                                {#if item.annotationKind === "siyuan-comment" && whaleStatus.installed}
+                                                {#if item.annotationKind === "siyuan-comment" && whaleStatus.usable}
                                                     <button type="button" class="glean-btn glean-btn--ghost" onclick={(e) => openWhaleCommentEditor(facade.pluginInstance.app, item.commentBlockId || item.id, e.currentTarget as HTMLElement)}>🐋 {t(i18n, "highlight.whaleEdit")}</button>
                                                 {/if}
                                                 <button type="button" class="glean-btn glean-btn--ghost" onclick={() => quoteCard(item)}><span>{t(i18n, "quoteCard.action")}</span></button>
@@ -1702,7 +1702,14 @@ function focusHighlightRow(id: string): void {
         {i18n}
         app={facade.pluginInstance.app}
         whaleTags={whaleCustomTags}
-        whaleInstalled={whaleStatus.installed}
+        whaleUsable={whaleStatus.usable}
+        onOpenWhale={(it, anchor) => { openWhaleCommentEditor(facade.pluginInstance.app, it.commentBlockId || it.id, anchor); }}
+        onUpdateMemo={(it, memo) => updateHighlightMemo(it, memo, facade.pluginInstance.app)}
+        onSetColor={(it, color) => setAnnotationColor(it, color)}
+        onSetTag={(it, tag) => setAnnotationTag(it, tag, facade.pluginInstance.app)}
+        onAddReply={(it, md) => addAnnotationReply(it, md, facade.pluginInstance.app)}
+        onRemoveReply={(it, replyId) => removeAnnotationReply(it, replyId, facade.pluginInstance.app)}
+        onDelete={(it, mode) => deleteAnnotation(it, mode)}
         onSelectItem={(next) => { editingAnnotation = next; }}
         onClose={() => { editingAnnotation = null; }}
         onUpdated={(next) => {

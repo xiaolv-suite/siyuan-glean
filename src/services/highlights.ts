@@ -17,7 +17,7 @@ import {
     batchReadClipAttrs, readClip, readHighlightColor, reconcileIndex,
     writeAnnotationAttrs, writeClip, writeHighlightColor,
 } from "./clip-store";
-import { getSiyuanCommentPlugin, notifyWhaleCommentUpdated } from "./siyuan-comment-bridge";
+import { deleteWhaleReply, getSiyuanCommentPlugin, isWhalePluginUsable, notifyWhaleCommentUpdated } from "./siyuan-comment-bridge";
 import type { GleanSettings } from "./settings";
 
 /** 引述块颜色标记沿用 schema 的单一事实源；颜色写入仍经 clip-store。 */
@@ -148,11 +148,18 @@ function mapWhaleColorToChipColor(styleColor: string, customColor: string): stri
     if (styleColor === "red" || styleColor === "blue" || styleColor === "green" || styleColor === "yellow") {
         return styleColor;
     }
+    if (styleColor === "default") return "";
     if (styleColor === "orange") return "yellow";
     if (styleColor === "pink") return "red";
-    if (styleColor === "purple" || styleColor === "gray") return "blue";
+    if (styleColor === "purple" || styleColor === "cyan" || styleColor === "gray") return "blue";
     if (styleColor === "custom" && customColor) return "blue";
     return styleColor || "";
+}
+
+/** 拾遗四色 → 鲸鱼 v3.1.0 实际支持的样式枚举（其调色板无 red，不支持值会被降级为 default）。 */
+function mapChipColorToWhaleStyle(color: "yellow" | "red" | "blue" | "green"): string {
+    if (color === "red") return "pink";
+    return color;
 }
 
 function toHighlight(row: BlockRow, root: HighlightRoot, options: ToHighlightOptions = {}): HighlightItem | null {
@@ -692,9 +699,13 @@ export async function setAnnotationTag(item: HighlightItem, nextTag: string, app
 
     if (item.annotationKind === "siyuan-comment") {
         const whale = getSiyuanCommentPlugin(app);
-        if (whale && typeof whale.setCommentTag === "function") {
-            await whale.setCommentTag(targetId, cleanTag, item.annotationTag ?? "");
-            return cleanTag;
+        if (whale && isWhalePluginUsable(whale) && typeof whale.setCommentTag === "function") {
+            try {
+                await whale.setCommentTag(targetId, cleanTag, item.annotationTag ?? "");
+                return cleanTag;
+            } catch {
+                /* 公开方法失败时降级为受控 IAL 写回 */
+            }
         }
         await writeAnnotationAttrs(targetId, { "custom-comment-tag": cleanTag });
         notifyWhaleCommentUpdated();
@@ -715,11 +726,15 @@ export async function addAnnotationReply(item: HighlightItem, replyMdRaw: string
     return withAnnotationLock(item, targetId, async () => {
         if (item.annotationKind === "siyuan-comment") {
             const whale = getSiyuanCommentPlugin(app);
-            if (whale && typeof whale.addReply === "function") {
-                await whale.addReply(targetId, md);
-                const attrs = await getBlockAttrs(targetId).catch(() => ({}));
-                const fresh = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)["custom-comment-replies"] ?? ""));
-                if (fresh.length > 0) return fresh;
+            if (whale && isWhalePluginUsable(whale) && typeof whale.addReply === "function") {
+                try {
+                    await whale.addReply(targetId, md);
+                    const attrs = await getBlockAttrs(targetId).catch(() => ({}));
+                    const fresh = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)["custom-comment-replies"] ?? ""));
+                    if (fresh.length > 0) return fresh;
+                } catch {
+                    /* 公开方法失败时降级为受控 IAL 写回 */
+                }
             }
         }
 
@@ -757,7 +772,7 @@ export async function setAnnotationColor(
     if (!isHighlightId(targetId)) invalidAnnotationId();
     if (item.annotationKind === "siyuan-comment") {
         await writeAnnotationAttrs(targetId, {
-            "custom-comment-highlight-style": nextColor,
+            "custom-comment-highlight-style": mapChipColorToWhaleStyle(nextColor),
             "custom-comment-highlight-custom-color": null,
         });
         notifyWhaleCommentUpdated();
@@ -771,10 +786,17 @@ export async function setAnnotationColor(
 export async function removeAnnotationReply(
     item: HighlightItem,
     replyId: string,
+    app?: App | null,
 ): Promise<AnnotationReply[]> {
     const targetId = annotationTargetId(item);
     if (!isHighlightId(targetId)) invalidAnnotationId();
     return withAnnotationLock(item, targetId, async () => {
+        if (item.annotationKind === "siyuan-comment" && (await deleteWhaleReply(app, targetId, replyId))) {
+            const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
+            const fresh = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)["custom-comment-replies"] ?? ""));
+            notifyWhaleCommentUpdated();
+            return fresh.length ? fresh : (item.replies ?? []).filter((entry) => entry.id !== replyId);
+        }
         const attrKey = item.annotationKind === "siyuan-comment" ? "custom-comment-replies" : "custom-clip-hl-replies";
         const attrs = await getBlockAttrs(targetId).catch(() => ({} as Record<string, string>));
         const fromAttrs = parseSiyuanCommentReplies(String((attrs as Record<string, unknown>)[attrKey] ?? ""));

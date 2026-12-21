@@ -16,6 +16,9 @@ export interface SiyuanCommentPluginLike {
     currentDocId?: string;
     customTags?: unknown[];
     aiAssistantEnabled?: boolean;
+    siyuanVersionBlocked?: boolean;
+    getCustomTags?: () => unknown[];
+    refreshCurrentDocId?: () => Promise<void> | void;
     isActivated?: () => boolean;
     handleAddComment?: (protyle: unknown, range?: Range, fromSlide?: boolean) => Promise<boolean> | boolean;
     handleAiAssistant?: (protyle: unknown) => void;
@@ -25,11 +28,14 @@ export interface SiyuanCommentPluginLike {
     scheduleApplyCommentBlockDecorations?: (refreshIds?: boolean, full?: boolean, reason?: string) => Promise<void> | void;
     setCommentTag?: (commentBlockId: string, tag: string, prevTag?: string) => Promise<void>;
     addReply?: (commentBlockId: string, md: string) => Promise<string | null>;
+    deleteReply?: (commentBlockId: string, replyId: string) => Promise<boolean> | boolean;
 }
 
 export interface WhaleBridgeStatus {
     installed: boolean;
     activated: boolean;
+    usable: boolean;
+    versionBlocked: boolean;
     slideActive: boolean;
     aiAssistantEnabled: boolean;
     customTags: AnnotationTagDef[];
@@ -84,22 +90,48 @@ export function getSiyuanCommentPlugin(app?: App | null): SiyuanCommentPluginLik
     return null;
 }
 
+export function isWhalePluginUsable(plugin: SiyuanCommentPluginLike | null | undefined): boolean {
+    if (!plugin) return false;
+    if (plugin.siyuanVersionBlocked === true) return false;
+    if (typeof plugin.isActivated === "function") {
+        try {
+            if (!plugin.isActivated()) return false;
+        } catch {
+            return false;
+        }
+    }
+    return typeof plugin.handleAddComment === "function";
+}
+
+function readPluginCustomTags(plugin: SiyuanCommentPluginLike): AnnotationTagDef[] | null {
+    try {
+        const raw = typeof plugin.getCustomTags === "function" ? plugin.getCustomTags() : plugin.customTags;
+        if (Array.isArray(raw) && raw.length > 0) return normalizeTagDefs(raw);
+    } catch {
+        /* soft */
+    }
+    return null;
+}
+
 export function getWhaleBridgeStatus(app?: App | null): WhaleBridgeStatus {
     const plugin = getSiyuanCommentPlugin(app);
     if (!plugin) {
         return {
             installed: false,
             activated: false,
+            usable: false,
+            versionBlocked: false,
             slideActive: false,
             aiAssistantEnabled: false,
             customTags: cachedCustomTags ?? [...BUILTIN_ANNOTATION_TAGS],
         };
     }
+    const versionBlocked = plugin.siyuanVersionBlocked === true;
     let activated = true;
     try {
         if (typeof plugin.isActivated === "function") activated = Boolean(plugin.isActivated());
     } catch {
-        activated = true;
+        activated = false;
     }
     let slideActive = false;
     try {
@@ -107,12 +139,12 @@ export function getWhaleBridgeStatus(app?: App | null): WhaleBridgeStatus {
     } catch {
         slideActive = false;
     }
-    const tags = Array.isArray(plugin.customTags) && plugin.customTags.length > 0
-        ? normalizeTagDefs(plugin.customTags)
-        : (cachedCustomTags ?? [...BUILTIN_ANNOTATION_TAGS]);
+    const tags = readPluginCustomTags(plugin) ?? cachedCustomTags ?? [...BUILTIN_ANNOTATION_TAGS];
     return {
         installed: true,
         activated,
+        usable: isWhalePluginUsable(plugin),
+        versionBlocked,
         slideActive,
         aiAssistantEnabled: Boolean(plugin.aiAssistantEnabled),
         customTags: tags,
@@ -121,8 +153,9 @@ export function getWhaleBridgeStatus(app?: App | null): WhaleBridgeStatus {
 
 export async function loadWhaleCustomTags(app?: App | null, forceRefresh = false): Promise<AnnotationTagDef[]> {
     const plugin = getSiyuanCommentPlugin(app);
-    if (plugin && Array.isArray(plugin.customTags) && plugin.customTags.length > 0) {
-        cachedCustomTags = normalizeTagDefs(plugin.customTags);
+    const pluginTags = plugin ? readPluginCustomTags(plugin) : null;
+    if (pluginTags) {
+        cachedCustomTags = pluginTags;
         return cachedCustomTags;
     }
     if (cachedCustomTags && !forceRefresh) return cachedCustomTags;
@@ -146,10 +179,10 @@ export function notifyWhaleCommentUpdated(): void {
 
 export function refreshWhaleDecorationsInProtyle(app: App | null | undefined, docId: string): void {
     const plugin = getSiyuanCommentPlugin(app);
-    if (!plugin || !docId) return;
+    if (!plugin || !docId || !isWhalePluginUsable(plugin)) return;
     try {
-        if (!plugin.currentDocId || plugin.currentDocId !== docId) {
-            plugin.currentDocId = docId;
+        if (typeof plugin.refreshCurrentDocId === "function") {
+            void Promise.resolve(plugin.refreshCurrentDocId()).catch(() => {});
         }
         if (typeof plugin.scheduleApplyCommentBlockDecorations === "function") {
             void plugin.scheduleApplyCommentBlockDecorations(false, false, "glean-reader");
@@ -166,10 +199,13 @@ export async function triggerWhaleAddComment(
     app: App | null | undefined,
     protyleInstance: unknown,
     range?: Range | null,
-): Promise<{ ok: boolean; reason?: "not-installed" | "no-range" | "failed" }> {
+): Promise<{ ok: boolean; reason?: "not-installed" | "unavailable" | "no-range" | "failed" }> {
     const plugin = getSiyuanCommentPlugin(app);
-    if (!plugin || typeof plugin.handleAddComment !== "function") {
+    if (!plugin) {
         return { ok: false, reason: "not-installed" };
+    }
+    if (!isWhalePluginUsable(plugin) || typeof plugin.handleAddComment !== "function") {
+        return { ok: false, reason: "unavailable" };
     }
     if (!range || range.collapsed) {
         return { ok: false, reason: "no-range" };
@@ -193,10 +229,13 @@ export function triggerWhaleAiExplain(
     app: App | null | undefined,
     protyleInstance: unknown,
     range?: Range | null,
-): { ok: boolean; reason?: "not-installed" | "no-range" | "failed" } {
+): { ok: boolean; reason?: "not-installed" | "unavailable" | "no-range" | "failed" } {
     const plugin = getSiyuanCommentPlugin(app);
-    if (!plugin || typeof plugin.handleAiAssistant !== "function") {
+    if (!plugin) {
         return { ok: false, reason: "not-installed" };
+    }
+    if (!isWhalePluginUsable(plugin) || typeof plugin.handleAiAssistant !== "function") {
+        return { ok: false, reason: "unavailable" };
     }
     if (!range || range.collapsed) {
         return { ok: false, reason: "no-range" };
@@ -216,13 +255,29 @@ export function triggerWhaleAiExplain(
     }
 }
 
+export async function deleteWhaleReply(
+    app: App | null | undefined,
+    commentBlockId: string,
+    replyId: string,
+): Promise<boolean> {
+    const plugin = getSiyuanCommentPlugin(app);
+    if (!plugin || !commentBlockId || !replyId || !isWhalePluginUsable(plugin) || typeof plugin.deleteReply !== "function") {
+        return false;
+    }
+    try {
+        return Boolean(await plugin.deleteReply(commentBlockId, replyId));
+    } catch {
+        return false;
+    }
+}
+
 export function openWhaleCommentEditor(
     app: App | null | undefined,
     commentBlockId: string,
     anchorEl?: HTMLElement | null,
 ): boolean {
     const plugin = getSiyuanCommentPlugin(app);
-    if (!plugin || typeof plugin.openCommentEditorForBlock !== "function" || !commentBlockId) {
+    if (!plugin || !isWhalePluginUsable(plugin) || typeof plugin.openCommentEditorForBlock !== "function" || !commentBlockId) {
         return false;
     }
     try {
@@ -235,7 +290,7 @@ export function openWhaleCommentEditor(
 
 export function toggleWhaleSlideMode(app?: App | null): { ok: boolean; active: boolean } {
     const plugin = getSiyuanCommentPlugin(app);
-    if (!plugin || typeof plugin.toggleSlideCommentMode !== "function") {
+    if (!plugin || !isWhalePluginUsable(plugin) || typeof plugin.toggleSlideCommentMode !== "function") {
         return { ok: false, active: false };
     }
     try {

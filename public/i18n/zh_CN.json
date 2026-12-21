@@ -1870,6 +1870,8 @@
   "reader.whaleSlideOn": "已开启鲸鱼滑动连续批注模式（拖动选中文字即批注）",
   "reader.whaleSlideOff": "已关闭鲸鱼滑动连续批注模式",
   "reader.whaleNotInstalled": "未检测到鲸鱼快速批注（siyuan-comment）或插件未启用",
+  "reader.whaleUnavailable": "鲸鱼快速批注未激活或与当前思源版本不兼容，已使用小驴拾遗内置批注",
+  "reader.whaleFailed": "鲸鱼批注未完成，请重试或使用小驴拾遗内置批注",
   "annotationEditor.title": "批注精修工作台",
   "annotationEditor.quoteLabel": "摘录原文",
   "annotationEditor.thoughtLabel": "批注想法",
