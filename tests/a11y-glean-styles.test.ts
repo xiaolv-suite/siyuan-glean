@@ -222,3 +222,10 @@ test("action/brand color deepened to AA 4.5 across light surfaces; dark action s
     assert.ok(contrastRatio("#8492EA", "#14161B") >= 4.5);
     assert.ok(contrastRatio("#8492EA", "#1C1F26") >= 4.5);
 });
+
+test("pending review heading/title use defined ink-2 instead of undefined ink-1", () => {
+    assert.doesNotMatch(styles, /var\(--glean-ink-1\)/, "no bare var(--glean-ink-1) without fallback");
+    assert.match(styles, /\.glean-pending-review__head\s*\{[\s\S]*?strong\s*\{\s*color:\s*var\(--glean-ink-2\);/);
+    assert.match(styles, /\.glean-pending-review__title\s*\{[^}]*color:\s*var\(--glean-ink-2\);/);
+    assert.match(styles, /color:\s*var\(--glean-ink-1,\s*var\(--glean-ink-2\)\);/, "mobile sheet fallback remains");
+});
