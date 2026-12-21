@@ -105,7 +105,7 @@
     --glean-color-wechat: #07c160; /* 微信生态绿 */
 
     /* 两色分工架构：Graphite-Mist 强调色 vs 数据语义色 */
-    --glean-color-action: #5B6AD0;
+    --glean-color-action: #5564CE;
     --glean-color-action-hover: #4756BC;
     --glean-color-action-soft: #EEF0FD;
     --glean-color-data: #2A7A56;
@@ -126,7 +126,7 @@
     --glean-gm-primary-bg: #1E2430;
     --glean-gm-primary-fg: #FFFFFF;
     --glean-gm-primary-hover: #2C3445;
-    --glean-gm-accent: #5B6AD0;
+    --glean-gm-accent: #5564CE;
     --glean-gm-accent-ink: #4756BC;
     --glean-gm-accent-wash: #EEF0FD;
     --glean-gm-accent-line: #D7DCF9;
@@ -161,7 +161,7 @@
     --glean-text-dark-contrast: #ffffff;
     --glean-text-dark-contrast-muted: #a1a8b8;
 
-    --glean-accent-a: #5B6AD0;
+    --glean-accent-a: #5564CE;
     --glean-accent-b: #4756BC;
     --glean-grad: var(--glean-gm-primary-bg);
     --glean-grad-soft: var(--glean-gm-accent-wash);
@@ -170,7 +170,7 @@
     --glean-st-reading: var(--glean-color-status-reading);
     --glean-st-done: var(--glean-color-status-done);
     --glean-st-arch: var(--glean-color-status-archived);
-    --glean-st-inbox-text: color-mix(in srgb, var(--glean-st-inbox) 72%, var(--glean-ink));
+    --glean-st-inbox-text: color-mix(in srgb, var(--glean-st-inbox) 68%, var(--glean-ink));
     --glean-st-later-text: color-mix(in srgb, var(--glean-st-later) 72%, var(--glean-ink));
     --glean-st-reading-text: color-mix(in srgb, var(--glean-st-reading) 72%, var(--glean-ink));
     --glean-st-done-text: color-mix(in srgb, var(--glean-st-done) 72%, var(--glean-ink));
@@ -572,7 +572,7 @@
 
 /* 拾遗品牌变量作用域收敛：绝不污染全局 :root / 兄弟插件 */
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane) {
-    --lv-brand: var(--glean-gm-accent, #5B6AD0);
+    --lv-brand: var(--glean-gm-accent, #5564CE);
     --lv-brand-hover: var(--glean-gm-accent-ink, #4756BC);
     --lv-brand-active: #3F4DA8;
     --lv-brand-soft: var(--glean-gm-accent-wash, #EEF0FD);
@@ -1599,7 +1599,7 @@
     flex-shrink: 0;
 
     b {
-        color: var(--glean-st-inbox);
+        color: var(--glean-st-inbox-text);
     }
 }
 
@@ -6012,8 +6012,8 @@ svg.glean-empty__mascot,
             font-weight: var(--glean-weight-semibold);
             flex-shrink: 0;
 
-            &.glean-mrow__st--ok { background: color-mix(in srgb, var(--glean-st-done) 14%, transparent); color: var(--glean-st-done); }
-            &.glean-mrow__st--manual { background: color-mix(in srgb, var(--glean-st-inbox) 14%, transparent); color: var(--glean-st-inbox); }
+            &.glean-mrow__st--ok { background: color-mix(in srgb, var(--glean-st-done) 14%, transparent); color: var(--glean-st-done-text); }
+            &.glean-mrow__st--manual { background: color-mix(in srgb, var(--glean-st-inbox) 14%, transparent); color: var(--glean-st-inbox-text); }
             &.glean-mrow__st--skip { background: var(--glean-muted-badge-surface); color: var(--glean-ink-2); }
             &.glean-mrow__st--err { background: color-mix(in srgb, var(--glean-danger) 14%, transparent); color: var(--glean-danger); }
         }
@@ -7939,7 +7939,7 @@ svg.glean-empty__mascot,
 
 .glean-surf-swipe__action--archive {
     justify-content: flex-end;
-    color: var(--glean-st-arch);
+    color: var(--glean-gm-muted);
 }
 
 .glean-libbar__fav-btn,
@@ -9289,7 +9289,7 @@ svg.glean-empty__mascot,
     }
 }
 .glean-onb-progress__item--current .glean-onb-progress__dot { border-color: transparent; background: var(--glean-grad); color: var(--glean-on-action); box-shadow: var(--glean-shadow-accent); font-weight: 700; }
-.glean-onb-progress__item--done .glean-onb-progress__dot { border-color: color-mix(in srgb, var(--glean-st-done) 34%, var(--glean-border-soft)); color: var(--glean-st-done); background: color-mix(in srgb, var(--glean-st-done) 10%, var(--glean-inset-surface)); }
+.glean-onb-progress__item--done .glean-onb-progress__dot { border-color: color-mix(in srgb, var(--glean-st-done) 34%, var(--glean-border-soft)); color: var(--glean-st-done-text); background: color-mix(in srgb, var(--glean-st-done) 10%, var(--glean-inset-surface)); }
 .glean-onb-progress__line { flex: 1; height: 1px; min-width: 18px; margin-inline: 6px; background: var(--glean-border-soft); }
 .glean-onb-progress__line--done { background: var(--glean-st-done); }
 
@@ -12516,7 +12516,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-drow__len--short,
 .glean-tier-badge--short {
-    color: var(--glean-st-done);
+    color: var(--glean-st-done-text);
 }
 
 .glean-drow__len--medium,
@@ -12526,7 +12526,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-drow__len--long,
 .glean-tier-badge--long {
-    color: var(--glean-st-inbox);
+    color: var(--glean-st-inbox-text);
 }
 
 .glean-tier-badge {

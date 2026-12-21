@@ -398,11 +398,11 @@
         font-variant-numeric: tabular-nums;
     }
     .glean-ai-batch__count--pending,
-    .glean-ai-batch__row--pending .glean-ai-batch__stage { color: var(--glean-st-inbox, var(--glean-color-action)); }
+    .glean-ai-batch__row--pending .glean-ai-batch__stage { color: var(--glean-st-inbox-text, var(--glean-color-action)); }
     .glean-ai-batch__count--failed,
     .glean-ai-batch__row--failed .glean-ai-batch__stage { color: var(--glean-danger); }
     .glean-ai-batch__count--done,
-    .glean-ai-batch__row--done .glean-ai-batch__stage { color: var(--glean-st-done, var(--glean-color-action)); }
+    .glean-ai-batch__row--done .glean-ai-batch__stage { color: var(--glean-st-done-text, var(--glean-color-action)); }
     .glean-ai-batch__count--unknown,
     .glean-ai-batch__row--unknown .glean-ai-batch__stage { color: var(--glean-ink-2); }
     .glean-ai-batch__counts { margin-block: 2px; padding: 6px 10px; border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-pill); background: var(--glean-status-surface); }

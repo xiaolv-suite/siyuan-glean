@@ -25,7 +25,7 @@
     .glean-preview-pane
 ) {
     /* 操作语义色：统领强调点缀、选中高亮、侧栏导航与焦点光圈（Graphite-Mist 靛蓝，0 全局 :root 泄露） */
-    --glean-color-action: #5B6AD0;
+    --glean-color-action: #5564CE;
     --glean-color-action-hover: #4756BC;
     --glean-color-action-soft: #EEF0FD;
 
@@ -40,6 +40,7 @@
     --glean-color-status-reading: #7C3AED;  /* 研读紫罗兰 */
     --glean-color-status-done: #059669;     /* 读毕翡翠绿 */
     --glean-color-status-archived: #64748B; /* 归档石板灰 */
+    --glean-color-wechat-ink: #0B7A3E;
     --glean-color-wechat: #07C160;          /* 微信生态绿 */
 
     /* 风格 A · 石墨清雾（Graphite-Mist）语义令牌：浅色默认 */
@@ -56,7 +57,7 @@
     --glean-gm-primary-bg: #1E2430;
     --glean-gm-primary-fg: #FFFFFF;
     --glean-gm-primary-hover: #2C3445;
-    --glean-gm-accent: #5B6AD0;
+    --glean-gm-accent: #5564CE;
     --glean-gm-accent-ink: #4756BC;
     --glean-gm-accent-wash: #EEF0FD;
     --glean-gm-accent-line: #D7DCF9;
@@ -75,7 +76,7 @@
     --glean-text-dark-contrast-muted: #cbd5e1;
 
     /* 品牌操作主色映射（石墨清雾主按钮 + 靛蓝点缀，无刺眼渐变） */
-    --glean-accent-a: #5B6AD0;
+    --glean-accent-a: #5564CE;
     --glean-accent-b: #4756BC;
     --glean-grad: var(--glean-gm-primary-bg);
     --glean-grad-soft: var(--glean-gm-accent-wash);
@@ -148,6 +149,7 @@
     --glean-card-surface-elevated: #181B22;
     --glean-color-action: #8492EA;
     --glean-color-action-hover: #9AA6F0;
+    --glean-color-wechat-ink: #34D399;
     --glean-color-data: #55BD8D;
     --glean-surface-dark-contrast: #14161B;
     --glean-shadow-card: none;
@@ -156,7 +158,7 @@
 }
 
 :where(.glean-dock-root, .glean-tab-root, .glean-dialog-root, .b3-dialog.glean-dialog-host, .glean-mobile-modal, .glean-mobile-fullscreen-dialog, .glean-reading-context-host, .glean-reading-context, .glean-panel, .glean-reader, .glean-settings, .glean-workbench, .glean-ann-editor-backdrop, .glean-ann-editor, .glean-dialog, .glean-popover, .glean-action-popover__body, .glean-reader-help, .glean-preview-pane) {
-    --lv-brand: var(--glean-gm-accent, #5B6AD0);
+    --lv-brand: var(--glean-gm-accent, #5564CE);
     --lv-brand-hover: var(--glean-gm-accent-ink, #4756BC);
     --lv-brand-active: #3F4DA8;
     --lv-brand-soft: var(--glean-gm-accent-wash, #EEF0FD);

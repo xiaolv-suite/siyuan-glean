@@ -80,3 +80,145 @@ test("prefers-contrast: more enhances borders, tabs, and body dialogs", () => {
     assert.doesNotMatch(contrastBlock, /:has\(/);
     assert.match(contrastBlock, /\.b3-dialog__container\s*\{[\s\S]*?border:\s*2px solid var\(--glean-ink\);/);
 });
+
+function readSrc(rel: string): string {
+    return readFileSync(resolve(root, rel), "utf8");
+}
+
+function parseHex(hex: string): [number, number, number] {
+    const raw = hex.replace("#", "");
+    const full = raw.length === 3 ? raw.split("").map((ch) => ch + ch).join("") : raw;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [number, number, number];
+}
+
+function channelLuminance(channel: number): number {
+    const s = channel / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(hex: string): number {
+    const [r, g, b] = parseHex(hex);
+    return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+function contrastRatio(a: string, b: string): number {
+    const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+function toHex(rgb: [number, number, number]): string {
+    return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function mixHex(first: string, percent: number, second: string): string {
+    const a = parseHex(first);
+    const b = parseHex(second);
+    return toHex(a.map((v, i) => v * percent + b[i] * (1 - percent)) as [number, number, number]);
+}
+
+function compositeHex(foreground: string, alpha: number, background: string): string {
+    const fg = parseHex(foreground);
+    const bg = parseHex(background);
+    return toHex(fg.map((v, i) => v * alpha + bg[i] * (1 - alpha)) as [number, number, number]);
+}
+
+test("WeChat text uses AA ink token while base green stays for dots and decorations", () => {
+    const tokens = readSrc("src/styles/tokens.scss");
+    const wechat = readSrc("src/styles/components/wechat.scss");
+    const preview = readSrc("src/ui/WorkbenchPreview.svelte");
+    const inkValues = [...tokens.matchAll(/--glean-color-wechat-ink:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1].toUpperCase());
+    assert.deepEqual(inkValues, ["#0B7A3E", "#34D399"]);
+    assert.ok(contrastRatio(inkValues[0], "#FFFFFF") >= 4.5);
+    assert.ok(contrastRatio(inkValues[0], "#F7F8FA") >= 4.5);
+    assert.ok(contrastRatio(inkValues[0], "#F1F3F7") >= 4.5);
+    assert.ok(contrastRatio(inkValues[0], compositeHex("#07C160", 0.12, "#FFFFFF")) >= 4.5);
+    assert.ok(contrastRatio(inkValues[0], compositeHex("#07C160", 0.16, "#FFFFFF")) >= 4.5);
+    assert.ok(contrastRatio(inkValues[0], compositeHex("#07C160", 0.2, "#FFFFFF")) >= 4.5);
+    for (const bg of ["#14161B", "#1C1F26", "#1F242E"]) {
+        assert.ok(contrastRatio(inkValues[1], bg) >= 4.5, `wechat dark ink on ${bg}`);
+    }
+    assert.ok(contrastRatio(inkValues[1], compositeHex("#07C160", 0.2, "#1C1F26")) >= 4.5);
+    assert.match(wechat, /\.glean-source-wechat\s*\{[^}]*color:\s*var\(--glean-color-wechat-ink\);/);
+    assert.match(wechat, /\.glean-wechat-publisher__badge\s*\{[^}]*color:\s*var\(--glean-color-wechat-ink\);/);
+    assert.match(wechat, /\.glean-mini-tag--series\s*\{[^}]*color:\s*var\(--glean-color-wechat-ink\);/);
+    assert.match(wechat, /&__badge\s*\{[^}]*color:\s*var\(--glean-color-wechat-ink\);/);
+    assert.equal((preview.match(/color:\s*var\(--glean-color-wechat-ink\);/g) ?? []).length, 2);
+    assert.doesNotMatch(preview, /color:\s*color-mix\(in srgb,\s*var\(--glean-color-wechat/);
+    assert.match(wechat, /\.glean-wechat-dot\s*\{[^}]*background:\s*var\(--glean-color-wechat\);/);
+    assert.match(wechat, /\.glean-wechat-publisher__dot\s*\{[^}]*background:\s*var\(--glean-color-wechat\);/);
+});
+
+test("inbox and done status text variants reach AA 4.5 on canvas, cards and tinted chips", () => {
+    const indexScss = styles;
+    const dialogs = readSrc("src/styles/components/dialogs.scss");
+    const slicing = readSrc("src/styles/components/slicing.scss");
+    const aiBatch = readSrc("src/ui/AiBatchPanel.svelte");
+    const inboxMix = /--glean-st-inbox-text:\s*color-mix\(in srgb,\s*var\(--glean-st-inbox\)\s*(\d+)%,\s*var\(--glean-ink\)\)/.exec(indexScss);
+    assert.ok(inboxMix, "inbox text color-mix definition missing");
+    const inboxText = mixHex("#D97706", Number(inboxMix[1]) / 100, "#16181D");
+    for (const bg of ["#FFFFFF", "#F7F8FA", "#FAFBFD", "#F1F3F7"]) {
+        assert.ok(contrastRatio(inboxText, bg) >= 4.5, `inbox text ${inboxText} on ${bg}`);
+    }
+    assert.ok(contrastRatio(inboxText, compositeHex("#D97706", 0.14, "#FFFFFF")) >= 4.5);
+    const doneMix = /--glean-st-done-text:\s*color-mix\(in srgb,\s*var\(--glean-st-done\)\s*(\d+)%,\s*var\(--glean-ink\)\)/.exec(indexScss);
+    assert.ok(doneMix, "done text color-mix definition missing");
+    const doneText = mixHex("#059669", Number(doneMix[1]) / 100, "#16181D");
+    for (const bg of ["#FFFFFF", "#F7F8FA", "#FAFBFD", "#F1F3F7"]) {
+        assert.ok(contrastRatio(doneText, bg) >= 4.5, `done text ${doneText} on ${bg}`);
+    }
+    assert.ok(contrastRatio(doneText, compositeHex("#059669", 0.14, "#FFFFFF")) >= 4.5);
+    assert.match(indexScss, /--glean-st-inbox-text:\s*#eab364;/i);
+    assert.match(indexScss, /--glean-st-done-text:\s*#6ee7b7;/i);
+    assert.ok(contrastRatio("#eab364", "#14161B") >= 4.5);
+    assert.ok(contrastRatio("#eab364", "#1C1F26") >= 4.5);
+    assert.ok(contrastRatio("#6ee7b7", "#14161B") >= 4.5);
+    assert.ok(contrastRatio("#6ee7b7", "#1C1F26") >= 4.5);
+    assert.match(dialogs, /&:nth-child\(1\) \.glean-mstat__n\s*\{\s*color:\s*var\(--glean-st-done-text\);/);
+    assert.match(dialogs, /&:nth-child\(3\) \.glean-mstat__n\s*\{\s*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(dialogs, /\.glean-step__ball\s*\{[^}]*color:\s*var\(--glean-st-done-text\);/);
+    assert.match(dialogs, /\.glean-import__warning\s*\{\s*color:\s*var\(--glean-st-inbox-text\) !important;/);
+    assert.match(indexScss, /\.glean-drow__len--short,\s*\.glean-tier-badge--short\s*\{\s*color:\s*var\(--glean-st-done-text\);/);
+    assert.match(indexScss, /\.glean-drow__len--long,\s*\.glean-tier-badge--long\s*\{\s*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(indexScss, /\.glean-candidates\s*\{[\s\S]*?\bb\s*\{\s*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(indexScss, /\.glean-mrow__st--ok\s*\{[^}]*color:\s*var\(--glean-st-done-text\);/);
+    assert.match(indexScss, /\.glean-mrow__st--manual\s*\{[^}]*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(indexScss, /\.glean-onb-progress__item--done \.glean-onb-progress__dot\s*\{[^}]*color:\s*var\(--glean-st-done-text\);/);
+    assert.match(slicing, /&:hover:not\(:disabled\)\s*\{[^}]*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(slicing, /\.glean-star-btn--on\s*\{\s*color:\s*var\(--glean-st-inbox-text\);/);
+    assert.match(aiBatch, /glean-ai-batch__count--pending[\s\S]*?color:\s*var\(--glean-st-inbox-text/);
+    assert.match(aiBatch, /glean-ai-batch__count--done[\s\S]*?color:\s*var\(--glean-st-done-text/);
+    assert.match(indexScss, /\.glean-dot--inbox\s*\{[^}]*background:\s*var\(--glean-st-inbox\);/);
+    assert.match(indexScss, /\.glean-dot--done\s*\{[^}]*background:\s*var\(--glean-st-done\);/);
+});
+
+test("archived swipe action reuses muted text token at AA while base archived color stays for dots", () => {
+    const tokens = readSrc("src/styles/tokens.scss");
+    const indexScss = styles;
+    const mutedValues = [...tokens.matchAll(/--glean-gm-muted:\s*(#[0-9a-fA-F]{6})/g)].map((m) => m[1].toUpperCase());
+    assert.deepEqual(mutedValues, ["#5A6275", "#848C9E"]);
+    assert.ok(contrastRatio("#5A6275", "#F7F8FA") >= 4.5);
+    assert.ok(contrastRatio("#5A6275", "#FFFFFF") >= 4.5);
+    assert.ok(contrastRatio("#848C9E", "#14161B") >= 4.5);
+    assert.ok(contrastRatio("#848C9E", "#1C1F26") >= 4.5);
+    assert.match(indexScss, /\.glean-surf-swipe__action--archive\s*\{\s*justify-content:\s*flex-end;\s*color:\s*var\(--glean-gm-muted\);/);
+    assert.doesNotMatch(indexScss, /\.glean-surf-swipe__action--archive\s*\{[^}]*var\(--glean-st-arch\)/);
+    assert.match(indexScss, /\.glean-dot--archived\s*\{[^}]*background:\s*var\(--glean-st-arch\);/);
+});
+
+test("action/brand color deepened to AA 4.5 across light surfaces; dark action stays AA", () => {
+    const tokens = readSrc("src/styles/tokens.scss");
+    const indexScss = styles;
+    const palette = readSrc("src/domain/theme-palette.ts");
+    assert.match(tokens, /--glean-color-action:\s*#5564CE;/);
+    assert.match(tokens, /--glean-gm-accent:\s*#5564CE;/);
+    assert.match(indexScss, /--glean-color-action:\s*#5564CE;/);
+    assert.match(indexScss, /--glean-gm-accent:\s*#5564CE;/);
+    assert.match(palette, /brand:\s*"#5564CE"/);
+    assert.match(palette, /previewHex:\s*"#5564CE"/);
+    for (const bg of ["#FFFFFF", "#F7F8FA", "#FAFBFD", "#F1F3F7"]) {
+        assert.ok(contrastRatio("#5564CE", bg) >= 4.5, `action on ${bg}`);
+    }
+    assert.ok(contrastRatio("#5564CE", "#F7F8FA") > contrastRatio("#5B6AD0", "#F7F8FA"));
+    assert.ok(contrastRatio("#8492EA", "#14161B") >= 4.5);
+    assert.ok(contrastRatio("#8492EA", "#1C1F26") >= 4.5);
+});

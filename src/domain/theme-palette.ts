@@ -24,11 +24,11 @@ export const THEME_PALETTES: readonly ThemePaletteConfig[] = [
     {
         id: "teal",
         nameKey: "theme.teal",
-        brand: "#5B6AD0",
+        brand: "#5564CE",
         brandHover: "#4756BC",
         brandActive: "#3F4DA8",
         accentWheat: "#FB923C",
-        previewHex: "#5B6AD0",
+        previewHex: "#5564CE",
         descriptionKey: "theme.tealDesc",
     },
     {

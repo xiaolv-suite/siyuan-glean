@@ -1,6 +1,6 @@
 /* 微信公众号专属组件样式（WeChat Component Styles） */
 .glean-source-wechat {
-    color: var(--glean-color-wechat);
+    color: var(--glean-color-wechat-ink);
     font-weight: var(--glean-weight-medium);
     display: inline-flex;
     align-items: center;
@@ -53,7 +53,7 @@
     gap: var(--glean-space-1);
     font-size: var(--glean-text-meta);
     font-weight: var(--glean-weight-semibold);
-    color: var(--glean-color-wechat);
+    color: var(--glean-color-wechat-ink);
 }
 
 .glean-wechat-publisher__dot {
@@ -189,7 +189,7 @@
 
 .glean-mini-tag--series {
     background: color-mix(in srgb, var(--glean-color-wechat) 12%, var(--glean-card-surface));
-    color: color-mix(in srgb, var(--glean-color-wechat) 85%, var(--glean-ink));
+    color: var(--glean-color-wechat-ink);
     border-color: color-mix(in srgb, var(--glean-color-wechat) 30%, transparent);
     font-weight: 600;
 
@@ -262,7 +262,7 @@
         height: 24px;
         border-radius: 50%;
         background: color-mix(in srgb, var(--glean-color-wechat, #059669) 16%, var(--glean-card-surface));
-        color: color-mix(in srgb, var(--glean-color-wechat, #059669) 72%, var(--glean-ink));
+        color: var(--glean-color-wechat-ink);
         font-weight: 700;
         font-size: 12px;
         display: inline-flex;

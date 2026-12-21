@@ -840,11 +840,11 @@
     }
     .glean-preview__source-link--weread {
         background: color-mix(in srgb, var(--glean-color-wechat, #059669) 12%, var(--glean-card-surface));
-        color: color-mix(in srgb, var(--glean-color-wechat, #059669) 72%, var(--glean-ink));
+        color: var(--glean-color-wechat-ink);
 
         &:hover {
             background: color-mix(in srgb, var(--glean-color-wechat, #059669) 20%, var(--glean-card-surface));
-            color: color-mix(in srgb, var(--glean-color-wechat, #059669) 82%, var(--glean-ink));
+            color: var(--glean-color-wechat-ink);
         }
     }
     .glean-preview__meta,
