@@ -288,7 +288,7 @@
     &:hover:not(:disabled) {
         transform: scale(1.15);
         opacity: 1;
-        color: var(--glean-st-inbox);
+        color: var(--glean-st-inbox-text);
     }
 
     &:active:not(:disabled) {
@@ -309,7 +309,7 @@
 }
 
 .glean-star-btn--on {
-    color: var(--glean-st-inbox);
+    color: var(--glean-st-inbox-text);
     opacity: 1;
 }
 

@@ -114,7 +114,7 @@
         &.glean-step--done {
             .glean-step__ball {
                 background: color-mix(in srgb, var(--glean-st-done) 18%, transparent);
-                color: var(--glean-st-done);
+                color: var(--glean-st-done-text);
             }
         }
     }
@@ -171,9 +171,9 @@
             margin-top: var(--glean-space-micro);
         }
 
-        &:nth-child(1) .glean-mstat__n { color: var(--glean-st-done); }
+        &:nth-child(1) .glean-mstat__n { color: var(--glean-st-done-text); }
         &:nth-child(2) .glean-mstat__n { color: var(--glean-ink-2); }
-        &:nth-child(3) .glean-mstat__n { color: var(--glean-st-inbox); }
+        &:nth-child(3) .glean-mstat__n { color: var(--glean-st-inbox-text); }
         &:nth-child(4) .glean-mstat__n { color: var(--glean-ink-2); }
     }
 }
@@ -314,7 +314,7 @@
 }
 
 .glean-import__warning {
-    color: var(--glean-st-inbox) !important;
+    color: var(--glean-st-inbox-text) !important;
 }
 
 .glean-import__select {
