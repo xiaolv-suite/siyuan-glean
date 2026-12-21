@@ -10,7 +10,7 @@
 
 Lv Glean organizes clippings and articles already in SiYuan. It does not crawl the web, and ordinary notes are never captured just because they sit in a selected notebook. You review the source evidence and confirm each candidate before it enters the library.
 
-**Current version: v2026.12.33**
+**Current version: v2026.12.33.1**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,7 +26,19 @@ Lv Glean organizes clippings and articles already in SiYuan. It does not crawl t
 
 > 📺 Full interactive guides & HD video walkthroughs: [Lv Glean Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
-## 📝 Recent Updates · 2026.12.33 Mobile Space & Density Spec v1 Batch 2: Tighter Topbar/Filters/Cards and Real 44px Hit Targets
+## 📝 Recent Updates · 2026.12.33.1 Whale Quick Comment v3.1.0 Deep Integration: Usability Gate, Primary Annotation Routing & Converged Write-back
+
+**v2026.12.33.1 (2026-12-21)**
+
+> Single-repo patch release following `v2026.12.33` (Lv Glean only; the other 7 plugins stay at `2026.12.33`). It upgrades the HaoCeans/siyuan-comment (Whale Quick Comment) v3.1.0 integration from "clickable when installed" to "use Whale only when usable, otherwise fall back seamlessly". User Markdown is untouched; release budgets (`chunk-budget.json`/`bundle-budget.json`), shared kit and ecosystem test counts are unchanged.
+
+- **Usability gate & fallback hint**: a Whale plugin is usable only when installed + `isActivated()` (trial/permanent/timed license not expired) + not `siyuanVersionBlocked` + exposes `handleAddComment` (exceptions count as unavailable). When unavailable, 🐋 comment, AI explain, slide annotation, margin notes and editor entries are all disabled without errors; the companion sidebar shows "Whale Quick Comment is not activated or is incompatible with this SiYuan version; using Glean's built-in annotation" and native annotations keep working.
+- **Read-mode primary annotation routing**: when Whale is usable the selection toolbar shows a single `🐋 批注` button (no parallel native button) and native entry is hidden; otherwise the native Glean annotation input/save path is used. Clicking 🐋 in read mode routes to edit mode and restores the reading anchor (v3.1.0 requires `data-node-id` on preview blocks; locate failures show a hint and return without looping).
+- **Converged write-back & safety**: tags/replies/reply deletion/opening Whale editor prefer public methods (`setCommentTag`/`addReply`/`deleteReply`/`openCommentEditorForBlock`, etc.); only three write paths without a public API keep controlled IAL/block fallbacks (`updateHighlightMemo` body, `deleteAnnotation` block+refs, `setAnnotationColor` highlight-style) guarded by `usable`/try-catch; no direct writes to Whale's private `currentDocId` (uses `refreshCurrentDocId?.()` safely); color mapping is unified (default/cyan/red→pink) without touching Glean-native annotations; deleted source shows "source deleted" in margin notes and sidebar; `AnnotationEditorDialog` now receives callbacks wired by both parent views.
+- **Known boundaries**: read-mode 🐋 still switches to edit and restores the anchor; three direct-IAL paths remain controlled fallbacks; group deletion only handles the target block; legacy Glean annotations are not listed in Whale's sidebar; the 3.9.0 edit→read crash hardening is NOT part of this release (not reproduced after restart; candidate hardening remains a follow-up); acceptance verifies edit routing + anchor visibility + `handleAddComment` invocation (the Promise stays pending until the comment editor is completed).
+- **Verification**: `pnpm check`, full `pnpm test` (unit 2175 + ecosystem 81), `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks`, `pnpm check:release` all green with no budget JSON changes; a real SiYuan 3.9.0 Electron automated pilot (`glean-whale` scenario) passed — native annotations work when Whale is absent, fallback hint when inactive, single 🐋 button + edit routing under trial/activated, 3 rounds of edit↔read without crashes (22 checks, 7 screenshots); see `docs/CURRENT-STATUS.md` and `docs/RELEASE-CANDIDATE.md`.
+
+## 📝 Previous Release · 2026.12.33 Mobile Space & Density Spec v1 Batch 2: Tighter Topbar/Filters/Cards and Real 44px Hit Targets
 
 **v2026.12.33 (2026-12-20)**
 

@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.33** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.33.1** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,7 +26,19 @@
 
 ---
 
-## 📝 最近更新｜2026.12.33 移动端空间与密度规范 v1 第二批：顶栏/筛选/卡片收紧与 44px 真热区
+## 📝 最近更新｜2026.12.33.1 鲸鱼批注 v3.1.0 深度适配：可用性门禁、主批注路由与写回收敛
+
+**v2026.12.33.1（2026-12-21）**
+
+> 承接 `v2026.12.33` 的单仓小版本（仅小驴拾遗，其它 7 仓保持 `2026.12.33`）。本版把鲸鱼快速批注（HaoCeans/siyuan-comment v3.1.0）的集成推进到「可用才走鲸鱼、不可用无感降级」：不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`），不改共享 kit 与生态测试计数。
+
+- **可用性门禁与降级提示**：已安装 + `isActivated()` 激活/试用 + 非版本阻断 + 具备 `handleAddComment` 才视为可用；未装/未激活/版本阻断/异常时 🐋 批注、AI 解释、滑动批注、边距注记与编辑入口全部关闭且不抛错；未激活时伴生栏提示「鲸鱼快速批注未激活或与当前思源版本不兼容，已使用小驴拾遗内置批注」，原生批注照常可用。
+- **阅读态主批注按可用性路由**：鲸鱼可用时选择条只显示**单个「🐋 批注」**（不再与原生批注并存），原生入口隐藏；不可用时走拾遗原生「批注」输入与保存。读态点 🐋 批注按路由切编辑并恢复阅读锚点（v3.1.0 限制，定位失败有提示不死循环）。
+- **写回收敛与数据安全**：标签/追记/删追记/打开鲸鱼编辑器优先用公开方法（`setCommentTag`/`addReply`/`deleteReply`/`openCommentEditorForBlock` 等），仅 3 处无公开 API 的写回保留受控 IAL/删块降级；颜色映射统一（default/cyan/红→pink）；孤儿「原文档已删」在边距注记与伴生栏提示；`AnnotationEditorDialog` 改回调注入并传齐两处父组件。
+- **已知边界**：读态点鲸鱼仍需切编辑并恢复锚点；3 处无公开 API 写回为受控降级；group 批注删除仅目标块；历史拾遗批注不进鲸鱼侧栏；本版不含 3.9.0「编辑→阅读」崩溃防御性加固（重启后未再复现，候选评估留后续）；验收只验证路由切编辑+锚点可见+`handleAddComment` 被调用（该 Promise 在完成批注编辑前保持 pending）。
+- **验证**：`pnpm check`、全量 `pnpm test`（单元 2175 + 生态 81）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；真实思源 3.9.0 Electron 自动实机验收 `glean-whale` 场景 PASS（未装原生批注可用、未激活降级、试用/激活单一 🐋 批注、编辑↔阅读 3 轮无崩溃，22 项检查/7 图），结果见 `docs/CURRENT-STATUS.md` 与 `docs/RELEASE-CANDIDATE.md`。
+
+## 📝 上一版｜2026.12.33 移动端空间与密度规范 v1 第二批：顶栏/筛选/卡片收紧与 44px 真热区
 
 **v2026.12.33（2026-12-20）**
 

@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.33.1 - 2026-12-21
+
+### 鲸鱼批注 v3.1.0 深度适配（P0+P1）：可用性门禁、阅读态主批注路由与写回收敛
+
+> 承接 `v2026.12.33` 的单仓小版本（仅 `siyuan-glean`，其它 7 仓保持 `2026.12.33`）。本版把 HaoCeans/siyuan-comment（鲸鱼快速批注）v3.1.0 的兼容从「装了就能点」推进到「可用才走鲸鱼、不可用无感降级」；不改用户原始 Markdown、不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）、不改共享 kit 与生态测试计数。
+
+- **可用性门禁与降级提示**：新增 `isWhalePluginUsable`（插件存在 + `isActivated()` 为真（试用/永久激活/限时未过期）+ 非 `siyuanVersionBlocked` + 具备 `handleAddComment`，异常按不可用处理）；`getWhaleBridgeStatus` 返回 `usable/versionBlocked`；未装/未激活/版本阻断/加载失败时 🐋 批注、AI 解释、滑动批注、边距注记与编辑入口全部关闭，不误显示不抛错；未激活或与当前思源版本不兼容时伴生栏提示「鲸鱼快速批注未激活或与当前思源版本不兼容，已使用小驴拾遗内置批注」（`reader.whaleUnavailable` 中英双语），执行失败提示 `reader.whaleFailed`。
+- **阅读态主批注按可用性路由**：鲸鱼可用时选择条只显示**单个「🐋 批注」**（不再与原生批注两套并存），原生批注入口隐藏；不可用时（未装或未激活）走拾遗原生「批注」输入与保存，原生批注能力不受影响。鲸鱼不可用时的 AI 解释/滑动批注/边距注记/编辑按钮同受 `usable` 门禁。
+- **写回收敛与数据安全**：标签/追记/删追记/打开鲸鱼编辑器优先调用鲸鱼公开方法（`setCommentTag`/`addReply`/`deleteReply`/`openCommentEditorForBlock` 等），失败按受控降级；仅 3 处鲸鱼无公开 API 的写回保留直接 IAL/删块（`updateHighlightMemo` 正文、`deleteAnnotation` 块+refs、`setAnnotationColor` highlight-style）且受 `usable`/try-catch 保护；不再直写鲸鱼私有 `plugin.currentDocId`，改用 `refreshCurrentDocId?.()` 并在缺失时安全跳过；颜色映射统一（读 `default→无色`、`cyan→蓝`、`pink→红`；写 `default→无色`、`cyan→蓝`、红→`pink`），不误伤拾遗原生批注；`deleteWhaleReply`/`removeAnnotationReply` 透传 `app`。
+- **回调接线与提示**：`AnnotationEditorDialog` 改为 `whaleUsable` + `onOpenWhale/onUpdateMemo/onSetColor/onSetTag/onAddReply/onRemoveReply/onDelete` 回调注入（分包不再直接 import highlights/桥接），`HighlightView` 与 `ReaderTab` 两处调用父组件传齐回调；孤儿/原文档已删在边距注记与伴生栏列表展示「原文档已删」。
+- **已知边界（如实保留）**：① 读态点「🐋 批注」仍需切到编辑态并恢复阅读锚点（鲸鱼 v3.1.0 要求 preview 块带 `data-node-id`，无法做到真正不跳编辑；定位失败提示 `reader.whaleLocateFailed` 并返回，无死循环）；② 3 处无公开 API 的直接 IAL/删块保留受控降级；③ 群组（group）批注删除仅处理目标块；④ 历史拾遗自有批注不会出现在鲸鱼侧栏；⑤ 本版不包含 3.9.0「编辑→阅读」崩溃的防御性加固（重启后未再复现，候选加固评估留后续单独立项）；⑥ 鲸鱼 `handleAddComment` 在用户完成/取消批注编辑前 Promise 保持 pending，实机验收只验证路由切编辑+锚点可见+调用发生。
+- **验证**：`pnpm check`、全量 `pnpm test`（单元 2175 + 生态 81）、`pnpm build`、`pnpm check:bundle`（16 个受控分包与主包/`index.css` 均低于既有 baseline，未调预算 JSON）、`pnpm check:chunks`、`pnpm check:release` 全绿，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；另用家电脑真实思源 3.9.0 Electron 自动实机验收 `glean-whale` 场景（分支 `e504e4b` dist）PASS：未装鲸鱼走原生批注并真实写入、未激活伴生栏降级+原生可用、试用/永久激活可用时选择条仅单个 🐋 批注、点击路由切编辑+选中文本锚点可见+鲸鱼 `handleAddComment` 被调用、编辑↔阅读 3 轮切换无崩溃与 console/pageerror（22 项检查、7 张截图）。
+
 ## v2026.12.33 - 2026-12-20
 
 > 承接 `v2026.12.32`。本版落地移动端空间与密度规范 v1 第二批（小驴拾遗）：移动端待分拣/阅读库顶栏 53→48px、筛选摘要 46→40px、筛选触发器视觉 34px 配真实 44px 热区，卡片 126.4/147.1→109px、首屏可见卡片 3→5 张、底部三按钮同行不换行且保持 44px 命中，修复 320px 与 130% 字号横向溢出，深色与浅色视图回归通过，桌面 1440×900 像素一致；新增移动规则仅进入按需分包 `dist/chunks/dock-panel.css`（+4,484 B raw / 877 B gzip，未入 chunk-budget.json），主入口 `dist/index.css` 保持 574,641 B 不变；不改用户 Markdown，不改预算数值。正式构建产物与 SHA 以 tag CI 回填，本地 sidecar 作为本地门禁记录。
