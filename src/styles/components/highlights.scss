@@ -758,7 +758,7 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: all .15s ease;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
 
     &:hover {
         border-color: var(--glean-color-action);
@@ -909,7 +909,7 @@
     font-weight: 500;
     color: var(--glean-ink-2);
     cursor: pointer;
-    transition: all .15s ease;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
 
     &--active {
         background: var(--glean-card-surface);
@@ -1004,7 +1004,7 @@
     background: var(--glean-card-surface);
     text-align: left;
     cursor: pointer;
-    transition: all .12s ease;
+    transition: background-color .12s ease, border-color .12s ease, transform .12s ease;
     width: 100%;
     box-sizing: border-box;
 

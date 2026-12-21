@@ -556,3 +556,32 @@ test("首次引导步骤 1：2×2 路线卡填满首屏空白，页脚只留一�
         }
     }
 });
+
+test("topic#158 reduced-motion blanket 关闭动画并保留 opacity 过渡，transition:all 清零", () => {
+    const styles = read("src/index.scss");
+    const start = styles.indexOf("@media (prefers-reduced-motion: reduce) {\n    .glean-panel *");
+    assert.ok(start >= 0, "缺少全局 reduced-motion 媒体块");
+    const open = styles.indexOf("{", start);
+    let depth = 0;
+    let end = open;
+    for (let i = open; i < styles.length; i += 1) {
+        if (styles[i] === "{") depth += 1;
+        else if (styles[i] === "}") {
+            depth -= 1;
+            if (depth === 0) { end = i; break; }
+        }
+    }
+    const block = styles.slice(start, end + 1);
+    assert.match(block, /animation:\s*none\s*!important;/);
+    assert.match(block, /transition-property:\s*opacity\s*!important;/);
+    assert.match(block, /scroll-behavior:\s*auto\s*!important;/);
+    assert.doesNotMatch(block, /0\.01ms|animation-duration|animation-iteration-count/);
+    for (const file of ["src/index.scss", "src/styles/components/highlights.scss"]) {
+        assert.doesNotMatch(read(file), /transition:\s*all\b/, `${file} 仍有 transition: all`);
+    }
+    assert.match(styles, /transition:\s*background-color \.15s ease, border-color \.15s ease, color \.15s ease !important;/);
+    const highlights = read("src/styles/components/highlights.scss");
+    assert.match(highlights, /\.glean-ghostreader-chip[\s\S]*?transition:\s*background-color \.15s ease, border-color \.15s ease, color \.15s ease, transform \.15s ease;/);
+    assert.match(highlights, /\.glean-reader__outline-mode-btn[\s\S]*?transition:\s*background-color \.15s ease, color \.15s ease, box-shadow \.15s ease;/);
+    assert.match(highlights, /\.glean-highlight-outline-item[\s\S]*?transition:\s*background-color \.12s ease, border-color \.12s ease, transform \.12s ease;/);
+});
