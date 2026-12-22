@@ -9,7 +9,8 @@
 - **共享底座批次 0**：vault 兼容 2026↔2027 跨年联合备份，分片读错 fail-closed 且坏行隔离 quarantine，确认框 fail-closed；对账日志目录空壳清理去掉 300 篇截断、≤250 分批核验、删除前逐篇严格空壳复验、SQL 异常 fail-closed；块助手 3.9 加密本写入 fail-closed/只读保护/属性保留/排版回滚；罗盘确认/输入框 z-index fallback 1350、Enter 仅输入/确认提交。
 - **AI 隐私与通知**：AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定、URL/私网/重定向/路径穿越校验、公共池 expectedOrigin 实际外发绑定；思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档，error/升级未读保留；第三方提醒弹窗仅在回执可见时收拢。
 - **发版门禁**：release-gate 按 files-schema hardBytes/棘轮校验小驴常用主包预算；根仓与全量 kit 回归随发版流程复跑。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；本地构建实测值在 build commit 回填。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **本地构建（2026-12-22）**：`dist/index.js` 667960 B（gzip 215903 B）、`dist/index.css` 574731 B、`package.zip` 2318582 B / SHA-256 `d00c464223e0c8d94fe79122b5f660d7e86bc2d34750b46cab2cc73a9d8a5dfc`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215903 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）.
 
 ## v2026.12.34 - 2026-12-21
 
