@@ -7,7 +7,7 @@
 import { normalizeAuthor } from "./author.ts";
 import { parseReadingPosition, serializeReadingPosition, type ReadingPosition } from "./reading-position.ts";
 
-export const PLUGIN_VERSION = "2026.12.34" as const;
+export const PLUGIN_VERSION = "2026.12.36" as const;
 
 /** SY1 建文凭证的受控属性：与预生成文档 ID 双保险，不参与 custom-clip-* 业务属性。 */
 export const CLIP_REQUEST_ID_ATTR = "custom-lv-clip-request-id";

@@ -114,6 +114,15 @@ const { invalidateTodayDailyNoteCache } = await import("../src/libs/lv-notice-ki
 const { LaunchpadBadgeCoordinator } = await import("../src/coordinators/launchpad-badge.ts");
 const { default: LvGleanPlugin } = await import("../src/index.ts");
 
+// B1 3.9 加密本 fail-closed 夹具：测试宿主明确声明为 3.9，加密本查询得到“无加密本”后正常放行。
+globalThis.siyuan = {
+    ...(globalThis.siyuan || {}),
+    config: {
+        ...(globalThis.siyuan?.config || {}),
+        system: { ...(globalThis.siyuan?.config?.system || {}), kernelVersion: "3.9.0" },
+    },
+};
+
 test("P1-R9-GLEAN-2: findBlockIdByTextInDoc 优先命中叶子正文块（含代码块 c）并按上下文/顺序消歧重复文本", async () => {
     const db = new DatabaseSync(":memory:");
     db.exec("CREATE TABLE blocks (id TEXT PRIMARY KEY, content TEXT, type TEXT, root_id TEXT, sort INTEGER)");
@@ -158,6 +167,7 @@ test("P1-R9-GLEAN-2: findBlockIdByTextInDoc 优先命中叶子正文块（含代
         assert.equal(await findBlockIdByTextInDoc(docId, "重复段落文本", { occurrenceIndex: 1 }), p2Id);
     } finally {
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 
@@ -167,6 +177,7 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
     const headingId = "20261125131002-head001";
     const insertedPayloads = [];
 
+    globalThis.fetchSyncPost = (...args) => globalThis.__gleanR9Post(...args);
     globalThis.__gleanR9Post = async (route, body) => {
         if (route === "/api/notebook/lsNotebooks") {
             return { code: 0, data: { notebooks: [{ id: "nb-1", name: "DailyNote", closed: false }] } };
@@ -178,6 +189,9 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
             const stmt = String(body?.stmt ?? "");
             if (stmt.includes(`id = '${docId}'`)) {
                 return { code: 0, data: [{ id: docId, content: "测试文章", hpath: "/测试文章", box: "nb-1", updated: "20261125131000" }] };
+            }
+            if (stmt.includes("SELECT box FROM blocks") && stmt.includes(dailyId)) {
+                return { code: 0, data: [{ box: "nb-plain" }] };
             }
             if (stmt.includes("count(1) as cnt")) {
                 // 今日日记探针的同日文档计数查询：首次建档应为 0，返回 id 行会被判为 same-day-count-failed
@@ -220,6 +234,7 @@ test("P1-R9-GLEAN-2: 日记首次回写使用 dataType: 'markdown' 而非 dom", 
     } finally {
         invalidateTodayDailyNoteCache();
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 
@@ -238,6 +253,7 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
     let zoneCreated = false;
     const zoneChildren = [{ id: userHeadingId, type: "h", subtype: "h2", content: "英语阅读笔记", markdown: "## 英语阅读笔记" }];
 
+    globalThis.fetchSyncPost = (...args) => globalThis.__gleanR9Post(...args);
     globalThis.__gleanR9Post = async (route, body) => {
         if (route === "/api/notebook/lsNotebooks") {
             return { code: 0, data: { notebooks: [{ id: "nb-1", name: "DailyNote", closed: false }] } };
@@ -253,6 +269,9 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
             }
             if (stmt.includes(`id = '${docId2}'`)) {
                 return { code: 0, data: [{ id: docId2, content: "文章二", hpath: "/文章二", box: "nb-1", updated: "20261126020000" }] };
+            }
+            if (stmt.includes("SELECT box FROM blocks") && stmt.includes(dailyId)) {
+                return { code: 0, data: [{ box: "nb-plain" }] };
             }
             if (stmt.includes("count(1) as cnt")) {
                 // 今日日记探针的同日文档计数查询：已存在 1 篇今日日记，不能返回 id 行
@@ -332,6 +351,7 @@ test("R10-GLEAN-1: 今日日记写入统一经 ensureXiaolvDiaryZone 落入 ####
     } finally {
         invalidateTodayDailyNoteCache();
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 
@@ -420,6 +440,7 @@ test("P1-R9-GLEAN-2: 全库高亮单篇原文档缺失降级为「原文档已�
         await assert.doesNotReject(() => deleteAnnotation(orphan, "delete-block"));
     } finally {
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 
@@ -620,6 +641,7 @@ test("P1-R9-GLEAN-3: LvGleanPlugin 支持停用->重启用重建 disposer，onun
         globalThis.CustomEvent = origCustomEvent;
         delete globalThis.__gleanR9DialogDestroyed;
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 
@@ -669,6 +691,7 @@ test("P2-R9-GLEAN: LaunchpadBadgeCoordinator 剪贴板使用 normalizeUrl 校验
         if (origNav === undefined) delete globalThis.navigator;
         else Object.defineProperty(globalThis, "navigator", { value: origNav, configurable: true });
         delete globalThis.__gleanR9Post;
+        delete globalThis.fetchSyncPost;
     }
 });
 

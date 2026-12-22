@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.34** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.36** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,186 +26,51 @@
 
 ---
 
-## 📝 最近更新｜2026.12.34 可访问性与样式卫生收口：WP2 对比度 AA、reduced-motion 统一与死 token 清理
+## 📝 最近更新｜2026.12.36 共享底座安全热修与发布门禁收口
 
-**v2026.12.34（2026-12-21）**
+**v2026.12.36（2026-12-22）**
 
-> 承接 `v2026.12.33.1`。本版聚焦可访问性与样式卫生：WP2 对比度 5 项达 AA 4.5、reduced-motion 统一关闭动画并保留 opacity 淡入、清理死 token `--glean-gm-faint`、待复核标题改用已定义 `--glean-ink-2`（保留回退）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`），不改共享 kit 与生态测试计数。
+> 承接 v2026.12.34。本版同步小驴共享底座批次 0 安全热修与发布门禁修复，覆盖容灾、对账、块助手、AI 隐私与通知静默留档；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
 
-- **WP2 对比度 AA 4.5**：teal 品牌强调色 `#5B6AD0→#5564CE`；新增 `--glean-color-wechat-ink`（浅 `#0B7A3E` / 深 `#34D399`）替换微信生态绿文字；状态文本改用 `--glean-st-inbox-text` / `--glean-st-done-text` / `--glean-gm-muted`；新增 `tests/a11y-glean-styles.test.ts` 对比度矩阵并更新主题色测试。
-- **reduced-motion 统一**：`prefers-reduced-motion` 统一 `animation: none !important` 并保留 `opacity` 淡入，`transition: all` 清理为显式属性过渡；`tests/accessibility.test.ts` 守卫。
-- **死 token 与标题回退**：移除零引用 `--glean-gm-faint`；待复核标题改用 `--glean-ink-2` 并保留 `var(--glean-ink-1, var(--glean-ink-2))` 回退。
-- **验证**：`pnpm check`、全量 `pnpm test`（2181 tests / 2181 pass / 0 fail / 0 skipped）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；本地构建实测值见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **共享底座批次 0**：vault 兼容 2026↔2027 跨年联合备份、分片读错 fail-closed 且坏行隔离 quarantine、确认框 fail-closed；reconcile 日志目录空壳分批核验与 SQL 异常 fail-closed；块助手 3.9 加密本写入 fail-closed/只读保护/排版回滚；罗盘确认/输入框 z-index fallback 与 Enter 提交收敛。
+- **AI 隐私与通知**：AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定、URL/私网/重定向/路径穿越校验、公共池 expectedOrigin 实际外发绑定；思源原生/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档，error/升级未读保留。
+- **发版门禁与验证**：release-gate 识别小驴常用 files-schema hardBytes/棘轮口径；全量 kit 回归与 8 仓构建按发版流程复跑，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
 
-## 📝 上一版｜2026.12.33.1 鲸鱼批注 v3.1.0 深度适配：可用性门禁、主批注路由与写回收敛
+<details>
+<summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
-**v2026.12.33.1（2026-12-21）**
+- **v2026.12.34（2026-12-21）**：可访问性与样式卫生收口——WP2 对比度 5 项达 AA 4.5（teal 品牌与微信生态绿/状态文本收敛）、reduced-motion 统一与 `transition: all` 清理、移除死 token `--glean-gm-faint`、待复核标题改用 `--glean-ink-2` 回退；不改用户 Markdown、预算 JSON 与共享 kit；`pnpm check`/全量 `pnpm test`（2181 tests）/`pnpm build`/`check:bundle`/`check:chunks`/`check:release` 全绿。
+- **v2026.12.33.1（2026-12-21）**：单仓版本：鲸鱼快速批注 v3.1.0 深度适配——已安装、激活/试用有效、非版本阻断且具备 `handleAddComment` 才走鲸鱼，否则无感降级并提示内置批注；读态主批注单一 🐋 路由并恢复锚点；公开方法优先、3 处无公开 API 写回保留受控 IAL/块降级；真实思源 3.9.0 Electron 验收 22 项通过。
+- **v2026.12.33（2026-12-20）**：移动端空间与密度规范 v1 第二批：顶栏 53→48px、筛选摘要 46→40px、筛选触发器 34px 视觉 + 44px 真热区、卡片 109px、首屏可见 3→5 张、底部三按钮同行；320px 与 130% 字号无横溢。
+- **v2026.12.32（2026-12-20）**：KIT P1 与补充批（KIT-09/10/11/04/05）：流式 reader 释放与仅 404/405 回退、router/gate/ui-prefs 显式 owner 生命周期、notice 监听随 owner 启停、snackbar/外部弹窗收拢；共享套件外置与回归对齐。
+- **v2026.12.28（2026-12-18）**：同步共享 K-01/K-02：通知套件零行为瘦身、罗盘 `lv-kit-capture.js` 懒分包、备份/恢复族并入 `lv-kit-vault.js`；发布白名单与 `dock-panel`/`highlight-view` 文案等量置换回到预算内。
+- **v2026.12.22（2026-12-17）**：GL-B1 移动端触控 ≥44px；GL-B2 阅读清单空态主 CTA 直达待分拣确认；GL-B3 桌面工具栏排序图标修复；GL-B5 预览 mock 与 9 视图零错误。
+- **v2026.12.21（2026-12-17）**：共享底座同步（确认框键盘安全、待办诚实口径、通知/搜索/设置/恢复/AI/块助手/治理门禁）；拾遗同步 churn 修复（备份排程、稳定导出排序、偏好等值短路、每日备份清理孤儿并 compact 落盘）与手机首页 UI 修复。
+- **v2026.12.19（2026-12-16）**：桌面默认直达拾遗阅读器（`reader.nativeTab` 默认 `false`）；`DockPanel` 移入懒分包使主包 gzip 277,604→197,493 B；剪藏冲突返回 `conflict`/`already`；同步罗盘 D4。
+- **v2026.12.18（2026-12-15）**：SY2 读库 AV 分页完整性自证；SY3 原位制卡中断续做与 V2 源块复用；SY4 大库 200 行分批与返回定位；GH2 发布溯源、GH6 3.8 降级提示与 lv-kit 同步。
+- **v2026.12.17.1（2026-12-14）**：SY1 剪藏建文超时数据安全：创建前预生成 `requestId` 并持久化，超时只认本次凭证，同名旧文零写零删；删除前自证、旧队列转待确认、四入口隔离、正文完整回读校验。
+- **v2026.12.17（2026-12-17）**：统一稳定版：EN-wire 接线、读库 AV 分页 >50 截断根治、加密本与数据安全、ReaderTab 移入 `reader-dialogs` 分包（-255,959 B）、OPT-11a 移动交互与 OPT-11b i18n 兼容。
+- **v2026.12.14（2026-12-11）**：Wave 1：主包降至 1,134,280 B、新增 `reader-dialogs` 与 `workbench-preview` 分包、3.9 闪卡 V2 真接线、共享加密守卫委托、Host `$state.raw`。
+- **v2026.12.13（2026-12-11）**：八仓统一版本号，本仓无业务行为变化，承接上一版并同步文档与变更日志。
+- **v2026.12.12（2026-12-11）**：所有写入路径纳入加密本准入、导入进度返回真实原因、第 5 级“离线规则草稿”标注、阅读锚点排除加密本、数据契约 D-0426 与 lv-kit 路由协议 v2。
+- **v2026.12.3 ~ v2026.12.0（2026-12-02 ~ 12-01）**：跨版本混载样式隔离与罗盘自愈；Wave 1B 写月分片、`clip-sync-queue` 恢复、读库正文问答与 `doc#59` 通知；Wave 1A 不可伪造桥凭据/跨窗安全；安全止血、日记 fail-closed 与严格闭库。
+- **v2026.11.1（2026-11-30）**：v4.1 统一日历版：AI 记账异常隔离、标签 SQL/按需开库/断点防抖修复与原位属性闪卡。
+- **v1.4.18（2026-11-30）**：v4.0.1 底座开关磁盘持久化、块助手「超级块制卡」与待分拣列表上下结构精修。
+- **v1.4.17（2026-11-30）**：v4.0 主包净瘦身 431.0 KB（12 路确定性 IIFE 分包）、读库级有据本地问答与底座升级。
+- **v1.4.16（2026-11-30）**：v3.1 跨插件闭环、图标合规、AI 路由统一、块助手方案 B 与安卓真机/桌面窄分栏修复。
+- **v1.4.15（2026-11-29）**：参考归档零负债模型、只读阅读态 TTS 与回顶、移动底栏避让、原生 `memo` 保护与 v210 三轮清理。
+- **v1.4.14（2026-11-28）**：v200 底座瘦身、原生罗盘图标、跨机容灾、AI 隐私闸门与 R9 深度修复。
+- **v1.4.13（2026-11-27）**：石墨雾灰 4 入口导航与阅读/摘录重塑、安全移出读库（不删正文）、走查盲区清零与零 Protyle DOM 残留治理。
+- **v1.4.12（2026-11-26）**：全生态大重构里程碑：预览态划词摘录与 Ghostreader、15 处 `.lv-ai-thinking` 等待卡、四级折叠日记区、三大共享中枢与 60fps 性能重构。
+- **v1.4.11 ~ v1.4.5（2026-11-23 ~ 11-04）**：轮转备份延后与索引代际守卫；思源 3.8.10+ 原生文档树菜单/专注模式折叠停靠栏、标签别名 Esc；顶栏右键菜单与层级治理；手机端双入口/全屏面板/五态快捷条闭环。
 
-> 承接 `v2026.12.33` 的单仓小版本（仅小驴拾遗，其它 7 仓保持 `2026.12.33`）。本版把鲸鱼快速批注（HaoCeans/siyuan-comment v3.1.0）的集成推进到「可用才走鲸鱼、不可用无感降级」：不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`），不改共享 kit 与生态测试计数。
+> 📌 完整历史记录见 [CHANGELOG.md](CHANGELOG.md)。
 
-- **可用性门禁与降级提示**：已安装 + `isActivated()` 激活/试用 + 非版本阻断 + 具备 `handleAddComment` 才视为可用；未装/未激活/版本阻断/异常时 🐋 批注、AI 解释、滑动批注、边距注记与编辑入口全部关闭且不抛错；未激活时伴生栏提示「鲸鱼快速批注未激活或与当前思源版本不兼容，已使用小驴拾遗内置批注」，原生批注照常可用。
-- **阅读态主批注按可用性路由**：鲸鱼可用时选择条只显示**单个「🐋 批注」**（不再与原生批注并存），原生入口隐藏；不可用时走拾遗原生「批注」输入与保存。读态点 🐋 批注按路由切编辑并恢复阅读锚点（v3.1.0 限制，定位失败有提示不死循环）。
-- **写回收敛与数据安全**：标签/追记/删追记/打开鲸鱼编辑器优先用公开方法（`setCommentTag`/`addReply`/`deleteReply`/`openCommentEditorForBlock` 等），仅 3 处无公开 API 的写回保留受控 IAL/删块降级；颜色映射统一（default/cyan/红→pink）；孤儿「原文档已删」在边距注记与伴生栏提示；`AnnotationEditorDialog` 改回调注入并传齐两处父组件。
-- **已知边界**：读态点鲸鱼仍需切编辑并恢复锚点；3 处无公开 API 写回为受控降级；group 批注删除仅目标块；历史拾遗批注不进鲸鱼侧栏；本版不含 3.9.0「编辑→阅读」崩溃防御性加固（重启后未再复现，候选评估留后续）；验收只验证路由切编辑+锚点可见+`handleAddComment` 被调用（该 Promise 在完成批注编辑前保持 pending）。
-- **验证**：`pnpm check`、全量 `pnpm test`（单元 2175 + 生态 81）、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 全绿，未调预算 JSON；真实思源 3.9.0 Electron 自动实机验收 `glean-whale` 场景 PASS（未装原生批注可用、未激活降级、试用/激活单一 🐋 批注、编辑↔阅读 3 轮无崩溃，22 项检查/7 图），结果见 `docs/CURRENT-STATUS.md` 与 `docs/RELEASE-CANDIDATE.md`。
-
-## 📝 上一版｜2026.12.33 移动端空间与密度规范 v1 第二批：顶栏/筛选/卡片收紧与 44px 真热区
-
-**v2026.12.33（2026-12-20）**
-
-> 承接 `v2026.12.32`。本版落地小驴拾遗移动端空间与密度规范 v1 第二批：待分拣/阅读库顶栏 53→48px、筛选摘要 46→40px、筛选触发器视觉 34px 配真实 44px 热区，卡片 126.4/147.1→109px、首屏可见 3→5 张、底部三按钮同行不换行；修复 320px 与 130% 字号横溢，深浅主题回归通过，桌面 1440×900 像素一致；新增规则只进入按需分包 `dist/chunks/dock-panel.css`（+4,484 B，未入 chunk-budget.json），不改用户 Markdown，不改预算数值。
-
-- **卡片与顶栏密度**：移动端顶栏 48px、筛选摘要 40px、筛选触发器/底部按钮视觉 34px、卡片 109px、标题两行 44px 截断；390 首屏可见卡片 3→5 张，浅色/深色/阅读库三视图一致。
-- **44px 命中与窄屏**：触发器、底部三按钮与列表更多按钮以真实 `::after` 维持 44px 热区，390×844 命中矩阵 20 控件 × 9 点 bad=0；320px 与 130% 字号无横向溢出；桌面 1440×900 截图 Before/After 字节一致。
-- **门禁与验证**：新增 `tests/topic151-mobile-density.test.ts`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
-
-## 📝 上一版｜2026.12.32 共享层生命周期与安全收口：KIT P1 + KIT-09/10/11/04/05
-
-**v2026.12.32（2026-12-20）**
-
-> 承接 `v2026.12.31`。本版完成 KIT P1 共享层与 CI 收口，并纳入补充批 KIT-09/10/11/04/05：流式 reader 释放与仅 404/405 回退、router/gate/ui-prefs 显式 owner 生命周期、notice 监听随 owner 启停、snackbar 先投递后隐藏、外部弹窗收拢默认关闭且只隐藏不代点；拾遗同步完成共享套件分包外置与回归；不改用户 Markdown，不改预算数值。
-
-- **KIT P1 共享底座**：KIT-01 顶栏收敛与最后 owner 恢复；KIT-06 AI 路由策略拒绝降级不中断；KIT-13 bridge 重入防护与 caller-proof；KIT-07/08 统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 12px 对齐。
-- **KIT-09/10/11 生命周期**：流式 reader 在 finally cancel/releaseLock 且仅 404/405 回退；router/gate/ui-prefs 显式 install 与最后 owner 恢复全局/跨 bundle 兼容；notice 监听与副作用随 owner 清理并可重载。
-- **KIT-04/05 安全收口**：原生 snackbar 先投递后仅在替代可见时隐藏；外部弹窗收拢默认关闭、显式开启，压缩块删除自动 `.click()` 代点并保留可恢复隐藏。
-- **拾遗分包与回归**：共享套件外置到主入口全局，r9 `hasSecret` 语义与 bridge stub 对齐 KIT-10 多导入；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
-
-## 📝 上一版｜2026.12.28 共享底座 K-01/K-02 分包同步与发布门禁白名单对齐
-**v2026.12.28（2026-12-18）**
-
-> 承接 `v2026.12.22`。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`），发布门禁白名单同步登记新分包；等量置换日志文案使 `dock-panel`/`highlight-view` 分包回到预算内；不改用户 Markdown，不改预算基线。
-
-- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身；罗盘拆出 `lv-kit-capture.js` 懒分包、备份/恢复族并入 `lv-kit-vault.js`；`publish.resources` 与 `scripts/check-release.mjs` 白名单同步登记。
-- **分包预算守卫**：等量置换 `dock-panel`/`highlight-view` 日志文案，回到 gzip/raw 预算内，无行为变化。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
-
-## 📝 上一版｜2026.12.22 移动触控与空态收口、阅读清单主 CTA 与预览夹具修复
-
-**v2026.12.22（2026-12-17）**
-
-> 承接 `v2026.12.21`。本版聚焦拾遗移动端触控/空态收口与预览夹具测试债修复（GL-B1/B2/B3/B5）：移动空态、设置 8 tabs、恢复默认/隐藏提示等关键目标 ≥44px；阅读清单空态有待分拣时主 CTA 直去待分拣确认；桌面工具栏排序图标修复；`scripts/visual` 预览 mock 过期修复；不改用户 Markdown，不增主包与分包预算。
-
-- **GL-B1 触控 ≥44px**：移动空态引导按钮、设置 8 个 tab、底部恢复默认/取消/保存、查看完整引导、隐藏提示统一 44px 高；390 实测空态按钮 44、8 tabs 44、底栏 3 键 44、隐藏提示 68×44，无横向溢出。
-- **GL-B2 阅读清单空态主 CTA**：`triageCount>0`（inbox + 候选）时桌面/移动空态主按钮显示「去待分拣确认 N 篇」并 `openBucket("triage")`，无待分拣回退「查看使用引导」；新增中英 `library.triage`。
-- **GL-B3 桌面工具栏空白排序按钮**：根因是预览脚本从注释提取到空 SVG symbol；改为从 `src/bootstrap/icons.ts` 提取完整 symbol，1440 桌面阅读清单升/降序箭头现正常渲染。
-- **GL-B5 预览 mock 修复**：补齐 `Menu` 导出、更新 `initialView` 传参、中间件从 `dist/chunks` 提供懒分包、注入 `__lvSiyuan/__lvGleanNoticeKit` 与 data favicon；9 个预览视图 0 pageerror / 0 console.error / 0 HTTP≥400。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见发版记录。
-
-## 📝 上一版｜2026.12.21 共享底座同步：确认框键盘安全、通知/搜索/设置/恢复/AI 诚实文案与块助手修复
-
-**v2026.12.21（2026-12-17）**
-
-> 承接 `v2026.12.19`。本版含共享 lv-kit 底座同步（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线），同时包含拾遗同步 churn 修复（sync-end/onDataChanged 不排 vault 备份、导出移除易变 exportedAt 并稳定排序、UI 偏好等值不写盘、每日备份按实际目录清理孤儿并 compact 落盘）与手机首页 UI 修复（分段筛选单行横滑、底栏 16px 安全区，CSS 预算净降）；不改用户 Markdown。
-
-- **确认框键盘安全（P0）**：危险确认初始焦点落在「取消」，焦点在取消/关闭/弹窗外按 Enter 不确认，Esc 仍取消。
-- **「完成全部今日待办」诚实口径/回执**：不拿含补卡机会的徽标数冒充将完成数，0 待办不提供继续执行；成功带真实打开打卡入口，失败给错误回执，不承诺批量撤销。
-- **通知/搜索/速记/设置/恢复**：通知来源筛选与清空已读（保留未读）、动作按钮字号/触控达标；搜索接力可点并恢复查询词；速记入口改名分流保留旧别名；设置中心 9 分区与移动端去重；恢复校验 M-23 修复、导出失败清单入口与恢复结果面板。
-- **AI 与块助手与治理**：AI 诚实说明 Key 存储/清除 Key、公开池掩码范围与自配通道脱敏边界；块助手联系人多候选/冲突状态分派、AI 伴读去拾遗与 Alt+B 改绑让位原生反链；release-gate 真话修复、真实 dist-chunk 冒烟、全产物基线与 artifact-meta 校验。
-
-- **拾遗同步 churn 修复**：`onSyncEnd`/`onDataChanged` 刷新不排 vault 备份，真实写入仍排程；vault 导出移除易变 `exportedAt` 并排序 `cardedBlockIds`/`highlightIndex`/`readingPositions`；`saveUiPrefs`/视图偏好等值短路（`saveIndex` 保持原行为）；每日自动备份按实际目录枚举保留最新 7 份并清孤儿（含索引外旧文件）、以 compact JSON 落盘（跨设备同名后缀按派工暂缓，未做）。
-- **拾遗手机首页 UI 修复**：移动分段筛选条作用域内单行 `nowrap` + 可横滑（360/390 四项不换行）；移动底栏与 panel 底部间距加 `max(..., 16px)` 安全区下限并同步 max-height；清理重复 CSS 后同管线估算 raw -546 B / gzip -43 B。
-- **验证**：`pnpm check`（0 error / 0 warning）、`pnpm build`、`pnpm check:bundle`（主包与 16 个分包/样式全 PASS）、`pnpm check:release`、`pnpm test` 均通过；本地产物字节与 SHA-256 见 `CHANGELOG.md` 与 `docs/CURRENT-STATUS.md`（正式发行哈希以 tag CI 重构建为准）。
-
-## 📝 上一版｜2026.12.19 桌面直达阅读器、主包瘦身与分包预算
-
-**v2026.12.19（2026-12-16）**
-
-> 承接 `v2026.12.18`。本版默认直达拾遗阅读器、主包 gzip -80 KB 并新增分包只降不升预算门禁，同时修正剪藏冲突语义并同步罗盘 D4。
-
-- **桌面阅读直达（D-0427）**：桌面端点击【开始阅读/继续阅读】默认进入拾遗阅读器页签并恢复上次断点；移动端保持原生文档 + `MobileReadingBar`，仅链接载体外跳原文；设置改 `reader.nativeTab`（默认 `false`，旧 `openInTab` 忽略零迁移）。
-- **主包瘦身与分包预算（GL-07）**：工作台壳 `DockPanel` 移入 `dock-panel` 懒分包（加载/失败重试），主包 gzip 277,604 → 197,493 B（-80,111 B / -28.9%）；新增分包只降不升门禁并接入 `check:bundle`。
-- **剪藏冲突语义（M-11）**：外部 `ingestClip` 遇到冲突不再写属性，直接返回 `conflict` / `already`。
-- **底座同步**：同步小驴罗盘 D4（快捷栏确认、通知条数清空确认、搜索范围截断说明）。
-
-## 📝 上一版｜2026.12.18 读库分页/SY3 制卡续做/大库分批与返回定位
-
-**v2026.12.18（2026-12-15）**
-
-> 承接已发布的 `v2026.12.17.1`（SY1 热修，详见下方历史节）。本版补齐 SY2、SY3、SY4 与 GH2/GH6，并同步 lv-kit；LP5 仍 blocked，不在本版。
-
-- **SY2 分页完整性**：读库 AV 以 200 行/页读取并自证范围；忽略翻页、重叠页、25 页满页后仍有数据均标记不完整，保留原绑定、零绑定/零状态写入，设置页提示已读行数。
-- **SY3 原位制卡中断续做**：恢复检查点记录模式/来源文档/来源块/牌组（不存正文或引文）；写属性、入组、回读中断后按原记录续做，V2 按源块复用已有活跃卡不重复建卡；源块移走或删除停止恢复并提示。
-- **SY4 大库分批与返回定位**：主列表冷启动按 200 行/页增量读取，切换筛选/排序/重载取消旧读取并丢弃迟到页；`listDocsByIds` 显式 `LIMIT` 避免 SQL 默认 64 行截断；详情返回保留筛选/排序/选中/滚动位置（桌面页签返回与移动重建）。
-- **GH2/GH6 与底座**：发布产物溯源脚本接入 CI/发版；3.8 宿主在导入剪藏/锚定写入横幅显示加密本降级限制提示；同步 lv-kit 2026-12-14 与 LP3 返回/对话框/焦点修复。
-
-## 📝 上一版热修｜2026.12.17.1 SY1 热修：剪藏建文超时数据安全
-
-**v2026.12.17.1（2026-12-14）**
-
-> 只修 SY1：建文超时不再按同路径最大 ID 猜“新建文档”；同名旧文零写入、零删除。
-
-- **创建凭证**：建文前预生成 `requestId`，作为显式文档 ID 传给内核，并写入 `custom-lv-clip-request-id`；队列项在建文前先把 `requestId / notebook / hPath / URL` 持久化到本地 journal。
-- **超时回查只认凭证**：只接受本次 `requestId` 命中的文档；同路径只有同名旧文时返回候选并保留队列，**0 写入、0 删除**，不再把最大 ID 当新建文档。
-- **删除自证**：冲突清理改用 `removeDocByID` 按 ID 删除，删除前校验本次凭证且目标未带收录状态；同 URL 重复时不会 `removeDoc` 掉旧文。
-- **自动触发**：插件加载约 3 秒、恢复联网、切回前台三条旧队列路径都走同一自证逻辑；旧队列没有凭证的条目一律转为待确认，只读回查、不写不删，提供“查看候选 / 新建副本”。
-- **四入口隔离**：手动 URL、剪贴板、网页全文、离线队列只按本次 `requestId` 合并建文；任何打标/写入前校验归属，出队前核对完整正文，无法自证保留待确认。
-- **正文完整性**：只有完整正文回读一致才标记成功；截断、缺尾、空正文、旧文同 ID 均 0 写 0 删，并进入持久待确认条。
-- **验证**：新增 32 条真实行为回归，覆盖同名旧文两种超时、同 URL 重复、旧队列、三条自动触发、四入口并发、截断注入与持久待确认恢复；全量测试与隔离内核 E2E 结果见 CHANGELOG。
-
-[完整更新日志（CHANGELOG.md）](CHANGELOG.md)
-
-## 🚀 上一版要点（v2026.12.17）｜生态稳定版：EN-wire、读库分页修复与 i18n 兼容
-
-> 本次为 8 仓统一稳定版，功能冻结：补齐 Wave 1b EN-wire（Doctor 统计/探针、修复前快照、导入选库加密横幅），根治 AV 分页 >50 截断，完成 OPT-11a 移动交互精修与 OPT-11b i18n 兼容。
-
-### 2026.12.17 本版要点
-
-- **EN-wire 生态接线（EN-01/03/04）**：Doctor 注入 50 行分页/剪藏/孤儿索引统计，新增加密锚点与 AI 通道探针；批量状态修复与存量剪藏迁移前强制 `withPreMigrationSnapshot`（fail-closed，适配器缺失时降级）；设置页与导入弹窗复用 `annotateNotebookOptions` + `getWorkspaceWriteBanner`。
-- **读库 AV 分页根治（OPT-06）**：`renderView` 改 `pageSize:200` + 显式翻页（按行 ID 去重、最多 25 页），超过 50/200 篇的读库不再被默认 50 行截断并把已绑定文章反复重绑；新增 120 篇 0 重绑、205 行翻页两条例例。
-- **加密本与数据安全**：`createDocWithMd` 写前统一过 `assertNotebookWritable`，收集箱迁入守卫前置到检查点之前；`JSON.parse` 损坏转 `InboxRecoveryError("invalid")`；hpath 改转义感知分段，标题内 `/` 不再把「A/B」写进别的目录。
-- **读库主包再瘦身**：ReaderTab 移入 `reader-dialogs` 懒分包，主包 1,135.6 KB → 879.6 KB（-255,959 B，门禁 1,140,000 B），阅读页签按需挂载且跳转锚点不丢。
-- **移动交互精修（OPT-11a）**：14 处 `vh` 后补 `dvh` 回退（4 个样式文件，桌面取值不变）；390 宽主触控目标补齐 44×44；移动 16px 防缩放规则收窄到拾遗容器，不再污染思源本体与其它插件。
-- **i18n 兼容（OPT-11b）**：构建期产出 `zh-CN/zh_CN`、`en/en_US` 四份 locale（别名与本体逐字节一致，源单一权威），`plugin.json` 补 `zh_CN`/`en_US`/`en` 语言键；gzip 270,296 B（棘轮 277,868，余 7,572 B）。
-- **门禁**：`pnpm test` 2067/2067（`GLEAN_REQUIRE_DIST=1`），`check` / `build` / `check:bundle` / `check:release` / `visual:check` / `perf:check` 全过。
-
-### v2026.12.14 原有发布内容
-
-> 本版完成 Wave 1：主包降到 1.14 MB 目标以内，读库弹窗与工作台预览拆成确定性分包，闪卡 API 支持 3.9 V2。
-
-- **主包瘦身 -162.6 KB**：`index.js` 1,296,921 → 1,134,280 B（-162,641 B），低于 1,140,000 B 目标；对 1,344,032 B 硬门禁余量 209,752 B（隔离构建副本实测，正式 `dist` 由 WO-09 重建复核）。
-- **两个新分包**：`reader-dialogs` 与 `workbench-preview`，均为确定性 IIFE、0 require、0 `:has(`；`vite.config.ts`、`package.json`、`plugin.json`、`scripts/check-release.mjs`、`src/libs/chunk-loader.ts`、`tests/v4-slim-glean-chunks-qa.test.mjs` 六处清单同步。
-- **阅读与工作台按需挂载**：ReaderTab 的 AiThinkingCard / ClipRankControls / ReadingPositionControls / FoldedReaderView / AuthorEditor / AiThinking，以及 DockPanel 的 InboxSection / AuthorEditor / WorkbenchPreview 改走分包懒挂载。
-- **3.9 闪卡 V2 真接线**：Active 时走 `listEntities` / `mutateEntities` / `createQuickSources` + `setReviewSetMemberships`（带 `createdAt`）；Preparing / Legacy / LegacyDiverged / 404 回退旧 riff，V2 缓存失效。
-- **3.9 加密本共享守卫**：`src/services/encrypted-notebook.ts` 委托 `src/libs/lv-encrypted-notebook.ts`，保留 `assertNotebookWritable` / `assertOwnersWritable` 等全部旧导出与本地错误子类。
-- **Host 状态优化**：全部 Host 组件（含既有 11 个）改为 `$state.raw`，减少大对象深度代理。
-- **验证口径**：真实仓 `pnpm run check` 0 error / 0 warning；定向 `flashcard-service` + `encrypted-notebook` 60/60，其余相关 193/193；隔离副本主包 1,134,280 B、`reader-dialogs.js` 292,462 B、`workbench-preview.js` 403,162 B、`package.zip` 2,191,368 B，全量 2057/2057。正式 `dist` 与 6807 真机验证由 WO-09 构建后复核。
+</details>
 
 ![实机演示](assets/demo-siyuan-glean.webp)
 
 > 📺 查看完整交互教程与高清视频演示：[小驴拾遗官网文档中心](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [全生态联动指南](https://docs.68298100.xyz/40-插件联动指南)
-
-<details>
-<summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
-
-- **v2026.12.3**：生态 2026.12.3 紧急热修 · 跨版本混载 `lv-kit` 样式隔离与罗盘自愈。
-
-- **v2026.12.2**：生态 Wave 1B（2026.12.2）写月分片、跨窗收集箱同步恢复、读库正文问答检索与 `doc#59` 通知极简改造。
-
-- **v2026.12.1**：生态 Wave 1A（2026.12.1）安全加固与底座全链路收口 · 不可伪造 `siyuanGlean` 生态桥门禁闭环与 `12-01` 空日记安全清理向导。
-
-- **v2026.12.0**：生态 2026.12.0 安全止血与底座一致性升级 · P0 每日日记 Fail-Closed 与建文超时回查、P1 路径消毒/受控区校验/分包来源门禁及 `listOpenNotebooksStrict` 严格闭库拦截。
-
-- **v2026.11.1**：生态 v4.1 统一日历版本里程碑 · AI 记账异常隔离、标签 SQL/按需开库/阅读断点防抖修复与「原位直转属性闪卡」。
-
-- **v1.4.18**：v4.0.1 底座开关思源磁盘持久化、块助手上架「超级块制卡」与待分拣列表上下结构排版精修。
-
-- **v1.4.17**：第四版（v4.0）主包净瘦身 431.0 KB（12 路确定性 IIFE 分包）、读库级有据本地检索问答与 `lv-kit` 底座升级。
-
-- **v1.4.16**：v3.1 跨插件闭环、图标合规、AI 路由统一、底座块助手方案 B 与安卓真机/桌面窄分栏 Bug 全量清零。
-
-- **v1.4.15**：落地参考归档零负债模型、只读阅读态 TTS 与回顶、移动底栏避让、原生 `memo` 保护及 `lv-kit` v210 三轮 UI/块助手深扫清零。
-
-- **v1.4.14**：全生态底座 v200 瘦身与原生罗盘图标恢复、`lvSnapshotVault` 跨机容灾、`lvAiGate` 隐私闸门与 R9 深度修复。
-
-- **v1.4.13**：石墨雾灰极简 4 入口导航与阅读/摘录重塑、安全移出读库（不删正文）、走查盲区清零与 `lv-kit` 零 Protyle DOM 残留治理。
-
-- **v1.4.12**：全生态大重构正式版，预览态划词摘录与 Ghostreader、全 15 处 `.lv-ai-thinking` 等待卡、`#### 🐴 小驴记录` 四级折叠日记区、三大共享中枢与 60fps 性能重构。
-- **v1.4.11**：轮转备份延后调度、索引代际守卫与上下文过滤、冷启优化回归验证。
-
-- **v1.4.8**：思源 3.8.10+ 原生适配（专注模式折叠停靠栏、原生文档树菜单）、标签别名 Escape 退出、移动端状态组修复。
-- **v1.4.6**：顶栏右键快捷菜单官方化，罗盘与弹层层级接入全生态 Protocol v1.7.6 治理。
-- **v1.4.5**：手机端完整体验闭环——罗盘双入口、全屏面板、五态快捷悬浮条。
-</details>
 
 ---
 
