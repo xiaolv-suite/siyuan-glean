@@ -11,6 +11,7 @@
 - **发版门禁**：release-gate 按 files-schema hardBytes/棘轮校验小驴常用主包预算；根仓与全量 kit 回归随发版流程复跑。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
 - **本地构建（2026-12-22）**：`dist/index.js` 667960 B（gzip 215903 B）、`dist/index.css` 574731 B、`package.zip` 2318582 B / SHA-256 `d00c464223e0c8d94fe79122b5f660d7e86bc2d34750b46cab2cc73a9d8a5dfc`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215903 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）.
+- **发布资产**：v2026.12.36 Release（2026-12-22，tag CI Linux，release id 493091349）：`package.zip` 2318582 B / SHA-256 `cfc3565b8378dda465b597354b581ed0a2acfd54c16aad369facada19eb31b5d`（`package.zip.sha256` 已按 Release 实际资产回写）；本地 Windows 快照 2318582 B / SHA-256 `d00c464223e0c8d94fe79122b5f660d7e86bc2d34750b46cab2cc73a9d8a5dfc`（平台构建差异，大小相同、哈希不同，以 Release 为准）。
 
 ## v2026.12.34 - 2026-12-21
 
