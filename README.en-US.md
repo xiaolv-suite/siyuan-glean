@@ -30,7 +30,7 @@
 
 **v2026.12.36 (2026-12-22)**
 
-> Follows v2026.12.34. This release syncs the Xiaolv shared-base batch 0 security hotfix and release-gate fixes across backup/reconcile, Block Assistant, AI privacy and silent notice archiving. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
+> Follows the previous release. This release syncs the Xiaolv shared-base batch 0 security hotfix and release-gate fixes across backup/reconcile, Block Assistant, AI privacy and silent notice archiving. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
 
 - **Shared base batch 0**: vault supports 2026↔2027 cross-year combined backups, fails closed on corrupt shards with row quarantine, and keeps confirm dialogs fail-closed; reconcile batches log-directory empty-shell verification without the 300-item cap and fails closed on SQL errors; Block Assistant enforces 3.9 encrypted-notebook write fail-closed/read-only protection and formatting rollback; Compass uses a 1350 z-index fallback for confirm/input layers and converges Enter submission.
 - **AI privacy and notices**: exact official plugin-ID whitelist, cache source isolation, fail-closed secret writes, Tier2 Key allowedHosts binding, URL/private-network/redirect/path-traversal validation, and public-pool expectedOrigin egress binding; native/third-party `#message` snackbars stay visible at the top right, while the Xiaolv notice center archives silently and keeps error/upgrade unread states.
