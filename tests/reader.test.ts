@@ -256,4 +256,5 @@ test("GL-UX-03: ReaderTab 切文不重置 companionTab，加载/保存伴生栏�
     assert.match(reader, /prefs\.readerCompanionTab/, "ReaderTab 应读取持久化的 readerCompanionTab");
     assert.match(reader, /readerCompanionTab:\s*next/, "ReaderTab 切换 tab 应保存 readerCompanionTab");
     assert.match(reader, /function persistCompanionTab\(/, "ReaderTab 应有统一的 tab 切换持久化函数");
+    assert.match(reader, /foldNodes = \[\];[\s\S]{0,1200}if \(companionTab === "fold"\) void refreshFoldNodes\(id\);/, "切文时若停留在 fold 伴生栏应重载折叠节点");
 });

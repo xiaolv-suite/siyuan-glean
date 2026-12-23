@@ -2281,6 +2281,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             void loadDocTitle(id);
             void loadOutline(id);
             void loadDocHighlights(id);
+            if (companionTab === "fold") void refreshFoldNodes(id);
         });
         return () => {
             if (readingTimerDocId === id) {
