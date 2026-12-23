@@ -45,19 +45,19 @@
     "tokens:audit": "node scripts/design-token-audit.mjs"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/livereload": "^0.9.5",
-    "@types/node": "^26.6.4",
+    "@types/node": "^26.6.12",
     "cross-env": "^10.1.0",
     "fast-glob": "^3.3.3",
     "livereload": "^0.10.3",
     "npm-run-all": "^4.1.5",
-    "sass-embedded": "^1.105.1",
+    "sass-embedded": "^1.109.0",
     "siyuan": "1.2.9",
-    "svelte": "^5.57.0",
-    "svelte-check": "^4.7.6",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
     "typescript": "^6.0.3",
-    "vite": "^8.3.2",
+    "vite": "^8.4.4",
     "vite-plugin-static-copy": "^4.1.1",
     "vite-plugin-zip-pack": "^1.2.4"
   }
