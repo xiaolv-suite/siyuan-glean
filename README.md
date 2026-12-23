@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.36** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.37** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,19 +26,20 @@
 
 ---
 
-## 📝 最近更新｜2026.12.36 共享底座安全热修与发布门禁收口
+## 📝 最近更新｜2026.12.37 共享底座 AI 安全加固、legacy 清零与发布工作流收口
 
-**v2026.12.36（2026-12-22）**
+**v2026.12.37（2026-12-23）**
 
-> 承接上一版。本版同步小驴共享底座批次 0 安全热修与发布门禁修复，覆盖容灾、对账、块助手、AI 隐私与通知静默留档；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+> 承接上一版。本版同步小驴共享底座 AI 安全修复、8 个 legacy 分包 TypeScript 重建清零、B-01 速记安全加固与统一 reusable 发布工作流；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
 
-- **共享底座批次 0**：vault 兼容 2026↔2027 跨年联合备份、分片读错 fail-closed 且坏行隔离 quarantine、确认框 fail-closed；reconcile 日志目录空壳分批核验与 SQL 异常 fail-closed；块助手 3.9 加密本写入 fail-closed/只读保护/排版回滚；罗盘确认/输入框 z-index fallback 与 Enter 提交收敛。
-- **AI 隐私与通知**：AI 官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定、URL/私网/重定向/路径穿越校验、公共池 expectedOrigin 实际外发绑定；思源原生/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档，error/升级未读保留。
-- **发版门禁与验证**：release-gate 识别小驴常用 files-schema hardBytes/棘轮口径；全量 kit 回归与 8 仓构建按发版流程复跑，结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **AI 安全与共享底座**：所有显式/共享 API Key 一律必须通过已授权 source 白名单；模型原始响应不再进入错误文案，错误脱敏 Bearer/sk-/手机号/邮箱/身份证/URL query；AI 等待浮层每实例唯一 id、只清自身栈层并支持初始焦点/Tab 焦点陷阱/关闭恢复焦点；`lv-kit` 8 个 legacy 分包全部由 TypeScript 重建清零（`legacyPatches: []`），`lv-kit-compass` 对齐 B-02 只隐藏不代点并修复 C-08 51 处多余右括号，`lv-kit-capture` 补 title/data-doc-id 转义与上传扩展名白名单，`mountPortalOverlay` 改用 `parentNode` 判重。
+- **发布工作流与门禁**：8 仓 `release.yml` 切换组织 `reusable-plugin-release` 模板并完成 dry-run 演练；共享发布预检/预算门禁保持全绿；本仓 `release.yml` 迁移与 Linux 预检 Node 24 对齐随本版生效。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`，本地构建实测值在 build commit 回填。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.36（2026-12-22）**：共享底座批次 0 安全热修与发布门禁修复——vault 跨年联合备份/坏行隔离 quarantine/fail-closed、reconcile 空壳分批核验与 SQL fail-closed、块助手 3.9 加密本写入 fail-closed/只读/保留属性/排版回滚、AI 官方 ID 白名单/缓存源隔离/secret 写入 fail-closed/Tier2 allowedHosts/URL 私网重定向路径校验/公共池 expectedOrigin 外发绑定、原生/第三方 `#message` snackbar 保留显示并由通知中心静默归档、release-gate files-schema 预算口径；不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.34（2026-12-21）**：可访问性与样式卫生收口——WP2 对比度 5 项达 AA 4.5（teal 品牌与微信生态绿/状态文本收敛）、reduced-motion 统一与 `transition: all` 清理、移除死 token `--glean-gm-faint`、待复核标题改用 `--glean-ink-2` 回退；不改用户 Markdown、预算 JSON 与共享 kit；`pnpm check`/全量 `pnpm test`（2181 tests）/`pnpm build`/`check:bundle`/`check:chunks`/`check:release` 全绿。
 - **v2026.12.33.1（2026-12-21）**：单仓版本：鲸鱼快速批注 v3.1.0 深度适配——已安装、激活/试用有效、非版本阻断且具备 `handleAddComment` 才走鲸鱼，否则无感降级并提示内置批注；读态主批注单一 🐋 路由并恢复锚点；公开方法优先、3 处无公开 API 写回保留受控 IAL/块降级；真实思源 3.9.0 Electron 验收 22 项通过。
 - **v2026.12.33（2026-12-20）**：移动端空间与密度规范 v1 第二批：顶栏 53→48px、筛选摘要 46→40px、筛选触发器 34px 视觉 + 44px 真热区、卡片 109px、首屏可见 3→5 张、底部三按钮同行；320px 与 130% 字号无横溢。

@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.36**
+**Current version: v2026.12.37**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,19 +26,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.36 Shared Base Security Hotfix and Release Gate Close-out
+## 📝 Recent Updates · 2026.12.37 Shared Base AI Security, Legacy Zero-out and Release Workflow Close-out
 
-**v2026.12.36 (2026-12-22)**
+**v2026.12.37 (2026-12-23)**
 
-> Follows the previous release. This release syncs the Xiaolv shared-base batch 0 security hotfix and release-gate fixes across backup/reconcile, Block Assistant, AI privacy and silent notice archiving. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
+> Follows the previous release. This release syncs the Xiaolv shared-base AI security fixes, TypeScript rebuild of all eight former legacy chunks (legacy zeroed), B-01 capture hardening and the unified reusable release workflow. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
 
-- **Shared base batch 0**: vault supports 2026↔2027 cross-year combined backups, fails closed on corrupt shards with row quarantine, and keeps confirm dialogs fail-closed; reconcile batches log-directory empty-shell verification without the 300-item cap and fails closed on SQL errors; Block Assistant enforces 3.9 encrypted-notebook write fail-closed/read-only protection and formatting rollback; Compass uses a 1350 z-index fallback for confirm/input layers and converges Enter submission.
-- **AI privacy and notices**: exact official plugin-ID whitelist, cache source isolation, fail-closed secret writes, Tier2 Key allowedHosts binding, URL/private-network/redirect/path-traversal validation, and public-pool expectedOrigin egress binding; native/third-party `#message` snackbars stay visible at the top right, while the Xiaolv notice center archives silently and keeps error/upgrade unread states.
-- **Release gates and verification**: release-gate recognizes the Xiaolv Common files-schema hardBytes/ratchet limits; full kit regressions and all 8 repository builds are verified through the release flow, with results in `docs/CURRENT-STATUS.md` and `docs/RELEASE-CANDIDATE.md`.
+- **AI security and shared base**: every explicit/shared API key must pass the authorized source allowlist; raw model output is no longer echoed in errors, and error text redacts Bearer/sk-/phone/email/ID-card/URL query values; AI wait overlays use unique per-instance ids, clean only their own stack layer, focus an initial control, trap Tab, and restore focus on close; all 8 former legacy `lv-kit` chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions, and `mountPortalOverlay` deduplicates via `parentNode`.
+- **Release workflow and gates**: all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; shared release preflight and budget gates stay green; this repo's `release.yml` migration and Node 24 preflight alignment take effect in this release.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`; local build numbers are backfilled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.36 (2026-12-22)**: Shared base batch 0 security hotfix and release-gate close-out — vault cross-year combined backups/quarantine/fail-closed, reconcile empty-shell batching and SQL fail-closed, Block Assistant 3.9 encrypted-notebook fail-closed/read-only/attribute preservation/formatting rollback, AI official-ID whitelist/cache source isolation/fail-closed secret writes/Tier2 allowedHosts/URL private-network redirect path validation/public-pool expectedOrigin egress binding, native/third-party `#message` snackbars stay visible while the notice center archives silently, and release-gate files-schema budget rules; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.34 (2026-12-21)**: Accessibility & style hygiene close-out — five WP2 contrast fixes reach AA 4.5, reduced-motion is unified with `transition: all` cleanup, unused `--glean-gm-faint` is removed, and pending-review titles use `--glean-ink-2` with fallback; user Markdown, budget JSON and shared kit are unchanged; `pnpm check`, full `pnpm test` (2181 tests), `pnpm build`, `check:bundle`, `check:chunks` and `check:release` all green.
 - **v2026.12.33.1 (2026-12-21)**: Single-repo release: Whale Quick Comment v3.1.0 deep integration — use Whale only when installed, activated/trial valid, not version-blocked, and exposing `handleAddComment`; otherwise fall back seamlessly with a built-in annotation hint. Read-mode primary annotation routes to a single 🐋 button and restores the anchor; public methods preferred with 3 controlled IAL/block fallbacks; 22-check real SiYuan 3.9.0 Electron pilot passed.
 - **v2026.12.33 (2026-12-20)**: Mobile Space & Density Spec v1 batch 2: topbar 53→48px, filter summary 46→40px, filter trigger 34px visual + 44px real hit area, cards 109px, first-screen visible cards 3→5, three bottom buttons on one row; 320px and 130% font no horizontal overflow.
