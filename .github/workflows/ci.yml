@@ -1,3 +1,4 @@
+# Quality gates：PR 与 main/dev/codex push 的质量门禁（WP-08 阶段 2B：复用 xiaolv-suite/.github 两级模板）
 name: Quality gates
 
 on:
@@ -17,66 +18,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: quality
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TZ: Asia/Shanghai
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-
-      - name: Enable project pnpm
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Release provenance verifier self-test
-        run: node scripts/release-provenance.mjs selftest
-
-      - name: Type and Svelte checks
-        run: pnpm check
-
-      - name: Repository hygiene
-        run: git diff --check
-
-      - name: Task ledger consistency
-        run: |
-          if [ -f docs/HANDOFF.md ]; then
-            pnpm task:ledger -- --check
-          fi
-
-      # Build 必须在 Test 之前：dist 依赖的断言（体积预算 / 分包产物 / 编译后 CSS）
-      # 只在 dist 存在时执行，顺序反了就会被静默跳过。
-      - name: Production build
-        run: pnpm build
-
-      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
-        run: pnpm run check:bundle
-
-      - name: Test suite
-        env:
-          GLEAN_REQUIRE_DIST: "1"
-        run: pnpm test
-
-      - name: Synthetic performance regression guard
-        run: pnpm perf:check
-
-      - name: Visual baseline contract
-        run: pnpm visual:check
-
-      - name: Release artifact check
-        run: pnpm check:release
-
-      # GH2 dry run：用本次 CI 真实构建产物跑一遍 record + verify（分支无 tag，只核对提交/记录/包哈希/分包）。
-      - name: Release provenance record + verify (workflow dry run)
-        run: |
-          node scripts/release-provenance.mjs record --commit "${GITHUB_SHA}"
-          node scripts/release-provenance.mjs verify --commit "${GITHUB_SHA}"
+  ci:
+    uses: xiaolv-suite/.github/.github/workflows/reusable-plugin-ci.yml@main
+    with:
+      plugin-name: siyuan-glean
+      node-version: "24"
+      install-args: --frozen-lockfile
+      tz: Asia/Shanghai
+      browser-mode: none
+      pre-check-command: git diff --check
+      check-command: pnpm check
+      extra-fast-commands: if [ -f docs/HANDOFF.md ]; then pnpm task:ledger -- --check; fi
+      build-command: pnpm build
+      bundle-budget-command: pnpm run check:bundle
+      test-command: GLEAN_REQUIRE_DIST=1 pnpm test
+      post-test-commands: |-
+        pnpm perf:check
+        pnpm visual:check
+        pnpm check:release
+      run-provenance-check: true
