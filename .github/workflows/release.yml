@@ -1,76 +1,44 @@
+# Release：Tag v* 正式发版 + workflow_dispatch dry-run 演练（WP-08 Wave 1：复用 xiaolv-suite/.github 模板）
+# 注意：禁止在 caller 顶层声明 concurrency: group: release-${{ github.ref }}（模板已内置，重复声明会死锁）。
+# 保留独立 codeql.yml 不动。
 name: Release
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Rehearsal mode (skip tag checks & Release publish, upload dry-run artifacts)"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-release:
-    runs-on: ubuntu-latest
-    env:
-      TZ: Asia/Shanghai
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Build 先于 Test/Check：EN-06 release-gate 要求同 job 内 Build 在 Test/Check 之前；
-      # dist 依赖的体积/分包/编译后 CSS 断言也只在 build 之后才有效。
-      - name: Build plugin package
-        run: pnpm run build
-
-      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
-        run: pnpm run check:bundle
-
-      - name: Package SHA-256 sidecar
-        run: sha256sum package.zip > package.zip.sha256
-      # 思源集市规则发版硬前提（bazaar#2728：四段版本/清单/产包不合规直接失败，不创建 Release）。
-      - name: Bazaar release preflight (hard gate)
-        run: node scripts/bazaar-release-preflight.mjs
-
-      # GH2：构建完成后立即落构建记录（tag + commit + dist 全量哈希 + zip 中央目录）。
-      - name: Record release provenance (tag/commit/artifact hashes)
-        run: node scripts/release-provenance.mjs record --tag "${GITHUB_REF_NAME}" --commit "${GITHUB_SHA}"
-
-      - name: Type and Svelte checks
-        run: pnpm run check
-
-      - name: Test suite
-        env:
-          GLEAN_REQUIRE_DIST: "1"
-        run: pnpm test
-
-      - name: Check release assets
-        run: pnpm run check:release
-
-      # GH2：发布前显式比对标签↔清单↔提交↔构建记录↔package.zip SHA-256，任一不符即停。
-      - name: Verify release provenance (tag/version/commit/package SHA-256)
-        run: node scripts/release-provenance.mjs verify --tag "${GITHUB_REF_NAME}" --commit "${GITHUB_SHA}"
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            package.zip
-            package.zip.sha256
-            .artifacts/release-provenance.json
-            dist/index.js
-            dist/index.css
-            plugin.json
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  release:
+    permissions:
+      contents: write
+    uses: xiaolv-suite/.github/.github/workflows/reusable-plugin-release.yml@main
+    with:
+      plugin-name: siyuan-glean
+      node-version: "24"
+      tz: Asia/Shanghai
+      browser-mode: none
+      build-command: pnpm run build
+      zip-from-dist: false
+      checksum-mode: sidecar
+      bundle-budget-command: pnpm run check:bundle
+      verify-commands: |-
+        pnpm run check
+        GLEAN_REQUIRE_DIST=1 pnpm test
+      post-verify-commands: pnpm run check:release
+      run-provenance: true
+      verify-archive-layout: true
+      release-notes-mode: generated
+      extra-release-assets: dist/index.js,dist/index.css,plugin.json
+      # Manual workflow_dispatch runs always execute as dry-run (cannot cut a Release from main).
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
