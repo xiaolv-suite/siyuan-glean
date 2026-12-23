@@ -70,7 +70,7 @@ onMount(() => {
     }).catch((error) => {
         if (!active || disposed || completed) return;
         prefsLoaded = true;
-        console.warn("[glean] 引导进度读取失败:", error);
+        console.warn("引导进度读取失败:", error);
         actionFailed = true;
     });
     void listNotebooks().then((items) => {
@@ -83,7 +83,7 @@ onMount(() => {
         }
     }).catch((error) => {
         if (!active || disposed || completed) return;
-        console.warn("[glean] 引导笔记本读取失败:", error);
+        console.warn("引导笔记本读取失败:", error);
         actionFailed = true;
     });
     return () => {
@@ -118,7 +118,7 @@ async function persist(): Promise<void> {
 }
 
 function reportActionFailure(label: string, error: unknown): void {
-    console.warn(`[glean] ${label}:`, error);
+    console.warn(label, error);
     actionFailed = true;
 }
 
@@ -147,7 +147,7 @@ async function moveTo(nextStep: OnboardingStep): Promise<void> {
         actionFailed = false;
         step = nextStep;
     } catch (error) {
-        reportActionFailure("引导进度保存失败", error);
+        reportActionFailure("p", error);
     } finally {
         actionBusy = false;
     }
@@ -164,7 +164,7 @@ async function runScan(): Promise<void> {
         if (!disposed && !completed) preview = nextPreview;
     } catch (error) {
         if (!disposed && !completed) {
-            console.warn("[glean] 引导扫描失败:", error);
+            console.warn(error);
             scanFailed = true;
         }
     } finally {
@@ -217,7 +217,7 @@ async function finish(openImport: boolean): Promise<void> {
                 const { createStarterArticles } = await import("../services/starter-service");
                 await createStarterArticles(facade.pluginInstance, anchorNotebooks[0]);
             } catch (seedErr) {
-                console.debug("[glean] 预置示范文章降级:", seedErr);
+                console.debug(seedErr);
             }
         }
         actionFailed = false;
@@ -253,7 +253,7 @@ async function finishByConfirmingCandidates(): Promise<void> {
         facade.openWorkbenchPopup(preview?.examples.candidates[0]?.id);
     } catch (error) {
         completionRequested = false;
-        reportActionFailure("引导候选确认入口失败", error);
+        reportActionFailure("cands", error);
     } finally {
         actionBusy = false;
     }
@@ -282,7 +282,7 @@ async function finishWithCurrentDoc(): Promise<void> {
         }
     } catch (error) {
         completionRequested = false;
-        reportActionFailure("引导收录活动文档失败", error);
+        reportActionFailure("current", error);
     } finally {
         actionBusy = false;
     }

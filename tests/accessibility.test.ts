@@ -585,3 +585,16 @@ test("topic#158 reduced-motion blanket 关闭动画并保留 opacity 过渡，tr
     assert.match(highlights, /\.glean-reader__outline-mode-btn[\s\S]*?transition:\s*background-color \.15s ease, color \.15s ease, box-shadow \.15s ease;/);
     assert.match(highlights, /\.glean-highlight-outline-item[\s\S]*?transition:\s*background-color \.12s ease, border-color \.12s ease, transform \.12s ease;/);
 });
+
+test("GL-UX-10: 待复核移除需二次确认并可撤销；复制失败给出错误且不报成功", () => {
+    const dock = read("src/ui/DockPanel.svelte");
+    assert.match(dock, /pendingReviewRemoveConfirmId/, "移除队列应有待确认状态");
+    assert.match(dock, /clip\.removeConfirm/, "首次点击应切换到再次确认文案/状态");
+    assert.match(dock, /restorePendingClip/, "移除后撤销应能恢复队列条目");
+    assert.match(dock, /clip\.removedFromQueue/, "移除成功应有可读反馈");
+    assert.match(dock, /clip\.queueRestored/, "撤销恢复应有可读反馈");
+    const copyFn = dock.match(/async function copyPendingReviewBody\([\s\S]*?\n\}/);
+    assert.ok(copyFn, "copyPendingReviewBody 应存在");
+    assert.doesNotMatch(copyFn[0], /\.catch\(\(\)\s*=>\s*undefined\)/, "写入剪贴板失败不得吞掉");
+    assert.match(copyFn[0], /try\s*\{[\s\S]*writeText[\s\S]*clip\.copiedDraft[\s\S]*catch[\s\S]*clip\.copyFailed/, "仅在 writeText resolve 后提示成功，失败走错误提示");
+});

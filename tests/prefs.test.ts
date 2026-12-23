@@ -32,6 +32,7 @@ test("loadUiPrefs：旧存档补齐首启进度默认值", async () => {
         onboardingHintDismissed: false,
         readerAppearance: { fontSize: "normal", lineHeight: "normal", width: "normal", theme: "follow" },
         readerSidebarCollapsed: false,
+        readerCompanionTab: "notes",
         speechRate: 1,
         workbenchPreviewEnabled: true,
         workbenchPreviewRatio: 0.45,
@@ -57,6 +58,7 @@ test("normalizeUiPrefs：非法步骤与已完成状态不会产生可恢复脏�
         onboardingHintDismissed: false,
         readerAppearance: { fontSize: "normal", lineHeight: "normal", width: "normal", theme: "follow" },
         readerSidebarCollapsed: false,
+        readerCompanionTab: "notes",
         speechRate: 1,
         workbenchPreviewEnabled: true,
         workbenchPreviewRatio: 0.45,
@@ -79,6 +81,7 @@ test("normalizeUiPrefs：非法步骤与已完成状态不会产生可恢复脏�
         onboardingHintDismissed: true,
         readerAppearance: { fontSize: "normal", lineHeight: "normal", width: "normal", theme: "follow" },
         readerSidebarCollapsed: false,
+        readerCompanionTab: "notes",
         speechRate: 1,
         workbenchPreviewEnabled: true,
         workbenchPreviewRatio: 0.45,
@@ -356,3 +359,15 @@ test("prefs 等值短路：saveLastViewPref/saveUiPrefs 未变化不写盘也不
     }
 });
 
+
+test("GL-UX-03: ui-prefs 持久化并校验伴生栏 readerCompanionTab", async () => {
+    assert.equal((normalizeUiPrefs({}) as any).readerCompanionTab, "notes");
+    for (const tab of ["notes", "outline", "tools", "ai", "fold"]) {
+        assert.equal((normalizeUiPrefs({ readerCompanionTab: tab }) as any).readerCompanionTab, tab);
+    }
+    assert.equal((normalizeUiPrefs({ readerCompanionTab: "all" }) as any).readerCompanionTab, "notes");
+    assert.equal((normalizeUiPrefs({ readerCompanionTab: "bogus" }) as any).readerCompanionTab, "notes");
+    const harness = createPlugin({});
+    await saveUiPrefs(harness.plugin, { readerCompanionTab: "ai" } as never);
+    assert.equal((harness.read() as any).readerCompanionTab, "ai");
+});

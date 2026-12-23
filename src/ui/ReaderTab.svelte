@@ -61,7 +61,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import ClipStatusActions from "./ClipStatusActions.svelte";
     import ActionPopover from "./ActionPopover.svelte";
     import { openFormattingDialog } from "./formatting-dialog";
-    import { loadUiPrefs, saveUiPrefs } from "../services/prefs";
+    import { loadUiPrefs, saveUiPrefs, type ReaderCompanionTab } from "../services/prefs";
     import { normalizeReaderAppearance, type ReaderAppearance } from "../domain/ui-prefs";
     import { loadReadingOutline } from "../services/outline-service";
     import { listDocHighlights, type HighlightItem } from "../services/highlights";
@@ -309,6 +309,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let docAttrReadonly = $state(false);
     const showBackToTop = $derived((readingPercentage ?? 0) > 12);
     let companionTab = $state<"outline" | "notes" | "ai" | "tools" | "fold" | "all">("notes");
+    let companionTabTouched = $state(false);
+    function persistCompanionTab(next: ReaderCompanionTab): void {
+        companionTabTouched = true;
+        if (companionTab === next) return;
+        companionTab = next;
+        void saveUiPrefs(facade.pluginInstance, { readerCompanionTab: next }).catch(() => undefined);
+    }
     let foldNodes = $state<FoldNode[]>([]);
     let foldLoading = $state(false);
     let foldGlobalLevel = $state<FoldLevel>(2);
@@ -382,7 +389,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             void saveUiPrefs(facade.pluginInstance, { readerSidebarCollapsed: false }).catch(() => undefined);
             immersive = false;
         }
-        companionTab = companionTab === "fold" ? "outline" : "fold";
+        persistCompanionTab(companionTab === "fold" ? "outline" : "fold");
         if (companionTab === "fold" && foldNodes.length === 0) {
             void refreshFoldNodes();
         }
@@ -558,6 +565,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (!mounted) return;
             if (!appearanceTouched) readerAppearance = prefs.readerAppearance;
             if (!sidebarTouched) sidebarCollapsed = prefs.readerSidebarCollapsed;
+            if (!companionTabTouched) companionTab = prefs.readerCompanionTab === "ai" && !aiOn ? "notes" : prefs.readerCompanionTab;
             if (!speechRateTouched && prefs.speechRate) speechRate = prefs.speechRate;
         }).catch(() => undefined);
         const root = readerRoot;
@@ -2246,7 +2254,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
             stopSpeech();
             docHighlights = [];
             readingPercentage = null;
-            companionTab = "notes";
             outlineMode = "headings";
             highlightOutlineTree = null;
             highlightOutlineLoading = false;
@@ -3080,7 +3087,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const needOverlay = immersive || zenMode;
         if (!needOverlay) {
             sidebarCollapsed = false;
-            if (companionTab !== "all") companionTab = "ai";
+            if (companionTab !== "all") persistCompanionTab("ai");
         }
         try {
             const outcome = needOverlay
@@ -3101,7 +3108,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     immersive = false;
                     zenMode = false;
                     sidebarCollapsed = false;
-                    if (companionTab !== "all") companionTab = "ai";
+                    if (companionTab !== "all") persistCompanionTab("ai");
                 }
             } else if (outcome.skipped === "cap") {
                 showMessage(t(i18n, "ai.capReached", { n: activeSettings.ai.enrichDailyCap }), 4000);
@@ -4460,7 +4467,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     aria-controls={highlightsPanelId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--notes"
                     class:glean-reader__side-nav-btn--active={companionTab === "notes"}
-                    onclick={() => { companionTab = "notes"; highlightsOpen = true; }}
+                    onclick={() => { persistCompanionTab("notes"); highlightsOpen = true; }}
                 >
                     <span>{t(i18n, "reader.companionHighlights")}{#if docHighlights.length > 0} ({docHighlights.length}){/if}</span>
                 </button>
@@ -4472,7 +4479,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     aria-controls={outlinePanelId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--outline"
                     class:glean-reader__side-nav-btn--active={companionTab === "outline"}
-                    onclick={() => { companionTab = "outline"; outlineOpen = true; }}
+                    onclick={() => { persistCompanionTab("outline"); outlineOpen = true; }}
                 >
                     <span>{t(i18n, "reader.companionOutline")}{#if outline.length > 0} ({outline.length}){/if}</span>
                 </button>
@@ -4484,18 +4491,18 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     aria-controls={companionTab === "ai" ? aiPanelId : companionTab === "fold" ? foldPanelId : moreToolsId}
                     class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
                     class:glean-reader__side-nav-btn--active={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
-                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { companionTab = "tools"; } }}
+                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { persistCompanionTab("tools"); } }}
                 >
                     <span>{t(i18n, "reader.companionMore")}</span>
                 </button>
             </div>
             {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
                 <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
-                    <button id={toolsTabId} type="button" role="tab" aria-selected={companionTab === "tools"} aria-controls={moreToolsId} class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { companionTab = "tools"; }}>{t(i18n, "reader.companionTabTools")}</button>
+                    <button id={toolsTabId} type="button" role="tab" aria-selected={companionTab === "tools"} aria-controls={moreToolsId} class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { persistCompanionTab("tools"); }}>{t(i18n, "reader.companionTabTools")}</button>
                     {#if aiOn}
-                        <button id={aiTabId} type="button" role="tab" aria-selected={companionTab === "ai"} aria-controls={aiPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => (companionTab = "ai")}>{t(i18n, "reader.companionTabAi")}</button>
+                        <button id={aiTabId} type="button" role="tab" aria-selected={companionTab === "ai"} aria-controls={aiPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => persistCompanionTab("ai")}>{t(i18n, "reader.companionTabAi")}</button>
                     {/if}
-                    <button id={foldTabId} type="button" role="tab" aria-selected={companionTab === "fold"} aria-controls={foldPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { companionTab = "fold"; if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
+                    <button id={foldTabId} type="button" role="tab" aria-selected={companionTab === "fold"} aria-controls={foldPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { persistCompanionTab("fold"); if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
                 </div>
             {/if}
             {#if isWechatArticle && (companionTab === "tools" || companionTab === "all")}

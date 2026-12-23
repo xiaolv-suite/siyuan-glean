@@ -46,6 +46,12 @@ function normalizeMobileReaderAppearance(raw: unknown): MobileReaderAppearance {
     return { fontSize, lineHeight };
 }
 
+export type ReaderCompanionTab = "notes" | "outline" | "tools" | "ai" | "fold";
+
+function normalizeReaderCompanionTab(raw: unknown): ReaderCompanionTab {
+    return raw === "outline" || raw === "tools" || raw === "ai" || raw === "fold" || raw === "notes" ? raw : "notes";
+}
+
 export interface UiPrefs {
     /** 上次停留的面板视图 */
     lastView: string;
@@ -59,6 +65,8 @@ export interface UiPrefs {
     onboardingHintDismissed: boolean;
     readerAppearance: ReaderAppearance;
     readerSidebarCollapsed: boolean;
+    /** GL-UX-03：上次选中的伴生栏 tab，切文与重开阅读器保持（默认本文摘录） */
+    readerCompanionTab: ReaderCompanionTab;
     speechRate: number;
     workbenchPreviewEnabled: boolean;
     workbenchPreviewRatio: number;
@@ -84,6 +92,7 @@ const DEFAULTS: UiPrefs = {
     onboardingHintDismissed: false,
     readerAppearance: { ...DEFAULT_READER_APPEARANCE },
     readerSidebarCollapsed: false,
+    readerCompanionTab: "notes",
     speechRate: 1,
     workbenchPreviewEnabled: true,
     workbenchPreviewRatio: normalizePreviewRatio(undefined),
@@ -119,6 +128,7 @@ export function normalizeUiPrefs(raw: unknown): UiPrefs {
         onboardingHintDismissed,
         readerAppearance: normalizeReaderAppearance(partial.readerAppearance),
         readerSidebarCollapsed: partial.readerSidebarCollapsed === true,
+        readerCompanionTab: normalizeReaderCompanionTab(partial.readerCompanionTab),
         speechRate: typeof partial.speechRate === "number" && Number.isFinite(partial.speechRate) ? clampSpeechRate(partial.speechRate) : 1,
         workbenchPreviewEnabled: typeof partial.workbenchPreviewEnabled === "boolean" ? partial.workbenchPreviewEnabled : true,
         workbenchPreviewRatio: normalizePreviewRatio(partial.workbenchPreviewRatio),

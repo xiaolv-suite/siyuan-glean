@@ -256,6 +256,20 @@ export function discardPendingClip(id: string): void {
     removePendingClip(id);
 }
 
+/** GL-UX-10：撤销移除时恢复同一队列条目（保留 id / 状态 / 候选与草稿正文）；读失败时绝不写空覆盖。 */
+export function restorePendingClip(item: PendingClipItem): boolean {
+    const read = readPendingClipsStrict();
+    const current = read.ok ? read.items : (memoryQueueMirror ? memoryQueueMirror.map((i) => ({ ...i })) : null);
+    if (!current) return false;
+    if (current.some((entry) => entry.id === item.id)) return true;
+    try {
+        savePendingClips([{ ...item }, ...current]);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** 显式恢复入口：为无法自证的待确认条目生成全新凭证，作为新副本重新同步。
  *  只由用户点击触发；旧同名文档始终不写不删。 */
 export async function retryPendingClipAsNewCopy(facade: GleanFacade, id: string): Promise<boolean> {

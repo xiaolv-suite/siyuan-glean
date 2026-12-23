@@ -388,6 +388,7 @@ type PendingReviewItemView = {
     reviewCandidates?: Array<{ id: string; title: string; hpath: string }>;
 };
 let pendingReviewItems = $state<PendingReviewItemView[]>([]);
+let pendingReviewRemoveConfirmId = $state("");
 let focusRequested = false;
 let focusGeneration = $state(0);
 /** 本面板刚发出的数据变更不该再触发自己的整库对账。 */
@@ -1958,6 +1959,9 @@ async function refreshPendingReview(): Promise<void> {
     } catch {
         pendingReviewItems = [];
     }
+    if (pendingReviewRemoveConfirmId && !pendingReviewItems.some((item) => item.id === pendingReviewRemoveConfirmId)) {
+        pendingReviewRemoveConfirmId = "";
+    }
 }
 
 async function retryPendingReview(id: string): Promise<void> {
@@ -1971,19 +1975,56 @@ async function retryPendingReview(id: string): Promise<void> {
     }
 }
 
-function discardPendingReview(id: string): void {
-    void import("../services/clip-sync-queue.ts").then(({ discardPendingClip }) => {
+async function discardPendingReview(id: string): Promise<void> {
+    if (pendingReviewRemoveConfirmId !== id) {
+        pendingReviewRemoveConfirmId = id;
+        return;
+    }
+    pendingReviewRemoveConfirmId = "";
+    try {
+        const { discardPendingClip, restorePendingClip, getPendingClips } = await import("../services/clip-sync-queue.ts");
+        const source = getPendingClips().find((entry) => entry.id === id) ?? null;
+        if (!source) {
+            await refreshPendingReview();
+            return;
+        }
         discardPendingClip(id);
-        void refreshPendingReview();
-    }).catch(() => undefined);
+        await refreshPendingReview();
+        const doneMsg = t(i18n, "clip.removedFromQueue");
+        if (typeof lvNotify?.undo === "function") {
+            lvNotify.undo({
+                source: t(i18n, "pluginName"),
+                message: doneMsg,
+                undoLabel: t(i18n, "resurface.undo"),
+                duration: 8000,
+                onUndo: () => {
+                    if (restorePendingClip(source)) {
+                        void refreshPendingReview();
+                        showNotice(t(i18n, "clip.queueRestored"), 2500, "info");
+                    } else {
+                        showNotice(t(i18n, "msg.actionFailed"), 3000, "error");
+                    }
+                },
+            });
+        } else {
+            showNotice(doneMsg, 3000, "info");
+        }
+    } catch {
+        showNotice(t(i18n, "msg.actionFailed"), 3000, "error");
+    }
 }
 
 async function copyPendingReviewBody(id: string): Promise<void> {
     const item = pendingReviewItems.find((entry) => entry.id === id);
     if (!item) return;
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(item.md).catch(() => undefined);
+    try {
+        if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+            throw new Error("clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(item.md);
         showNotice(t(i18n, "clip.copiedDraft"), 2500, "info");
+    } catch {
+        showNotice(t(i18n, "clip.copyFailed"), 3500, "error");
     }
 }
 
@@ -4348,7 +4389,7 @@ $effect(() => {
                             {/if}
                             <button type="button" class="glean-linkish" onclick={() => void retryPendingReview(item.id)}>{t(i18n, "clip.createCopy")}</button>
                             <button type="button" class="glean-linkish" onclick={() => void copyPendingReviewBody(item.id)}>{t(i18n, "clip.copyBody")}</button>
-                            <button type="button" class="glean-linkish" onclick={() => discardPendingReview(item.id)}>{t(i18n, "clip.removeFromQueue")}</button>
+                            <button type="button" class="glean-linkish" onclick={() => void discardPendingReview(item.id)}>{t(i18n, pendingReviewRemoveConfirmId === item.id ? "clip.removeConfirm" : "clip.removeFromQueue")}</button>
                         </div>
                     </li>
                 {/each}

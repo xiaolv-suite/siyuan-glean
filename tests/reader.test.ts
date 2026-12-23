@@ -249,3 +249,11 @@ test("ReaderTab 大纲项章节块引用复制与过滤框 Escape 清空接线�
     assert.match(tab, /glean-reader__outline-row/);
     assert.match(tab, /if \(e\.key === "Escape" && outlineFilter\)/);
 });
+
+test("GL-UX-03: ReaderTab 切文不重置 companionTab，加载/保存伴生栏偏好", () => {
+    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    assert.doesNotMatch(reader, /readingPercentage = null;\s*companionTab = "notes";/, "文档加载重置块不得强制回到 notes");
+    assert.match(reader, /prefs\.readerCompanionTab/, "ReaderTab 应读取持久化的 readerCompanionTab");
+    assert.match(reader, /readerCompanionTab:\s*next/, "ReaderTab 切换 tab 应保存 readerCompanionTab");
+    assert.match(reader, /function persistCompanionTab\(/, "ReaderTab 应有统一的 tab 切换持久化函数");
+});

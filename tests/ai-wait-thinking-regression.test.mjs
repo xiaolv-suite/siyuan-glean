@@ -487,7 +487,7 @@ test("全仓 15 处 AI/语义检索入口全部接入标准 .lv-ai-thinking 与 
     assert.match(reader, /scenario: "socratic"[\s\S]{0,300}onCancel: cancelGhostreader/);
     assert.doesNotMatch(reader, /正在深度思考与剖析\.\.\./);
     assert.match(reader, /kind: "ai-thinking"[\s\S]{0,420}onCancel: cancelAiTask/);
-    assert.match(reader, /runTranslate[\s\S]{0,600}companionTab\s*=\s*"ai"/);
+    assert.match(reader, /runTranslate[\s\S]{0,600}(?:companionTab\s*=\s*"ai"|persistCompanionTab\("ai"\))/);
     assert.match(reader, /runTranslate[\s\S]{0,700}withLvAiWait/);
     assert.match(reader, /onCancelAiEnrich: cancelFoldAiEnrich/);
 
@@ -520,6 +520,6 @@ test("全仓 15 处 AI/语义检索入口全部接入标准 .lv-ai-thinking 与 
     // 必须处于 untrack(...) 内部，禁止因设置 AbortController 而自触发重跑、当场中止 AI 请求并弹回 outline。
     assert.match(
         reader,
-        /\$effect\(\(\)\s*=>\s*\{\s*const id = docId;\s*const host = protyleHost;\s*if \(!id \|\| !host\) return;[\s\S]{0,300}untrack\(\(\)\s*=>\s*\{[\s\S]*aiAbort\?\.abort\(\);[\s\S]*companionTab = "outline";[\s\S]*\}\);/,
+        /\$effect\(\(\)\s*=>\s*\{\s*const id = docId;\s*const host = protyleHost;\s*if \(!id \|\| !host\) return;[\s\S]{0,300}untrack\(\(\)\s*=>\s*\{[\s\S]*aiAbort\?\.abort\(\);[\s\S]*outlineMode = "headings";[\s\S]*\}\);/,
     );
 });

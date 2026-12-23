@@ -25,6 +25,7 @@ const {
     getPendingClips,
     removePendingClip,
     discardPendingClip,
+    restorePendingClip,
     updatePendingClip,
     flushPendingClips,
     getUnpersistedClipDrafts,
@@ -386,5 +387,35 @@ test("GL-03 flushPendingClips：循环中途 isLoaded=false 即停，不继续�
     } finally {
         globalThis.localStorage = originalLocalStorage;
         delete globalThis.__gleanQueuePost;
+    }
+});
+
+test("GL-UX-10: discard + restorePendingClip 恢复撤回条目且字段完整", () => {
+    const originalLocalStorage = globalThis.localStorage;
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, String(v)); },
+        removeItem: (k: string) => { store.delete(k); },
+    };
+    try {
+        const first = enqueuePendingClip({ notebookId: "nb-001", title: "待确认一", md: "正文一", isUrl: false });
+        updatePendingClip(first.id, { status: "needs-review", reviewReason: "legacy-no-credential" });
+        const second = enqueuePendingClip({ notebookId: "nb-001", title: "待确认二", md: "正文二", isUrl: false });
+        updatePendingClip(second.id, { status: "needs-review" });
+        const snapshot = getPendingClips().find((item: any) => item.id === first.id);
+        assert.ok(snapshot);
+        discardPendingClip(first.id);
+        assert.equal(getPendingClips().some((item: any) => item.id === first.id), false);
+        assert.equal(restorePendingClip(snapshot), true);
+        const restored = getPendingClips().find((item: any) => item.id === first.id);
+        assert.ok(restored, "restorePendingClip 应恢复被移除的条目");
+        assert.equal(restored.title, "待确认一");
+        assert.equal(restored.md, "正文一");
+        assert.equal(restored.status, "needs-review");
+        assert.deepEqual(restored.reviewReason, "legacy-no-credential");
+        assert.ok(getPendingClips().some((item: any) => item.id === second.id), "不得影响其它队列条目");
+    } finally {
+        globalThis.localStorage = originalLocalStorage;
     }
 });
