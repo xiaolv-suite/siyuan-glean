@@ -10,7 +10,8 @@
 - **WP-11 legacy 清零**：8 个 legacy 分包全部由 TypeScript 重建——`lv-kit-ai-hub`（含 P2-6/P2-7）、`lv-kit-compass-settings`、`lv-kit-compass-dock`、`lv-kit-compass` 主包（对齐 B-02 toast 只隐藏不代点 + 修复 C-08 51 处多余右括号恢复边框/背景/阴影）；`public/lv-kit-*.js` 与 `.lv-kit.lock.json` 同步，`legacyPatches: []`。
 - **B-01 capture 安全修复与 focus-trap**：`lv-kit-capture` 的 title/data-doc-id 统一 HTML 转义，上传扩展名白名单清洗防路径穿越（57,406 B）；`mountPortalOverlay` 用 `parentNode` 判重避免重复挂载（ai-hub 91,504 B）。
 - **发布工作流**：8 仓 `release.yml` 切换 `reusable-plugin-release` 模板并完成 dry-run 验证；Linux 预检 Node 24 对齐；不改预算 JSON/基线。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；本地构建实测值在 build commit 回填。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **本地构建（2026-12-23）**：`dist/index.js` 666586 B（gzip 215600 B）、`dist/index.css` 574731 B、`package.zip` 2318883 B / SHA-256 `f96d59d9c9cae307378129c0b4128fad8d8d1db9512627f4e4d35eb652b94897`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215600 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）。
 
 ## v2026.12.36 - 2026-12-22
 
