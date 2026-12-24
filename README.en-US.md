@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.39**
+**Current version: v2026.12.40**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,22 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.39 Excerpt Card Keyboard Safety, Dark Contrast and Dirty-Draft Protection
+## 📝 Recent Updates · 2026.12.40 Reader Modernization, Index Write Governance and Mobile Adaptation
 
-**v2026.12.39 (2026-12-24)**
+**v2026.12.40 (2026-12-24)**
 
-> Follows the previous release. This release focuses on reading and editing experience fixes (no shared-base changes): excerpt cards no longer hijack keyboard events for the whole card, dark-mode read-later/change-date text contrast is improved, the companion tab gains a one-click AI reading companion entry and five-tier layering, and dirty drafts in annotation editing, flashcards and author editing now close with a three-way choice that also intercepts outer close paths; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
+> Follows the previous release. This release focuses on reader and stats experience upgrades, derived-index write governance, backup and AI batch mobile adaptation, plus review fixes (no shared-base changes): four-tier typography/line-height/width and modern appearance/more menus, fluid readable heatmap with horizontal scroll and year-switch roving tabindex, skip-unchanged and same-tick index write coalescing, backup diff cards and container-query compact AI batch layout; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
 
-- **Excerpt card keyboard and dark contrast**: excerpt cards no longer hijack keyboard events for the whole card, so body text and action buttons are separately reachable (GL-UX-11); dark-mode read-later and change-date text contrast now meets AA (GL-UX-08).
-- **One-click AI companion and five-tier layering**: the companion tab adds a one-click AI reading companion entry and organizes reading into five tiers (GL-UX-04).
-- **Three-way dirty-draft close**: unsaved drafts in the annotation editor, flashcards and author editor now prompt "Save and close / Discard changes / Keep editing" and intercept outer X, overlay and Esc closes (GL-UX-09).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`; local build numbers are filled in the build commit.
+- **Reader typography and menus**: desktop 16/18/21/24px (default 18px), mobile 15/16/18/21px with 20px side padding; headings/blockquotes scale proportionally; appearance pill controls preview immediately and highlight the nearest tier for legacy line-height prefs; the more menu adds groups/icons/shortcuts/roving keyboard, restores focus to its trigger after activation unless opening a new layer, and blocks Alt shortcut pass-through while open.
+- **Stats heatmap and loading**: yearly heatmap uses actual week columns (including 54 columns for leap years) and fills fluidly, keeping readable cell width with horizontal scroll in narrow containers; switching years clears stale focus/filter days and falls back to the first day; ProtyleHost uses a 4–6 line skeleton with aria live.
+- **Index write governance**: unchanged derived-index content skips full-file saves; same-tick incremental attribute writes coalesce into one persist and replay in order with recoverable failures; mark-done merges status/done time/reading minutes into one attribute write and one index persist.
+- **Mobile and narrow containers**: backup diff table becomes field cards at ≤600px (44px check target); AI batch uses a container-query compact layout in a 320px Dock and 390px mobile with ≥44px close/buttons and adaptive pager.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.39 (2026-12-24)**: Excerpt card keyboard safety, dark contrast and dirty-draft protection — excerpt cards no longer hijack keyboard events, dark read-later/change-date contrast reaches AA, the companion tab gains a one-click AI companion entry and five-tier layering, and dirty drafts in annotation/flashcard/author editors close via a three-way choice intercepting outer X/overlay/Esc; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.38 (2026-12-24)**: Companion tab persistence, review removal safety and copy feedback — switching articles keeps the companion tab choice and refreshes fold nodes for the fold tab, review-queue removal requires a second confirmation with 8-second undo, and excerpt-copy failures report the real error; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.37 (2026-12-23)**: Shared base AI security hardening, legacy zero-out and release workflow close-out — explicit/shared API keys must pass the authorized source allowlist, errors are redacted, AI wait overlays use unique per-instance ids, clean only their own stack layer and support initial focus and focus-trap restore; all 8 former legacy chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions; all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.36 (2026-12-22)**: Shared base batch 0 security hotfix and release-gate close-out — vault cross-year combined backups/quarantine/fail-closed, reconcile empty-shell batching and SQL fail-closed, Block Assistant 3.9 encrypted-notebook fail-closed/read-only/attribute preservation/formatting rollback, AI official-ID whitelist/cache source isolation/fail-closed secret writes/Tier2 allowedHosts/URL private-network redirect path validation/public-pool expectedOrigin egress binding, native/third-party `#message` snackbars stay visible while the notice center archives silently, and release-gate files-schema budget rules; user Markdown, budget JSON and shared kit unchanged.
