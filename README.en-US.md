@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.38**
+**Current version: v2026.12.39**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,19 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.38 Companion Tab Persistence, Review Removal Safety and Copy Feedback
+## 📝 Recent Updates · 2026.12.39 Excerpt Card Keyboard Safety, Dark Contrast and Dirty-Draft Protection
 
-**v2026.12.38 (2026-12-24)**
+**v2026.12.39 (2026-12-24)**
 
-> Follows the previous release. This release focuses on reading and review-queue experience fixes (no shared-base changes): switching articles keeps the companion tab choice and refreshes fold nodes for the fold tab, review-queue removal requires a second click with an 8-second undo, and copy failures show a real error instead of a false success. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
+> Follows the previous release. This release focuses on reading and editing experience fixes (no shared-base changes): excerpt cards no longer hijack keyboard events for the whole card, dark-mode read-later/change-date text contrast is improved, the companion tab gains a one-click AI reading companion entry and five-tier layering, and dirty drafts in annotation editing, flashcards and author editing now close with a three-way choice that also intercepts outer close paths; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
 
-- **Companion tab persistence**: switching articles keeps the current companion tab (including the fold tab), persisted in preferences; selecting the fold tab refreshes fold nodes automatically so stale data from the previous article is not shown.
-- **Review removal safety and copy feedback**: removing an item from the review queue now requires a second confirmation and can be undone within 8 seconds to restore it to the queue; copying an excerpt reports the real error instead of a false success.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`; local build numbers are backfilled in the build commit.
+- **Excerpt card keyboard and dark contrast**: excerpt cards no longer hijack keyboard events for the whole card, so body text and action buttons are separately reachable (GL-UX-11); dark-mode read-later and change-date text contrast now meets AA (GL-UX-08).
+- **One-click AI companion and five-tier layering**: the companion tab adds a one-click AI reading companion entry and organizes reading into five tiers (GL-UX-04).
+- **Three-way dirty-draft close**: unsaved drafts in the annotation editor, flashcards and author editor now prompt "Save and close / Discard changes / Keep editing" and intercept outer X, overlay and Esc closes (GL-UX-09).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.38 (2026-12-24)**: Companion tab persistence, review removal safety and copy feedback — switching articles keeps the companion tab choice and refreshes fold nodes for the fold tab, review-queue removal requires a second confirmation with 8-second undo, and excerpt-copy failures report the real error; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.37 (2026-12-23)**: Shared base AI security hardening, legacy zero-out and release workflow close-out — explicit/shared API keys must pass the authorized source allowlist, errors are redacted, AI wait overlays use unique per-instance ids, clean only their own stack layer and support initial focus and focus-trap restore; all 8 former legacy chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions; all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.36 (2026-12-22)**: Shared base batch 0 security hotfix and release-gate close-out — vault cross-year combined backups/quarantine/fail-closed, reconcile empty-shell batching and SQL fail-closed, Block Assistant 3.9 encrypted-notebook fail-closed/read-only/attribute preservation/formatting rollback, AI official-ID whitelist/cache source isolation/fail-closed secret writes/Tier2 allowedHosts/URL private-network redirect path validation/public-pool expectedOrigin egress binding, native/third-party `#message` snackbars stay visible while the notice center archives silently, and release-gate files-schema budget rules; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.34 (2026-12-21)**: Accessibility & style hygiene close-out — five WP2 contrast fixes reach AA 4.5, reduced-motion is unified with `transition: all` cleanup, unused `--glean-gm-faint` is removed, and pending-review titles use `--glean-ink-2` with fallback; user Markdown, budget JSON and shared kit are unchanged; `pnpm check`, full `pnpm test` (2181 tests), `pnpm build`, `check:bundle`, `check:chunks` and `check:release` all green.

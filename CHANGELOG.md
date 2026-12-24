@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.39 - 2026-12-24
+
+### 摘录卡键盘安全、暗色对比度与编辑防丢稿
+
+> 承接 `v2026.12.38`（上一版）。本版为拾遗阅读与编辑体验修复，不涉及共享底座代码变更；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **摘录卡键盘与暗色对比度**：摘录卡整卡不再劫持键盘，正文与操作按钮各自清晰可达（GL-UX-11）；暗色待读/改天文字对比度提升至 AA（GL-UX-08）。
+- **一级直达 AI 伴读与五阶分层**：伴生栏提供一级直达 AI 伴读入口，阅读层级整理为五阶分层（GL-UX-04）。
+- **三处编辑脏稿关闭三选一**：批注/闪卡/作者编辑弹窗在脏稿时关闭统一为「保存并关闭 / 放弃修改 / 继续编辑」，并拦截外层 X、遮罩与 Esc 关闭（`DirtyCloseBar`、`createFlashcardCloseController`，GL-UX-09）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+
 ## v2026.12.38 - 2026-12-24
 
 ### 伴生栏切文保持、待复核防误删与复制反馈

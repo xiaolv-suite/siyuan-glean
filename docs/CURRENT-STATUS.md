@@ -1,17 +1,18 @@
 # 小驴拾遗当前状态
 
-更新：2026-12-24（已发布 `v2026.12.33`、`v2026.12.33.1`、`v2026.12.34`、`v2026.12.36`、`v2026.12.37`、`v2026.12.38`；v2026.12.38 Release 实际资产已回写 sidecar，本机 live 待同步）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
+更新：2026-12-24（已发布 `v2026.12.33`、`v2026.12.33.1`、`v2026.12.34`、`v2026.12.36`、`v2026.12.37`、`v2026.12.38`；v2026.12.38 Release 实际资产已回写 sidecar，本机 live 待同步；现进入 `v2026.12.39` 版本与文档升版：摘录卡键盘、暗色待读对比度、一级直达 AI 伴读/五阶分层、三弹窗脏稿守卫已合入，本地构建与全量门禁进行中，未 push、未打 tag）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
+- 本地候选构建（2026-12-24，v2026.12.39 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；
 - Release 实际构建（2026-12-24，v2026.12.38 tag CI Linux，release id 495464219）：`package.zip` 2320071 B / SHA-256 `b432171a9b067436c77c3302c824d5091b88d91ee0a5674c2bd89ff32bca7eb7`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`，平台构建差异，大小相同、哈希不同，以 Release 为准）。
-- 本地候选构建（2026-12-24，v2026.12.38 本地 Windows 构建）：`dist/index.js` 666944 B（gzip 215709 B）、`dist/index.css` 574731 B、`package.zip` 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`（本地快照留档）；`check:bundle` 主包 215709 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3688797 B、gzip 1060770 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；
+- 上一版本地候选构建（2026-12-24，v2026.12.38 本地 Windows 构建）：`dist/index.js` 666944 B（gzip 215709 B）、`dist/index.css` 574731 B、`package.zip` 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`（本地快照留档）；`check:bundle` 主包 215709 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3688797 B、gzip 1060770 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；
 - Release 实际构建（2026-12-23，v2026.12.37 tag CI Linux，release id 494511315）：`package.zip` 2318883 B / SHA-256 `fee53d9051964706491c353ff726afa16a7748bf5090553c2309a87889ad06f6`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2318883 B / SHA-256 `f96d59d9c9cae307378129c0b4128fad8d8d1db9512627f4e4d35eb652b94897`，平台构建差异，大小相同、哈希不同，以 Release 为准）。
 - 上一版本地候选构建（2026-12-23，v2026.12.37 本地 Windows 构建）：`dist/index.js` 666586 B（gzip 215600 B）、`dist/index.css` 574731 B、`package.zip` 2318883 B / SHA-256 `f96d59d9c9cae307378129c0b4128fad8d8d1db9512627f4e4d35eb652b94897`（本地快照留档）；`check:bundle` 主包 215600 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；
 - 上一版本地候选构建（2026-12-22，v2026.12.36 本地 Windows 构建）：`dist/index.js` 667960 B（gzip 215903 B）、`dist/index.css` 574731 B、`package.zip` 2318582 B / SHA-256 `d00c464223e0c8d94fe79122b5f660d7e86bc2d34750b46cab2cc73a9d8a5dfc`（本地快照留档）；`check:bundle` 主包 215903 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3686619 B、gzip 1060045 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；Release 实际构建（2026-12-22，v2026.12.36 tag CI Linux，release id 493091349）：`package.zip` 2318582 B / SHA-256 `cfc3565b8378dda465b597354b581ed0a2acfd54c16aad369facada19eb31b5d`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2318582 B / SHA-256 `d00c464223e0c8d94fe79122b5f660d7e86bc2d34750b46cab2cc73a9d8a5dfc`，平台构建差异，大小相同、哈希不同，以 Release 为准）；已发布 v2026.12.34 Release 实际构建（2026-12-21，tag CI Linux，release id 491277558）：`package.zip` 2331829 B / SHA-256 `55be77761a2b7300398da2ba75911994f9d28fd1aa147e2a4bcba918da754ad3`（`package.zip.sha256` 已按 Release 实际资产回写）；已发布 v2026.12.33.1 Release 实际构建（2026-12-21，tag CI Linux，release id 490781030）：`package.zip` 2330781 B / SHA-256 `68a2e586ef1a050054914074b99257d08b69838777b783f7fada40874fa65f7b`；已发布 v2026.12.33 Release 实际构建（2026-12-21，tag CI Linux，release id 490178005）：`dist/index.js` 670218 B（gzip 215554 B）、`dist/index.css` 574641 B、`package.zip` 2334842 B / SHA-256 `e48d9f04a8b870a10a3c0898a469e2d166b0150a460bf71fc62889393a5d0bcc`（留档）。
 
-> **发布状态口径（2026-12-24）**：已发布的是 `v2026.12.38`（GitHub Release，Release id 495464219）。本地提交与 tag `v2026.12.38` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
+> **发布状态口径（2026-12-24）**：已发布的是 `v2026.12.38`（GitHub Release，Release id 495464219）。本地提交与 tag `v2026.12.38` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；当前本机 HEAD（含摘录卡键盘、暗色对比度、一级直达与三弹窗脏稿守卫）领先 `v2026.12.38` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `PLUGIN_VERSION` 已统一升版 `2026.12.39`（发版准备中）。
 
-- 源码版本：`2026.12.38`（已发布；live 待同步）。
+- 源码版本：`2026.12.39`（发版准备中；承接 `v2026.12.38`）。
 - 发布/安装：v2026.12.28 已发布 GitHub Release（`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`）；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
-- 本版内容：阅读与待复核体验修复——切换文章保持伴生栏选择（含 fold 折叠页签自动刷新折叠节点），待复核队列移除二次确认与 8 秒撤销恢复，复制摘录失败真实提示不再假成功；不涉及共享底座代码变更，不改用户 Markdown，不改预算数值。
+- 本版内容：阅读与编辑体验修复——摘录卡整卡不再劫持键盘（正文/操作按钮各自可达）、暗色待读/改天文字对比度提升、伴生栏一级直达 AI 伴读与五阶分层、批注/闪卡/作者编辑三处脏稿关闭改三选一并拦截外层 X/遮罩/Esc；不改用户 Markdown，不改预算数值。
 - v2026.12.28 Release 实际构建（Linux CI，2026-12-18）：`dist/index.js` 609308 B、`dist/index.css` 574378 B、`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`（`package.zip.sha256` 已按 Release 回填）。
 - 历史：v2026.12.22 Release 实际构建（Linux CI，2026-12-17）：`dist/index.js` 615303 B（gzip 197973 B）、`dist/index.css` 574378 B（gzip 77305 B）、`package.zip` 2487691 B / SHA-256 `ac6c4d3296139067066de384f86e9687034e99b9866436f1d4a7e2affda8ec30`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test` 结果以发版记录/CI 为准；本地构建 sidecar 仅供本地门禁，发行哈希以 tag CI 为准。
@@ -22,6 +23,11 @@
 
 - 当前开放待办只在本文件维护；历史 TODO/ROADMAP/backlog 池已移至 [docs/archive/README.md](archive/README.md)，原路径（除特殊说明外）保留短指针。
 - 归档注记：已落地/需重评代表项：T-3548（阅读断点写回已接入 ReaderTab.svelte）已落地不再排期；T-3327 OCR 原「等待 3.8.7 正式版」条件已过时（当前宿主 3.9.0），仍属未开发但需重评。开放待办只在 docs/CURRENT-STATUS.md 维护。说明：`TODO.md` 因 CI `task:ledger --check` 契约已在发布前恢复原路径。
+
+## 下一版本候选（已升版 2026.12.39，发版准备中：未 push、未打 tag）
+
+- 承接 `v2026.12.38`：摘录卡整卡不再劫持键盘（正文/操作各自可达），暗色待读/改天文字对比度提升，伴生栏一级直达 AI 伴读与五阶分层，批注/闪卡/作者编辑脏稿关闭三选一并拦截外层关闭（`DirtyCloseBar`、`createFlashcardCloseController`）；不改用户 Markdown，不改预算值；`package.json`/`plugin.json`/`PLUGIN_VERSION`/中英文 README/CHANGELOG/发布候选材料统一升级 `2026.12.39`。
+- 以上仅为本地版本与文档准备记录，不代表已发布或已同步 live；本地构建与全量门禁结果在 build commit 回填。
 
 ## v2026.12.38 发布记录（已发布，live 待同步）
 
