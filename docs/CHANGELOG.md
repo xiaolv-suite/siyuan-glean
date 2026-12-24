@@ -10,6 +10,7 @@
 - **一级直达 AI 伴读与五阶分层**：伴生栏提供一级直达 AI 伴读入口，阅读层级整理为五阶分层（GL-UX-04）。
 - **三处编辑脏稿关闭三选一**：批注/闪卡/作者编辑弹窗在脏稿时关闭统一为「保存并关闭 / 放弃修改 / 继续编辑」，并拦截外层 X、遮罩与 Esc 关闭（`DirtyCloseBar`、`createFlashcardCloseController`，GL-UX-09）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
+- **本地构建（2026-12-24）**：`dist/index.js` 667907 B（gzip 215969 B）、`dist/index.css` 574371 B、`package.zip` 2323717 B / SHA-256 `3ce3e7a8cd47d51948c1314dde106e686745af3a9b5f80058c9e1352472e9bda`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215969 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3695747 B、gzip 1063479 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）。
 
 ## v2026.12.38 - 2026-12-24
 
