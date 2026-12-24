@@ -84,8 +84,9 @@ test("ReaderTab & HighlightView 清爽减负与制卡持久化/撤出保留", ()
     assert.match(reader, /let companionTab = \$state<[^>]+>\("notes"\)/);
     assert.match(reader, /reader\.companionHighlights/);
     assert.match(reader, /reader\.companionOutline/);
-    assert.match(reader, /reader\.companionMore/);
-    assert.match(reader, /glean-gm-subnav/);
+    assert.match(reader, /reader\.companionTabAi/);
+    assert.match(reader, /reader\.companionTabFold/);
+    assert.doesNotMatch(reader, /glean-gm-subnav/);
     assert.match(reader, /openUnregisterDialog/);
     assert.match(reader, /enrolledFlashcardKeys/);
 

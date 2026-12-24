@@ -229,3 +229,19 @@ test("pending review heading/title use defined ink-2 instead of undefined ink-1"
     assert.match(styles, /\.glean-pending-review__title\s*\{[^}]*color:\s*var\(--glean-ink-2\);/);
     assert.match(styles, /color:\s*var\(--glean-ink-1,\s*var\(--glean-ink-2\)\);/, "mobile sheet fallback remains");
 });
+
+test("GL-UX-08 later status text uses AA text token in restore/swipe/inbox/medium badges", () => {
+    const laterTextLight = mixHex("#2563EB", 0.72, "#16181D");
+    for (const bg of ["#FFFFFF", "#F7F8FA", "#FAFBFD", "#F1F3F7"]) {
+        assert.ok(contrastRatio(laterTextLight, bg) >= 4.5, `later text ${laterTextLight} on ${bg}`);
+    }
+    assert.ok(contrastRatio("#93c5fd", "#14161B") >= 4.5);
+    assert.ok(contrastRatio("#93c5fd", "#1C1F26") >= 4.5);
+    assert.ok(contrastRatio("#93c5fd", "#1F242E") >= 4.5);
+    assert.match(styles, /&--restore\s*\{\s*color:\s*var\(--glean-st-later-text\);/);
+    assert.match(styles, /\.glean-surf-swipe__action--later\s*\{[^}]*color:\s*var\(--glean-st-later-text\);/);
+    assert.match(styles, /\.glean-inbox__count\s*\{[^}]*color:\s*var\(--glean-st-later-text\);/);
+    assert.match(styles, /\.glean-drow__len--medium,\s*\.glean-tier-badge--medium\s*\{\s*color:\s*var\(--glean-st-later-text\);/);
+    assert.doesNotMatch(styles, /\.glean-surf-swipe__action--later\s*\{[^}]*color:\s*var\(--glean-st-later\);/);
+    assert.doesNotMatch(styles, /&--restore\s*\{\s*color:\s*var\(--glean-st-later\);/);
+});

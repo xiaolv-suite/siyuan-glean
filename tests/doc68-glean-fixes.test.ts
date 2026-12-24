@@ -67,9 +67,9 @@ test("5. ReaderTab 伴生栏一/二级 tablist 按钮补齐 role=\"tab\"、aria-
     const tabCount = (navSlice.match(/role="tab"/g) ?? []).length;
     const ariaSelectedCount = (navSlice.match(/aria-selected=/g) ?? []).length;
     const ariaControlsCount = (navSlice.match(/aria-controls=/g) ?? []).length;
-    assert.equal(tabCount, 6, "一级 3 个 + 二级 3 个按钮均须带 role=\"tab\"");
-    assert.equal(ariaSelectedCount, 6, "6 个 tab 均须带 aria-selected");
-    assert.equal(ariaControlsCount, 6, "6 个 tab 均须带 aria-controls");
+    assert.equal(tabCount, 5, "一级直达 5 项（本文摘录/目录/AI 伴读/五阶分层/属性与工具）均须带 role=\"tab\"");
+    assert.equal(ariaSelectedCount, 5, "5 个 tab 均须带 aria-selected");
+    assert.equal(ariaControlsCount, 5, "5 个 tab 均须带 aria-controls");
 
     assert.match(reader, /id=\{highlightsPanelId\}\s+role="tabpanel"/);
     assert.match(reader, /id=\{outlinePanelId\}\s+role="tabpanel"/);

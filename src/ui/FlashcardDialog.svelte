@@ -18,19 +18,24 @@
     import { getBlockAttrs } from "../api/client";
     import type { GleanFacade } from "../types";
     import AiThinkingCard from "./AiThinkingCard.svelte";
+    import DirtyCloseBar from "./DirtyCloseBar.svelte";
 
     interface Props { facade: GleanFacade; source: FlashcardSource; onClose?: () => void; registerCloseGuard?: (guard: () => boolean) => () => void }
     let { facade, source, onClose, registerCloseGuard }: Props = $props();
     let rootEl = $state<HTMLElement | null>(null);
     const session = createFlashcardSession(untrack(() => source));
+    const initialFront = session.draft.front;
+    const initialBack = session.draft.back;
     const i18n = $derived(facade.i18n);
     let front = $state(session.draft.front);
     let back = $state(session.draft.back);
+    const isDirty = $derived(front !== initialFront || back !== initialBack);
     let settings = $state.raw(untrack(() => facade.settings));
     let busy = $state(false);
     let aiDrafting = $state(false);
     let aiAbort = $state.raw<AbortController | null>(null);
     let confirming = $state(false);
+    let closeConfirmOpen = $state(false);
     let saveState = $state(session.state);
     let message = $state("");
     let cardId = $state("");
@@ -113,7 +118,7 @@
         }
     }
 
-    async function confirm(): Promise<void> {
+    async function confirm(closeAfter = false): Promise<void> {
         if (busy || saveState === "saved" || saveState === "unknown" || (saveState === "ready" && validation)) return;
         busy = true;
         confirming = true;
@@ -148,6 +153,10 @@
             cardId = outcome.cardBlockId ?? session.cardBlockId;
             hostId = outcome.hostDocId ?? session.hostDocId;
             message = result;
+            if (closeAfter && outcome.ok) {
+                closeConfirmOpen = false;
+                onClose?.();
+            }
         } finally {
             if (!disposed) {
                 busy = false;
@@ -155,7 +164,30 @@
             }
         }
     }
-    $effect(() => registerCloseGuard?.(() => !confirming));
+    function requestClose(): void {
+        if (busy) return;
+        if (closeConfirmOpen) { closeConfirmOpen = false; return; }
+        if (isDirty) { closeConfirmOpen = true; return; }
+        onClose?.();
+    }
+
+    function keepEditing(): void {
+        closeConfirmOpen = false;
+    }
+
+    function discardAndClose(): void {
+        closeConfirmOpen = false;
+        onClose?.();
+    }
+
+    async function saveAndClose(): Promise<void> {
+        if (busy) return;
+        if (saveState === "ready" && validation) { closeConfirmOpen = false; return; }
+        closeConfirmOpen = false;
+        await confirm(true);
+    }
+
+    $effect(() => registerCloseGuard?.(() => !confirming && !closeConfirmOpen));
     $effect(() => {
         if (!rootEl) return;
         return installEscapeHandler(rootEl, (event) => {
@@ -168,7 +200,7 @@
             if (busy) return true;
             event.preventDefault();
             event.stopPropagation();
-            onClose?.();
+            requestClose();
             return true;
         });
     });
@@ -255,6 +287,16 @@
     {:else}
         <div class="glean-flashcard__status {confirming || busy ? "glean-flashcard__status--busy" : message ? "glean-flashcard__status--message" : ""}" role="status" aria-live="polite" aria-atomic="true">{confirming ? t(i18n, "flashcard.saving") : busy ? t(i18n, "panel.loading") : message}</div>
     {/if}
+    {#if closeConfirmOpen}
+        <DirtyCloseBar
+            {i18n}
+            busy={busy}
+            saving={confirming}
+            onSaveClose={() => void saveAndClose()}
+            onDiscard={discardAndClose}
+            onKeep={keepEditing}
+        />
+    {/if}
     <div class="glean-flashcard__actions glean-flashcard__actions--footer">
         {#if aiOn}
             <button class="glean-btn glean-btn--ghost" disabled={busy || locked} onclick={() => void questionDraft()}>{t(i18n, "flashcard.aiDraft")}</button>
@@ -267,7 +309,7 @@
         {#if cardId || hostId}
             <button class="glean-btn glean-btn--ghost" onclick={() => { onClose?.(); facade.openReadingDocument(hostId || cardId, hostId && cardId && cardId !== hostId ? cardId : undefined); }}>{t(i18n, "flashcard.openCard")}</button>
         {/if}
-        <button class="glean-btn glean-btn--ghost" onclick={() => onClose?.()}>{t(i18n, saveState === "ready" && !confirming ? "action.cancel" : "action.close")}</button>
+        <button class="glean-btn glean-btn--ghost" onclick={requestClose}>{t(i18n, saveState === "ready" && !confirming ? "action.cancel" : "action.close")}</button>
     </div>
 </div>
 

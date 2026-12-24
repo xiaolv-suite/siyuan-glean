@@ -2875,7 +2875,6 @@ mark.glean-search-highlight {
     background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     border-left: 3px solid var(--glean-st-inbox);
-    cursor: pointer;
     transition: border-color var(--glean-duration-fast) ease, background var(--glean-duration-fast) ease, transform var(--glean-duration-micro) ease;
 
     &:hover {
@@ -2999,6 +2998,13 @@ mark.glean-search-highlight {
     overflow: hidden;
     text-overflow: ellipsis;
     font-style: italic;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .glean-reader__highlight-footer {
@@ -5197,7 +5203,7 @@ mark.glean-search-highlight {
     }
 
     &--restore {
-        color: var(--glean-st-later);
+        color: var(--glean-st-later-text);
     }
 
     &--archive {
@@ -7934,7 +7940,7 @@ svg.glean-empty__mascot,
 /* 右滑=改天（露出左侧标签），左滑=归档（露出右侧标签），与 resolveSurfaceSwipe 一致 */
 .glean-surf-swipe__action--later {
     justify-content: flex-start;
-    color: var(--glean-st-later);
+    color: var(--glean-st-later-text);
 }
 
 .glean-surf-swipe__action--archive {
@@ -8451,7 +8457,7 @@ svg.glean-empty__mascot,
     padding: var(--glean-space-0-25) var(--glean-space-2);
     border-radius: var(--glean-radius-pill);
     background: color-mix(in srgb, var(--glean-st-later) 13%, var(--glean-card-surface));
-    color: var(--glean-st-later);
+    color: var(--glean-st-later-text);
     font-weight: var(--glean-weight-bold);
 }
 
@@ -12521,7 +12527,7 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-drow__len--medium,
 .glean-tier-badge--medium {
-    color: var(--glean-st-later);
+    color: var(--glean-st-later-text);
 }
 
 .glean-drow__len--long,
@@ -18740,34 +18746,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 }
 
 /* 阅读器伴生栏三级入口次级切换与制卡按钮 */
-.glean-gm-subnav {
-    display: flex;
-    gap: 4px;
-    padding: 3px;
-    background: var(--glean-gm-subtle);
-    border: 1px solid var(--glean-gm-line);
-    border-radius: 7px;
-}
-
-.glean-gm-subnav__btn {
-    flex: 1 1 0;
-    appearance: none;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--glean-gm-muted);
-    font-size: 12px;
-    font-weight: 550;
-    padding: 4px 6px;
-    border-radius: 5px;
-    cursor: pointer;
-
-    &.is-active {
-        background: var(--glean-gm-surface);
-        color: var(--glean-gm-fg);
-        border-color: var(--glean-gm-line);
-    }
-}
-
 /* 高亮摘录墙石墨清雾适配 */
 .glean-gm-highlights {
     background: var(--glean-gm-canvas);

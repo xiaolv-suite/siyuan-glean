@@ -4,6 +4,7 @@
     import { lvSurfaceStack, showMessage } from "../libs/notice";
     import { t, type I18nBundle } from "../libs/i18n";
     import { installModalFocus } from "../libs/modal-focus";
+    import DirtyCloseBar from "./DirtyCloseBar.svelte";
     import {
         formatHighlightShare, formatHighlightTime, resolveAnnotationTagDisplay,
         type AnnotationTagDef,
@@ -70,6 +71,7 @@
     let replyBusy = $state(false);
     let deleting = $state(false);
     let confirmDelete = $state(false);
+    let closeConfirmOpen = $state(false);
     let activeItemId = "";
 
     // 焦点陷阱与 Esc 关闭生命周期独立于 item 对象引用刷新（如追加追记/局部保存触发的 reload）
@@ -85,12 +87,12 @@
             type: "dialog",
             dismiss: () => {
                 if (saving || deleting) return "keep";
-                onClose();
-                return true;
+                requestClose();
+                return "keep";
             },
         });
         const dispose = installModalFocus(el, {
-            onClose: () => onClose(),
+            onClose: () => requestClose(),
             returnFocus: previousFocus,
         });
         let active = true;
@@ -143,6 +145,31 @@
             || colorDraft !== baseColor
             || tagDraft !== (item.annotationTag || "");
     });
+
+    function requestClose(): void {
+        if (saving || deleting) return;
+        if (closeConfirmOpen) {
+            closeConfirmOpen = false;
+            return;
+        }
+        if (isDirty) { closeConfirmOpen = true; return; }
+        onClose();
+    }
+
+    function keepEditing(): void {
+        closeConfirmOpen = false;
+    }
+
+    function discardAndClose(): void {
+        closeConfirmOpen = false;
+        onClose();
+    }
+
+    async function saveAndClose(): Promise<void> {
+        if (saving || deleting) return;
+        closeConfirmOpen = false;
+        await saveChanges(true);
+    }
 
     const currentIndex = $derived(item && items.length > 0 ? items.findIndex((entry) => entry.id === item.id) : -1);
     const prevItem = $derived(currentIndex > 0 ? items[currentIndex - 1] : null);
@@ -319,7 +346,7 @@
             const upOnBackdrop = e.target === e.currentTarget;
             const startedOnBackdrop = backdropDown;
             backdropDown = false;
-            if (startedOnBackdrop && upOnBackdrop && !saving && !deleting) onClose();
+            if (startedOnBackdrop && upOnBackdrop && !saving && !deleting) requestClose();
         }}
     >
         <div
@@ -386,7 +413,7 @@
                         class="glean-icon-btn glean-ann-editor__close"
                         title={t(i18n, "action.close")}
                         aria-label={t(i18n, "action.close")}
-                        onclick={onClose}
+                        onclick={requestClose}
                     >
                         <svg class="glean-icon" aria-hidden="true"><use href="#iconGleanClose" /></svg>
                     </button>
@@ -564,6 +591,18 @@
                 </section>
             </div>
 
+            {#if closeConfirmOpen}
+                <div style="padding: 0 var(--glean-space-4, 16px) var(--glean-space-2);">
+                    <DirtyCloseBar
+                        {i18n}
+                        busy={saving || deleting}
+                        saving={saving}
+                        onSaveClose={() => void saveAndClose()}
+                        onDiscard={discardAndClose}
+                        onKeep={keepEditing}
+                    />
+                </div>
+            {/if}
             <footer class="glean-ann-editor__foot">
                 <div class="glean-ann-editor__foot-left">
                     <button
@@ -590,7 +629,7 @@
                     {/if}
                 </div>
                 <div class="glean-ann-editor__foot-right">
-                    <button type="button" class="glean-btn glean-btn--ghost" disabled={saving} onclick={onClose}>
+                    <button type="button" class="glean-btn glean-btn--ghost" disabled={saving} onclick={requestClose}>
                         {t(i18n, "action.cancel")}
                     </button>
                     <button

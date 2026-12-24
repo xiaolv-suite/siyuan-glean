@@ -13,6 +13,7 @@
     import { ensurePersonSafely, getBridgeSafely, searchPersonSafely, type ContactsPerson } from "../libs/ecosystem-bridge-kit";
     import { getGleanBridgeCallerProof } from "../services/bridge-caller-proof";
     import AiThinkingCard from "./AiThinkingCard.svelte";
+    import DirtyCloseBar from "./DirtyCloseBar.svelte";
 
     interface Props { facade: GleanFacade; docId: string; onSaved?: () => void | Promise<void> }
     let { facade, docId, onSaved }: Props = $props();
@@ -24,6 +25,8 @@
     let enrolling = $state(false);
     let draft = $state("");
     let snapshot = $state<AuthorEditSnapshot | null>(null);
+    const isDirty = $derived(Boolean(editing && snapshot && draft !== snapshot.raw));
+    let closeConfirmOpen = $state(false);
     let errorKey = $state("");
     let needsReload = $state(false);
     let settings = $state.raw<GleanSettings>(DEFAULT_SETTINGS);
@@ -75,6 +78,7 @@
             busy = false;
             draft = "";
             snapshot = null;
+            closeConfirmOpen = false;
             errorKey = "";
             needsReload = false;
         });
@@ -113,7 +117,7 @@
             if (suggestion) {
                 clearSuggestion();
             } else {
-                close();
+                requestClose();
             }
         }
     }
@@ -130,10 +134,33 @@
         if (busy) return;
         requests.invalidate();
         clearSuggestion();
+        closeConfirmOpen = false;
         editing = false;
         snapshot = null;
         draft = "";
         trigger?.focus();
+    }
+
+    function requestClose(): void {
+        if (busy) return;
+        if (closeConfirmOpen) { closeConfirmOpen = false; return; }
+        if (isDirty) { closeConfirmOpen = true; return; }
+        close();
+    }
+
+    function keepEditing(): void {
+        closeConfirmOpen = false;
+    }
+
+    function discardAndClose(): void {
+        closeConfirmOpen = false;
+        close();
+    }
+
+    async function saveAndClose(): Promise<void> {
+        if (busy) return;
+        closeConfirmOpen = false;
+        await save();
     }
 
     async function save(): Promise<void> {
@@ -151,6 +178,7 @@
             facade.notifyDataChanged();
             if (!mounted || !isCurrent() || docId !== id) return;
             editing = false;
+            closeConfirmOpen = false;
             draft = "";
             snapshot = null;
             showMessage(t(i18n, result.indexSyncFailed ? "msg.writeIndexPending" : "author.saved"), result.indexSyncFailed ? 4000 : 2500);
@@ -269,7 +297,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <div class="glean-author-editor" bind:this={rootEl}>
-    <button type="button" class="glean-btn glean-btn--ghost" bind:this={trigger} aria-expanded={editing} aria-controls={`glean-author-editor-form-${docId}`} disabled={busy} onclick={(event) => { event.stopPropagation(); if (editing) close(); else void load(); }}>{t(i18n, "author.edit")}</button>
+    <button type="button" class="glean-btn glean-btn--ghost" bind:this={trigger} aria-expanded={editing} aria-controls={`glean-author-editor-form-${docId}`} disabled={busy} onclick={(event) => { event.stopPropagation(); if (editing) requestClose(); else void load(); }}>{t(i18n, "author.edit")}</button>
     {#if editing}
         <form id={`glean-author-editor-form-${docId}`} class="glean-author-editor__form" aria-busy={busy} onsubmit={(event) => { event.preventDefault(); void save(); }}>
             {#if busy}<p class="glean-author-editor__status glean-author-editor__status--busy" role="status" aria-live="polite"><span class="glean-author-editor__status-dot" aria-hidden="true"></span>{t(i18n, "panel.loading")}</p>{/if}
@@ -329,8 +357,18 @@
             <div class="glean-author-editor__actions">
                 <button type="submit" class="glean-btn" disabled={busy || !snapshot || needsReload}>{t(i18n, "author.save")}</button>
                 <button type="button" class="glean-btn glean-btn--ghost" disabled={busy} onclick={() => void load(true)}>{t(i18n, "author.reload")}</button>
-                <button type="button" class="glean-btn glean-btn--ghost" disabled={busy} onclick={close}>{t(i18n, "author.cancel")}</button>
+                <button type="button" class="glean-btn glean-btn--ghost" disabled={busy} onclick={requestClose}>{t(i18n, "author.cancel")}</button>
             </div>
+            {#if closeConfirmOpen}
+                <DirtyCloseBar
+                    {i18n}
+                    busy={busy}
+                    saving={busy}
+                    onSaveClose={() => void saveAndClose()}
+                    onDiscard={discardAndClose}
+                    onKeep={keepEditing}
+                />
+            {/if}
         </form>
     {/if}
 </div>

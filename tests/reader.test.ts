@@ -258,3 +258,53 @@ test("GL-UX-03: ReaderTab 切文不重置 companionTab，加载/保存伴生栏�
     assert.match(reader, /function persistCompanionTab\(/, "ReaderTab 应有统一的 tab 切换持久化函数");
     assert.match(reader, /foldNodes = \[\];[\s\S]{0,1200}if \(companionTab === "fold"\) void refreshFoldNodes\(id\);/, "切文时若停留在 fold 伴生栏应重载折叠节点");
 });
+
+test("GL-UX-11: 摘录卡移除整卡 role=button，原文按钮与更多菜单不再互相劫持", () => {
+    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*role="button"/, "摘录卡容器不得再是 role=button");
+    assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*tabindex="0"/, "摘录卡容器不得再整卡进入 Tab 顺序");
+    assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*onclick=/, "摘录卡容器不得再绑定整卡点击");
+    assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*onkeydown=/, "摘录卡容器不得再绑定整卡 keydown");
+    assert.match(reader, /<button[^>]*class="glean-reader__highlight-text"[^>]*onclick=\{\(\) => openHighlightSource\(hl\)\}/, "原文正文改为独立按钮打开原文");
+});
+
+test("GL-UX-04: 伴生栏一级直达 AI 伴读与五阶分层", () => {
+    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const navStart = reader.indexOf('<div class="glean-reader__side-nav" role="tablist"');
+    const navEnd = reader.indexOf("{#if isWechatArticle", navStart);
+    const nav = reader.slice(navStart, navEnd);
+    assert.ok(navStart > 0 && navEnd > navStart, "side-nav 片段存在");
+    assert.match(nav, /reader\.companionTabAi/, "一级 tab 应直接渲染 AI 伴读");
+    assert.match(nav, /reader\.companionTabFold/, "一级 tab 应直接渲染五阶分层");
+    assert.match(nav, /reader\.companionTabTools/, "一级 tab 保留属性与工具");
+    assert.doesNotMatch(nav, /glean-gm-subnav/, "不再需要先点伴读与工具才展开二级");
+    assert.match(reader, /aria-controls=\{aiPanelId\}/);
+    assert.match(reader, /aria-controls=\{foldPanelId\}/);
+});
+
+test("GL-UX-09: 批注/闪卡/作者编辑 dirty 关闭走三选一，保存中禁关且保留输入", () => {
+    const annotation = readFileSync(new URL("../src/ui/AnnotationEditorDialog.svelte", import.meta.url), "utf8");
+    const flashcard = readFileSync(new URL("../src/ui/FlashcardDialog.svelte", import.meta.url), "utf8");
+    const author = readFileSync(new URL("../src/ui/AuthorEditor.svelte", import.meta.url), "utf8");
+    const bar = readFileSync(new URL("../src/ui/DirtyCloseBar.svelte", import.meta.url), "utf8");
+
+    assert.match(bar, /dialog\.saveAndClose/);
+    assert.match(bar, /dialog\.discardChanges/);
+    assert.match(bar, /dialog\.keepEditing/);
+    assert.match(annotation, /DirtyCloseBar/);
+    assert.match(annotation, /function requestClose\(\): void/);
+    assert.match(annotation, /if \(isDirty\) \{ closeConfirmOpen = true; return; \}/);
+    assert.match(annotation, /async function saveAndClose\(\)/);
+    assert.doesNotMatch(annotation, /onclick=\{onClose\}/, "批注关闭按钮不得直接丢弃修改");
+    assert.match(annotation, /saving \|\| deleting/, "保存/删除中禁关");
+    assert.match(flashcard, /DirtyCloseBar/);
+    assert.match(flashcard, /function requestClose\(\): void/);
+    assert.match(flashcard, /const isDirty = \$derived\(front !== initialFront \|\| back !== initialBack\)/);
+    assert.match(flashcard, /async function confirm\(closeAfter = false\)/);
+    assert.match(flashcard, /onclick=\{requestClose\}/);
+    assert.match(author, /DirtyCloseBar/);
+    assert.match(author, /function requestClose\(\): void/);
+    assert.match(author, /const isDirty = \$derived\(Boolean\(editing && snapshot && draft !== snapshot\.raw\)\)/);
+    assert.match(author, /onclick=\{requestClose\}/);
+    assert.doesNotMatch(author, /if \(event\.key === "Escape" && editing && !busy\) \{[\s\S]{0,300}\bclose\(\);/);
+});

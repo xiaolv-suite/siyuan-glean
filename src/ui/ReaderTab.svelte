@@ -153,7 +153,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     const rankTitleId = idFor("rank-title");
     const notesTabId = idFor("tab-notes");
     const outlineTabId = idFor("tab-outline");
-    const moreTabId = idFor("tab-more");
     const toolsTabId = idFor("tab-tools");
     const aiTabId = idFor("tab-ai");
     const foldTabId = idFor("tab-fold");
@@ -4484,28 +4483,45 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 >
                     <span>{t(i18n, "reader.companionOutline")}{#if outline.length > 0} ({outline.length}){/if}</span>
                 </button>
+                {#if aiOn}
+                    <button
+                        id={aiTabId}
+                        type="button"
+                        role="tab"
+                        aria-selected={companionTab === "ai"}
+                        aria-controls={aiPanelId}
+                        class="glean-reader__side-nav-btn glean-reader__side-nav-btn--ai"
+                        class:glean-reader__side-nav-btn--active={companionTab === "ai"}
+                        onclick={() => persistCompanionTab("ai")}
+                    >
+                        <span>{t(i18n, "reader.companionTabAi")}</span>
+                    </button>
+                {/if}
                 <button
-                    id={moreTabId}
+                    id={foldTabId}
                     type="button"
                     role="tab"
-                    aria-selected={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
-                    aria-controls={companionTab === "ai" ? aiPanelId : companionTab === "fold" ? foldPanelId : moreToolsId}
-                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
-                    class:glean-reader__side-nav-btn--active={companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
-                    onclick={() => { if (companionTab !== "tools" && companionTab !== "ai" && companionTab !== "fold") { persistCompanionTab("tools"); } }}
+                    aria-selected={companionTab === "fold"}
+                    aria-controls={foldPanelId}
+                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--fold"
+                    class:glean-reader__side-nav-btn--active={companionTab === "fold"}
+                    onclick={() => { persistCompanionTab("fold"); if (foldNodes.length === 0) void refreshFoldNodes(); }}
                 >
-                    <span>{t(i18n, "reader.companionMore")}</span>
+                    <span>{t(i18n, "reader.companionTabFold")}</span>
+                </button>
+                <button
+                    id={toolsTabId}
+                    type="button"
+                    role="tab"
+                    aria-selected={companionTab === "tools"}
+                    aria-controls={moreToolsId}
+                    class="glean-reader__side-nav-btn glean-reader__side-nav-btn--tools"
+                    class:glean-reader__side-nav-btn--active={companionTab === "tools"}
+                    onclick={() => persistCompanionTab("tools")}
+                >
+                    <span>{t(i18n, "reader.companionTabTools")}</span>
                 </button>
             </div>
-            {#if companionTab === "tools" || companionTab === "ai" || companionTab === "fold"}
-                <div class="glean-gm-subnav" role="tablist" aria-label={t(i18n, "reader.companionMore")}>
-                    <button id={toolsTabId} type="button" role="tab" aria-selected={companionTab === "tools"} aria-controls={moreToolsId} class="glean-gm-subnav__btn" class:is-active={companionTab === "tools"} onclick={() => { persistCompanionTab("tools"); }}>{t(i18n, "reader.companionTabTools")}</button>
-                    {#if aiOn}
-                        <button id={aiTabId} type="button" role="tab" aria-selected={companionTab === "ai"} aria-controls={aiPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "ai"} onclick={() => persistCompanionTab("ai")}>{t(i18n, "reader.companionTabAi")}</button>
-                    {/if}
-                    <button id={foldTabId} type="button" role="tab" aria-selected={companionTab === "fold"} aria-controls={foldPanelId} class="glean-gm-subnav__btn" class:is-active={companionTab === "fold"} onclick={() => { persistCompanionTab("fold"); if (foldNodes.length === 0) void refreshFoldNodes(); }}>{t(i18n, "reader.companionTabFold")}</button>
-                </div>
-            {/if}
             {#if isWechatArticle && (companionTab === "tools" || companionTab === "all")}
                 <div class="glean-wechat-publisher" role="region" aria-label={t(i18n, "wechat.badge")}>
                     <div class="glean-wechat-publisher__head">
@@ -5222,7 +5238,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         <div class="glean-reader__highlights-list">
                             {#each visibleDocHighlights as hl (hl.id)}
                                 {@const tagInfo = resolveAnnotationTagDisplay(hl.annotationTag, whaleCustomTags)}
-                                <div class="glean-reader__highlight-card glean-reader__highlight-card--color-{hl.color || 'yellow'}" role="button" tabindex="0" onclick={() => openHighlightSource(hl)} onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openHighlightSource(hl); } }}>
+                                <div class="glean-reader__highlight-card glean-reader__highlight-card--color-{hl.color || 'yellow'}">
                                     <div class="glean-reader__highlight-header">
                                         <button
                                             type="button"
@@ -5246,7 +5262,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         <span class="glean-reader__highlight-time">{formatHighlightTime(hl.id)}</span>
                                         {#if hl.sourceMissing}<span class="glean-reader__highlight-time">{t(i18n, "highlight.sourceDeleted")}</span>{/if}
                                     </div>
-                                    <div class="glean-reader__highlight-text">"{hl.text}"</div>
+                                    <button type="button" class="glean-reader__highlight-text" onclick={() => openHighlightSource(hl)}>"{hl.text}"</button>
                                     {#if editingMemoId === hl.id}
                                         <div class="glean-annotation-inline-edit" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="presentation">
                                             <textarea
