@@ -371,9 +371,9 @@
         .glean-backup__table td { display: block; width: 100%; }
         .glean-backup__table thead { display: none; }
         .glean-backup__table tbody { display: grid; gap: var(--glean-space-2); }
-        .glean-backup__table tr { padding: var(--glean-space-2); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-md); background: var(--glean-card-surface); }
+        .glean-backup__table tr { box-sizing: border-box; padding: var(--glean-space-2); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-md); background: var(--glean-card-surface); }
         .glean-backup__table th,
-        .glean-backup__table td { max-width: none; padding: var(--glean-space-1-5) 0; border-bottom: 1px solid var(--glean-border-soft); }
+        .glean-backup__table td { box-sizing: border-box; max-width: none; padding: var(--glean-space-1-5) 0; border-bottom: 1px solid var(--glean-border-soft); }
         .glean-backup__table tr > :last-child { padding-bottom: 0; border-bottom: 0; }
         .glean-backup__table th label { display: flex; align-items: center; gap: var(--glean-space-2); min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
         .glean-backup__cell-label { display: block; margin-bottom: 4px; color: var(--glean-ink-3); font-size: var(--glean-text-xs); font-weight: 600; letter-spacing: 0.02em; }

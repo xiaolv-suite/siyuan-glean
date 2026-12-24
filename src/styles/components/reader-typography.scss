@@ -18,7 +18,7 @@
 }
 
 .glean-reader__host :is(.protyle-preview > .b3-typography blockquote, .protyle-wysiwyg [data-type="NodeBlockquote"]) {
-    font-size: calc(var(--glean-reader-font-size, 18px) * 0.9444);
+    font-size: calc(var(--glean-reader-font-size, 18px) * 1);
 }
 
 .glean-reader__host :is(.protyle-preview > .b3-typography code, .protyle-wysiwyg code, .protyle-wysiwyg [data-type="NodeCode"]) {

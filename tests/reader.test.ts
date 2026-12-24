@@ -419,16 +419,17 @@ test("12.40 阅读排版：桌面 16/18/21/24 默认 18px、行高 1.78、宽度
     assert.match(typographyScss, /\.glean-reader__host :is\(\.protyle-preview > \.b3-typography h1, \.protyle-wysiwyg \[data-subtype="h1"\]\)\s*\{\s*font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.5556\);[\s\S]*?line-height:\s*1\.3;/);
     assert.match(typographyScss, /data-subtype="h2"[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.2222\);/);
     assert.match(typographyScss, /data-subtype="h3"[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.0556\);/);
-    assert.match(typographyScss, /NodeBlockquote[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*0\.9444\);/);
+    assert.match(typographyScss, /NodeBlockquote[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1(?:\.0+)?\);/);
     assert.match(typographyScss, /NodeCode[\s\S]*?font-size:\s*0\.9em;/);
-    // 默认 18px 近似 28/22/19/17；四档字号均随 --glean-reader-font-size 等比缩放，large/xlarge 不再倒挂。
-    const factors = { h1: 1.5556, h2: 1.2222, h3: 1.0556, quote: 0.9444 };
+    // 默认 18px 近似 28/22/19/18；引用系数 ≥1 与正文等大，四档字号均随 --glean-reader-font-size 缩放不倒挂。
+    const factors = { h1: 1.5556, h2: 1.2222, h3: 1.0556, quote: 1 };
     assert.ok(Math.abs(18 * factors.h1 - 28) < 0.05);
     assert.ok(Math.abs(18 * factors.h2 - 22) < 0.05);
     assert.ok(Math.abs(18 * factors.h3 - 19) < 0.05);
-    assert.ok(Math.abs(18 * factors.quote - 17) < 0.05);
+    assert.equal(factors.quote, 1);
     for (const px of [16, 18, 21, 24]) {
         assert.ok(px * factors.h3 > px, "任意字号下 h3 都必须大于正文");
+        assert.ok(px * factors.quote >= px, "任意字号下 blockquote 都不得小于正文");
         assert.ok(px * factors.h2 > px * factors.h3 && px * factors.h1 > px * factors.h2);
     }
 });
@@ -519,6 +520,8 @@ test("12.40 P2 移动端：备份 diff 表格成字段卡片、AI 批量按容�
     assert.match(backup, /<span class="glean-backup__cell-label">\{t\(i18n, "backup\.before"\)\}<\/span><pre>/);
     assert.match(backup, /<span class="glean-backup__cell-label">\{t\(i18n, "backup\.after"\)\}<\/span><pre>/);
     assert.match(backup, /@media \(max-width: 600px\)\s*\{[\s\S]*?\.glean-backup__table thead \{ display: none; \}[\s\S]*?\.glean-backup__table tbody \{ display: grid;/);
+    assert.match(backup, /\.glean-backup__table tr \{ box-sizing: border-box; padding: var\(--glean-space-2\);/);
+    assert.match(backup, /\.glean-backup__table th,\s*\.glean-backup__table td \{ box-sizing: border-box; max-width: none;/);
     assert.match(backup, /\.glean-backup__table th label \{[^}]*min-height: 44px/);
     assert.match(backup, /\.glean-backup__cell-label \{ display: block;/);
 

@@ -535,7 +535,7 @@ test("12.40 统计热力图：流体 53 周列 + 窄屏横滚 + roving tabindex�
     assert.match(statsScss, /\.glean-stats__day\s*\{[\s\S]*?width:\s*100%;[\s\S]*?aspect-ratio:\s*1;/);
     assert.doesNotMatch(statsScss, /grid-auto-columns:\s*1[24]px/);
     assert.doesNotMatch(indexScss, /grid-auto-columns:\s*12px/);
-    assert.match(indexScss, /\.glean-stats__activity \.glean-stats__heatmap\s*\{\s*gap:\s*2px;\s*min-width:\s*640px;/);
+    assert.match(indexScss, /\.glean-stats__activity \.glean-stats__heatmap\s*\{\s*gap:\s*2px;\s*min-width:\s*648px;/);
     assert.doesNotMatch(indexScss, /\.glean-stats__activity \.glean-stats__heatmap\s*\{\s*gap:\s*2px;\s*min-width:\s*320px;/);
     assert.match(statsScss, /\.glean-stats__heatmap-scroll\s*\{[\s\S]*?overflow-x:\s*auto/);
     assert.match(view, /const heatmapRovingDate = \$derived\(resolveHeatmapRovingDate\(stats\.heatmap,\s*heatmapFocusDate,\s*selectedDayDate\)\);/);
