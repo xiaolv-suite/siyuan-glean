@@ -1,10 +1,38 @@
 import type { LibraryFilter, LibrarySortDirection, LibrarySortKey } from "./library-view.ts";
 import type { ClipStatus } from "./schema.ts";
 
-export const READER_FONT_SIZES = ["small", "normal", "large"] as const;
+export const READER_FONT_SIZES = ["small", "normal", "large", "xlarge"] as const;
 export const READER_LINE_HEIGHTS = ["compact", "normal", "relaxed"] as const;
 export const READER_WIDTHS = ["narrow", "normal", "wide"] as const;
 export const READER_THEMES = ["follow", "paper", "eye"] as const;
+
+/** 桌面阅读字号档位（px 事实源：默认 normal = 18px，替代旧 13px=1em 体系）。 */
+export const READER_FONT_SIZE_PX = {
+    small: 16,
+    normal: 18,
+    large: 21,
+    xlarge: 24,
+} as const satisfies Record<(typeof READER_FONT_SIZES)[number], number>;
+
+/** 桌面行高档位事实源。 */
+export const READER_LINE_HEIGHT_VALUE = {
+    compact: 1.55,
+    normal: 1.78,
+    relaxed: 1.95,
+} as const satisfies Record<(typeof READER_LINE_HEIGHTS)[number], number>;
+
+/** 桌面正文栏宽档位（px 事实源）。 */
+export const READER_WIDTH_PX = {
+    narrow: 680,
+    normal: 820,
+    wide: 960,
+} as const satisfies Record<(typeof READER_WIDTHS)[number], number>;
+
+/** 移动端四档字号（px）与三档行高，与桌面档位映射口径保持一致。 */
+export const MOBILE_READER_FONT_SIZES = [15, 16, 18, 21] as const;
+export const MOBILE_READER_LINE_HEIGHTS = [1.55, 1.78, 1.95] as const;
+export const DEFAULT_MOBILE_READER_FONT_SIZE = 16;
+export const DEFAULT_MOBILE_READER_LINE_HEIGHT = 1.78;
 
 export type ReaderAppearance = {
     fontSize: (typeof READER_FONT_SIZES)[number];

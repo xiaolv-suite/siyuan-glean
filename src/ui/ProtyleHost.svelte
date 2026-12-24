@@ -9,6 +9,7 @@
     import { t } from "../libs/i18n";
     import { createProtyleController, type ProtyleController, type ProtyleMode } from "../libs/protyle-controller";
     import { refreshWhaleDecorationsInProtyle, waitForWysiwygReady } from "../services/siyuan-comment-bridge";
+    import "../styles/components/protyle-loading.scss";
 
     interface Props {
         app: App;
@@ -206,9 +207,20 @@
 <div class="glean-protyle-shell glean-protyle-shell--{stage} {className}" aria-busy={stage === "loading"}>
     {#if stage !== "ready"}
         <div class="glean-protyle-status glean-protyle-status--{stage}" role="status" aria-live={stage === "failed" ? "assertive" : "polite"} aria-labelledby={statusLabelId}>
-            {#if stage === "loading"}<span class="glean-protyle-status__dot" aria-hidden="true"></span>{/if}
-            <span id={statusLabelId} class="glean-protyle-status__label">{t(i18n, stage === "loading" ? "panel.loading" : "preview.failed")}</span>
-            {#if stage === "failed"}
+            {#if stage === "loading"}
+                <div class="glean-protyle-skeleton" aria-hidden="true">
+                    <span class="glean-protyle-skeleton__line glean-protyle-skeleton__line--title"></span>
+                    <span class="glean-protyle-skeleton__line" style="width: 96%;"></span>
+                    <span class="glean-protyle-skeleton__line" style="width: 88%;"></span>
+                    <span class="glean-protyle-skeleton__line" style="width: 92%;"></span>
+                    <span class="glean-protyle-skeleton__line" style="width: 72%;"></span>
+                </div>
+                <div class="glean-protyle-status__loading-row">
+                    <span class="glean-protyle-status__dot" aria-hidden="true"></span>
+                    <span id={statusLabelId} class="glean-protyle-status__label">{t(i18n, "panel.loading")}</span>
+                </div>
+            {:else}
+                <span id={statusLabelId} class="glean-protyle-status__label">{t(i18n, "preview.failed")}</span>
                 <button class="glean-btn" bind:this={retryButton} onclick={() => attempt += 1}>{t(i18n, "action.retry")}</button>
                 <button class="glean-btn glean-btn--ghost" onclick={onOpenDocument}>{t(i18n, "preview.openDocument")}</button>
             {/if}

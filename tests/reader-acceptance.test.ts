@@ -37,7 +37,7 @@ test("阅读页签覆盖正文诊断、载体降级、摘录、制卡、回跳�
     assert.match(reader, /disabled=\{!excerpt\.blockId \|\| flashcardPipelineBusy\} title=\{excerpt\.blockId \? "" : t\(i18n, "reader\.excerptNoBlock"\)\}/);
     assert.match(reader, /openLibraryArticle/);
     assert.match(reader, /doneAndNext/);
-    assert.equal((reader.match(/✓→ \{t\(i18n, "reader\.doneNext"\)\}/g) ?? []).length, 1);
+    assert.equal((reader.match(/<span class="glean-action-popover__label">\{t\(i18n, "reader\.doneNext"\)\}<\/span>/g) ?? []).length, 1);
 });
 
 test("工作台预览写入保留索引待同步结果，作者编辑也显示恢复提示", () => {

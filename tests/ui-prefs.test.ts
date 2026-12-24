@@ -8,6 +8,9 @@ test("ui prefs normalizes reader appearance and drops invalid saved views", () =
     assert.deepEqual(normalizeReaderAppearance({ fontSize: "huge", theme: "eye" }), {
         fontSize: "normal", lineHeight: "normal", width: "normal", theme: "eye",
     });
+    assert.deepEqual(normalizeReaderAppearance({ fontSize: "xlarge", lineHeight: "compact", width: "wide" }), {
+        fontSize: "xlarge", lineHeight: "compact", width: "wide", theme: "follow",
+    });
     assert.deepEqual(normalizeSavedViews([
         { id: "a", name: "  Inbox  ", layout: "list", filter: { status: "inbox", includeCandidates: true } },
         { id: "b", name: "inbox", layout: "kanban", filter: { status: "done" } },

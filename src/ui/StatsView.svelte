@@ -41,6 +41,8 @@ const freshnessStamp = $derived(Number.isFinite(Date.parse(index.updatedAt))
 let period = $state<ReviewPeriodKind>("week");
 let referenceDate = $state(reviewDateInput());
 let selectedDayDate = $state("");
+let heatmapFocusDate = $state("");
+let heatmapRef = $state<HTMLDivElement | null>(null);
 let completedListOpen = $state(false);
 
 $effect(() => {
@@ -59,6 +61,7 @@ const review = $derived(session?.review ?? liveReview);
 const stats = $derived(review.stats);
 const maxHeat = $derived(Math.max(1, ...stats.heatmap.map((day) => day.count)));
 const heatmapPadding = $derived((new Date(`${stats.heatmap[0].date}T12:00:00`).getDay() + 6) % 7);
+const heatmapRovingDate = $derived(heatmapFocusDate || selectedDayDate || stats.heatmap[0]?.date || "");
 const recentDays = $derived(stats.recentCompletionTrend);
 const visibleCompletedItems = $derived(filterCompletedItems(review.completedItems, { dateStamp: selectedDayDate, search: completedSearch }));
 const funnel = $derived(computeConversionFunnel(index.clips, index.candidates));
@@ -86,6 +89,50 @@ const supplementaryMetrics = $derived([
 ]);
 
 onDestroy(() => { disposed = true; });
+
+function toggleHeatmapDay(date: string): void {
+    if (!date) return;
+    selectedDayDate = selectedDayDate === date ? "" : date;
+    heatmapFocusDate = date;
+}
+
+function focusHeatmapIndex(index: number): void {
+    const days = stats.heatmap;
+    if (days.length === 0) return;
+    const clamped = Math.max(0, Math.min(days.length - 1, index));
+    const day = days[clamped];
+    if (!day) return;
+    heatmapFocusDate = day.date;
+    void tick().then(() => {
+        heatmapRef?.querySelector<HTMLElement>(`.glean-stats__day[data-date="${day.date}"]`)?.focus({ preventScroll: true });
+    });
+}
+
+function onHeatmapKeyDown(event: KeyboardEvent, dayIndex: number): void {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
+    const days = stats.heatmap;
+    const day = days[dayIndex];
+    if (!day) return;
+    if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleHeatmapDay(day.date);
+        return;
+    }
+    let next = dayIndex;
+    if (event.key === "ArrowLeft") next = dayIndex - 7;
+    else if (event.key === "ArrowRight") next = dayIndex + 7;
+    else if (event.key === "ArrowUp") next = dayIndex - 1;
+    else if (event.key === "ArrowDown") next = dayIndex + 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = days.length - 1;
+    else if (event.key === "PageUp") next = dayIndex - 28;
+    else if (event.key === "PageDown") next = dayIndex + 28;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    focusHeatmapIndex(next);
+}
 
 function reportLabels(): ReadingReviewLabels {
     return {
@@ -597,10 +644,10 @@ function onWindowKeyDown(event: KeyboardEvent): void {
         <details class="glean-stats__detail">
             <summary>{t(i18n, "review.detailedActivity")}</summary>
             <div class="glean-stats__heatmap-scroll" role="group" aria-label={t(i18n, "review.heatmap", { year: reference?.getFullYear() ?? new Date().getFullYear() })}>
-                <div class="glean-stats__heatmap">
-                    {#each Array.from({ length: heatmapPadding }, (_, index) => index) as padding (padding)}<span></span>{/each}
-                    {#each stats.heatmap as day (day.date)}
-                        <span class="glean-stats__day" role="button" aria-pressed={selectedDayDate === day.date} aria-label={t(i18n, "review.heatmapDay", { date: day.date, n: day.count })} class:glean-stats__day--selected={selectedDayDate === day.date} tabindex="0" onclick={() => selectedDayDate = selectedDayDate === day.date ? "" : day.date} onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectedDayDate = selectedDayDate === day.date ? "" : day.date; } }} data-tooltip={`${day.date}: ${day.count}`} title={`${day.date}: ${day.count}`} style={`background:${day.count ? `color-mix(in srgb, var(--glean-color-data, var(--glean-color-action)) ${Math.round(25 + 75 * day.count / maxHeat)}%, var(--glean-card-surface))` : "var(--glean-card-surface)"}`}></span>
+                <div class="glean-stats__heatmap" bind:this={heatmapRef}>
+                    {#each Array.from({ length: heatmapPadding }, (_, index) => index) as padding (padding)}<span class="glean-stats__heatmap-pad" aria-hidden="true"></span>{/each}
+                    {#each stats.heatmap as day, dayIndex (day.date)}
+                        <span class="glean-stats__day" role="button" aria-pressed={selectedDayDate === day.date} aria-label={t(i18n, "review.heatmapDay", { date: day.date, n: day.count })} class:glean-stats__day--selected={selectedDayDate === day.date} data-date={day.date} tabindex={day.date === heatmapRovingDate ? 0 : -1} onfocus={() => { heatmapFocusDate = day.date; }} onclick={() => toggleHeatmapDay(day.date)} onkeydown={(e) => onHeatmapKeyDown(e, dayIndex)} data-tooltip={`${day.date}: ${day.count}`} title={`${day.date}: ${day.count}`} style={`background:${day.count ? `color-mix(in srgb, var(--glean-color-data, var(--glean-color-action)) ${Math.round(25 + 75 * day.count / maxHeat)}%, var(--glean-card-surface))` : "var(--glean-card-surface)"}`}></span>
                     {/each}
                 </div>
                 <div class="glean-stats__heatmap-legend" aria-hidden="true">
@@ -618,7 +665,7 @@ function onWindowKeyDown(event: KeyboardEvent): void {
                     <table>
                         <caption>{t(i18n, "review.heatmap", { year: reference?.getFullYear() ?? new Date().getFullYear() })}</caption>
                         <thead><tr><th scope="col">{t(i18n, "review.date")}</th><th scope="col">{t(i18n, "review.completed")}</th></tr></thead>
-                        <tbody>{#each stats.heatmap as day (day.date)}<tr class:glean-stats__day-row--selected={selectedDayDate === day.date}><th scope="row"><button type="button" class="glean-stats__link" onclick={() => selectedDayDate = selectedDayDate === day.date ? "" : day.date}>{day.date}</button></th><td>{day.count}</td></tr>{/each}</tbody>
+                        <tbody>{#each stats.heatmap as day (day.date)}<tr class:glean-stats__day-row--selected={selectedDayDate === day.date}><th scope="row"><button type="button" class="glean-stats__link" onclick={() => toggleHeatmapDay(day.date)}>{day.date}</button></th><td>{day.count}</td></tr>{/each}</tbody>
                     </table>
                 </div>
             </details>

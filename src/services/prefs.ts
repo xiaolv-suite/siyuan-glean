@@ -32,18 +32,17 @@ export interface MobileReaderAppearance {
 
 export const DEFAULT_MOBILE_READER_APPEARANCE: MobileReaderAppearance = {
     fontSize: 16,
-    lineHeight: 1.7,
+    lineHeight: 1.78,
 };
 
 function normalizeMobileReaderAppearance(raw: unknown): MobileReaderAppearance {
     const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    const fontSize = typeof obj.fontSize === "number" && Number.isFinite(obj.fontSize)
-        ? Math.min(28, Math.max(12, Math.round(obj.fontSize)))
-        : DEFAULT_MOBILE_READER_APPEARANCE.fontSize;
-    const lineHeight = typeof obj.lineHeight === "number" && Number.isFinite(obj.lineHeight)
-        ? Math.min(2.4, Math.max(1.2, Math.round(obj.lineHeight * 10) / 10))
-        : DEFAULT_MOBILE_READER_APPEARANCE.lineHeight;
-    return { fontSize, lineHeight };
+    const num = (value: unknown, min: number, max: number, fallback: number): number =>
+        typeof value === "number" && isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+    return {
+        fontSize: Math.round(num(obj.fontSize, 12, 28, 16)),
+        lineHeight: Math.round(num(obj.lineHeight, 1.2, 2.4, 1.78) * 100) / 100,
+    };
 }
 
 export type ReaderCompanionTab = "notes" | "outline" | "tools" | "ai" | "fold";

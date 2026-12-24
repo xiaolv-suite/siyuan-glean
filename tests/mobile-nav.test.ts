@@ -465,7 +465,7 @@ test("v3.1 同类真机与电脑端镜像修复: back-to-top避让/移动端去�
     assert.match(styles, /\.glean-reader__selection-bar\s*\{[\s\S]*@container glean-reader-main \(max-width: 760px\)/);
 
     // 2. Mobile hides (F11), keyboardFocus, shortcuts button & 27-item <kbd> panel
-    assert.match(readerTab, /\{facade\.isMobile \? "" : " \(F11\)"\}/);
+    assert.match(readerTab, /\{#if !facade\.isMobile\}<kbd class="glean-action-popover__kbd">F11<\/kbd>\{\/if\}/);
     assert.match(readerTab, /\{#if !facade\.isMobile\}[\s\S]*?glean-reader__toolbar-focus[\s\S]*?glean-reader__toolbar-shortcut[\s\S]*?\{\/if\}/);
     assert.match(readerTab, /\{#if !facade\.isMobile && shortcutHelp\}/);
 

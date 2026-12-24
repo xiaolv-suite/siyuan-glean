@@ -394,3 +394,97 @@ test("GL-UX-09 behavior: FlashcardDialog dirty guard blocks outer X, opens Dirty
     assert.equal(state.closeConfirmOpen, false);
     assert.equal(state.closed, 2);
 });
+
+test("12.40 阅读排版：桌面 16/18/21/24 默认 18px、行高 1.78、宽度 680/820/960 与标题层级", () => {
+    const scss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
+    const typographyScss = readFileSync(new URL("../src/styles/components/reader-typography.scss", import.meta.url), "utf8");
+    const uiPrefs = readFileSync(new URL("../src/domain/ui-prefs.ts", import.meta.url), "utf8");
+    const prefs = readFileSync(new URL("../src/services/prefs.ts", import.meta.url), "utf8");
+    assert.match(uiPrefs, /READER_FONT_SIZES = \["small", "normal", "large", "xlarge"\] as const/);
+    assert.match(uiPrefs, /small:\s*16,\s*normal:\s*18,\s*large:\s*21,\s*xlarge:\s*24/);
+    assert.match(uiPrefs, /compact:\s*1\.55,\s*normal:\s*1\.78,\s*relaxed:\s*1\.95/);
+    assert.match(uiPrefs, /narrow:\s*680,\s*normal:\s*820,\s*wide:\s*960/);
+    assert.match(uiPrefs, /MOBILE_READER_FONT_SIZES = \[15, 16, 18, 21\] as const/);
+    assert.match(uiPrefs, /DEFAULT_MOBILE_READER_FONT_SIZE = 16/);
+    assert.match(prefs, /Math\.round\(num\(obj\.lineHeight, 1\.2, 2\.4, 1\.78\) \* 100\) \/ 100/);
+    assert.match(scss, /--glean-reader-font-size:\s*18px;/);
+    assert.match(scss, /--glean-reader-line-height:\s*1\.78;/);
+    assert.match(scss, /--glean-reader-width:\s*min\(100%,\s*820px\);/);
+    for (const [tier, px] of [["small", 16], ["normal", 18], ["large", 21], ["xlarge", 24]] as const) {
+        assert.match(scss, new RegExp(`\\.glean-reader\\[data-reader-font-size="${tier}"\\]\\s*\\{\\s*--glean-reader-font-size:\\s*${px}px;\\s*\\}`));
+    }
+    assert.equal((scss.match(/data-reader-font-size="(?:small|normal|large|xlarge)"/g) ?? []).length, 4, "桌面四档字号只保留一处事实源");
+    assert.doesNotMatch(scss, /\.glean-reader\[data-reader-font-size="small"\] \.protyle-wysiwyg/);
+    assert.match(typographyScss, /\.glean-reader__host :is\(\.protyle-preview > \.b3-typography h1, \.protyle-wysiwyg \[data-subtype="h1"\]\)\s*\{\s*font-size:\s*28px;[\s\S]*?line-height:\s*1\.3;/);
+    assert.match(typographyScss, /data-subtype="h2"[\s\S]*?font-size:\s*22px;/);
+    assert.match(typographyScss, /data-subtype="h3"[\s\S]*?font-size:\s*19px;/);
+    assert.match(typographyScss, /NodeBlockquote[\s\S]*?font-size:\s*17px;/);
+    assert.match(typographyScss, /NodeCode[\s\S]*?font-size:\s*0\.9em;/);
+});
+
+test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390 触控不低于 44px", () => {
+    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const scss = readFileSync(new URL("../src/styles/components/reader-typography.scss", import.meta.url), "utf8");
+    const popoverStart = tab.indexOf("id={appearancePanelId}");
+    const popoverEnd = tab.indexOf("</details>", popoverStart);
+    assert.ok(popoverStart > 0 && popoverEnd > popoverStart);
+    const popover = tab.slice(popoverStart, popoverEnd);
+    assert.doesNotMatch(popover, /<select\b/, "外观弹层字号/行距/栏宽不再使用原生 select");
+    assert.match(popover, /class="glean-reader__appearance-seg" role="group" aria-label=\{t\(i18n, "reader\.appearanceFontSize"\)\}/);
+    assert.match(popover, /class="glean-reader__appearance-seg-btn"/);
+    assert.match(popover, /aria-pressed=\{readerAppearance\.fontSize === tier\.value\}/);
+    assert.match(popover, /onclick=\{\(\) => void updateAppearance\("lineHeight", tier\.value\)\}/);
+    assert.match(scss, /\.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*28px;/);
+    assert.match(scss, /@media \(max-width: 640px\), \(pointer: coarse\)\s*\{[\s\S]*?\.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*44px;/);
+});
+
+test("12.40 移动端阅读外观：四档 15/16/18/21 与统一 CSS 变量映射", () => {
+    const mobileBar = readFileSync(new URL("../src/ui/MobileReadingBar.svelte", import.meta.url), "utf8");
+    const scss = readFileSync(new URL("../src/styles/components/mobile-reader.scss", import.meta.url), "utf8");
+    assert.match(mobileBar, /MOBILE_READER_FONT_SIZES/);
+    assert.match(mobileBar, /MOBILE_READER_LINE_HEIGHTS/);
+    assert.match(mobileBar, /class="glean-mobile-typography-seg"/);
+    assert.match(mobileBar, /use:domEvents=\{\{ click: \(\) => updateAppearance\(\{ fontSize: size \}\) \}\}/);
+    assert.match(mobileBar, /target\.style\.setProperty\("--glean-mobile-reader-side-pad", "20px"\)/);
+    assert.match(scss, /\.protyle\.glean-protyle--has-mobile-bar \.protyle-wysiwyg,[\s\S]*?padding-inline:\s*var\(--glean-mobile-reader-side-pad,\s*20px\)\s*!important/);
+    assert.doesNotMatch(mobileBar, /min="12"[\s\S]{0,160}max="26"/, "移动端不再用 12–26 连续拖动条替代四档字号");
+});
+
+test("12.40 ActionPopover 现代化：分组/图标/kbd/aria-checked/菜单焦点与 roving 键盘", () => {
+    const pop = readFileSync(new URL("../src/ui/ActionPopover.svelte", import.meta.url), "utf8");
+    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const scss = readFileSync(new URL("../src/styles/components/action-popover.scss", import.meta.url), "utf8");
+    const indexScss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
+    assert.match(pop, /menu\?: boolean;/);
+    assert.match(pop, /role=\{menu \? "menu" : "dialog"\}/);
+    assert.match(pop, /aria-haspopup=\{menu \? "menu" : "dialog"\}/);
+    assert.match(pop, /focusInitialItem\(\)/);
+    assert.match(pop, /setRovingTabIndex\(items, 0\)/);
+    assert.match(pop, /\["ArrowDown", "ArrowUp", "Home", "End"\]/);
+    assert.match(pop, /event\.key === "ArrowDown"[\s\S]*?event\.key === "ArrowUp"[\s\S]*?event\.key === "Home"[\s\S]*?event\.key === "End"/);
+    assert.match(pop, /event\.key === "Escape"[\s\S]*?close\(true\)/);
+    assert.match(indexScss, /\.glean-action-popover__body \{\s*display:\s*none;[^}]*width:\s*min\(288px,\s*calc\(100vw - 16px\)\)/);
+    assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__group-label\s*\{[\s\S]*?font-size:\s*12px;[\s\S]*?font-weight:\s*600/);
+    assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__item\s*\{[\s\S]*?min-height:\s*36px/);
+    assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__kbd\s*\{/);
+    assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__item--danger\s*\{[\s\S]*?color:\s*var\(--glean-danger\)\s*!important/);
+    assert.match(scss, /@media \(max-width: 680px\), \(pointer: coarse\)\s*\{[\s\S]*?\.glean-action-popover__body \.glean-action-popover__item\s*\{[\s\S]*?min-height:\s*44px/);
+    assert.match(indexScss, /\.glean-reader__toolbar :where\(\.glean-btn, \.glean-seg__btn\):not\(\.glean-action-popover__body \*\)/);
+    assert.match(tab, /<ActionPopover label=\{t\(i18n, "reader\.moreActions"\)\} compact menu>/);
+    assert.match(tab, /class="glean-action-popover__group"/);
+    assert.match(tab, /role="menuitemcheckbox" aria-checked=\{context\.favorite\}/);
+    assert.match(tab, /glean-action-popover__item--danger/);
+    assert.match(tab, /{#if !facade\.isMobile}<kbd class="glean-action-popover__kbd">Alt\+F<\/kbd>\{\/if\}/);
+});
+
+test("12.40 ProtyleHost 加载态使用 4-6 行骨架并保留 aria live", () => {
+    const protyle = readFileSync(new URL("../src/ui/ProtyleHost.svelte", import.meta.url), "utf8");
+    const scss = readFileSync(new URL("../src/styles/components/protyle-loading.scss", import.meta.url), "utf8");
+    assert.match(protyle, /class="glean-protyle-skeleton" aria-hidden="true"/);
+    assert.ok((protyle.match(/class="glean-protyle-skeleton__line/g) ?? []).length >= 4, "加载骨架至少 4 行");
+    assert.ok((protyle.match(/class="glean-protyle-skeleton__line/g) ?? []).length <= 6, "加载骨架最多 6 行");
+    assert.match(protyle, /role="status" aria-live=\{stage === "failed" \? "assertive" : "polite"\}/);
+    assert.match(protyle, /glean-protyle-status__loading-row/);
+    assert.match(scss, /\.glean-protyle-skeleton__line\s*\{/);
+    assert.match(scss, /@keyframes glean-protyle-skeleton-shimmer/);
+});

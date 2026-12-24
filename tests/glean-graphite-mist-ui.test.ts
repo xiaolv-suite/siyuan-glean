@@ -161,9 +161,10 @@ test("走查回归：P0 Dock/移动端治理与子状态/来源编辑、暗黑�
     assert.equal((highlights.match(/disabled=\{batchCarding \|\| Boolean\(cardingPipelineId\)/g) ?? []).length, 2);
     assert.match(highlights, /if \(batchCarding \|\| cardingPipelineId \|\| exportBusy\) return;/);
 
-    // P1: 阅读器默认舒适宽度随容器弹性自适应（不锁死 680px）
-    assert.match(indexScss, /\.glean-reader\[data-reader-width="normal"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\);\s*\}/);
-    assert.match(indexScss, /\.glean-reader\[data-reader-width="normal"\] \.protyle-wysiwyg\s*\{\s*--glean-reader-width:\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\);\s*\}/);
+    // 12.40 阅读排版规格：默认 820px 舒适宽度，680/820/960 三档且仅保留单一事实源
+    assert.match(indexScss, /\.glean-reader\[data-reader-width="normal"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*820px\);\s*\}/);
+    assert.doesNotMatch(indexScss, /\.glean-reader\[data-reader-width="normal"\] \.protyle-wysiwyg\s*\{/);
+    assert.equal((indexScss.match(/\.glean-reader\[data-reader-width="(?:narrow|normal|wide)"\]/g) ?? []).length, 3, "三档宽度只保留一处事实源");
 
     // P1: WCAG 对比度与作者名色彩收敛
     assert.match(tokens, /--glean-gm-muted:\s*#5A6275;/);

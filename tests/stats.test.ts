@@ -525,3 +525,23 @@ test("computeReadingMilestones：派生阅读阶段印记与成就勋章", () =>
     assert.equal(milestones.find((m) => m.id === "first_done")?.unlocked, true);
     assert.equal(milestones.find((m) => m.id === "words_10k")?.unlocked, true);
 });
+
+test("12.40 统计热力图：流体 53 周列 + 窄屏横滚 + roving tabindex（365 格只保留 1 个 Tab 停靠点）", () => {
+    const view = readFileSync(new URL("../src/ui/StatsView.svelte", import.meta.url), "utf8");
+    const statsScss = readFileSync(new URL("../src/styles/components/stats.scss", import.meta.url), "utf8");
+    const indexScss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
+    assert.match(statsScss, /\.glean-stats__heatmap\s*\{[\s\S]*?grid-template-columns:\s*repeat\(53,\s*minmax\(0,\s*1fr\)\);[\s\S]*?width:\s*100%;[\s\S]*?max-width:\s*860px;/);
+    assert.match(statsScss, /\.glean-stats__day\s*\{[\s\S]*?width:\s*100%;[\s\S]*?aspect-ratio:\s*1;/);
+    assert.doesNotMatch(statsScss, /grid-auto-columns:\s*1[24]px/);
+    assert.doesNotMatch(indexScss, /grid-auto-columns:\s*12px/);
+    assert.match(statsScss, /\.glean-stats__heatmap-scroll\s*\{[\s\S]*?overflow-x:\s*auto/);
+    assert.match(view, /const heatmapRovingDate = \$derived\(/);
+    assert.match(view, /tabindex=\{day\.date === heatmapRovingDate \? 0 : -1\}/);
+    assert.doesNotMatch(view, /class="glean-stats__day"[^>]*tabindex="0"/);
+    assert.match(view, /function onHeatmapKeyDown\(event: KeyboardEvent, dayIndex: number\)/);
+    assert.match(view, /event\.key === "ArrowLeft"[\s\S]*?dayIndex - 7/);
+    assert.match(view, /event\.key === "ArrowRight"[\s\S]*?dayIndex \+ 7/);
+    assert.match(view, /event\.key === "Home"[\s\S]*?next = 0/);
+    assert.match(view, /event\.key === "End"[\s\S]*?next = days\.length - 1/);
+    assert.match(view, /function toggleHeatmapDay\(date: string\)/);
+});

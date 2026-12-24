@@ -62,7 +62,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import ActionPopover from "./ActionPopover.svelte";
     import { openFormattingDialog } from "./formatting-dialog";
     import { loadUiPrefs, saveUiPrefs, type ReaderCompanionTab } from "../services/prefs";
-    import { normalizeReaderAppearance, type ReaderAppearance } from "../domain/ui-prefs";
+    import {
+        normalizeReaderAppearance,
+        READER_FONT_SIZE_PX,
+        READER_LINE_HEIGHT_VALUE,
+        READER_WIDTH_PX,
+        type ReaderAppearance,
+    } from "../domain/ui-prefs";
     import { loadReadingOutline } from "../services/outline-service";
     import { listDocHighlights, type HighlightItem } from "../services/highlights";
     import {
@@ -124,6 +130,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { GHOSTREADER_ACTIONS, type GhostreaderAction, type GhostreaderResult } from "../domain/ghostreader";
     import { generateDocHighlightOutline, exportHighlightOutlineAsDoc } from "../services/highlight-outline-service";
     import { renderStructuredOutlineMarkdown, type HighlightOutlineTree } from "../domain/highlight-outline";
+    import "../styles/components/reader-typography.scss";
 
     interface Props {
         facade: GleanFacade;
@@ -257,6 +264,22 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let protyle = $state<ProtyleController | null>(null);
     let readerAppearance = $state<ReaderAppearance>(normalizeReaderAppearance(undefined));
     let appearanceBusy = $state(false);
+    const readerFontSizeTiers: Array<{ value: ReaderAppearance["fontSize"]; px: number; key: string }> = [
+        { value: "small", px: READER_FONT_SIZE_PX.small, key: "reader.appearanceSmall" },
+        { value: "normal", px: READER_FONT_SIZE_PX.normal, key: "reader.appearanceNormal" },
+        { value: "large", px: READER_FONT_SIZE_PX.large, key: "reader.appearanceLarge" },
+        { value: "xlarge", px: READER_FONT_SIZE_PX.xlarge, key: "reader.appearanceXLarge" },
+    ];
+    const readerLineHeightTiers: Array<{ value: ReaderAppearance["lineHeight"]; css: number; key: string }> = [
+        { value: "compact", css: READER_LINE_HEIGHT_VALUE.compact, key: "reader.appearanceCompact" },
+        { value: "normal", css: READER_LINE_HEIGHT_VALUE.normal, key: "reader.appearanceNormal" },
+        { value: "relaxed", css: READER_LINE_HEIGHT_VALUE.relaxed, key: "reader.appearanceRelaxed" },
+    ];
+    const readerWidthTiers: Array<{ value: ReaderAppearance["width"]; px: number; key: string }> = [
+        { value: "narrow", px: READER_WIDTH_PX.narrow, key: "reader.appearanceNarrow" },
+        { value: "normal", px: READER_WIDTH_PX.normal, key: "reader.appearanceNormal" },
+        { value: "wide", px: READER_WIDTH_PX.wide, key: "reader.appearanceWide" },
+    ];
     let toolbarEl = $state<HTMLDivElement | null>(null);
     let appearanceTop = $state<number | null>(null);
     let appearanceMaxHeight = $state<number | null>(null);
@@ -3847,28 +3870,53 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     >
                         <summary id={appearanceTitleId} style="display: none;">{t(i18n, "reader.appearanceTitle")}</summary>
                         <div class="glean-reader__appearance-row">
-                            <span>{t(i18n, "reader.appearanceFontSize")}</span>
-                            <select class="b3-select" disabled={appearanceBusy} value={readerAppearance.fontSize} onchange={(event) => void updateAppearance("fontSize", (event.currentTarget as HTMLSelectElement).value)}>
-                                <option value="small">{t(i18n, "reader.appearanceSmall")}</option>
-                                <option value="normal">{t(i18n, "reader.appearanceNormal")}</option>
-                                <option value="large">{t(i18n, "reader.appearanceLarge")}</option>
-                            </select>
+                            <span class="glean-reader__appearance-label">{t(i18n, "reader.appearanceFontSize")}</span>
+                            <div class="glean-reader__appearance-seg" role="group" aria-label={t(i18n, "reader.appearanceFontSize")}>
+                                {#each readerFontSizeTiers as tier (tier.value)}
+                                    <button
+                                        type="button"
+                                        class="glean-reader__appearance-seg-btn"
+                                        class:is-active={readerAppearance.fontSize === tier.value}
+                                        aria-pressed={readerAppearance.fontSize === tier.value}
+                                        aria-label={`${t(i18n, "reader.appearanceFontSize")} ${tier.px}px`}
+                                        title={`${t(i18n, tier.key)} · ${tier.px}px`}
+                                        disabled={appearanceBusy}
+                                        onclick={() => void updateAppearance("fontSize", tier.value)}
+                                    >{tier.px}</button>
+                                {/each}
+                            </div>
                         </div>
                         <div class="glean-reader__appearance-row">
-                            <span>{t(i18n, "reader.appearanceLineHeight")}</span>
-                            <select class="b3-select" disabled={appearanceBusy} value={readerAppearance.lineHeight} onchange={(event) => void updateAppearance("lineHeight", (event.currentTarget as HTMLSelectElement).value)}>
-                                <option value="compact">{t(i18n, "reader.appearanceCompact")}</option>
-                                <option value="normal">{t(i18n, "reader.appearanceNormal")}</option>
-                                <option value="relaxed">{t(i18n, "reader.appearanceRelaxed")}</option>
-                            </select>
+                            <span class="glean-reader__appearance-label">{t(i18n, "reader.appearanceLineHeight")}</span>
+                            <div class="glean-reader__appearance-seg" role="group" aria-label={t(i18n, "reader.appearanceLineHeight")}>
+                                {#each readerLineHeightTiers as tier (tier.value)}
+                                    <button
+                                        type="button"
+                                        class="glean-reader__appearance-seg-btn"
+                                        class:is-active={readerAppearance.lineHeight === tier.value}
+                                        aria-pressed={readerAppearance.lineHeight === tier.value}
+                                        aria-label={`${t(i18n, "reader.appearanceLineHeight")} ${tier.css}`}
+                                        disabled={appearanceBusy}
+                                        onclick={() => void updateAppearance("lineHeight", tier.value)}
+                                    >{t(i18n, tier.key)}</button>
+                                {/each}
+                            </div>
                         </div>
                         <div class="glean-reader__appearance-row">
-                            <span>{t(i18n, "reader.appearanceWidth")}</span>
-                            <select class="b3-select" disabled={appearanceBusy} value={readerAppearance.width} onchange={(event) => void updateAppearance("width", (event.currentTarget as HTMLSelectElement).value)}>
-                                <option value="narrow">{t(i18n, "reader.appearanceNarrow")}</option>
-                                <option value="normal">{t(i18n, "reader.appearanceNormal")}</option>
-                                <option value="wide">{t(i18n, "reader.appearanceWide")}</option>
-                            </select>
+                            <span class="glean-reader__appearance-label">{t(i18n, "reader.appearanceWidth")}</span>
+                            <div class="glean-reader__appearance-seg" role="group" aria-label={t(i18n, "reader.appearanceWidth")}>
+                                {#each readerWidthTiers as tier (tier.value)}
+                                    <button
+                                        type="button"
+                                        class="glean-reader__appearance-seg-btn"
+                                        class:is-active={readerAppearance.width === tier.value}
+                                        aria-pressed={readerAppearance.width === tier.value}
+                                        aria-label={`${t(i18n, "reader.appearanceWidth")} ${tier.px}px`}
+                                        disabled={appearanceBusy}
+                                        onclick={() => void updateAppearance("width", tier.value)}
+                                    >{t(i18n, tier.key)}</button>
+                                {/each}
+                            </div>
                         </div>
                         <div class="glean-reader__appearance-row">
                             <span>{t(i18n, "reader.appearanceTheme")}</span>
@@ -3880,83 +3928,117 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     </details>
                 </div>
 
-                <ActionPopover label={t(i18n, "reader.moreActions")} compact>
+                <ActionPopover label={t(i18n, "reader.moreActions")} compact menu>
+                    <div class="glean-action-popover__group" role="group" aria-label={t(i18n, "reader.actionGroupReading")}>
+                        <div class="glean-action-popover__group-label" aria-hidden="true">{t(i18n, "reader.actionGroupReading")}</div>
+                        {#if context}
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-primary" aria-busy={statusBusy} disabled={statusBusy} title={t(i18n, "reader.doneNextHint")} onclick={() => void doneAndNext()}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanCheck" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.doneNext")}</span>
+                            </button>
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-reference" aria-busy={statusBusy} disabled={statusBusy || context.status === "reference"} onclick={() => void writeStatus("reference")}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanBookmark" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "action.moveToReference")}</span>
+                                {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">B</kbd>{/if}
+                            </button>
+                            <button type="button" role="menuitemcheckbox" aria-checked={context.favorite} class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-fav" class:glean-reader__toolbar-fav--active={context.favorite} onclick={() => void toggleFavorite()}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs" class:glean-icon--fav={context.favorite}><use href={context.favorite ? "#iconGleanHeart" : "#iconGleanHeartOutline"} /></svg></span>
+                                <span class="glean-action-popover__label">{context.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction")}</span>
+                                <span class="glean-action-popover__meta">
+                                    {#if context.favorite}<span class="glean-action-popover__check" aria-hidden="true">✓</span>{/if}
+                                    {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">Alt+F</kbd>{/if}
+                                </span>
+                            </button>
+                        {/if}
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-appearance" aria-expanded={appearanceOpen} aria-controls={appearancePanelId} onclick={toggleAppearance}>
+                            <span class="glean-action-popover__icon glean-action-popover__icon--text" aria-hidden="true">Aa</span>
+                            <span class="glean-action-popover__label">{t(i18n, "reader.fontAndWidth")}</span>
+                        </button>
+                    </div>
+                    <div class="glean-action-popover__group" role="group" aria-label={t(i18n, "reader.actionGroupView")}>
+                        <div class="glean-action-popover__group-label" aria-hidden="true">{t(i18n, "reader.actionGroupView")}</div>
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item" onclick={() => setMode(mode === "read" ? "edit" : "read")}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanEdit" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, mode === "read" ? "reader.modeEdit" : "reader.modeRead")}</span>
+                            {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">Alt+E</kbd>{/if}
+                        </button>
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-search" onclick={() => { searchOpen = !searchOpen; }}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanSearch" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, "reader.searchTitle")}</span>
+                            {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">Ctrl+F</kbd>{/if}
+                        </button>
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-fold" onclick={toggleFoldReader}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanCard" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, "foldReader.navTitle")}</span>
+                            {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">Alt+Z</kbd>{/if}
+                        </button>
+                        <button type="button" role="menuitemcheckbox" aria-checked={zenMode} class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-zen" onclick={toggleZenMode}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanSpark" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, zenMode ? "reader.zenExit" : "reader.zenEnter")}</span>
+                            <span class="glean-action-popover__meta">
+                                {#if zenMode}<span class="glean-action-popover__check" aria-hidden="true">✓</span>{/if}
+                                {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">F11</kbd>{/if}
+                            </span>
+                        </button>
+                        {#if !facade.isMobile}
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-focus" disabled={mode !== "read"} onclick={() => readerRoot?.focus({ preventScroll: true })}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanArrowDown" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.keyboardFocus")}</span>
+                            </button>
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-shortcut" aria-expanded={shortcutHelp} aria-controls={shortcutsId} onclick={() => shortcutHelp = !shortcutHelp}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanPopup" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.shortcuts")}</span>
+                                <kbd class="glean-action-popover__kbd">?</kbd>
+                            </button>
+                        {/if}
+                        {#if !immersive}
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-immersive" disabled={mode !== "read" || !docId} onclick={enterImmersive}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanExpandAll" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.immersiveStart")}</span>
+                            </button>
+                        {:else}
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-exit" onclick={exitImmersive}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanCollapseAll" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.immersiveExit")}</span>
+                            </button>
+                        {/if}
+                    </div>
+                    <div class="glean-action-popover__group" role="group" aria-label={t(i18n, "reader.actionGroupTools")}>
+                        <div class="glean-action-popover__group-label" aria-hidden="true">{t(i18n, "reader.actionGroupTools")}</div>
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-native" onclick={openNativeTab}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanLocal" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, "reader.openNative")}</span>
+                        </button>
+                        {#if isWechatArticle}
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item" onclick={openWeread}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanExternal" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.openWeread")}</span>
+                            </button>
+                        {/if}
+                        <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-roam" onclick={() => void roamNext()}>
+                            <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanRefresh" /></svg></span>
+                            <span class="glean-action-popover__label">{t(i18n, "roaming.nextArticle")}</span>
+                            {#if !facade.isMobile}<kbd class="glean-action-popover__kbd">Alt+R</kbd>{/if}
+                        </button>
+                        {#if docHighlights.length > 0 && !facade.isMobile}
+                            <button type="button" role="menuitemcheckbox" aria-checked={marginNotesOpen} class="glean-btn glean-btn--ghost glean-action-popover__item glean-reader__toolbar-margin-notes" onclick={() => { marginNotesOpen = !marginNotesOpen; }}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanNews" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "reader.marginNotesToggle")}</span>
+                                <span class="glean-action-popover__meta">
+                                    {#if marginNotesOpen}<span class="glean-action-popover__check" aria-hidden="true">✓</span>{/if}
+                                    <kbd class="glean-action-popover__kbd">Alt+M</kbd>
+                                </span>
+                            </button>
+                        {/if}
+                    </div>
                     {#if context}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-primary" aria-busy={statusBusy} disabled={statusBusy} title={t(i18n, "reader.doneNextHint")} onclick={() => void doneAndNext()}>
-                            ✓→ {t(i18n, "reader.doneNext")}
-                        </button>
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-reference" aria-busy={statusBusy} disabled={statusBusy || context.status === "reference"} onclick={() => void writeStatus("reference")}>
-                            {t(i18n, "action.moveToReference")}{facade.isMobile ? "" : " (B)"}
-                        </button>
-                    {/if}
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-appearance" aria-expanded={appearanceOpen} aria-controls={appearancePanelId} onclick={toggleAppearance}>
-                        <span style="font-weight: 700; font-size: 12px; font-family: serif;">Aa</span>
-                        <span>{t(i18n, "reader.fontAndWidth")}</span>
-                    </button>
-                    <button type="button" class="glean-btn glean-btn--ghost" onclick={() => setMode(mode === "read" ? "edit" : "read")}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
-                        <span>{t(i18n, mode === "read" ? "reader.modeEdit" : "reader.modeRead")}{facade.isMobile ? "" : " (Alt+E)"}</span>
-                    </button>
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-search" onclick={() => { searchOpen = !searchOpen; }}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
-                        <span>{t(i18n, "reader.searchTitle")}{facade.isMobile ? "" : " (Ctrl+F)"}</span>
-                    </button>
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-fold" onclick={toggleFoldReader}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanCard" /></svg>
-                        <span>{t(i18n, "foldReader.navTitle")}{facade.isMobile ? "" : " (Alt+Z)"}</span>
-                    </button>
-                    {#if context}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-fav" class:glean-reader__toolbar-fav--active={context.favorite} onclick={() => void toggleFavorite()}>
-                            <svg class="glean-icon glean-icon--xs" class:glean-icon--fav={context.favorite} aria-hidden="true"><use href={context.favorite ? "#iconGleanHeart" : "#iconGleanHeartOutline"} /></svg>
-                            <span>{context.favorite ? t(i18n, "roaming.favoriteRemoved") : t(i18n, "roaming.favoriteAction")}{facade.isMobile ? "" : " (Alt+F)"}</span>
-                        </button>
-                    {/if}
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-zen" onclick={toggleZenMode}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>
-                        <span>{t(i18n, zenMode ? "reader.zenExit" : "reader.zenEnter")}{facade.isMobile ? "" : " (F11)"}</span>
-                    </button>
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-native" onclick={openNativeTab}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanLocal" /></svg>
-                        <span>{t(i18n, "reader.openNative")}</span>
-                    </button>
-                    {#if isWechatArticle}
-                        <button type="button" class="glean-btn glean-btn--ghost" onclick={openWeread}>
-                            <span>{t(i18n, "reader.openWeread")}</span>
-                        </button>
-                    {/if}
-                    <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-roam" onclick={() => void roamNext()}>
-                        <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanRefresh" /></svg>
-                        <span>{t(i18n, "roaming.nextArticle")}</span>
-                    </button>
-                    {#if docHighlights.length > 0 && !facade.isMobile}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-margin-notes" onclick={() => { marginNotesOpen = !marginNotesOpen; }}>
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanNews" /></svg>
-                            <span>{t(i18n, "reader.marginNotesToggle")}</span>
-                        </button>
-                    {/if}
-                    {#if !facade.isMobile}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-focus" disabled={mode !== "read"} onclick={() => readerRoot?.focus({ preventScroll: true })}>
-                            <span>{t(i18n, "reader.keyboardFocus")}</span>
-                        </button>
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-shortcut" aria-expanded={shortcutHelp} aria-controls={shortcutsId} onclick={() => shortcutHelp = !shortcutHelp}>
-                            <span>{t(i18n, "reader.shortcuts")}</span>
-                        </button>
-                    {/if}
-                    {#if !immersive}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-immersive" disabled={mode !== "read" || !docId} onclick={enterImmersive}>
-                            <span>{t(i18n, "reader.immersiveStart")}</span>
-                        </button>
-                    {:else}
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-exit" onclick={exitImmersive}>
-                            <span>{t(i18n, "reader.immersiveExit")}</span>
-                        </button>
-                    {/if}
-                    {#if context}
-                        <div class="glean-gm-popover-sep"></div>
-                        <button type="button" class="glean-btn glean-btn--ghost glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
-                            <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowUp" /></svg>
-                            <span>{t(i18n, "action.unregister")}</span>
-                        </button>
+                        <div class="glean-action-popover__group glean-action-popover__group--danger" role="group" aria-label={t(i18n, "reader.actionGroupManage")}>
+                            <div class="glean-action-popover__group-label" aria-hidden="true">{t(i18n, "reader.actionGroupManage")}</div>
+                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-action-popover__item--danger glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
+                                <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanTrash" /></svg></span>
+                                <span class="glean-action-popover__label">{t(i18n, "action.unregister")}</span>
+                            </button>
+                        </div>
                     {/if}
                 </ActionPopover>
             </div>
@@ -5503,6 +5585,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                 <option value="small">{t(i18n, "reader.appearanceSmall")}</option>
                                 <option value="normal">{t(i18n, "reader.appearanceNormal")}</option>
                                 <option value="large">{t(i18n, "reader.appearanceLarge")}</option>
+                                <option value="xlarge">{t(i18n, "reader.appearanceXLarge")}</option>
                             </select>
                         </label>
                         <label>{t(i18n, "reader.appearanceLineHeight")}

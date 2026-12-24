@@ -10,11 +10,18 @@
     import { t } from "../libs/i18n";
     import { installModalFocus } from "../libs/modal-focus";
     import { lvLaunchpad } from "../libs/notice";
-    import { loadUiPrefs, saveUiPrefs, type MobileReaderAppearance, DEFAULT_MOBILE_READER_APPEARANCE } from "../services/prefs";
+    import {
+        loadUiPrefs,
+        saveUiPrefs,
+        type MobileReaderAppearance,
+        DEFAULT_MOBILE_READER_APPEARANCE,
+    } from "../services/prefs";
+    import { MOBILE_READER_FONT_SIZES, MOBILE_READER_LINE_HEIGHTS } from "../domain/ui-prefs";
     import { isMobileKeyboardOpen } from "../domain/mobile-viewport";
     import { parseReadingPosition, resolveLatestReadingPosition, resolveResumePosition, estimateReadingPercentage, type ReadingPosition } from "../domain/reading-position";
     import { captureReadingPosition, restoreReadingPosition, readingViewport } from "../libs/reading-position";
     import { readClipContext, writeClip } from "../services/clip-store";
+    import "../styles/components/mobile-reader.scss";
 
     interface Props {
         facade: GleanFacade;
@@ -282,7 +289,19 @@
         if (target) {
             target.style.setProperty("--glean-reader-font-size", `${app.fontSize}px`);
             target.style.setProperty("--glean-reader-line-height", `${app.lineHeight}`);
+            target.style.setProperty("--glean-mobile-reader-side-pad", "20px");
         }
+    }
+
+    const mobileLineHeightLabelKeys: Record<string, string> = {
+        "1.55": "reader.appearanceCompact",
+        "1.78": "reader.appearanceNormal",
+        "1.95": "reader.appearanceRelaxed",
+    };
+
+    function mobileLineHeightLabel(value: number): string {
+        const matched = MOBILE_READER_LINE_HEIGHTS.find((tier) => Math.abs(tier - value) < 0.02);
+        return t(i18n, matched !== undefined ? mobileLineHeightLabelKeys[String(matched)] : "reader.appearanceLineHeight");
     }
 
     // 脱离 .protyle 层叠上下文，挂载至 document.body，确保不被思源原生 #mobileBottomBar 拦截点击或遮挡 Aa 浮层
@@ -947,45 +966,43 @@
                 </div>
             </div>
 
-            <!-- 字号拖动条 -->
+            <!-- 字号四档 15/16/18/21（默认 16） -->
             <div class="glean-mobile-typography-row">
                 <div class="glean-mobile-typography-row__label">
                     <span>{t(i18n, "mobile.readingBar.fontSize")}</span>
                     <strong>{appearance.fontSize}px</strong>
                 </div>
-                <div class="glean-mobile-slider-wrap">
-                    <span class="glean-mobile-slider__tag">小</span>
-                    <input
-                        type="range"
-                        class="glean-mobile-slider"
-                        min="12"
-                        max="26"
-                        step="1"
-                        value={appearance.fontSize}
-                        use:domEvents={{ input: (e: Event) => updateAppearance({ fontSize: parseInt((e.target as HTMLInputElement).value, 10) }) }}
-                    />
-                    <span class="glean-mobile-slider__tag">大</span>
+                <div class="glean-mobile-typography-seg" role="group" aria-label={t(i18n, "reader.appearanceFontSize")}>
+                    {#each MOBILE_READER_FONT_SIZES as size (size)}
+                        <button
+                            type="button"
+                            class="glean-mobile-typography-seg__btn"
+                            class:is-active={appearance.fontSize === size}
+                            aria-pressed={appearance.fontSize === size}
+                            aria-label={`${t(i18n, "reader.appearanceFontSize")} ${size}px`}
+                            use:domEvents={{ click: () => updateAppearance({ fontSize: size }) }}
+                        >{size}</button>
+                    {/each}
                 </div>
             </div>
 
-            <!-- 行距拖动条 -->
+            <!-- 行距三档 1.55/1.78/1.95（默认 1.78） -->
             <div class="glean-mobile-typography-row">
                 <div class="glean-mobile-typography-row__label">
                     <span>{t(i18n, "mobile.readingBar.lineHeight")}</span>
                     <strong>{appearance.lineHeight}</strong>
                 </div>
-                <div class="glean-mobile-slider-wrap">
-                    <span class="glean-mobile-slider__tag">紧凑</span>
-                    <input
-                        type="range"
-                        class="glean-mobile-slider"
-                        min="1.3"
-                        max="2.3"
-                        step="0.1"
-                        value={appearance.lineHeight}
-                        use:domEvents={{ input: (e: Event) => updateAppearance({ lineHeight: parseFloat((e.target as HTMLInputElement).value) }) }}
-                    />
-                    <span class="glean-mobile-slider__tag">宽松</span>
+                <div class="glean-mobile-typography-seg" role="group" aria-label={t(i18n, "reader.appearanceLineHeight")}>
+                    {#each MOBILE_READER_LINE_HEIGHTS as lineHeight (lineHeight)}
+                        <button
+                            type="button"
+                            class="glean-mobile-typography-seg__btn"
+                            class:is-active={Math.abs(appearance.lineHeight - lineHeight) < 0.02}
+                            aria-pressed={Math.abs(appearance.lineHeight - lineHeight) < 0.02}
+                            aria-label={`${t(i18n, "reader.appearanceLineHeight")} ${lineHeight}`}
+                            use:domEvents={{ click: () => updateAppearance({ lineHeight }) }}
+                        >{mobileLineHeightLabel(lineHeight)}</button>
+                    {/each}
                 </div>
             </div>
         </div>

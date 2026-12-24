@@ -1,0 +1,172 @@
+/* 12.40 ActionPopover 现代化：分组标题 / 图标 / 右侧快捷键 / 危险区独立置底（随 ActionPopover 所在分包加载）。 */
+.glean-action-popover__body .glean-action-popover__group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+}
+
+.glean-action-popover__body .glean-action-popover__group + .glean-action-popover__group,
+.glean-action-popover__body .glean-action-popover__group--danger {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--glean-border-soft);
+}
+
+.glean-action-popover__body .glean-action-popover__group-label {
+    padding: 4px 10px 3px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    color: var(--glean-ink-3);
+    user-select: none;
+}
+
+.glean-action-popover__body .glean-action-popover__item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start !important;
+    width: 100%;
+    min-height: 36px !important;
+    height: auto !important;
+    padding: 8px 10px !important;
+    gap: 10px !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--glean-ink) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.35 !important;
+    text-align: left;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    box-shadow: none !important;
+}
+
+.glean-action-popover__body .glean-action-popover__item:hover:not(:disabled),
+.glean-action-popover__body .glean-action-popover__item:focus-visible {
+    background: var(--glean-primary-soft) !important;
+    color: var(--glean-ink) !important;
+    box-shadow: inset 2px 0 0 var(--glean-color-action) !important;
+}
+
+.glean-action-popover__body .glean-action-popover__item:focus-visible {
+    outline: 2px solid var(--glean-color-action);
+    outline-offset: -2px;
+}
+
+.glean-action-popover__body .glean-action-popover__item[aria-checked="true"],
+.glean-action-popover__body .glean-action-popover__item[aria-pressed="true"] {
+    background: var(--glean-primary-soft) !important;
+    color: var(--glean-ink) !important;
+}
+
+.glean-action-popover__body .glean-action-popover__item:disabled {
+    opacity: 0.42 !important;
+    cursor: not-allowed;
+}
+
+.glean-action-popover__body .glean-action-popover__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--glean-ink-2);
+}
+
+.glean-action-popover__body .glean-action-popover__icon--text {
+    font-family: ui-serif, Georgia, serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.glean-action-popover__body .glean-action-popover__icon .glean-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.glean-action-popover__body .glean-action-popover__item:hover .glean-action-popover__icon,
+.glean-action-popover__body .glean-action-popover__item:focus-visible .glean-action-popover__icon,
+.glean-action-popover__body .glean-action-popover__item[aria-checked="true"] .glean-action-popover__icon {
+    color: var(--glean-color-action);
+}
+
+.glean-action-popover__body .glean-action-popover__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.glean-action-popover__body .glean-action-popover__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex: 0 0 auto;
+}
+
+.glean-action-popover__body .glean-action-popover__check {
+    color: var(--glean-color-action);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.glean-action-popover__body .glean-action-popover__kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 2px 6px;
+    border: 1px solid var(--glean-border-soft);
+    border-bottom-color: color-mix(in srgb, var(--glean-border-soft) 70%, var(--glean-ink-3));
+    border-radius: 6px;
+    background: var(--glean-inset-surface);
+    color: var(--glean-ink-3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.glean-action-popover__body .glean-action-popover__item--danger {
+    color: var(--glean-danger) !important;
+}
+
+.glean-action-popover__body .glean-action-popover__item--danger .glean-action-popover__icon {
+    color: var(--glean-danger);
+}
+
+.glean-action-popover__body .glean-action-popover__item--danger:hover:not(:disabled),
+.glean-action-popover__body .glean-action-popover__item--danger:focus-visible {
+    background: var(--glean-error-surface) !important;
+    box-shadow: inset 2px 0 0 var(--glean-danger) !important;
+}
+
+.glean-action-popover__body .glean-btn--primary {
+    background: var(--glean-color-action) !important;
+    color: var(--glean-on-action) !important;
+}
+
+@media (max-width: 680px), (pointer: coarse) {
+    .glean-action-popover__body {
+        padding: 8px;
+    }
+
+    .glean-action-popover__body .glean-action-popover__item {
+        min-height: 44px !important;
+        padding: 10px 12px !important;
+        font-size: 14px !important;
+    }
+
+    .glean-action-popover__body .glean-btn {
+        min-height: 44px;
+    }
+}

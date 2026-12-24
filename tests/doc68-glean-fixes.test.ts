@@ -135,12 +135,13 @@ test("P0 守门：.glean-gm-row 动作条强制换行独立成行，不与正文
     assert.match(scss, /\.glean-panel \.glean-drow\.glean-gm-row[\s\S]*?\.glean-drow__ops\s*\{[\s\S]*?flex:\s*0 0 100%;[\s\S]*?width:\s*100%;/);
 });
 
-test("11. 阅读器默认及三档宽度随窗口/容器弹性自适应（不锁死 680px）", () => {
+test("11. 阅读器默认 820px 与 680/820/960 三档宽度随窗口/容器自适应（12.40 排版规格）", () => {
     const scss = read("src/index.scss");
-    assert.doesNotMatch(scss, /--glean-reader-width:\s*(?:min\(100%,\s*)?680px/);
-    assert.match(scss, /--glean-reader-width:\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\);/);
-    assert.match(scss, /\.glean-reader\[data-reader-width="narrow"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*720px\);\s*\}/);
-    assert.match(scss, /\.glean-reader\[data-reader-width="normal"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\);\s*\}/);
-    assert.match(scss, /\.glean-reader\[data-reader-width="wide"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*clamp\(960px,\s*92cqi,\s*1480px\)\);\s*\}/);
-    assert.match(scss, /\.glean-reader__host \.protyle-wysiwyg,\s*[\r\n]+\.glean-reader__host \.protyle-preview > \.b3-typography\s*\{[\s\S]*?max-width:\s*var\(--glean-reader-width,\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\)\)\s*!important;/);
+    assert.doesNotMatch(scss, /--glean-reader-width:\s*min\(100%,\s*clamp\(740px,\s*82cqi,\s*1180px\)\)/);
+    assert.match(scss, /--glean-reader-width:\s*min\(100%,\s*820px\);/);
+    assert.match(scss, /\.glean-reader\[data-reader-width="narrow"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*680px\);\s*\}/);
+    assert.match(scss, /\.glean-reader\[data-reader-width="normal"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*820px\);\s*\}/);
+    assert.match(scss, /\.glean-reader\[data-reader-width="wide"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*960px\);\s*\}/);
+    assert.equal((scss.match(/\.glean-reader\[data-reader-width="normal"\]/g) ?? []).length, 1, "桌面宽度档位只保留一处事实源");
+    assert.match(scss, /\.glean-reader__host \.protyle-wysiwyg,\s*[\r\n]+\.glean-reader__host \.protyle-preview > \.b3-typography\s*\{[\s\S]*?max-width:\s*var\(--glean-reader-width,\s*min\(100%,\s*820px\)\)\s*!important;/);
 });

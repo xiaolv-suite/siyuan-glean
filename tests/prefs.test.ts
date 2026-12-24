@@ -45,7 +45,7 @@ test("loadUiPrefs：旧存档补齐首启进度默认值", async () => {
         defaultSavedViewId: "",
         governanceMuted: { quota: "", stale: "", candidates: "" },
         themePalette: "teal",
-        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.7 },
+        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.78 },
     });
 });
 
@@ -71,7 +71,7 @@ test("normalizeUiPrefs：非法步骤与已完成状态不会产生可恢复脏�
         defaultSavedViewId: "",
         governanceMuted: { quota: "", stale: "", candidates: "" },
         themePalette: "teal",
-        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.7 },
+        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.78 },
     });
     assert.deepEqual(normalizeUiPrefs({ onboardingDone: true, onboardingStep: 4, onboardingInterrupted: true }), {
         lastView: "",
@@ -94,7 +94,7 @@ test("normalizeUiPrefs：非法步骤与已完成状态不会产生可恢复脏�
         defaultSavedViewId: "",
         governanceMuted: { quota: "", stale: "", candidates: "" },
         themePalette: "teal",
-        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.7 },
+        mobileReaderAppearance: { fontSize: 16, lineHeight: 1.78 },
     });
 });
 
@@ -370,4 +370,11 @@ test("GL-UX-03: ui-prefs 持久化并校验伴生栏 readerCompanionTab", async 
     const harness = createPlugin({});
     await saveUiPrefs(harness.plugin, { readerCompanionTab: "ai" } as never);
     assert.equal((harness.read() as any).readerCompanionTab, "ai");
+});
+
+test("12.40 移动阅读外观：默认 16px / 1.78，两位小数行高不被四舍五入", () => {
+    assert.deepEqual(normalizeUiPrefs({}).mobileReaderAppearance, { fontSize: 16, lineHeight: 1.78 });
+    assert.deepEqual(normalizeUiPrefs({ mobileReaderAppearance: { fontSize: 18, lineHeight: 1.78 } }).mobileReaderAppearance, { fontSize: 18, lineHeight: 1.78 });
+    assert.deepEqual(normalizeUiPrefs({ mobileReaderAppearance: { fontSize: 15, lineHeight: 1.55 } }).mobileReaderAppearance, { fontSize: 15, lineHeight: 1.55 });
+    assert.deepEqual(normalizeUiPrefs({ mobileReaderAppearance: { fontSize: 21, lineHeight: 1.95 } }).mobileReaderAppearance, { fontSize: 21, lineHeight: 1.95 });
 });
