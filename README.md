@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.40** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.41** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,21 +26,22 @@
 
 ---
 
-## 📝 最近更新｜2026.12.40 阅读页现代化、索引写合并与移动端适配
+## 📝 最近更新｜2026.12.41 拾遗 2.0：暖纸阅读、工具栏自动收放与可靠性根因修复
 
-**v2026.12.40（2026-12-24）**
+**v2026.12.41（2026-12-25）**
 
-> 承接上一版。本版聚焦阅读与统计体验升级、派生索引写入治理、备份与 AI 批量移动端适配，并补齐复核修复（不涉及共享底座代码变更）：阅读版式四档字号/行高/版心与现代外观/更多菜单，统计热力流体可读横滚与切年 roving，索引未变跳过与同 tick 写合并，备份差异卡片与 AI 批量容器查询紧凑布局；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+> 承接上一版。本版带来拾遗 2.0 阅读体验与可靠性根因修复（不涉及共享底座代码变更）：暖纸阅读主题浅/深、阅读工具栏自动收放状态机与动态高度无障碍、崩溃面包屑诊断环（跨 chunk 单例/有界/脱敏/导出清空/error 即落盘），并统一候选对象键序根治周期性索引全量重写；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
 
-- **阅读页排版与菜单**：桌面 16/18/21/24px（默认 18px）、移动 15/16/18/21px 与 20px 侧距；标题/引用随字号等比缩放；外观 pill 即时预览并高亮旧偏好最近档；更多菜单支持分组/图标/快捷键/roving 键盘，激活后焦点归还触发器、打开新弹层不抢焦点，菜单打开时拦截 Alt 快捷键穿透。
-- **统计热力图与加载态**：年度热力图按实际周列（含闰年 54 列）流体铺满，窄容器保留可读格宽并横向滚动；切年清理失效聚焦/筛选日并回落首日 roving；ProtyleHost 改为 4–6 行骨架并保留 aria live。
-- **索引写放大治理**：派生索引内容未变跳过整文件保存；同 tick 增量属性写合并落盘并按序重放、失败可恢复；标记读完合并状态/完成时间/阅读分钟为单次属性写与单次索引落盘。
-- **移动端与窄容器**：备份差异表 ≤600px 改字段卡片（44px 热区）；AI 批量按内容容器宽度进入紧凑布局（320px Dock 与 390px 移动下关闭/按钮 ≥44px、分页自适应）。
+- **拾遗 2.0 · 暖纸阅读主题**：新增「暖纸阅读」主题（浅色暖纸/深色暖纸两套纸墨配色），仅作用于阅读页组件、不污染全局基础类，随阅读偏好持久化并支持外观面板/设置页选取。
+- **阅读工具栏自动收放**：阅读态下滚隐藏、上滑回显、回到顶部恢复；停止滚动/焦点进入/悬停/菜单打开/编辑/沉浸/搜索态保持显示，并尊重 `prefers-reduced-motion`；工具栏实际高度经 ResizeObserver 写入 `--glean-reader-toolbar-height`，正文/快捷键/沉浸提示动态预留，窄屏换行不遮挡内容且避免双倍 padding。
+- **崩溃面包屑诊断环**：主包/分包跨 chunk 共享 globalThis 单例 controller，有界 60 条 ring 独立落盘 `diagnostic-ring.json`；记录插件加载、阅读打开、标记已读、索引保存、每日备份与 window error/unhandledrejection；敏感信息脱敏（含 JSON 引号键值、转义值、Bearer/JWT/sk-/ghp/github_pat_/xox 等）；错误立即进入共享串行写链落盘，普通动作 1.2s 合并，设置页可导出/清空。
+- **可靠性根因修复**：统一候选对象键序使对账重建与 loadIndex 指纹一致，根治含候选库每轮对账误判内容变化导致的周期性索引全量重写（`dataChanges=[siyuan-glean]` 循环），保留索引未变跳过与 0/1/1 写合并治理。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.40（2026-12-24）**：阅读页现代化、索引写合并与移动端适配——桌面/移动四档排版与外观 pill/更多菜单 roving/焦点归还与 Alt 拦截、统计热力流体可读横滚与切年 roving/闰年 54 列、索引未变跳过与同 tick 写合并、读完合并属性/索引写、备份差异卡片与 AI 批量容器查询紧凑布局及复核修复；不涉及共享底座代码变更，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.39（2026-12-24）**：摘录卡键盘安全、暗色对比度与防丢稿体验——摘录卡整卡不再劫持键盘、暗色待读/改天文字对比度提升至 AA、伴生栏一级直达 AI 伴读与五阶分层、批注/闪卡/作者编辑脏稿关闭三选一并拦截外层 X/遮罩/Esc；不涉及共享底座代码变更，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.38（2026-12-24）**：伴生栏切文保持、待复核防误删与复制反馈——切换文章保持伴生栏选择并对 fold 页签自动刷新折叠节点，待复核移除二次确认与 8 秒撤销恢复，复制摘录失败给出真实错误提示；不涉及共享底座代码变更，不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.37（2026-12-23）**：共享底座 AI 安全加固、legacy 清零与发布工作流收口——显式/共享 API Key 一律过已授权 source 白名单、错误脱敏、AI 等待浮层每实例唯一 id/只清自身栈层并支持初始焦点与焦点陷阱恢复；8 个 legacy 分包全部由 TypeScript 重建清零（`legacyPatches: []`），`lv-kit-compass` 对齐 B-02 只隐藏不代点并修复 C-08 51 处多余右括号，`lv-kit-capture` 补 title/data-doc-id 转义与上传扩展名白名单；8 仓 `release.yml` 切换 `reusable-plugin-release` 模板并完成 dry-run 演练；不改用户 Markdown、预算 JSON 与共享 kit。

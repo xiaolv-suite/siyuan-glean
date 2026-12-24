@@ -1,5 +1,19 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.41 - 2026-12-25
+
+### 拾遗 2.0：暖纸阅读、工具栏自动收放、崩溃诊断环与索引周期重写根因修复
+
+> 承接 `v2026.12.40`（上一版）。本版带来拾遗 2.0 阅读体验与可靠性根因修复；不涉及共享底座代码变更；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **暖纸阅读主题**：阅读外观新增「暖纸阅读」（浅色暖纸 / 深色暖纸两套纸墨配色），范围限定在阅读页组件、不写全局基础类，随阅读偏好持久化（`READER_THEMES` 增加 `warm`），外观面板与设置页均可选。
+- **阅读工具栏自动收放与动态高度**：`reader-toolbar` 状态机在阅读态下滚隐藏、上滑/回顶/停止滚动回显，焦点进入、悬停、菜单打开、编辑/沉浸/搜索态不隐藏，并尊重 `prefers-reduced-motion` 与程序化滚动抑制；`ReaderTab` 通过 `ResizeObserver` + resize 测量实际工具栏高度写入 `--glean-reader-toolbar-height`，正文滚动容器/快捷键/沉浸提示动态预留，仅给当前模式实际滚动容器加 padding 避免双倍预留，窄屏换行工具栏不遮挡正文。
+- **崩溃面包屑诊断环**：新增有界 60 条诊断环（`diagnostic-ring.json`），主包/reader-dialogs/settings 三个 chunk 通过 `globalThis` 共享同一 controller（WeakMap per plugin、事件串行链、flush 链与定时器），记录插件加载、阅读打开、标记已读、索引保存、每日备份及 `window.error`/`unhandledrejection`；脱敏覆盖 JSON 引号/转义值、`Bearer`/JWT/`sk-`/`ghp`/`github_pat_`/`xox` 等；错误立即进入共享串行写链落盘，普通动作 1.2s 合并批量写入；设置页支持导出/清空，诊断失败不影响主流程。
+- **可靠性根因修复**：统一候选对象键序（`applyAttrsToIndex` 与 `loadIndex` 重建候选顺序一致），修复含候选库每轮对账把内容未变误判为变化、导致周期性全量重写索引（`dataChanges=[siyuan-glean]` 循环）的根因；保留索引内容未变跳过整文件保存与同 tick 写合并 0/1/1 治理。
+- **复核修复**：诊断环跨 chunk 单例（共享状态/定时器/写链，清空后旧记录不复活）、JSON 引号/转义密钥与 `github_pat_` 脱敏、移动/窄容器工具栏动态实际高度、error 立即落盘（非 `setTimeout(0)`）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 674722 B（gzip 218650 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2345748 B / SHA-256 `38f30110c3d9c3a1e877caaad29ead6e831e2f2b1aa37f418aea1f37ab9a5028`（本地快照留档；`check:bundle` 主包 218650 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3729078 B、gzip 1074912 B；`pnpm test` 2216/2216 pass）。
+
 ## v2026.12.40 - 2026-12-24
 
 ### 阅读页现代化、索引写合并与移动端适配

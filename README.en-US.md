@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.40**
+**Current version: v2026.12.41**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,21 +26,22 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.40 Reader Modernization, Index Write Governance and Mobile Adaptation
+## 📝 Recent Updates · 2026.12.41 Glean 2.0: Warm Paper Reading, Auto-Hiding Toolbar and Reliability Root-Cause Fixes
 
-**v2026.12.40 (2026-12-24)**
+**v2026.12.41 (2026-12-25)**
 
-> Follows the previous release. This release focuses on reader and stats experience upgrades, derived-index write governance, backup and AI batch mobile adaptation, plus review fixes (no shared-base changes): four-tier typography/line-height/width and modern appearance/more menus, fluid readable heatmap with horizontal scroll and year-switch roving tabindex, skip-unchanged and same-tick index write coalescing, backup diff cards and container-query compact AI batch layout; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
+> Follows the previous release. This release brings Glean 2.0 reading experience and reliability root-cause fixes (no shared-base changes): warm paper reading theme in light/dark, an auto-hiding reader toolbar state machine with dynamic height and accessibility, a crash-breadcrumb diagnostic ring (cross-chunk singleton, bounded, redacted, export/clear, immediate flush on error), and unified candidate key order that eliminates periodic full index rewrites; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
 
-- **Reader typography and menus**: desktop 16/18/21/24px (default 18px), mobile 15/16/18/21px with 20px side padding; headings/blockquotes scale proportionally; appearance pill controls preview immediately and highlight the nearest tier for legacy line-height prefs; the more menu adds groups/icons/shortcuts/roving keyboard, restores focus to its trigger after activation unless opening a new layer, and blocks Alt shortcut pass-through while open.
-- **Stats heatmap and loading**: yearly heatmap uses actual week columns (including 54 columns for leap years) and fills fluidly, keeping readable cell width with horizontal scroll in narrow containers; switching years clears stale focus/filter days and falls back to the first day; ProtyleHost uses a 4–6 line skeleton with aria live.
-- **Index write governance**: unchanged derived-index content skips full-file saves; same-tick incremental attribute writes coalesce into one persist and replay in order with recoverable failures; mark-done merges status/done time/reading minutes into one attribute write and one index persist.
-- **Mobile and narrow containers**: backup diff table becomes field cards at ≤600px (44px check target); AI batch uses a container-query compact layout in a 320px Dock and 390px mobile with ≥44px close/buttons and adaptive pager.
+- **Glean 2.0 · warm paper theme**: a new "Warm paper" reading theme (light and dark warm-paper palettes) scoped to reader components without polluting global base classes, persisted with reader appearance prefs and selectable in the appearance panel/settings.
+- **Auto-hiding reader toolbar**: hides on downward scroll, reveals on upward scroll and at the top; stays visible while scrolling stops, focus enters, hover/menu is open, editing/immersive/search modes are active; respects `prefers-reduced-motion`; the real toolbar height is measured via ResizeObserver into `--glean-reader-toolbar-height` so body/shortcuts/immersive note reserve space dynamically, avoiding overlap on wrapped narrow toolbars and double padding.
+- **Crash-breadcrumb diagnostic ring**: main and lazy chunks share one globalThis controller with a bounded 60-entry ring persisted to `diagnostic-ring.json`; records plugin load, reader open, mark-done, index save, daily backup, and window error/unhandledrejection; redacts secrets (including JSON quoted/escaped values, Bearer/JWT/sk-/ghp/github_pat_/xox); errors flush immediately through the shared serialized write chain while ordinary actions coalesce over 1.2s; exportable/clearable from settings.
+- **Reliability root-cause fix**: unified candidate object key order aligns reconcile rebuilds with the loadIndex fingerprint, eliminating periodic full index rewrites caused by false content-change detection in libraries with candidates (`dataChanges=[siyuan-glean]` loop), while keeping skip-unchanged and 0/1/1 write coalescing.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.40 (2026-12-24)**: Reader modernization, index write coalescing and mobile adaptation — four-tier desktop/mobile typography with appearance pill, more-menu roving/focus return/Alt blocking, fluid readable heatmap with horizontal scroll and year-switch roving/54 leap-year columns, skip-unchanged and same-tick index write coalescing, merged mark-done attribute/index writes, backup diff cards and container-query compact AI batch layout, plus review fixes; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.39 (2026-12-24)**: Excerpt card keyboard safety, dark contrast and dirty-draft protection — excerpt cards no longer hijack keyboard events, dark read-later/change-date contrast reaches AA, the companion tab gains a one-click AI companion entry and five-tier layering, and dirty drafts in annotation/flashcard/author editors close via a three-way choice intercepting outer X/overlay/Esc; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.38 (2026-12-24)**: Companion tab persistence, review removal safety and copy feedback — switching articles keeps the companion tab choice and refreshes fold nodes for the fold tab, review-queue removal requires a second confirmation with 8-second undo, and excerpt-copy failures report the real error; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.37 (2026-12-23)**: Shared base AI security hardening, legacy zero-out and release workflow close-out — explicit/shared API keys must pass the authorized source allowlist, errors are redacted, AI wait overlays use unique per-instance ids, clean only their own stack layer and support initial focus and focus-trap restore; all 8 former legacy chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions; all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; user Markdown, budget JSON and shared kit unchanged.
