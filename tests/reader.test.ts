@@ -14,6 +14,7 @@ import {
 import { chunkSpeechText, clampSpeechRate, normalizeSpeechText, speechLanguage } from "../src/domain/speech.ts";
 import { readerShortcut, type ReaderKeyInput, type ReaderShortcut } from "../src/domain/reader-shortcuts.ts";
 import { createLatestRequestGate } from "../src/libs/latest-request.ts";
+import { createFlashcardCloseController } from "../src/ui/flashcard-close-controller.ts";
 
 const escape = (value: string) => value
     .replace(/&/g, "&amp;")
@@ -307,4 +308,89 @@ test("GL-UX-09: 批注/闪卡/作者编辑 dirty 关闭走三选一，保存中�
     assert.match(author, /const isDirty = \$derived\(Boolean\(editing && snapshot && draft !== snapshot\.raw\)\)/);
     assert.match(author, /onclick=\{requestClose\}/);
     assert.doesNotMatch(author, /if \(event\.key === "Escape" && editing && !busy\) \{[\s\S]{0,300}\bclose\(\);/);
+    assert.match(flashcard, /createFlashcardCloseController/);
+    assert.match(flashcard, /registerCloseGuard\?\.\(closeController\.guard\)/);
+});
+
+test("GL-UX-09 behavior: FlashcardDialog dirty guard blocks outer X, opens DirtyCloseBar and keep-editing preserves draft", async () => {
+    const state = {
+        busy: false,
+        confirming: false,
+        closeConfirmOpen: false,
+        front: "Original question",
+        initialFront: "Original question",
+        back: "Original answer",
+        initialBack: "Original answer",
+        saveState: "ready",
+        hasValidation: false,
+        closed: 0,
+        saved: 0,
+    };
+    const controller = createFlashcardCloseController({
+        getState: () => ({
+            busy: state.busy,
+            confirming: state.confirming,
+            closeConfirmOpen: state.closeConfirmOpen,
+            isDirty: state.front !== state.initialFront || state.back !== state.initialBack,
+            saveState: state.saveState,
+            hasValidation: state.hasValidation,
+        }),
+        openDirtyBar: () => { state.closeConfirmOpen = true; },
+        closeDirtyBar: () => { state.closeConfirmOpen = false; },
+        close: () => { state.closed += 1; },
+        save: async (closeAfter) => {
+            state.saved += 1;
+            if (closeAfter) state.closed += 1;
+        },
+    });
+    const registeredGuard = controller.guard;
+
+    // Clean draft: outer dialog X / mask / Esc may close immediately.
+    assert.equal(registeredGuard(), true);
+    assert.equal(state.closeConfirmOpen, false);
+    assert.equal(state.closed, 0);
+
+    // Dirty draft: outer close path calls the registered guard, gets false and shows DirtyCloseBar.
+    state.back = "Edited answer";
+    assert.equal(registeredGuard(), false);
+    assert.equal(state.closeConfirmOpen, true, "dirty guard must open the three-choice DirtyCloseBar");
+    assert.equal(state.closed, 0, "dirty outer close must not drop the draft");
+    assert.equal(registeredGuard(), false, "outer close stays blocked while DirtyCloseBar is open");
+
+    // Keep editing: bar closes, draft text is preserved and dialog remains open.
+    controller.keepEditing();
+    assert.equal(state.closeConfirmOpen, false);
+    assert.equal(state.back, "Edited answer");
+    assert.equal(state.closed, 0);
+
+    // Busy/confirming blocks outer close without opening the bar; component close button follows requestClose.
+    state.busy = true;
+    assert.equal(registeredGuard(), false);
+    assert.equal(state.closeConfirmOpen, false);
+    state.busy = false;
+    controller.requestClose();
+    assert.equal(state.closeConfirmOpen, true);
+    assert.equal(state.closed, 0);
+
+    // Save-and-close uses the shared save path; invalid draft keeps dialog open and dismisses the bar.
+    await controller.saveAndClose();
+    assert.equal(state.saved, 1);
+    assert.equal(state.closed, 1);
+    assert.equal(state.closeConfirmOpen, false);
+    state.back = "Another edit";
+    state.hasValidation = true;
+    controller.requestClose();
+    assert.equal(state.closeConfirmOpen, true);
+    await controller.saveAndClose();
+    assert.equal(state.saved, 1, "validation failure must not save");
+    assert.equal(state.closed, 1, "validation failure must not close");
+    assert.equal(state.closeConfirmOpen, false);
+    assert.equal(state.back, "Another edit", "invalid draft text is preserved after blocked save");
+
+    // Discard path closes after dismissing the bar.
+    controller.requestClose();
+    assert.equal(state.closeConfirmOpen, true);
+    controller.discardAndClose();
+    assert.equal(state.closeConfirmOpen, false);
+    assert.equal(state.closed, 2);
 });

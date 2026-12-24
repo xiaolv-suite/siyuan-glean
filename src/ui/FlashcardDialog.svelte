@@ -19,6 +19,7 @@
     import type { GleanFacade } from "../types";
     import AiThinkingCard from "./AiThinkingCard.svelte";
     import DirtyCloseBar from "./DirtyCloseBar.svelte";
+    import { createFlashcardCloseController } from "./flashcard-close-controller";
 
     interface Props { facade: GleanFacade; source: FlashcardSource; onClose?: () => void; registerCloseGuard?: (guard: () => boolean) => () => void }
     let { facade, source, onClose, registerCloseGuard }: Props = $props();
@@ -164,30 +165,31 @@
             }
         }
     }
+    const closeController = createFlashcardCloseController({
+        getState: () => ({ busy, confirming, closeConfirmOpen, isDirty, saveState, hasValidation: Boolean(validation) }),
+        openDirtyBar: () => { closeConfirmOpen = true; },
+        closeDirtyBar: () => { closeConfirmOpen = false; },
+        close: () => onClose?.(),
+        save: (closeAfter) => confirm(closeAfter),
+    });
+
     function requestClose(): void {
-        if (busy) return;
-        if (closeConfirmOpen) { closeConfirmOpen = false; return; }
-        if (isDirty) { closeConfirmOpen = true; return; }
-        onClose?.();
+        closeController.requestClose();
     }
 
     function keepEditing(): void {
-        closeConfirmOpen = false;
+        closeController.keepEditing();
     }
 
     function discardAndClose(): void {
-        closeConfirmOpen = false;
-        onClose?.();
+        closeController.discardAndClose();
     }
 
     async function saveAndClose(): Promise<void> {
-        if (busy) return;
-        if (saveState === "ready" && validation) { closeConfirmOpen = false; return; }
-        closeConfirmOpen = false;
-        await confirm(true);
+        await closeController.saveAndClose();
     }
 
-    $effect(() => registerCloseGuard?.(() => !confirming && !closeConfirmOpen));
+    $effect(() => registerCloseGuard?.(closeController.guard));
     $effect(() => {
         if (!rootEl) return;
         return installEscapeHandler(rootEl, (event) => {
