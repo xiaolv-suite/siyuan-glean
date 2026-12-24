@@ -2,6 +2,7 @@
     import type { Snippet } from "svelte";
     import { tick } from "svelte";
     import { lvSurfaceStack } from "../libs/notice";
+    import { shouldRestorePopoverFocus } from "../domain/popover-focus";
     import "../styles/components/action-popover.scss";
     interface Props {
         label: string;
@@ -105,7 +106,9 @@
         }
     }
 
-    function close(restore = false): void {
+    function close(restore = false, options: { keepFocusForLayer?: boolean } = {}): void {
+        const activeBefore = typeof document !== "undefined" ? document.activeElement : null;
+        const wasInsideRoot = Boolean(root && activeBefore && root.contains(activeBefore));
         try {
             root?.hidePopover?.();
         } catch {
@@ -113,7 +116,15 @@
         }
         open = false;
         onOpenChange?.(false);
-        if (restore) trigger?.focus({ preventScroll: true });
+        const activeAfter = typeof document !== "undefined" ? document.activeElement : null;
+        const restoreFocus = shouldRestorePopoverFocus({
+            restoreRequested: restore,
+            opensLayer: options.keepFocusForLayer === true,
+            activeInsideRoot: wasInsideRoot || Boolean(root && activeAfter && root.contains(activeAfter)),
+            activeIsBody: !activeAfter || activeAfter === document.body || activeAfter === document.documentElement,
+            triggerConnected: Boolean(trigger && trigger.isConnected),
+        });
+        if (restoreFocus) trigger?.focus({ preventScroll: true });
     }
 
     $effect(() => {
@@ -164,7 +175,8 @@
             const target = event.target instanceof Element ? event.target : null;
             const btn = target?.closest("button");
             if (btn && element.contains(btn) && !btn.closest(".glean-author-editor, [data-keep-popover-open]")) {
-                queueMicrotask(() => close());
+                const opensLayer = Boolean(btn.closest("[data-opens-layer]"));
+                queueMicrotask(() => close(false, { keepFocusForLayer: opensLayer }));
             }
         };
         const onKey = (event: KeyboardEvent) => {

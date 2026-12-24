@@ -31,10 +31,11 @@ registerHooks({
     },
 });
 
-const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, clearClipSourceProbeCache, findClipUrlConflict, indexFromRows, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
+const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, clearClipSourceProbeCache, completeClipStatusWithReading, findClipUrlConflict, indexFromRows, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
     "../src/services/clip-store.ts"
 );
 const { readClipAuthor, saveClipAuthor } = await import("../src/services/clip-store.ts");
+const { emptyIndex, loadIndex, queueClipIndexMutation, saveIndex } = await import("../src/services/index-store.ts");
 
 interface FakeDoc {
     id: string;
@@ -62,6 +63,8 @@ function harness() {
     let failSaveIndex = false;
     let failLoadIndex = false;
     let failPageOffset: number | null = null;
+    let indexSaveCalls = 0;
+    let indexSaveGate: { entered: ReturnType<typeof Promise.withResolvers<void>>; released: ReturnType<typeof Promise.withResolvers<void>> } | null = null;
     let getAttrsGate: { remaining: number; entered: ReturnType<typeof Promise.withResolvers<void>>; released: ReturnType<typeof Promise.withResolvers<void>> } | null = null;
     const failWriteIds = new Set<string>();
 
@@ -71,7 +74,16 @@ function harness() {
             return structuredClone(saved.get(name) ?? null);
         },
         async saveData(name: string, value: unknown) {
-            if (name === "glean-index.json" && failSaveIndex) throw new Error("index save failed");
+            if (name === "glean-index.json") {
+                indexSaveCalls += 1;
+                const gate = indexSaveGate;
+                if (gate) {
+                    indexSaveGate = null;
+                    gate.entered.resolve();
+                    await gate.released.promise;
+                }
+                if (failSaveIndex) throw new Error("index save failed");
+            }
             saved.set(name, structuredClone(value));
         },
     };
@@ -147,6 +159,14 @@ function harness() {
     return {
         plugin, docs, attrs, saved, queries, writes, add, failWriteIds,
         maxMarkdownExports: () => maxMarkdownExports,
+        indexSaveCount: () => indexSaveCalls,
+        resetIndexSaveCount: () => { indexSaveCalls = 0; },
+        holdNextIndexSave: () => {
+            const entered = Promise.withResolvers<void>();
+            const released = Promise.withResolvers<void>();
+            indexSaveGate = { entered, released };
+            return { entered: entered.promise, release: () => released.resolve() };
+        },
         setFailAnchorQuery: (value: boolean) => { failAnchorQuery = value; },
         setFailSaveIndex: (value: boolean) => { failSaveIndex = value; },
         setFailLoadIndex: (value: boolean) => { failLoadIndex = value; },
@@ -991,5 +1011,203 @@ test("GL-03 batchSetStatusDetailed：循环头 isLoaded=false 即停，后续篇
     assert.deepEqual(skipped.succeeded, []);
     assert.equal(h.attrs.get("stop-b")["custom-clip-status"], "inbox");
     assert.equal(h.attrs.get("stop-c")["custom-clip-status"], "inbox");
+});
+
+test("P2 索引治理：内容未变 saveIndex 跳过整文件重写并保留原 updatedAt，内容变化才落盘", async () => {
+    const h = harness();
+    h.add("same-index", "box-1", { "custom-clip-status": "inbox" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 1);
+    const savedFirst = structuredClone(h.saved.get("glean-index.json")) as { updatedAt: string; clips: Record<string, { rating: number }> };
+    const savedUpdatedAt = savedFirst.updatedAt;
+    h.resetIndexSaveCount();
+
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 0, "支撑事实源未变时对账不应重写索引文件");
+    assert.deepEqual(h.saved.get("glean-index.json"), savedFirst);
+
+    const loaded = await loadIndex(h.plugin as never);
+    loaded.updatedAt = "2099-01-01T00:00:00.000Z";
+    await saveIndex(h.plugin as never, loaded);
+    assert.equal(h.indexSaveCount(), 0, "只刷新 updatedAt 不算内容变化");
+    assert.equal((h.saved.get("glean-index.json") as { updatedAt: string }).updatedAt, savedUpdatedAt);
+
+    h.attrs.get("same-index")!["custom-clip-rating"] = "5";
+    h.docs.get("same-index")!.updated = "20261224000000";
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 1, "内容真正变化才落盘");
+    assert.equal((h.saved.get("glean-index.json") as { clips: Record<string, { rating: number }> }).clips["same-index"].rating, 5);
+});
+
+test("P2 索引治理：同 tick 并发增量写合并为单次索引落盘，重启后各篇状态完整", async () => {
+    const h = harness();
+    for (const id of ["merge-a", "merge-b", "merge-c"]) h.add(id, "box-1", { "custom-clip-status": "inbox" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+
+    const results = await Promise.all([
+        writeClip(h.plugin as never, "merge-a", { status: "reading" }, { forceStatus: true }),
+        writeClip(h.plugin as never, "merge-b", { status: "done" }, { forceStatus: true }),
+        writeClip(h.plugin as never, "merge-c", { status: "archived" }, { forceStatus: true }),
+    ]);
+    assert.equal(results.every((result) => !result.indexSyncFailed), true);
+    assert.equal(h.indexSaveCount(), 1, "3 次并发增量写只应落盘 1 次索引");
+    const persisted = h.saved.get("glean-index.json") as { clips: Record<string, { status: string }> };
+    assert.equal(persisted.clips["merge-a"].status, "reading");
+    assert.equal(persisted.clips["merge-b"].status, "done");
+    assert.equal(persisted.clips["merge-c"].status, "archived");
+
+    const restartedPlugin = {
+        async loadData(name: string) { return structuredClone(h.saved.get(name) ?? null); },
+        async saveData() {},
+    };
+    const reloaded = await loadIndex(restartedPlugin as never);
+    assert.equal(reloaded.clips["merge-a"].status, "reading");
+    assert.equal(reloaded.clips["merge-b"].status, "done");
+    assert.equal(reloaded.clips["merge-c"].status, "archived");
+});
+
+test("P2 索引治理：批次重叠时串行排队，后一批基于前一批落盘结果继续且不丢失最终状态", async () => {
+    const h = harness();
+    for (const id of ["queue-a", "queue-b", "queue-c"]) h.add(id, "box-1", { "custom-clip-status": "inbox" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+
+    const gate = h.holdNextIndexSave();
+    const wave1 = Promise.all([
+        writeClip(h.plugin as never, "queue-a", { status: "reading" }, { forceStatus: true }),
+        writeClip(h.plugin as never, "queue-b", { status: "done" }, { forceStatus: true }),
+    ]);
+    await gate.entered;
+    const wave2 = writeClip(h.plugin as never, "queue-c", { status: "archived" }, { forceStatus: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(h.indexSaveCount(), 1, "后一批必须等待前一批锁释放，不能并行读改写");
+    gate.release();
+    await Promise.all([wave1, wave2]);
+    assert.equal(h.indexSaveCount(), 2);
+    const persisted = h.saved.get("glean-index.json") as { clips: Record<string, { status: string }> };
+    assert.equal(persisted.clips["queue-a"].status, "reading");
+    assert.equal(persisted.clips["queue-b"].status, "done");
+    assert.equal(persisted.clips["queue-c"].status, "archived");
+});
+
+test("P2 索引治理：合并批次索引落盘失败时全部调用方可恢复，重试补写且对账补回其它篇目", async () => {
+    const h = harness();
+    for (const id of ["fail-a", "fail-b"]) h.add(id, "box-1", { "custom-clip-status": "inbox" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+
+    h.setFailSaveIndex(true);
+    const failed = await Promise.all([
+        writeClip(h.plugin as never, "fail-a", { status: "reading" }, { forceStatus: true }),
+        writeClip(h.plugin as never, "fail-b", { status: "done" }, { forceStatus: true }),
+    ]);
+    assert.equal(failed.every((result) => result.indexSyncFailed === true), true, "同一批等待者统一收到可恢复的索引失败");
+    assert.equal(h.indexSaveCount(), 1);
+    assert.equal(h.attrs.get("fail-a")["custom-clip-status"], "reading");
+    assert.equal(h.attrs.get("fail-b")["custom-clip-status"], "done");
+    assert.equal((h.saved.get("glean-index.json") as { clips: Record<string, { status: string }> }).clips["fail-a"].status, "inbox");
+
+    h.setFailSaveIndex(false);
+    const retried = await writeClip(h.plugin as never, "fail-a", { rating: 5 }, { force: true });
+    assert.equal(retried.indexSyncFailed, undefined);
+    assert.equal(h.indexSaveCount(), 2, "失败未污染指纹，关闭故障后同一内容重试可正常落盘");
+    const afterRetry = h.saved.get("glean-index.json") as { clips: Record<string, { status: string; rating: number }> };
+    assert.equal(afterRetry.clips["fail-a"].status, "reading");
+    assert.equal(afterRetry.clips["fail-a"].rating, 5);
+
+    const reconciled = await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(reconciled.clips["fail-b"].status, "done");
+    assert.equal((h.saved.get("glean-index.json") as { clips: Record<string, { status: string }> }).clips["fail-b"].status, "done");
+});
+
+test("P2 索引治理：同批同一文档多次变更按到达顺序重放，最终状态不被旧值覆盖", async () => {
+    const h = harness();
+    h.add("order-doc", "box-1", { "custom-clip-status": "inbox" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+    const doc = { id: "order-doc", title: "order-doc", hpath: "/order-doc", box: "box-1", updated: "20261224000000" };
+    await Promise.all([
+        queueClipIndexMutation(h.plugin as never, { doc, ial: { "custom-clip-status": "reading" } }),
+        queueClipIndexMutation(h.plugin as never, { doc, ial: { "custom-clip-status": "done", "custom-clip-done-time": "20261224101010" } }),
+    ]);
+    assert.equal(h.indexSaveCount(), 1);
+    const persisted = h.saved.get("glean-index.json") as { clips: Record<string, { status: string; doneTime: string }> };
+    assert.equal(persisted.clips["order-doc"].status, "done");
+    assert.equal(persisted.clips["order-doc"].doneTime, "20261224101010");
+});
+
+test("P2 读完合并写：状态+完成时间+阅读分钟单次属性写与单次索引落盘", async () => {
+    const h = harness();
+    h.add("done-combo", "box-1", { "custom-clip-status": "reading", "custom-clip-read-minutes": "2" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+    const writesBefore = h.writes.length;
+
+    const result = await completeClipStatusWithReading(h.plugin as never, "done-combo", "done", {
+        minutes: 5,
+        expectedRaw: "2",
+        expectedLocation: { box: "box-1", hpath: "/done-combo" },
+    });
+    assert.equal(result.ok, 1);
+    assert.deepEqual(result.succeeded, ["done-combo"]);
+    assert.equal(result.reading?.minutes, 5);
+    assert.equal(result.reading?.raw, "5");
+    assert.equal(result.readingError, undefined);
+    assert.equal(h.writes.length, writesBefore + 1, "状态/完成时间/阅读分钟合并为一次 setBlockAttrs");
+    const write = h.writes.at(-1)!;
+    assert.equal(write.id, "done-combo");
+    assert.equal(write.attrs["custom-clip-status"], "done");
+    assert.match(write.attrs["custom-clip-done-time"] ?? "", /^\d{14}$/);
+    assert.equal(write.attrs["custom-clip-read-minutes"], "5");
+    assert.equal(h.indexSaveCount(), 1, "索引只落盘一次");
+    const persisted = h.saved.get("glean-index.json") as { clips: Record<string, { status: string; doneTime: string }> };
+    assert.equal(persisted.clips["done-combo"].status, "done");
+    assert.equal(persisted.clips["done-combo"].doneTime, write.attrs["custom-clip-done-time"]);
+});
+
+test("P2 读完合并写：阅读分钟期望冲突时回退仅写状态并报告 readingError，不阻断完成", async () => {
+    const h = harness();
+    h.add("done-conflict", "box-1", { "custom-clip-status": "reading", "custom-clip-read-minutes": "9" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    h.resetIndexSaveCount();
+    const writesBefore = h.writes.length;
+
+    const result = await completeClipStatusWithReading(h.plugin as never, "done-conflict", "done", {
+        minutes: 5,
+        expectedRaw: "2",
+        expectedLocation: { box: "box-1", hpath: "/done-conflict" },
+    });
+    assert.equal(result.ok, 1);
+    assert.equal(result.reading, undefined);
+    assert.ok(result.readingError instanceof Error);
+    assert.equal(h.attrs.get("done-conflict")["custom-clip-status"], "done");
+    assert.equal(h.attrs.get("done-conflict")["custom-clip-read-minutes"], "9", "冲突时不覆盖外部已改的阅读分钟");
+    assert.equal(h.writes.length, writesBefore + 1, "冲突的合并写未落属性，回退状态写一次");
+    assert.equal(h.indexSaveCount(), 1);
+    assert.equal((h.saved.get("glean-index.json") as { clips: Record<string, { status: string }> }).clips["done-conflict"].status, "done");
+});
+
+test("P2 读完合并写：无待落盘分钟或属性写失败时保持原状态语义", async () => {
+    const h = harness();
+    h.add("done-only", "box-1", { "custom-clip-status": "reading" });
+    h.add("done-fail", "box-1", { "custom-clip-status": "reading" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+
+    const plain = await completeClipStatusWithReading(h.plugin as never, "done-only", "done");
+    assert.equal(plain.ok, 1);
+    assert.equal(h.attrs.get("done-only")["custom-clip-status"], "done");
+    assert.match(h.attrs.get("done-only")["custom-clip-done-time"] ?? "", /^\d{14}$/);
+
+    h.failWriteIds.add("done-fail");
+    const failed = await completeClipStatusWithReading(h.plugin as never, "done-fail", "done", {
+        minutes: 4,
+        expectedRaw: null,
+        expectedLocation: { box: "box-1", hpath: "/done-fail" },
+    });
+    assert.equal(failed.ok, 0);
+    assert.deepEqual(failed.failures, [{ id: "done-fail", kind: "kernel" }]);
+    assert.equal(h.attrs.get("done-fail")["custom-clip-status"], "reading");
 });
 

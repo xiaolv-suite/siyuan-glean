@@ -31,6 +31,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import {
         batchSetStatusDetailed,
         captureDocument,
+        completeClipStatusWithReading,
         fetchDocMeta,
         isDocumentReadonly,
         measureClipBody,
@@ -528,41 +529,95 @@ import { aiFailureKey } from "../libs/ai-feedback";
         readingTimer = setReadingTimerActive(readingTimer, readingTimerEligible(), Date.now());
     }
 
-    async function flushReadingMinutes(id: string, generation: number, options?: { silent?: boolean }): Promise<boolean> {
-        if (readingTimerDocId !== id || !readingTimerExpectedLocation) return true;
+    interface PendingReadingMinutes {
+        minutes: number;
+        expectedRaw: string | null;
+        expectedLocation: { box: string; hpath: string };
+        persisted: number;
+    }
+
+    function takePendingReadingMinutes(id: string): PendingReadingMinutes | null {
+        if (readingTimerDocId !== id || !readingTimerExpectedLocation) return null;
         readingTimer = setReadingTimerActive(readingTimer, false, Date.now());
         const minutes = readingTimerMinutes(readingTimer);
         const persisted = Math.max(readingTimerPersistedMinutes, context?.id === id ? context.readMinutes ?? 0 : 0);
-        if (minutes <= persisted || minutes <= 0) return true;
-        const expectedRaw = readingTimerExpectedRaw;
-        const expectedLocation = readingTimerExpectedLocation;
+        if (minutes <= persisted || minutes <= 0) return null;
+        const pending = { minutes, expectedRaw: readingTimerExpectedRaw, expectedLocation: readingTimerExpectedLocation, persisted };
         readingTimerPersistedMinutes = minutes;
+        return pending;
+    }
+
+    function rollbackPendingReadingMinutes(id: string, pending: PendingReadingMinutes): void {
+        if (readingTimerDocId === id && readingTimerPersistedMinutes === pending.minutes) {
+            readingTimerPersistedMinutes = pending.persisted;
+        }
+    }
+
+    function applySavedReadingMinutes(id: string, generation: number, saved: { raw: string | null; minutes: number }): void {
+        if (readingTimerDocId === id) {
+            readingTimerExpectedRaw = saved.raw;
+            readingTimerPersistedMinutes = saved.minutes;
+        }
+        if (currentSession(id, generation) && context?.id === id) {
+            context = { ...context, readMinutes: saved.minutes, readMinutesRaw: saved.raw };
+        }
+    }
+
+    async function flushReadingMinutes(id: string, generation: number, options?: { silent?: boolean }): Promise<boolean> {
+        const pending = takePendingReadingMinutes(id);
+        if (!pending) return true;
         try {
             const saved = await saveReadingMinutes(facade.pluginInstance, id, {
-                raw: expectedRaw,
-                location: expectedLocation,
-            }, minutes);
-            if (readingTimerDocId === id) {
-                readingTimerExpectedRaw = saved.raw;
-                readingTimerPersistedMinutes = saved.minutes;
-            }
-            if (currentSession(id, generation) && context?.id === id) {
-                context = { ...context, readMinutes: saved.minutes, readMinutesRaw: saved.raw };
-            }
+                raw: pending.expectedRaw,
+                location: pending.expectedLocation,
+            }, pending.minutes);
+            applySavedReadingMinutes(id, generation, saved);
             if ((facade.pluginInstance as { loaded?: boolean })?.loaded !== false) {
                 facade.notifyDataChanged();
             }
             return true;
         } catch (error) {
-            if (readingTimerDocId === id && readingTimerPersistedMinutes === minutes) {
-                readingTimerPersistedMinutes = persisted;
-            }
+            rollbackPendingReadingMinutes(id, pending);
             console.debug("[glean] 真实阅读分钟写回失败:", error);
             if (!options?.silent && mounted) {
                 showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
             }
             return false;
         }
+    }
+
+    /** 标记读完：状态 + doneTime + 未落盘阅读分钟合并为同一次属性写与索引落盘。 */
+    async function commitDoneWithReading(current: ReadingClipContext, generation: number) {
+        const pending = takePendingReadingMinutes(current.id);
+        const outcome = await completeClipStatusWithReading(
+            facade.pluginInstance,
+            current.id,
+            "done",
+            pending ? {
+                minutes: pending.minutes,
+                expectedRaw: pending.expectedRaw,
+                expectedLocation: pending.expectedLocation,
+            } : undefined,
+        );
+        if (outcome.ok !== 1) {
+            if (pending) {
+                rollbackPendingReadingMinutes(current.id, pending);
+                syncReadingTimer();
+            }
+            return outcome;
+        }
+        if (pending) {
+            if (outcome.reading) {
+                applySavedReadingMinutes(current.id, generation, outcome.reading);
+            } else {
+                rollbackPendingReadingMinutes(current.id, pending);
+                console.debug("[glean] 真实阅读分钟写回失败:", outcome.readingError ?? "missing read minutes in commit");
+                if (mounted) {
+                    showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
+                }
+            }
+        }
+        return outcome;
     }
 
     function refreshRecentReadings(): void {
@@ -1935,7 +1990,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     function onReaderKey(event: KeyboardEvent): void {
         if (event.isComposing || event.keyCode === 229) return;
-        const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="dialog"], [aria-modal="true"]'))
+        const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="menu"], [role="dialog"], [aria-modal="true"]'))
             .some((element) => element.getClientRects().length > 0);
         if (event.key === "F11") {
             event.preventDefault();
@@ -3589,13 +3644,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const generation = sessionGeneration;
         statusBusy = true;
         try {
-            const result = await batchSetStatusDetailed(facade.pluginInstance, [current.id], status);
+            const result = status === "done"
+                ? await commitDoneWithReading(current, generation)
+                : await batchSetStatusDetailed(facade.pluginInstance, [current.id], status);
             if (result.ok !== 1) {
                 showMessage(t(i18n, "msg.statusFailed"), 3000);
                 return;
             }
             if (status === "done") {
-                await flushReadingMinutes(current.id, generation);
                 postCompleteClipSideEffects(facade, current.id, {
                     title: current.title,
                     readMinutes: displayedReadMinutes,
@@ -3632,12 +3688,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const generation = sessionGeneration;
         statusBusy = true;
         try {
-            const result = await batchSetStatusDetailed(facade.pluginInstance, [current.id], "done");
+            const result = await commitDoneWithReading(current, generation);
             if (result.ok !== 1) {
                 showMessage(t(i18n, "msg.statusFailed"), 3000);
                 return;
             }
-            await flushReadingMinutes(current.id, generation);
             postCompleteClipSideEffects(facade, current.id, {
                 title: current.title,
                 readMinutes: displayedReadMinutes,
@@ -4034,7 +4089,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     {#if context}
                         <div class="glean-action-popover__group glean-action-popover__group--danger" role="group" aria-label={t(i18n, "reader.actionGroupManage")}>
                             <div class="glean-action-popover__group-label" aria-hidden="true">{t(i18n, "reader.actionGroupManage")}</div>
-                            <button type="button" role="menuitem" class="glean-btn glean-btn--ghost glean-action-popover__item glean-action-popover__item--danger glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
+                            <button type="button" role="menuitem" data-opens-layer class="glean-btn glean-btn--ghost glean-action-popover__item glean-action-popover__item--danger glean-reader__toolbar-unregister" onclick={() => facade.openUnregisterDialog?.(context!.id)}>
                                 <span class="glean-action-popover__icon" aria-hidden="true"><svg class="glean-icon glean-icon--xs"><use href="#iconGleanTrash" /></svg></span>
                                 <span class="glean-action-popover__label">{t(i18n, "action.unregister")}</span>
                             </button>

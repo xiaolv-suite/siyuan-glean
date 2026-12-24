@@ -16,6 +16,7 @@ import type { GleanIndex } from "../services/index-store";
 import { buildReadingReview, previewReadingReview, resolveUnknownReadingReview, saveReadingReviewReport, type ReadingReviewSession } from "../services/stats-service";
 import { exportSelectedClipsCsv } from "../services/library-export-service";
 import { buildReadingReviewMarkdown, computeConversionFunnel, computeReadingMilestones, filterCompletedItems, parseReviewDate, reviewDateInput, type ReadingReviewLabels, type ReviewPeriodKind } from "../domain/stats";
+import { heatmapColumnCount, resolveHeatmapRovingDate, sanitizeHeatmapSelection } from "../domain/stats-heatmap";
 import { formatBibTeX, formatGBT7714, formatCitation, citationSuccessKey, type CitationFormat, type CitationItem } from "../domain/citation";
 
 interface Props {
@@ -48,6 +49,12 @@ let completedListOpen = $state(false);
 $effect(() => {
     if (selectedDayDate) completedListOpen = true;
 });
+// 参考年切走后清理不在当前网格内的 stale 聚焦/筛选日，避免完成列表继续过滤旧日期。
+$effect(() => {
+    const clean = sanitizeHeatmapSelection(stats.heatmap, heatmapFocusDate, selectedDayDate);
+    if (clean.focusDate !== heatmapFocusDate) heatmapFocusDate = clean.focusDate;
+    if (clean.selectedDate !== selectedDayDate) selectedDayDate = clean.selectedDate;
+});
 let session = $state.raw<ReadingReviewSession | null>(null);
 let saveState = $state<ReadingReviewSession["state"]>("ready");
 let busy = $state(false);
@@ -61,7 +68,8 @@ const review = $derived(session?.review ?? liveReview);
 const stats = $derived(review.stats);
 const maxHeat = $derived(Math.max(1, ...stats.heatmap.map((day) => day.count)));
 const heatmapPadding = $derived((new Date(`${stats.heatmap[0].date}T12:00:00`).getDay() + 6) % 7);
-const heatmapRovingDate = $derived(heatmapFocusDate || selectedDayDate || stats.heatmap[0]?.date || "");
+const heatmapRovingDate = $derived(resolveHeatmapRovingDate(stats.heatmap, heatmapFocusDate, selectedDayDate));
+const heatmapColumns = $derived(heatmapColumnCount(heatmapPadding, stats.heatmap.length));
 const recentDays = $derived(stats.recentCompletionTrend);
 const visibleCompletedItems = $derived(filterCompletedItems(review.completedItems, { dateStamp: selectedDayDate, search: completedSearch }));
 const funnel = $derived(computeConversionFunnel(index.clips, index.candidates));
@@ -644,7 +652,7 @@ function onWindowKeyDown(event: KeyboardEvent): void {
         <details class="glean-stats__detail">
             <summary>{t(i18n, "review.detailedActivity")}</summary>
             <div class="glean-stats__heatmap-scroll" role="group" aria-label={t(i18n, "review.heatmap", { year: reference?.getFullYear() ?? new Date().getFullYear() })}>
-                <div class="glean-stats__heatmap" bind:this={heatmapRef}>
+                <div class="glean-stats__heatmap" bind:this={heatmapRef} style={`--glean-heatmap-columns:${heatmapColumns}`}>
                     {#each Array.from({ length: heatmapPadding }, (_, index) => index) as padding (padding)}<span class="glean-stats__heatmap-pad" aria-hidden="true"></span>{/each}
                     {#each stats.heatmap as day, dayIndex (day.date)}
                         <span class="glean-stats__day" role="button" aria-pressed={selectedDayDate === day.date} aria-label={t(i18n, "review.heatmapDay", { date: day.date, n: day.count })} class:glean-stats__day--selected={selectedDayDate === day.date} data-date={day.date} tabindex={day.date === heatmapRovingDate ? 0 : -1} onfocus={() => { heatmapFocusDate = day.date; }} onclick={() => toggleHeatmapDay(day.date)} onkeydown={(e) => onHeatmapKeyDown(e, dayIndex)} data-tooltip={`${day.date}: ${day.count}`} title={`${day.date}: ${day.count}`} style={`background:${day.count ? `color-mix(in srgb, var(--glean-color-data, var(--glean-color-action)) ${Math.round(25 + 75 * day.count / maxHeat)}%, var(--glean-card-surface))` : "var(--glean-card-surface)"}`}></span>

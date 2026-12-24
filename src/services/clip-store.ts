@@ -52,7 +52,7 @@ import {
     confirmIndexRebuilt,
     emptyIndex,
     loadIndex,
-    isIndexCorrupted,
+    queueClipIndexMutation,
     saveIndex,
     withIndexLock,
     type CandidateEntry,
@@ -423,6 +423,36 @@ export interface StatusWriteResult {
     indexSyncFailed: string[];
 }
 
+export interface ReadingMinutesCommit {
+    minutes: number;
+    expectedRaw: string | null;
+    expectedLocation: { box: string; hpath: string };
+}
+
+export interface ReadingCommitResult {
+    raw: string | null;
+    minutes: number;
+}
+
+export interface StatusWithReadingResult extends StatusWriteResult {
+    reading?: ReadingCommitResult;
+    readingError?: unknown;
+}
+
+function statusWriteResult(
+    succeeded: string[],
+    failures: StatusWriteFailure[],
+    indexSyncFailed: string[],
+    extra: { reading?: ReadingCommitResult; readingError?: unknown } = {},
+): StatusWithReadingResult {
+    const result: StatusWithReadingResult = { ok: succeeded.length, succeeded, failures, indexSyncFailed, ...extra };
+    Object.defineProperties(result, {
+        failures: { value: failures, enumerable: false },
+        indexSyncFailed: { value: indexSyncFailed, enumerable: false },
+    });
+    return result;
+}
+
 function clipWriteErrorKind(error: unknown): KernelErrorKind {
     const kind = (error as { kind?: unknown } | null)?.kind;
     if (kind === "permission" || kind === "network" || kind === "timeout" || kind === "protocol" || kind === "kernel" || kind === "aborted" || kind === "superseded") return kind;
@@ -636,6 +666,67 @@ export async function saveReadingMinutes(plugin: Plugin, docId: string, expected
 }
 
 /**
+ * 标记状态（含 doneTime）与阅读分钟合并为单次属性写入 + 单次索引落盘。
+ * 分钟期望冲突时保持旧语义：状态仍写入成功，readingError 返回给调用方提示；其它失败按状态写失败返回。
+ */
+export async function completeClipStatusWithReading(
+    plugin: Plugin,
+    docId: string,
+    status: ClipStatus,
+    reading?: ReadingMinutesCommit,
+): Promise<StatusWithReadingResult> {
+    const statusPatch: Partial<ClipAttrs> = { status };
+    if (status === "done") statusPatch.doneTime = siyuanTimestamp();
+    const statusOptions: WriteClipOptions = { forceStatus: true, forbidStatusOnUnregistered: true };
+    const success = (result: WriteClipResult, extra?: { reading?: ReadingCommitResult; readingError?: unknown }): StatusWithReadingResult =>
+        statusWriteResult([docId], [], result.indexSyncFailed ? [docId] : [], extra);
+    const failure = (error: unknown): StatusWithReadingResult =>
+        statusWriteResult([], [{ id: docId, kind: clipWriteErrorKind(error) }], []);
+
+    if (!reading) {
+        try {
+            return success(await writeClip(plugin, docId, statusPatch, statusOptions));
+        } catch (error) {
+            return failure(error);
+        }
+    }
+
+    const validMinutes = Number.isInteger(reading.minutes) && reading.minutes >= 0;
+    const validLocation = Boolean(reading.expectedLocation?.box && reading.expectedLocation?.hpath);
+    if (!validMinutes || !validLocation) {
+        const readingError = new ClipRestoreError("changed");
+        try {
+            return success(await writeClip(plugin, docId, statusPatch, statusOptions), { readingError });
+        } catch (error) {
+            return failure(error);
+        }
+    }
+
+    let readingError: unknown;
+    try {
+        const result = await writeClip(plugin, docId, { ...statusPatch, readMinutes: reading.minutes }, {
+            ...statusOptions,
+            expectedAttrs: { [ATTR.readMinutes]: reading.expectedRaw },
+            expectedLocation: reading.expectedLocation,
+        });
+        if (result.attrs.readMinutes === reading.minutes) {
+            return success(result, { reading: { raw: String(reading.minutes), minutes: reading.minutes } });
+        }
+        readingError = new ClipRestoreError("changed");
+        return success(result, { readingError });
+    } catch (error) {
+        if (!(error instanceof ClipRestoreError)) return failure(error);
+        readingError = error;
+    }
+    // 分钟期望值/位置在此前被外部改动：不阻断用户显式完成状态，按旧流程仅报告分钟写回失败。
+    try {
+        return success(await writeClip(plugin, docId, statusPatch, statusOptions), { readingError });
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+/**
  * 在同一篇文章的串行队列内累加真实阅读分钟。
  * 读取、校验、写回和读回必须属于同一个队列项，避免两个阅读页签
  * 同时结算时都基于旧值计算而丢失其中一份增量。
@@ -778,18 +869,8 @@ async function writeClipUnlocked(
     }
     try {
         const meta = await fetchDocMeta(docId);
-        // 索引读改写整体串行：并发增量写或与完整对账交错时，后保存者会用旧快照覆盖新索引
-        await withIndexLock(async () => {
-            const index = await loadIndex(plugin);
-            applyAttrsToIndex(index, { ...meta, id: docId }, merged);
-            await saveIndex(plugin, index);
-            if (isIndexCorrupted()) {
-                // saveIndex 在损坏保护期间会保留内存结果但拒绝落盘；
-                // 将其显式转为可恢复的索引同步失败，而不是误报完全成功。
-                throw new Error("index persistence is suspended until rebuild");
-            }
-        });
-
+        // 增量索引写进入同 tick/短窗口合并队列（内部 withIndexLock 串行重放，不丢最后一次）；等待真实落盘结果。
+        await queueClipIndexMutation(plugin, { doc: { ...meta, id: docId }, ial: merged });
         return { attrs: parseClipAttrs(merged), skippedKeys };
     } catch (error) {
         // 属性写入成功后，saveData 失败只影响派生缓存。读回事实源确认后

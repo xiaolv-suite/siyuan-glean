@@ -262,8 +262,8 @@
                                 {#each row.fields as field (field.key)}
                                     <tr>
                                         <th scope="row"><label><input type="checkbox" bind:checked={field.selected} disabled={Boolean(busy) || session.used || !field.supported} />{field.key} · {t(i18n, `backup.kind.${field.kind}`)}</label>{#if !field.supported}<p>{t(i18n, "backup.unsupported")}</p>{/if}</th>
-                                        <td><pre>{field.before ?? t(i18n, "backup.empty")}</pre></td>
-                                        <td><pre>{field.after ?? t(i18n, "backup.empty")}</pre></td>
+                                        <td><span class="glean-backup__cell-label">{t(i18n, "backup.before")}</span><pre>{field.before ?? t(i18n, "backup.empty")}</pre></td>
+                                        <td><span class="glean-backup__cell-label">{t(i18n, "backup.after")}</span><pre>{field.after ?? t(i18n, "backup.empty")}</pre></td>
                                     </tr>
                                 {/each}
                             </tbody>
@@ -334,6 +334,7 @@
     .glean-backup__row-state--missing, .glean-backup__row-state--unsupported { color: var(--glean-st-inbox-text); background: color-mix(in srgb, var(--glean-st-inbox) 9%, transparent); }
     .glean-backup__row-meta { margin: var(--glean-space-2) 0 !important; font-family: var(--b3-font-family-code); font-size: var(--glean-text-xs) !important; }
     .glean-backup__table { overflow-x: auto; margin-top: var(--glean-space-2); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-sm); }
+    .glean-backup__cell-label { display: none; }
     .glean-backup table { width: 100%; border-collapse: collapse; text-align: left; }
     .glean-backup th, .glean-backup td { padding: var(--glean-space-2); border-bottom: 1px solid var(--glean-border-soft); vertical-align: top; }
     .glean-backup tr:last-child th, .glean-backup tr:last-child td { border-bottom: 0; }
@@ -360,6 +361,23 @@
     @media (prefers-reduced-motion: reduce) {
         .glean-backup__status-dot { animation: none !important; }
         .glean-backup__row, .glean-backup__file { transition: var(--glean-motion-none) !important; transform: none !important; }
+    }
+    @media (max-width: 600px) {
+        .glean-backup__table { overflow: visible; margin-top: var(--glean-space-2); border: 0; border-radius: 0; }
+        .glean-backup__table table,
+        .glean-backup__table tbody,
+        .glean-backup__table tr,
+        .glean-backup__table th,
+        .glean-backup__table td { display: block; width: 100%; }
+        .glean-backup__table thead { display: none; }
+        .glean-backup__table tbody { display: grid; gap: var(--glean-space-2); }
+        .glean-backup__table tr { padding: var(--glean-space-2); border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-md); background: var(--glean-card-surface); }
+        .glean-backup__table th,
+        .glean-backup__table td { max-width: none; padding: var(--glean-space-1-5) 0; border-bottom: 1px solid var(--glean-border-soft); }
+        .glean-backup__table tr > :last-child { padding-bottom: 0; border-bottom: 0; }
+        .glean-backup__table th label { display: flex; align-items: center; gap: var(--glean-space-2); min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
+        .glean-backup__cell-label { display: block; margin-bottom: 4px; color: var(--glean-ink-3); font-size: var(--glean-text-xs); font-weight: 600; letter-spacing: 0.02em; }
+        .glean-backup__table pre { max-height: none; }
     }
     @media (max-width: 560px) {
         .glean-backup { padding: var(--glean-space-3); }

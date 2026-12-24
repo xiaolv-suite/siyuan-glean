@@ -34,9 +34,11 @@ test("文章属性底层写端点只能由 clip-store 统一封装", () => {
 
 test("属性写入实现同时负责索引同步，避免成功写属性却伪造完整状态", () => {
     const source = readFileSync(resolve(root, "src/services/clip-store.ts"), "utf8");
+    const indexStore = readFileSync(resolve(root, "src/services/index-store.ts"), "utf8");
     assert.match(source, /await setBlockAttrs\(docId, serialized\)/);
-    assert.match(source, /applyAttrsToIndex\(index/);
-    assert.match(source, /await saveIndex\(plugin, index\)/);
+    assert.match(source, /await queueClipIndexMutation\(plugin,/);
+    assert.match(indexStore, /applyAttrsToIndex\(index/);
+    assert.match(indexStore, /await saveIndex\(plugin, index(?:, \{[^}]*\})?\)/);
 });
 
 test("错误路径审计要求智能体返回真实归档成功数", () => {

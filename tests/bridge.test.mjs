@@ -337,7 +337,7 @@ test("getClip 文档在属性读取前被删除返回 null，连接及权限错�
 
 test("对账查询、属性、索引保存和后续属性回读失败均拒绝，不能返回旧缓存", async () => {
     const context = harness();
-    context.add(1);
+    const id = context.add(1);
     await context.bridge.listClips();
     const cached = structuredClone(context.files.get("glean-index.json"));
     for (const route of ["/api/query/sql", "/api/attr/batchGetBlockAttrs"]) {
@@ -347,9 +347,13 @@ test("对账查询、属性、索引保存和后续属性回读失败均拒绝�
         assert.deepEqual(context.files.get("glean-index.json"), cached);
         context.failures.delete(route);
     }
+    // 内容未变时 saveIndex 会跳过保存；先真实改动一篇文章属性，确保对账需要落盘并覆盖失败分支。
+    context.attrs.get(id)["custom-clip-rating"] = "5";
+    context.docs.get(id).updated = "20261005000000";
     const saveError = new Error("index save failed");
     context.controls.saveError = saveError;
     await assert.rejects(context.bridge.listClips(), (actual) => actual === saveError);
+    assert.deepEqual(context.files.get("glean-index.json"), cached);
     context.controls.saveError = null;
     const readError = new Error("fresh attributes failed");
     context.failures.set("/api/attr/batchGetBlockAttrs", readError);

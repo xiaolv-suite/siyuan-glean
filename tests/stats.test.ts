@@ -10,6 +10,7 @@ import {
     completedReviewItems, computeConversionFunnel, computeRecent7DaysStatus, computeReadingMilestones, currentCompletionStreak, filterCompletedItems, filterCompletedItemsByDate, csvCell, parseLocalTimestamp, parseReviewDate, reviewPeriod, withinWeek,
     type ReadingReview, type StatsInput,
 } from "../src/domain/stats.ts";
+import { heatmapColumnCount, resolveHeatmapRovingDate, sanitizeHeatmapSelection } from "../src/domain/stats-heatmap.ts";
 
 function item(partial: Partial<StatsInput>): StatsInput {
     return {
@@ -530,12 +531,16 @@ test("12.40 统计热力图：流体 53 周列 + 窄屏横滚 + roving tabindex�
     const view = readFileSync(new URL("../src/ui/StatsView.svelte", import.meta.url), "utf8");
     const statsScss = readFileSync(new URL("../src/styles/components/stats.scss", import.meta.url), "utf8");
     const indexScss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
-    assert.match(statsScss, /\.glean-stats__heatmap\s*\{[\s\S]*?grid-template-columns:\s*repeat\(53,\s*minmax\(0,\s*1fr\)\);[\s\S]*?width:\s*100%;[\s\S]*?max-width:\s*860px;/);
+    assert.match(statsScss, /\.glean-stats__heatmap\s*\{[\s\S]*?grid-template-columns:\s*repeat\(var\(--glean-heatmap-columns,\s*53\),\s*minmax\(0,\s*1fr\)\);[\s\S]*?grid-auto-columns:\s*minmax\(0,\s*1fr\);[\s\S]*?width:\s*100%;[\s\S]*?max-width:\s*860px;[\s\S]*?min-width:\s*844px;/);
     assert.match(statsScss, /\.glean-stats__day\s*\{[\s\S]*?width:\s*100%;[\s\S]*?aspect-ratio:\s*1;/);
     assert.doesNotMatch(statsScss, /grid-auto-columns:\s*1[24]px/);
     assert.doesNotMatch(indexScss, /grid-auto-columns:\s*12px/);
+    assert.match(indexScss, /\.glean-stats__activity \.glean-stats__heatmap\s*\{\s*gap:\s*2px;\s*min-width:\s*640px;/);
+    assert.doesNotMatch(indexScss, /\.glean-stats__activity \.glean-stats__heatmap\s*\{\s*gap:\s*2px;\s*min-width:\s*320px;/);
     assert.match(statsScss, /\.glean-stats__heatmap-scroll\s*\{[\s\S]*?overflow-x:\s*auto/);
-    assert.match(view, /const heatmapRovingDate = \$derived\(/);
+    assert.match(view, /const heatmapRovingDate = \$derived\(resolveHeatmapRovingDate\(stats\.heatmap,\s*heatmapFocusDate,\s*selectedDayDate\)\);/);
+    assert.match(view, /style=\{`--glean-heatmap-columns:\$\{heatmapColumns\}`\}/);
+    assert.match(view, /sanitizeHeatmapSelection\(stats\.heatmap,\s*heatmapFocusDate,\s*selectedDayDate\)/);
     assert.match(view, /tabindex=\{day\.date === heatmapRovingDate \? 0 : -1\}/);
     assert.doesNotMatch(view, /class="glean-stats__day"[^>]*tabindex="0"/);
     assert.match(view, /function onHeatmapKeyDown\(event: KeyboardEvent, dayIndex: number\)/);
@@ -544,4 +549,25 @@ test("12.40 统计热力图：流体 53 周列 + 窄屏横滚 + roving tabindex�
     assert.match(view, /event\.key === "Home"[\s\S]*?next = 0/);
     assert.match(view, /event\.key === "End"[\s\S]*?next = days\.length - 1/);
     assert.match(view, /function toggleHeatmapDay\(date: string\)/);
+});
+
+test("12.40 热力图切年行为：旧年聚焦/筛选日失效回落首日并清理，365/366 天按周算列", () => {
+    const now = new Date(2026, 8, 29, 12);
+    const days2024 = aggregateReadingReview([], now, "year", new Date(2024, 0, 1)).heatmap;
+    const days2025 = aggregateReadingReview([], now, "year", new Date(2025, 0, 1)).heatmap;
+    assert.equal(days2024.length, 366);
+    assert.equal(days2025.length, 365);
+    // 先聚焦/筛选 2024 某日，再把参考年切到 2025：stale 日期不得让全部格 tabindex=-1 或继续过滤列表。
+    assert.equal(resolveHeatmapRovingDate(days2025, "2024-12-31", "2024-06-01"), "2025-01-01");
+    assert.deepEqual(sanitizeHeatmapSelection(days2025, "2024-12-31", "2024-06-01"), { focusDate: "", selectedDate: "" });
+    // 当前年内有效 focus 优先；无 focus 时有效 selected 接管；非法值省略回落首日。
+    assert.equal(resolveHeatmapRovingDate(days2025, "2025-05-05", "2025-03-03"), "2025-05-05");
+    assert.equal(resolveHeatmapRovingDate(days2025, "", "2025-03-03"), "2025-03-03");
+    assert.equal(resolveHeatmapRovingDate(days2025, "", ""), "2025-01-01");
+    assert.deepEqual(sanitizeHeatmapSelection(days2025, "2025-05-05", "2024-06-01"), { focusDate: "2025-05-05", selectedDate: "" });
+    // 闰年 1/1 周日：6 个占位 + 366 天 = 372 格，需要显式 54 列，不落隐式列。
+    assert.equal(new Date("2012-01-01T12:00:00").getDay(), 0);
+    assert.equal(heatmapColumnCount(6, 366), 54);
+    assert.equal(heatmapColumnCount(0, 366), 53);
+    assert.equal(heatmapColumnCount(6, 365), 53);
 });

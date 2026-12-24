@@ -458,19 +458,25 @@
         .glean-ai-batch__row { transition: var(--glean-motion-none) !important; transform: none !important; }
         .glean-ai-batch__busy::before { animation: none !important; }
     }
-    @media (max-width: 600px) {
+    /* 以内容区容器宽度响应：桌面 1440 下 320px Dock 也会进入紧凑布局，不再依赖视口宽度。 */
+    @container glean-content (max-width: 600px) {
         .glean-ai-batch { max-height: none; padding: var(--glean-space-3, 12px); border-radius: var(--glean-radius-md, 12px); }
-        .glean-ai-batch__head > .glean-btn { min-height: 44px; }
+        .glean-ai-batch__head > .glean-btn { min-height: 44px; min-width: 44px; }
         .glean-ai-batch button { min-height: 44px; }
-        .glean-ai-batch__actions > .glean-btn { flex: 1 1 132px; }
+        .glean-ai-batch__actions > .glean-btn { flex: 1 1 132px; min-width: 0; }
         .glean-ai-batch__preview { padding: var(--glean-space-2, 8px); }
         .glean-ai-batch__preview-list { max-height: none; }
-        .glean-ai-batch__pager { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; }
+        .glean-ai-batch__pager { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; }
+        .glean-ai-batch__pager > span { min-width: 0; padding-inline: 4px; overflow-wrap: anywhere; }
         .glean-ai-batch__pager .glean-btn:last-child { justify-self: end; }
         .glean-ai-batch__confirm .glean-btn,
-        .glean-ai-batch__discard .glean-btn { width: 100%; justify-self: stretch; }
+        .glean-ai-batch__discard .glean-btn { width: 100%; min-width: 0; justify-self: stretch; }
     }
-    @media (max-width: 360px) {
+    @container glean-content (max-width: 360px) {
         .glean-ai-batch__actions > .glean-btn { width: 100%; }
+    }
+    @media (pointer: coarse) {
+        .glean-ai-batch__head > .glean-btn,
+        .glean-ai-batch button { min-height: 44px; }
     }
 </style>

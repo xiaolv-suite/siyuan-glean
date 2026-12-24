@@ -302,7 +302,9 @@ test("Wave2-Vault-1: lvSnapshotVault 注册/空库计数0/无损导出（显式 
         try {
             await saveSettings(h.plugin as never, normalizeSettings(DEFAULT_SETTINGS));
             await saveUiPrefs(h.plugin as never, { lastView: "highlights" });
-            await saveIndex(h.plugin as never, await loadIndex(h.plugin as never));
+            const loadedIndex = await loadIndex(h.plugin as never);
+            loadedIndex.clips["20261128000001-clip001"].rating = 4;
+            await saveIndex(h.plugin as never, loadedIndex);
             await markHighlightCarded("20261128000001-cardhl1");
             assert.equal(scheduleCalls >= 4, true, "核心保存后应节流调度 lvSnapshotVault.scheduleAutoBackup");
         } finally {

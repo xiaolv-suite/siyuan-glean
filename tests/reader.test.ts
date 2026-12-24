@@ -15,6 +15,7 @@ import { chunkSpeechText, clampSpeechRate, normalizeSpeechText, speechLanguage }
 import { readerShortcut, type ReaderKeyInput, type ReaderShortcut } from "../src/domain/reader-shortcuts.ts";
 import { createLatestRequestGate } from "../src/libs/latest-request.ts";
 import { createFlashcardCloseController } from "../src/ui/flashcard-close-controller.ts";
+import { shouldRestorePopoverFocus } from "../src/domain/popover-focus.ts";
 
 const escape = (value: string) => value
     .replace(/&/g, "&amp;")
@@ -415,11 +416,21 @@ test("12.40 阅读排版：桌面 16/18/21/24 默认 18px、行高 1.78、宽度
     }
     assert.equal((scss.match(/data-reader-font-size="(?:small|normal|large|xlarge)"/g) ?? []).length, 4, "桌面四档字号只保留一处事实源");
     assert.doesNotMatch(scss, /\.glean-reader\[data-reader-font-size="small"\] \.protyle-wysiwyg/);
-    assert.match(typographyScss, /\.glean-reader__host :is\(\.protyle-preview > \.b3-typography h1, \.protyle-wysiwyg \[data-subtype="h1"\]\)\s*\{\s*font-size:\s*28px;[\s\S]*?line-height:\s*1\.3;/);
-    assert.match(typographyScss, /data-subtype="h2"[\s\S]*?font-size:\s*22px;/);
-    assert.match(typographyScss, /data-subtype="h3"[\s\S]*?font-size:\s*19px;/);
-    assert.match(typographyScss, /NodeBlockquote[\s\S]*?font-size:\s*17px;/);
+    assert.match(typographyScss, /\.glean-reader__host :is\(\.protyle-preview > \.b3-typography h1, \.protyle-wysiwyg \[data-subtype="h1"\]\)\s*\{\s*font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.5556\);[\s\S]*?line-height:\s*1\.3;/);
+    assert.match(typographyScss, /data-subtype="h2"[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.2222\);/);
+    assert.match(typographyScss, /data-subtype="h3"[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*1\.0556\);/);
+    assert.match(typographyScss, /NodeBlockquote[\s\S]*?font-size:\s*calc\(var\(--glean-reader-font-size,\s*18px\)\s*\*\s*0\.9444\);/);
     assert.match(typographyScss, /NodeCode[\s\S]*?font-size:\s*0\.9em;/);
+    // 默认 18px 近似 28/22/19/17；四档字号均随 --glean-reader-font-size 等比缩放，large/xlarge 不再倒挂。
+    const factors = { h1: 1.5556, h2: 1.2222, h3: 1.0556, quote: 0.9444 };
+    assert.ok(Math.abs(18 * factors.h1 - 28) < 0.05);
+    assert.ok(Math.abs(18 * factors.h2 - 22) < 0.05);
+    assert.ok(Math.abs(18 * factors.h3 - 19) < 0.05);
+    assert.ok(Math.abs(18 * factors.quote - 17) < 0.05);
+    for (const px of [16, 18, 21, 24]) {
+        assert.ok(px * factors.h3 > px, "任意字号下 h3 都必须大于正文");
+        assert.ok(px * factors.h2 > px * factors.h3 && px * factors.h1 > px * factors.h2);
+    }
 });
 
 test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390 触控不低于 44px", () => {
@@ -463,6 +474,20 @@ test("12.40 ActionPopover 现代化：分组/图标/kbd/aria-checked/菜单焦�
     assert.match(pop, /\["ArrowDown", "ArrowUp", "Home", "End"\]/);
     assert.match(pop, /event\.key === "ArrowDown"[\s\S]*?event\.key === "ArrowUp"[\s\S]*?event\.key === "Home"[\s\S]*?event\.key === "End"/);
     assert.match(pop, /event\.key === "Escape"[\s\S]*?close\(true\)/);
+    // P2 复核：菜单项激活后焦点回触发器；打开新弹层的动作不抢焦点；菜单打开时 Alt 快捷键被拦截。
+    assert.match(pop, /shouldRestorePopoverFocus\(\{/);
+    assert.match(pop, /const opensLayer = Boolean\(btn\.closest\("\[data-opens-layer\]"\)\)/);
+    assert.match(pop, /queueMicrotask\(\(\) => close\(false, \{ keepFocusForLayer: opensLayer \}\)\)/);
+    assert.match(tab, /data-opens-layer[^>]*glean-reader__toolbar-unregister/);
+    assert.match(tab, /\.b3-dialog, \.b3-menu, \[role="menu"\], \[role="dialog"\], \[aria-modal="true"\]/);
+    const focusBase = { restoreRequested: false, opensLayer: false, activeInsideRoot: true, activeIsBody: false, triggerConnected: true };
+    assert.equal(shouldRestorePopoverFocus(focusBase), true, "activeElement 仍在 root 内 → 归还触发器");
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, activeInsideRoot: false, activeIsBody: true }), true, "隐藏后落 body → 归还触发器");
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, activeInsideRoot: false, activeIsBody: false }), false, "焦点已被外部新控件接管 → 不抢");
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, opensLayer: true }), false, "打开新弹层的动作不抢焦点");
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, activeInsideRoot: false, activeIsBody: true, opensLayer: true }), false);
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, restoreRequested: true, activeInsideRoot: false, activeIsBody: false }), true, "Esc/外部栈关闭显式归还");
+    assert.equal(shouldRestorePopoverFocus({ ...focusBase, restoreRequested: true, triggerConnected: false }), false, "触发器已卸载则安全跳过");
     assert.match(indexScss, /\.glean-action-popover__body \{\s*display:\s*none;[^}]*width:\s*min\(288px,\s*calc\(100vw - 16px\)\)/);
     assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__group-label\s*\{[\s\S]*?font-size:\s*12px;[\s\S]*?font-weight:\s*600/);
     assert.match(scss, /\.glean-action-popover__body \.glean-action-popover__item\s*\{[\s\S]*?min-height:\s*36px/);
@@ -487,4 +512,22 @@ test("12.40 ProtyleHost 加载态使用 4-6 行骨架并保留 aria live", () =>
     assert.match(protyle, /glean-protyle-status__loading-row/);
     assert.match(scss, /\.glean-protyle-skeleton__line\s*\{/);
     assert.match(scss, /@keyframes glean-protyle-skeleton-shimmer/);
+});
+
+test("12.40 P2 移动端：备份 diff 表格成字段卡片、AI 批量按容器宽度紧凑且触控 ≥44px", () => {
+    const backup = readFileSync(new URL("../src/ui/BackupPanel.svelte", import.meta.url), "utf8");
+    assert.match(backup, /<span class="glean-backup__cell-label">\{t\(i18n, "backup\.before"\)\}<\/span><pre>/);
+    assert.match(backup, /<span class="glean-backup__cell-label">\{t\(i18n, "backup\.after"\)\}<\/span><pre>/);
+    assert.match(backup, /@media \(max-width: 600px\)\s*\{[\s\S]*?\.glean-backup__table thead \{ display: none; \}[\s\S]*?\.glean-backup__table tbody \{ display: grid;/);
+    assert.match(backup, /\.glean-backup__table th label \{[^}]*min-height: 44px/);
+    assert.match(backup, /\.glean-backup__cell-label \{ display: block;/);
+
+    const aiBatch = readFileSync(new URL("../src/ui/AiBatchPanel.svelte", import.meta.url), "utf8");
+    assert.match(aiBatch, /@container glean-content \(max-width: 600px\)\s*\{/);
+    assert.match(aiBatch, /\.glean-ai-batch__head > \.glean-btn \{ min-height: 44px; min-width: 44px; \}/);
+    assert.match(aiBatch, /\.glean-ai-batch button \{ min-height: 44px; \}/);
+    assert.match(aiBatch, /\.glean-ai-batch__pager \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\); width: 100%; \}/);
+    assert.match(aiBatch, /\.glean-ai-batch__pager > span \{ min-width: 0; padding-inline: 4px; overflow-wrap: anywhere; \}/);
+    assert.match(aiBatch, /@container glean-content \(max-width: 360px\)/);
+    assert.doesNotMatch(aiBatch, /@media \(max-width: 600px\)/, "AI 批量不再按视口宽度响应，320px Dock 下也走紧凑布局");
 });

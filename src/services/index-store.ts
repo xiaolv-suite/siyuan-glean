@@ -74,6 +74,17 @@ export interface GleanIndex {
 
 const knownClipDocIds = new Set<string>();
 
+/** 最近一次成功落盘/读取的索引内容指纹（不含 updatedAt），用于内容未变跳过整文件保存。 */
+const persistedContentFingerprints = new WeakMap<Plugin, string>();
+const indexContentFingerprint = (index: GleanIndex): string => `${JSON.stringify(index.clips)}|${JSON.stringify(index.candidates)}`;
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const numberOr = (value: unknown, fallback: number): number => (typeof value === "number" ? value : fallback);
+const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : []);
+const canPublishIndex = (plugin: Plugin, shouldPublish?: () => boolean): boolean => shouldPublish
+    ? shouldPublish()
+    : (plugin && "loaded" in plugin ? (plugin as { loaded?: boolean }).loaded !== false : true);
+const asRecord = (value: unknown): Record<string, never> => (value && typeof value === "object" ? value : {}) as Record<string, never>;
+
 /** 获取当前内存中已剪藏文档 ID 集合（只读快照） */
 export function getKnownClipDocIds(): ReadonlySet<string> {
     return knownClipDocIds;
@@ -139,72 +150,52 @@ export function isIndexCorrupted(): boolean {
 export async function loadIndex(plugin: Plugin, options: { strict?: boolean; shouldPublish?: () => boolean } = {}): Promise<GleanIndex> {
     try {
         const raw = await plugin.loadData(INDEX_FILE);
-        if (!raw || typeof raw !== "object") return emptyIndex();
+        if (!raw || typeof raw !== "object") {
+            persistedContentFingerprints.delete(plugin);
+            return emptyIndex();
+        }
         const index = raw as Partial<GleanIndex>;
-        const rawCandidates = index.candidates && typeof index.candidates === "object" ? index.candidates : {};
+        const rawCandidates = asRecord(index.candidates);
         const candidates: Record<string, CandidateEntry> = {};
         for (const [id, value] of Object.entries(rawCandidates as Record<string, Partial<CandidateEntry>>)) {
             if (!value || typeof value !== "object") continue;
-            candidates[id] = {
-                id: typeof value.id === "string" ? value.id : id,
-                title: typeof value.title === "string" ? value.title : "",
-                hpath: typeof value.hpath === "string" ? value.hpath : "",
-                box: typeof value.box === "string" ? value.box : "",
-                updated: typeof value.updated === "string" ? value.updated : "",
-                url: typeof value.url === "string" ? value.url : "",
-                site: typeof value.site === "string" ? value.site : "",
+            const entry: CandidateEntry = {
+                id: text(value.id) || id,
                 author: normalizeAuthor(value.author) ?? "",
-                tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
+                tags: stringList(value.tags),
                 evidence: Array.isArray(value.evidence) ? value.evidence as CandidateEvidence[] : [],
                 missing: Array.isArray(value.missing) ? value.missing as CandidateMissing[] : ["status"],
-            };
+            } as CandidateEntry;
+            for (const key of ["title", "hpath", "box", "updated", "url", "site"] as const) entry[key] = text(value[key]);
+            candidates[id] = entry;
         }
-        const rawClips = index.clips && typeof index.clips === "object" ? index.clips : {};
+        const rawClips = asRecord(index.clips);
         const clips: Record<string, ClipIndexEntry> = {};
         for (const [id, value] of Object.entries(rawClips as Record<string, Partial<ClipIndexEntry>>)) {
             if (!value || typeof value !== "object") continue;
-            clips[id] = {
+            const entry: ClipIndexEntry = {
                 ...(value as ClipIndexEntry),
-                id: typeof value.id === "string" ? value.id : id,
-                title: typeof value.title === "string" ? value.title : "",
-                hpath: typeof value.hpath === "string" ? value.hpath : "",
-                box: typeof value.box === "string" ? value.box : "",
+                id: text(value.id) || id,
                 status: value.status ?? "",
-                url: typeof value.url === "string" ? value.url : "",
-                site: typeof value.site === "string" ? value.site : "",
                 author: normalizeAuthor(value.author) ?? "",
                 internal: value.internal === true,
-                tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === "string") : [],
-                src: typeof value.src === "string" ? value.src : "",
-                time: typeof value.time === "string" ? value.time : "",
-                doneTime: typeof value.doneTime === "string" ? value.doneTime : "",
-                words: typeof value.words === "number" ? value.words : 0,
-                minutes: typeof value.minutes === "number" ? value.minutes : 0,
-                priority: typeof value.priority === "number" ? value.priority : 3,
-                rating: typeof value.rating === "number" ? value.rating : 0,
+                tags: stringList(value.tags),
+                words: numberOr(value.words, 0),
+                minutes: numberOr(value.minutes, 0),
+                priority: numberOr(value.priority, 3),
+                rating: numberOr(value.rating, 0),
                 favorite: value.favorite === true,
-                surfaced: typeof value.surfaced === "string" ? value.surfaced : "",
-                pinned: typeof value.pinned === "string" ? value.pinned : "",
-                summary: typeof value.summary === "string" ? value.summary : "",
-                snapshot: typeof value.snapshot === "string" ? value.snapshot : "",
-                aiTags: Array.isArray(value.aiTags) ? value.aiTags.filter((tag): tag is string => typeof tag === "string") : [],
-                contentType: typeof value.contentType === "string" ? value.contentType : "",
-                timeSource: typeof value.timeSource === "string" ? value.timeSource : "",
-                updated: typeof value.updated === "string" ? value.updated : "",
-            };
+                aiTags: stringList(value.aiTags),
+            } as ClipIndexEntry;
+            for (const key of ["title", "hpath", "box", "url", "site", "src", "time", "doneTime", "surfaced", "pinned", "summary", "snapshot", "contentType", "timeSource", "updated"] as const) entry[key] = text(value[key]);
+            clips[id] = entry;
         }
-        const canPublish = options.shouldPublish
-            ? options.shouldPublish()
-            : (plugin && "loaded" in plugin ? (plugin as { loaded?: boolean }).loaded !== false : true);
+        const canPublish = canPublishIndex(plugin, options.shouldPublish);
         if (canPublish) {
             syncClipDocIds(Object.keys(clips));
         }
-        return {
-            version: INDEX_VERSION,
-            updatedAt: typeof index.updatedAt === "string" ? index.updatedAt : "",
-            clips,
-            candidates,
-        };
+        persistedContentFingerprints.set(plugin, indexContentFingerprint({ version: INDEX_VERSION, updatedAt: "", clips, candidates }));
+        return { version: INDEX_VERSION, updatedAt: text(index.updatedAt), clips, candidates };
     } catch (error) {
         indexCorrupted = true;
         console.warn("[g] index corrupt:", error);
@@ -213,23 +204,59 @@ export async function loadIndex(plugin: Plugin, options: { strict?: boolean; sho
     }
 }
 
-export async function saveIndex(plugin: Plugin, index: GleanIndex, options: { repair?: boolean; shouldPublish?: () => boolean } = {}): Promise<GleanIndex> {
+export async function saveIndex(plugin: Plugin, index: GleanIndex, options: { repair?: boolean; strict?: boolean; shouldPublish?: () => boolean } = {}): Promise<GleanIndex> {
     if (indexCorrupted && !options.repair) {
         // 损坏未消除前拒绝增量落盘，避免空/局部索引覆盖原文件。
         console.warn("[g] index corrupt memory-only");
+        if (options.strict) throw new Error("index persistence is suspended until rebuild");
         return index;
     }
-    const canPublish = options.shouldPublish
-        ? options.shouldPublish()
-        : (plugin && "loaded" in plugin ? (plugin as { loaded?: boolean }).loaded !== false : true);
+    const canPublish = canPublishIndex(plugin, options.shouldPublish);
     if (canPublish) {
         syncClipDocIds(Object.keys(index.clips));
     }
     index.version = INDEX_VERSION;
+    const fingerprint = indexContentFingerprint(index);
+    // 派生索引仅内容变化时落盘：只刷新 updatedAt 的空对账不再重写 100KB+ 文件，也不再触发 vault 备份。
+    if (!indexCorrupted && persistedContentFingerprints.get(plugin) === fingerprint) {
+        return index;
+    }
     index.updatedAt = new Date().toISOString();
     await plugin.saveData(INDEX_FILE, index);
+    persistedContentFingerprints.set(plugin, fingerprint);
     if (canPublish) scheduleVaultAutoBackup();
     return index;
+}
+
+export interface ClipIndexMutation {
+    doc: { id: string; title: string; hpath: string; box: string; updated: string };
+    ial: Record<string, string>;
+}
+
+const pendingIndexBatches = new WeakMap<Plugin, [ClipIndexMutation[], Promise<void>]>();
+
+/**
+ * 高频增量索引更新入口：同一 tick/短窗口的多次属性写合并成一次索引读改写与 saveData。
+ * 每一批由 withIndexLock 串行执行，并在批内按到达顺序重放全部 mutation（不会丢最后一次）；
+ * 调用方仍等待真实落盘结果，因此索引失败可恢复语义与原先逐次 saveIndex 一致。
+ */
+export function queueClipIndexMutation(plugin: Plugin, mutation: ClipIndexMutation): Promise<void> {
+    let batch = pendingIndexBatches.get(plugin);
+    if (!batch) {
+        const mutations: ClipIndexMutation[] = [];
+        const promise = new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
+            pendingIndexBatches.delete(plugin);
+            return withIndexLock(async () => {
+                const index = await loadIndex(plugin);
+                for (const { doc, ial } of mutations) applyAttrsToIndex(index, doc, ial);
+                await saveIndex(plugin, index, { strict: true });
+            });
+        });
+        batch = [mutations, promise];
+        pendingIndexBatches.set(plugin, batch);
+    }
+    batch[0].push(mutation);
+    return batch[1];
 }
 
 /** 用一篇文档的最新 IAL 更新索引条目（clip 与 candidate 二选一）。 */
@@ -242,22 +269,17 @@ export function applyAttrsToIndex(
     const attrs = parseClipAttrs(ial);
     const isClip = Boolean(attrs.status);
     if (isClip) {
-        addClipDocId(doc.id);
+        knownClipDocIds.add(doc.id);
         delete index.candidates[doc.id];
-        index.clips[doc.id] = {
+        const clip = {
             id: doc.id,
             title: doc.title,
             hpath: doc.hpath,
             box: doc.box,
             status: attrs.status ?? "",
-            url: attrs.url ?? "",
-            site: attrs.site ?? "",
             author: attrs.author ?? "",
             internal: attrs.internal === true,
             tags: parseUserTags(ial.tags),
-            src: attrs.src ?? "",
-            time: attrs.time ?? "",
-            doneTime: attrs.doneTime ?? "",
             words: attrs.words ?? 0,
             minutes: attrs.minutes ?? 0,
             priority: attrs.priority ?? 3,
@@ -265,17 +287,17 @@ export function applyAttrsToIndex(
             favorite: attrs.favorite === true,
             surfaced: attrs.lastSurfaced ?? "",
             pinned: attrs.pinned ?? "",
-            summary: attrs.summary ?? "",
-            snapshot: attrs.snapshot ?? "",
             aiTags: attrs.aiTags,
-            contentType: attrs.contentType ?? "",
-            timeSource: attrs.timeSource ?? "",
             ...(attrs.readPoint ? { readPoint: attrs.readPoint } : {}),
             ...(attrs.readingPosition ? { readingPosition: attrs.readingPosition } : {}),
             updated: doc.updated,
-        };
+        } as ClipIndexEntry;
+        for (const key of ["url", "site", "src", "time", "doneTime", "summary", "snapshot", "contentType", "timeSource"] as const) {
+            (clip as unknown as Record<string, unknown>)[key] = attrs[key] ?? "";
+        }
+        index.clips[doc.id] = clip;
     } else {
-        removeClipDocId(doc.id);
+        knownClipDocIds.delete(doc.id);
         delete index.clips[doc.id];
         if (!probe.eligible) {
             delete index.candidates[doc.id];
@@ -298,7 +320,7 @@ export function applyAttrsToIndex(
 }
 
 export function removeDocFromIndex(index: GleanIndex, docId: string): void {
-    removeClipDocId(docId);
+    knownClipDocIds.delete(docId);
     delete index.clips[docId];
     delete index.candidates[docId];
 }
