@@ -9,7 +9,8 @@
 - **伴生栏切文保持**：新增 `readerCompanionTab` 偏好持久化伴生栏页签选择，切换文章不再重置；切到 fold 页签时自动刷新折叠节点，避免沿用上一篇文章的折叠数据（GL-UX-03）。
 - **待复核移除确认与撤销**：待复核队列移除改为二次点击确认，8 秒内可撤销并恢复入队（`restorePendingClip`）；复制摘录失败时给出真实错误提示，不再假成功（GL-UX-10）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`。
-- **本地构建（2026-12-24）**：`dist/index.js` 666944 B（gzip 215709 B）、`dist/index.css` 574731 B、`package.zip` 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`（`package.zip.sha256` 已按本地构建回填）；`check:bundle` 主包 215709 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3688797 B、gzip 1060770 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）。
+- **本地构建（2026-12-24）**：`dist/index.js` 666944 B（gzip 215709 B）、`dist/index.css` 574731 B、`package.zip` 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`（本地快照留档）；`check:bundle` 主包 215709 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3688797 B、gzip 1060770 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）。
+- **发布资产**：v2026.12.38 Release（2026-12-24，tag CI Linux，release id 495464219）：`package.zip` 2320071 B / SHA-256 `b432171a9b067436c77c3302c824d5091b88d91ee0a5674c2bd89ff32bca7eb7`（`package.zip.sha256` 已按 Release 实际资产回写）；本地 Windows 快照 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`（平台构建差异，大小相同、哈希不同，以 Release 为准）。
 
 ## v2026.12.37 - 2026-12-23
 
