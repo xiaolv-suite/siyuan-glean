@@ -12,7 +12,8 @@
 - **移动端与窄容器**：BackupPanel 备份差异表格 ≤600px 改为字段卡片（44px 勾选热区）；AiBatchPanel 改用 `@container glean-content` 紧凑布局，320px Dock 与 390px 移动下关闭/按钮 ≥44px、分页自适应；全仓无 `transition: all`，`100vh` 仅保留可视视口变量回退。
 - **复核修复**：热力图切年 roving/stale 清理与 390 可读格宽、标题/引用随字号缩放不倒挂、菜单焦点归还与新弹层不抢焦、Alt 穿透拦截、闰年第 54 列。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
-- **本地构建（2026-12-24，含复核 P2 修正重建）**：`dist/index.js` 668448 B（gzip 216333 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2336098 B / SHA-256 `0bdbf87ab8563a9b65f5306bd498fae036903d23cef860cec7bc08aba8ccd0a1`（本地快照留档；`package.zip.sha256` 已按本地构建回填 78B；`check:bundle` 主包 216333 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3712951 B、gzip 1069516 B；`pnpm test` 2207/2207 pass）。
+- **本地构建（2026-12-24，含复核 P2 修正重建）**：`dist/index.js` 668448 B（gzip 216333 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2336098 B / SHA-256 `0bdbf87ab8563a9b65f5306bd498fae036903d23cef860cec7bc08aba8ccd0a1`（本地快照留档；`check:bundle` 主包 216333 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3712951 B、gzip 1069516 B；`pnpm test` 2207/2207 pass）。
+- **发布资产**：v2026.12.40 Release（2026-12-24，tag CI Linux，release id 496084654，published 2026-12-24T12:27:23Z）：`package.zip` 2336098 B / SHA-256 `302621981de5f57e4ae1ebc6a457e27d55519575bbea43a4bd43874e0db8b704`（`package.zip.sha256` 已按 Release 实际资产回写；`package.zip.sha256` 78 B asset SHA-256 `6987904cc7f663e05e30df8a615f46147b04f54d237874d133b2c2bd7be20a11`）；本地 Windows 快照 2336098 B / SHA-256 `0bdbf87ab8563a9b65f5306bd498fae036903d23cef860cec7bc08aba8ccd0a1`（平台构建差异，大小相同、哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `46b20d85aa8abca3e7695c6449f749a794f848f70f971288a3a263dfc1ab8eff`。
 
 ## v2026.12.39 - 2026-12-24
 
