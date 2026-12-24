@@ -304,6 +304,10 @@
         return t(i18n, matched !== undefined ? mobileLineHeightLabelKeys[String(matched)] : "reader.appearanceLineHeight");
     }
 
+    function nearestTier(value: number, tiers: readonly number[]): number {
+        return tiers.reduce((best, tier) => Math.abs(tier - value) < Math.abs(best - value) ? tier : best, tiers[0] ?? value);
+    }
+
     // 脱离 .protyle 层叠上下文，挂载至 document.body，确保不被思源原生 #mobileBottomBar 拦截点击或遮挡 Aa 浮层
     function portalToBody(node: HTMLElement) {
         if (typeof document === "undefined" || !document.body) return {};
@@ -977,8 +981,8 @@
                         <button
                             type="button"
                             class="glean-mobile-typography-seg__btn"
-                            class:is-active={appearance.fontSize === size}
-                            aria-pressed={appearance.fontSize === size}
+                            class:is-active={nearestTier(appearance.fontSize, MOBILE_READER_FONT_SIZES) === size}
+                            aria-pressed={nearestTier(appearance.fontSize, MOBILE_READER_FONT_SIZES) === size}
                             aria-label={`${t(i18n, "reader.appearanceFontSize")} ${size}px`}
                             use:domEvents={{ click: () => updateAppearance({ fontSize: size }) }}
                         >{size}</button>
@@ -997,8 +1001,8 @@
                         <button
                             type="button"
                             class="glean-mobile-typography-seg__btn"
-                            class:is-active={Math.abs(appearance.lineHeight - lineHeight) < 0.02}
-                            aria-pressed={Math.abs(appearance.lineHeight - lineHeight) < 0.02}
+                            class:is-active={nearestTier(appearance.lineHeight, MOBILE_READER_LINE_HEIGHTS) === lineHeight}
+                            aria-pressed={nearestTier(appearance.lineHeight, MOBILE_READER_LINE_HEIGHTS) === lineHeight}
                             aria-label={`${t(i18n, "reader.appearanceLineHeight")} ${lineHeight}`}
                             use:domEvents={{ click: () => updateAppearance({ lineHeight }) }}
                         >{mobileLineHeightLabel(lineHeight)}</button>
