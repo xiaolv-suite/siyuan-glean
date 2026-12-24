@@ -43,9 +43,11 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
     [/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[redacted-jwt]"],
     [/sk-[A-Za-z0-9_-]{8,}/g, "[redacted-key]"],
     [/(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{10,}/g, "[redacted-token]"],
+    [/github_pat_[A-Za-z0-9_]{10,}/g, "[redacted-token]"],
     [/xox[baprs]-[A-Za-z0-9-]{8,}/g, "[redacted-token]"],
     [/Bearer\s+[A-Za-z0-9._~+\/=-]{6,}/gi, "Bearer [redacted]"],
-    [/\b(token|api[_-]?key|secret|password|passwd|authorization|cookie)\b\s*[:=]\s*["']?[^\s"',;]+/gi, "$1=[redacted]"],
+    // 同时覆盖 key=value、JSON/JS 字面量 `"token":"..."`/`'password': '...'` 与转义引号值。
+    [/\b(token|api[_-]?key|secret|password|passwd|authorization|cookie)\b["']?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}]+)/gi, "$1=[redacted]"],
 ];
 
 /** 单行、脱敏、限长：调用方只传动作标签/摘要或错误文案，不传 token/正文。 */

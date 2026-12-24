@@ -193,6 +193,9 @@
     top: 0;
     left: 0;
     right: 0;
+    height: auto !important;
+    min-height: 44px !important;
+    box-sizing: border-box;
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease !important;
     will-change: transform, opacity;
 }
@@ -203,15 +206,20 @@
     pointer-events: none;
 }
 
-/* 正文滚动容器顶部预留工具栏高度；滚动后正文从工具栏下方滑过，不产生锚点跳动。 */
-.glean-reader__host .protyle-content,
-.glean-reader__host .protyle-preview {
-    padding-top: 44px !important;
+/* 正文滚动容器顶部预留工具栏实际高度（ReaderTab 用 ResizeObserver 写入变量）；滚动后正文从工具栏下方滑过，不产生锚点跳动。
+   只给当前模式实际滚动容器加顶部预留，避免 preview 嵌在 content 内时双倍 padding。 */
+.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-preview,
+.glean-reader[data-reader-mode="edit"] .glean-reader__host .protyle-content {
+    padding-top: var(--glean-reader-toolbar-height, 44px) !important;
+}
+
+.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-content {
+    padding-top: 0 !important;
 }
 
 .glean-reader__shortcuts,
 .glean-reader__immersive-note {
-    margin-top: 44px;
+    margin-top: var(--glean-reader-toolbar-height, 44px);
 }
 
 @media (prefers-reduced-motion: reduce) {

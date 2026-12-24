@@ -32,8 +32,22 @@ import { READER_THEMES, normalizeReaderAppearance } from "../src/domain/ui-prefs
 const root = resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(resolve(root, rel), "utf8");
 
-test("12.41 诊断环：脱敏、有界、内存快照与导出只读", () => {
+test("12.41 诊断环：脱敏（含 JSON 键值与 github_pat_）、有界、内存快照与导出只读", () => {
     assert.equal(sanitizeDiagnosticText("token=supersecret sk-1234567890 Bearer abcdefghijk\neyJhbGciOi.payload.sig"), "token=[redacted] [redacted-key] Bearer [redacted] [redacted-jwt]");
+    const jsonSecret = JSON.stringify({
+        token: "abc123-secret",
+        password: "hunter2-secret",
+        authorization: "Basic dXNlcjpwYXNz",
+        cookie: "sid=xyz-secret",
+        nested: "github_pat_11ABCDEF0123456789_abcdefgh",
+    });
+    const sanitizedJson = sanitizeDiagnosticText(jsonSecret);
+    for (const secret of ["abc123-secret", "hunter2-secret", "dXNlcjpwYXNz", "sid=xyz-secret", "github_pat_11ABCDEF0123456789_abcdefgh"]) {
+        assert.ok(!sanitizedJson.includes(secret), `JSON 脱敏残留 ${secret}: ${sanitizedJson}`);
+    }
+    const escapedJson = sanitizeDiagnosticText('{"token":"abc\\"def-secret","ok":true}');
+    assert.ok(!escapedJson.includes("def-secret"), escapedJson);
+    assert.equal(sanitizeDiagnosticText("github_pat_1234567890abcdef"), "[redacted-token]");
     assert.ok(sanitizeDiagnosticText("长".repeat(500), 40).length <= 40);
     assert.deepEqual(readDiagnosticMemory({ memory: { usedJSHeapSize: 1024.4, totalJSHeapSize: 2048, jsHeapSizeLimit: 4096 } }), {
         usedJSHeapSize: 1024,
@@ -151,6 +165,62 @@ test("12.41 诊断环：受界 ring 默认 60 条、window 错误捕获可清理
     assert.equal(listeners.size, 0);
 });
 
+test("12.41 诊断环：error 立即自动落盘，普通动作 1.2s 合并延后落盘（无需手动 flush）", async () => {
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const errorPlugin = makeRingPlugin();
+    traceDiagnostic(errorPlugin as never, "window.error", "boom", "error");
+    let errorSaved = false;
+    for (let attempt = 0; attempt < 30; attempt++) {
+        if (errorPlugin.saved.has(DIAGNOSTIC_RING_FILE)) { errorSaved = true; break; }
+        await wait(20);
+    }
+    assert.equal(errorSaved, true, "error 必须自动立即落盘，不能依赖手动 flush 或 1.2s 定时器");
+    assert.equal((await loadDiagnosticRing(errorPlugin as never)).entries[0]?.kind, "error");
+
+    const actionPlugin = makeRingPlugin();
+    traceDiagnostic(actionPlugin as never, "reader.open", "docId=doc-auto");
+    traceDiagnostic(actionPlugin as never, "reader.markDone", "docId=doc-auto");
+    await wait(80);
+    assert.equal(actionPlugin.saved.has(DIAGNOSTIC_RING_FILE), false, "普通动作在合并窗口内不应写盘");
+    let actionSaved = false;
+    for (let attempt = 0; attempt < 80; attempt++) {
+        if (actionPlugin.saved.has(DIAGNOSTIC_RING_FILE)) { actionSaved = true; break; }
+        await wait(30);
+    }
+    assert.equal(actionSaved, true, "普通动作应在合并窗口后自动落盘");
+    const entries = (actionPlugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: Array<{ action: string }> }).entries;
+    assert.deepEqual(entries.map((entry) => entry.action), ["reader.open", "reader.markDone"], "同窗口动作合并为一次写盘且记录不丢");
+});
+
+test("12.41 诊断环跨 chunk 单例：两个模块实例共享 WeakMap/事件链，并发记录不覆盖、清空后旧记录不复活", async () => {
+    const suffix = `${Date.now()}-${Math.random()}`;
+    const chunkA = await import(`../src/services/diagnostic-ring.ts?chunk=a-${suffix}`);
+    const chunkB = await import(`../src/services/diagnostic-ring.ts?chunk=b-${suffix}`);
+    assert.notEqual(chunkA.traceDiagnostic, chunkB.traceDiagnostic, "模拟两个 chunk 各自打包的模块实例");
+    const plugin = makeRingPlugin();
+    chunkA.traceDiagnostic(plugin, "reader.open", "docId=shared");
+    chunkB.traceDiagnostic(plugin, "reader.markDone", "docId=shared");
+    await Promise.all([chunkA.flushDiagnosticRing(plugin), chunkB.flushDiagnosticRing(plugin)]);
+    const shared = await chunkA.loadDiagnosticRing(plugin);
+    assert.deepEqual(shared.entries.map((entry) => entry.action), ["reader.open", "reader.markDone"], "跨 chunk 共享同一快照与事件链，不互相覆盖");
+    assert.equal((await chunkB.loadDiagnosticRing(plugin)).entries.length, 2);
+
+    // B 清空后 A 读取/再刷盘都不能把旧记录写回（同一状态对象 + 串行写链）。
+    const cleared = await chunkB.clearDiagnosticRing(plugin);
+    assert.equal(cleared.entries.length, 0);
+    assert.equal((await chunkA.loadDiagnosticRing(plugin)).entries.length, 0);
+    assert.equal(await chunkA.flushDiagnosticRing(plugin), true);
+    assert.equal((await chunkB.loadDiagnosticRing(plugin)).entries.length, 0);
+    assert.equal((plugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: unknown[] }).entries.length, 0);
+
+    // 跨插件实例仍隔离（不同 WeakMap key），清空一个不影响另一个。
+    const otherPlugin = makeRingPlugin();
+    chunkA.traceDiagnostic(otherPlugin, "reader.open", "docId=other");
+    await chunkB.flushDiagnosticRing(otherPlugin);
+    assert.equal((await chunkA.loadDiagnosticRing(otherPlugin)).entries.length, 1);
+    assert.equal((await chunkB.loadDiagnosticRing(plugin)).entries.length, 0);
+});
+
 test("12.41 阅读工具栏自动收放状态机：下滚隐藏/上滑回显/顶部/停止恢复与尊重 reduced-motion/焦点", () => {
     let state = createReaderToolbarAutoHideState();
     const scroll = (scrollTop: number, overrides: Partial<Parameters<typeof updateReaderToolbarAutoHide>[0]> = {}) => {
@@ -207,10 +277,16 @@ test("12.41 工具栏接线与诊断环设置入口/错误捕获静态守门", (
     assert.match(reader, /updateReaderToolbarAutoHide\(/);
     assert.match(reader, /onfocusin=\{\(\) => \{ if \(toolbarAutoHidden\) revealReaderToolbar\(\); \}\}/);
     assert.match(reader, /revealReaderToolbar\(900\)/);
+    assert.match(reader, /function measureToolbarHeight\(\)/);
+    assert.match(reader, /new ResizeObserver\(sync\)/);
+    assert.match(reader, /style=\{`--glean-reader-toolbar-height: \$\{toolbarHeight\}px`\}/);
     assert.match(reader, /traceDiagnostic\(facade\.pluginInstance, "reader\.open"/);
     assert.match(reader, /traceDiagnostic\(facade\.pluginInstance, "reader\.markDone"/);
     const css = read("src/styles/components/reader-typography.scss");
     assert.match(css, /\.glean-reader\[data-reader-toolbar-state="hidden"\] \.glean-reader__toolbar/);
+    assert.match(css, /\.glean-reader__toolbar\s*\{[\s\S]*?height:\s*auto\s*!important;[\s\S]*?min-height:\s*44px\s*!important;/);
+    assert.match(css, /padding-top:\s*var\(--glean-reader-toolbar-height,\s*44px\)\s*!important;/);
+    assert.match(css, /\.glean-reader__shortcuts,[\s\S]*?\.glean-reader__immersive-note\s*\{[\s\S]*?margin-top:\s*var\(--glean-reader-toolbar-height,\s*44px\);/);
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.glean-reader__toolbar[\s\S]*?transition: none !important;/);
     const settings = read("src/ui/SettingsView.svelte");
     assert.match(settings, /exportCrashBreadcrumbs/);

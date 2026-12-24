@@ -290,6 +290,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     ];
     let toolbarEl = $state<HTMLDivElement | null>(null);
     let toolbarAutoHidden = $state(false);
+    let toolbarHeight = $state(44);
     let toolbarAutoHideState = createReaderToolbarAutoHideState();
     let toolbarIdleTimer: number | null = null;
     let toolbarScrollSuppressedUntil = 0;
@@ -1788,6 +1789,14 @@ import { aiFailureKey } from "../libs/ai-feedback";
         toolbarAutoHidden = false;
     }
 
+    function measureToolbarHeight(): void {
+        const height = toolbarEl?.getBoundingClientRect?.().height ?? 0;
+        if (Number.isFinite(height) && height >= 24) {
+            const next = Math.round(height * 100) / 100;
+            if (Math.abs(toolbarHeight - next) > 0.1) toolbarHeight = next;
+        }
+    }
+
     async function toggleSidebar(): Promise<void> {
         if (sidebarBusy) return;
         sidebarTouched = true;
@@ -2266,6 +2275,22 @@ import { aiFailureKey } from "../libs/ai-feedback";
     $effect(() => {
         void sidebarCollapsed;
         untrack(() => protyle?.resize());
+    });
+
+    // 窄屏工具栏可能换行变高：用实际测量高度驱动正文/提示预留，避免固定 44px 遮挡。
+    $effect(() => {
+        const el = toolbarEl;
+        void docId;
+        if (!el || typeof window === "undefined") return;
+        const sync = () => untrack(measureToolbarHeight);
+        sync();
+        const observer = typeof ResizeObserver === "function" ? new ResizeObserver(sync) : null;
+        observer?.observe(el);
+        window.addEventListener("resize", sync);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", sync);
+        };
     });
 
     $effect(() => {
@@ -3904,6 +3929,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     data-reader-width={readerAppearance.width}
     data-reader-theme={readerAppearance.theme}
     data-reader-toolbar-state={toolbarAutoHidden ? "hidden" : "visible"}
+    style={`--glean-reader-toolbar-height: ${toolbarHeight}px`}
     data-reader-mode={mode}
     data-reader-immersive={immersive}
     data-reader-zen={zenMode}
