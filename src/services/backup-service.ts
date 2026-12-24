@@ -6,6 +6,7 @@ import { localDate } from "../domain/checkin";
 import { batchReadClipAttrs, ClipRestoreError, readClipAttributeSnapshot, reconcileIndex, restoreClipFields, type ClipAttributeSnapshot } from "./clip-store";
 import { loadSettings, normalizeSettings, saveSettings, settingsEqual, SettingsConflictError, type GleanSettings } from "./settings";
 import { loadUiPrefs, normalizeUiPrefs, saveUiPrefs, UiPrefsConflictError, type UiPrefs } from "./prefs";
+import { traceDiagnostic } from "./diagnostic-ring";
 
 export type RestoreRowState = "ready" | "missing" | "internal" | "unavailable" | "applied" | "changed" | "unknown" | "skipped" | "conflict";
 
@@ -241,6 +242,7 @@ export async function runDailyAutoBackup(
             }
         }
         console.debug(`[LvGlean] 每日自动本地备份已完成（${filename}）`);
+        traceDiagnostic(plugin, "backup.daily", `documents=${documentCount} retained=${retainedSorted.length}`, "lifecycle");
         return { ok: true, filename };
     } catch (error) {
         console.warn("[glean] 自动本地轮转备份失败:", error);

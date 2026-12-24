@@ -1039,6 +1039,25 @@ test("P2 索引治理：内容未变 saveIndex 跳过整文件重写并保留原
     assert.equal((h.saved.get("glean-index.json") as { clips: Record<string, { rating: number }> }).clips["same-index"].rating, 5);
 });
 
+test("P2 索引治理：含候选时对账重建与 loadIndex 键序不同也不误判内容变化（禁止每轮全量重写索引）", async () => {
+    const h = harness();
+    h.add("candidate-stable", "box-1", { "custom-clip-url": "https://example.com/candidate-stable" });
+    h.add("clip-stable", "box-1", { "custom-clip-status": "later", "custom-clip-url": "https://example.com/clip-stable" });
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 1);
+    const saved = structuredClone(h.saved.get("glean-index.json")) as { candidates: Record<string, Record<string, unknown>>; clips: Record<string, unknown> };
+    assert.ok(saved.candidates["candidate-stable"], "夹具必须包含候选，才能覆盖旧指纹的候选键序误判");
+    h.resetIndexSaveCount();
+
+    // 旧实现：loadIndex 重建的候选键序（id/author/.../title）与 applyAttrsToIndex 新建键序不同，
+    // 且指纹直接 JSON.stringify，导致每次对账都把“内容未变”误判为变化并重写整个索引。
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 0, "候选存在时第二次对账也应跳过索引整文件重写");
+    await reconcileIndex(h.plugin as never, { anchorNotebooks: ["box-1"] } as never);
+    assert.equal(h.indexSaveCount(), 0, "连续对账不得周期性重写索引");
+    assert.deepEqual(h.saved.get("glean-index.json"), saved, "仅核对内容时 updatedAt/索引内容保持不变");
+});
+
 test("P2 索引治理：同 tick 并发增量写合并为单次索引落盘，重启后各篇状态完整", async () => {
     const h = harness();
     for (const id of ["merge-a", "merge-b", "merge-c"]) h.add(id, "box-1", { "custom-clip-status": "inbox" });

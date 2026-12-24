@@ -17,6 +17,7 @@ import { DEFAULT_SETTINGS, cloneSettings, loadSettings, mergeSettingsDraft, norm
 import { loadUiPrefs, saveUiPrefs } from "../services/prefs";
 import type { GleanFacade } from "../types";
 import { exportAnonymousDiagnostic, exportLibraryCsv, exportLibraryMarkdownArchive } from "../services/library-export-service";
+import { clearDiagnosticRing, exportDiagnosticRing, loadDiagnosticRing } from "../services/diagnostic-ring";
 import { installEscapeHandler } from "../libs/modal-focus";
 import BackupPanel from "./BackupPanel.svelte";
 import FlashcardRecoveryPanel from "./FlashcardRecoveryPanel.svelte";
@@ -112,6 +113,8 @@ let dismissHintBusy = $state(false);
 let exportBusy = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
 let exportError = $state("");
 let lastExport = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
+let crashBreadcrumbsBusy = $state<"export" | "clear" | "">("");
+let crashBreadcrumbCount = $state<number | null>(null);
 let ecosystemBadgeText = $state(typeof lvEcosystem !== "undefined" ? lvEcosystem.getStatusBadgeText() : "");
 let vaultBusy = $state(false);
 let ecosystemToggles = $state(getLvEcosystemToggles());
@@ -145,7 +148,10 @@ let maintenanceVisited = $state(false);
 
 function selectSection(id: SettingsSectionId): void {
     activeSection = id;
-    if (id === "data") dataVisited = true;
+    if (id === "data") {
+        dataVisited = true;
+        refreshCrashBreadcrumbCount();
+    }
     if (id === "maintenance") maintenanceVisited = true;
 }
 
@@ -311,6 +317,7 @@ onMount(() => {
     ecosystemBadgeText = typeof lvEcosystem !== "undefined" ? lvEcosystem.getStatusBadgeText() : "";
     originalSettings = cloneSettings(facade.settings);
     loadDraft(originalSettings);
+    refreshCrashBreadcrumbCount();
     void loadUiPrefs(facade.pluginInstance).then((prefs) => {
         if (active) {
             showNewbieHint = !prefs.onboardingDone && !prefs.onboardingHintDismissed;
@@ -679,6 +686,44 @@ async function exportData(kind: "csv" | "diagnostic" | "markdownArchive"): Promi
         showMessage(exportError, 5000);
     } finally {
         exportBusy = "";
+    }
+}
+
+function refreshCrashBreadcrumbCount(): void {
+    void loadDiagnosticRing(facade.pluginInstance).then((snapshot) => {
+        crashBreadcrumbCount = snapshot.entries.length;
+    }).catch(() => undefined);
+}
+
+async function exportCrashBreadcrumbs(): Promise<void> {
+    if (crashBreadcrumbsBusy) return;
+    crashBreadcrumbsBusy = "export";
+    try {
+        const json = await exportDiagnosticRing(facade.pluginInstance);
+        const parsed = JSON.parse(json) as { entries?: unknown[] };
+        crashBreadcrumbCount = Array.isArray(parsed.entries) ? parsed.entries.length : crashBreadcrumbCount;
+        downloadText("siyuan-glean-crash-breadcrumbs.json", json, "application/json;charset=utf-8");
+        showMessage(t(i18n, "settings.crashBreadcrumbsExported", { n: crashBreadcrumbCount ?? 0 }), 3000);
+    } catch (error) {
+        console.warn("[glean] 导出诊断环失败:", error);
+        showMessage(t(i18n, "msg.actionFailed"), 4000);
+    } finally {
+        crashBreadcrumbsBusy = "";
+    }
+}
+
+async function clearCrashBreadcrumbs(): Promise<void> {
+    if (crashBreadcrumbsBusy) return;
+    crashBreadcrumbsBusy = "clear";
+    try {
+        const next = await clearDiagnosticRing(facade.pluginInstance);
+        crashBreadcrumbCount = next.entries.length;
+        showMessage(t(i18n, "settings.crashBreadcrumbsCleared"), 3000);
+    } catch (error) {
+        console.warn("[glean] 清空诊断环失败:", error);
+        showMessage(t(i18n, "settings.crashBreadcrumbsClearFailed"), 4000);
+    } finally {
+        crashBreadcrumbsBusy = "";
     }
 }
 
@@ -1161,6 +1206,23 @@ async function openVaultRestoreWizard() {
                 <button class="glean-btn glean-action-btn" aria-busy={exportBusy === "diagnostic"} disabled={Boolean(exportBusy)} onclick={() => void exportData("diagnostic")}>
                     {exportBusy === "diagnostic" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportDiagnostic")}
                 </button>
+            </div>
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.crashBreadcrumbsTitle")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.crashBreadcrumbsDesc")}</div>
+                    <div class="glean-set-row__desc" aria-live="polite">
+                        {crashBreadcrumbCount === null ? "" : t(i18n, "settings.crashBreadcrumbsCount", { n: crashBreadcrumbCount })}
+                    </div>
+                </div>
+                <div class="glean-set-row__actions" style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button type="button" class="glean-btn glean-action-btn" aria-busy={crashBreadcrumbsBusy === "export"} disabled={Boolean(crashBreadcrumbsBusy)} onclick={() => void exportCrashBreadcrumbs()}>
+                        {crashBreadcrumbsBusy === "export" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportCrashBreadcrumbs")}
+                    </button>
+                    <button type="button" class="glean-btn glean-btn--ghost glean-action-btn" aria-busy={crashBreadcrumbsBusy === "clear"} disabled={Boolean(crashBreadcrumbsBusy)} onclick={() => void clearCrashBreadcrumbs()}>
+                        {crashBreadcrumbsBusy === "clear" ? t(i18n, "settings.crashBreadcrumbsClearing") : t(i18n, "settings.clearCrashBreadcrumbs")}
+                    </button>
+                </div>
             </div>
             <div class="glean-set-row">
                 <div class="glean-set-row__lb">

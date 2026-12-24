@@ -303,18 +303,20 @@ export function applyAttrsToIndex(
             delete index.candidates[doc.id];
             return;
         }
+        // 键序必须与 loadIndex 重建候选对象一致：指纹用 JSON.stringify，键序不同会让内容未变
+        // 的每轮对账被误判为变化，引发约 60-106s 周期的索引全量重写。
         index.candidates[doc.id] = {
             id: doc.id,
+            author: attrs.author ?? "",
+            tags: parseUserTags(ial.tags),
+            evidence: probe.evidence,
+            missing: probe.missing,
             title: doc.title,
             hpath: doc.hpath,
             box: doc.box,
             updated: doc.updated,
             url: probe.url,
             site: probe.site,
-            author: attrs.author ?? "",
-            tags: parseUserTags(ial.tags),
-            evidence: probe.evidence,
-            missing: probe.missing,
         };
     }
 }

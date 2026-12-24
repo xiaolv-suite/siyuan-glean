@@ -131,6 +131,13 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { GHOSTREADER_ACTIONS, type GhostreaderAction, type GhostreaderResult } from "../domain/ghostreader";
     import { generateDocHighlightOutline, exportHighlightOutlineAsDoc } from "../services/highlight-outline-service";
     import { renderStructuredOutlineMarkdown, type HighlightOutlineTree } from "../domain/highlight-outline";
+    import { traceDiagnostic } from "../services/diagnostic-ring";
+    import {
+        createReaderToolbarAutoHideState,
+        READER_TOOLBAR_IDLE_MS,
+        revealReaderToolbarAutoHide,
+        updateReaderToolbarAutoHide,
+    } from "../domain/reader-toolbar";
     import "../styles/components/reader-typography.scss";
 
     interface Props {
@@ -282,6 +289,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
         { value: "wide", px: READER_WIDTH_PX.wide, key: "reader.appearanceWide" },
     ];
     let toolbarEl = $state<HTMLDivElement | null>(null);
+    let toolbarAutoHidden = $state(false);
+    let toolbarAutoHideState = createReaderToolbarAutoHideState();
+    let toolbarIdleTimer: number | null = null;
+    let toolbarScrollSuppressedUntil = 0;
     let appearanceTop = $state<number | null>(null);
     let appearanceMaxHeight = $state<number | null>(null);
     let exportingHighlightsDoc = $state(false);
@@ -997,6 +1008,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                     readingTimerExpectedLocation = next.location;
                     readingTimerPersistedMinutes = next.readMinutes ?? 0;
                     readingTimer = createReadingTimer(next.readMinutes ?? 0);
+                    traceDiagnostic(facade.pluginInstance, "reader.open", `docId=${id} mode=${mode}`);
                 }
                 if (next) {
                     currentBookmarkBlockId = resolveResumePosition(next)?.blockId ?? null;
@@ -1118,6 +1130,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function scrollToOutline(item: OutlineItem): void {
+        revealReaderToolbar(900);
         const target = findReaderBlockElement(item.id);
         if (target) {
             target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
@@ -1255,6 +1268,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function scrollToHighlight(id: string, fallbackDocId?: string, allowTabFallback = true): void {
+        revealReaderToolbar(900);
         const matched = docHighlights.find((h) => h.id === id);
         const candidates = [matched?.sourceBlockId, id].filter((v): v is string => Boolean(v));
         for (const candidate of candidates) {
@@ -1468,6 +1482,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function scrollToTop(): void {
+        revealReaderToolbar(900);
         const scroller = resolveActiveScrollContainer(protyleHost, mode)
             ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)")
             ?? protyleHost;
@@ -1737,8 +1752,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function cycleTheme(): void {
-        const order: Array<"follow" | "paper" | "eye"> = ["follow", "paper", "eye"];
-        const currentIdx = order.indexOf(readerAppearance.theme as "follow" | "paper" | "eye");
+        const order: Array<"follow" | "paper" | "warm" | "eye"> = ["follow", "paper", "warm", "eye"];
+        const currentIdx = order.indexOf(readerAppearance.theme as "follow" | "paper" | "warm" | "eye");
         const nextTheme = order[(currentIdx + 1) % order.length];
         void updateAppearance("theme", nextTheme);
     }
@@ -1746,9 +1761,31 @@ import { aiFailureKey } from "../libs/ai-feedback";
     function themeLabel(theme: string): string {
         switch (theme) {
             case "paper": return t(i18n, "reader.appearancePaper");
+            case "warm": return t(i18n, "reader.appearanceWarm");
             case "eye": return t(i18n, "reader.appearanceEye");
             default: return t(i18n, "reader.appearanceFollow");
         }
+    }
+
+    function clearToolbarIdleTimer(): void {
+        if (toolbarIdleTimer !== null) {
+            window.clearTimeout(toolbarIdleTimer);
+            toolbarIdleTimer = null;
+        }
+    }
+
+    function revealReaderToolbar(suppressMs = 0): void {
+        if (suppressMs > 0) toolbarScrollSuppressedUntil = Date.now() + suppressMs;
+        clearToolbarIdleTimer();
+        toolbarAutoHideState = revealReaderToolbarAutoHide(toolbarAutoHideState);
+        toolbarAutoHidden = false;
+    }
+
+    function resetReaderToolbarAutoHide(): void {
+        toolbarScrollSuppressedUntil = 0;
+        clearToolbarIdleTimer();
+        toolbarAutoHideState = createReaderToolbarAutoHideState();
+        toolbarAutoHidden = false;
     }
 
     async function toggleSidebar(): Promise<void> {
@@ -2154,6 +2191,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if ((event.key === " " || event.key === "Spacebar") && mode === "read" && !blockedTarget && !modalOpen && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault();
             event.stopPropagation();
+            revealReaderToolbar(600);
             const scroller = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-content, .protyle-preview, .protyle-wysiwyg") ?? [])
                 .find((element) => element.clientHeight > 0 && element.scrollHeight > element.clientHeight + 1) ?? protyleHost;
             scroller?.scrollBy({ top: (event.shiftKey ? -1 : 1) * Math.max(200, (scroller.clientHeight || 600) * 0.8), behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
@@ -2215,6 +2253,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             return;
         }
         if (action === "scrollDown" || action === "scrollUp") {
+            revealReaderToolbar(600);
             const scroller = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-content, .protyle-preview") ?? [])
                 .find((element) => element.clientHeight > 0 && element.scrollHeight > element.clientHeight + 1) ?? protyleHost;
             scroller?.scrollBy({ top: (action === "scrollDown" ? 1 : -1) * Math.max(80, (scroller.clientHeight || 500) / 4), behavior: "auto" });
@@ -2234,13 +2273,52 @@ import { aiFailureKey } from "../libs/ai-feedback";
         void mode;
         void docId;
         if (!host) return;
+        resetReaderToolbarAutoHide();
         let scrollRafId: number | null = null;
+        let toolbarRafId: number | null = null;
         let lastScrollTarget: EventTarget | null = null;
         const resolveScroller = (targetEl?: EventTarget | null): HTMLElement => {
             if (targetEl instanceof HTMLElement && host.contains(targetEl) && isVisibleProtylePane(targetEl) && targetEl.scrollHeight > targetEl.clientHeight + 1) {
                 return targetEl;
             }
             return resolveActiveScrollContainer(host, mode) ?? host;
+        };
+        const flushToolbarAutoHide = () => {
+            toolbarRafId = null;
+            const scroller = resolveScroller(lastScrollTarget);
+            const top = scroller?.scrollTop ?? 0;
+            const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function"
+                && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            let hovered = false;
+            try { hovered = Boolean(toolbarEl?.matches?.(":hover")); } catch { hovered = false; }
+            const active = typeof document !== "undefined" ? document.activeElement : null;
+            const focusInsideToolbar = Boolean(toolbarEl && active && toolbarEl.contains(active));
+            const engaged = focusInsideToolbar || hovered
+                || untrack(() => appearanceOpen)
+                || untrack(() => searchOpen) || untrack(() => shortcutHelp)
+                || Boolean(typeof document !== "undefined" && document.querySelector('.b3-menu, [role="menu"]'));
+            const suppress = Date.now() < toolbarScrollSuppressedUntil
+                || untrack(() => restoreWriteFrozen)
+                || untrack(() => modeSwitchAnchorId) !== null
+                || untrack(() => pendingScrollBlockId) !== null;
+            const canAutoHide = untrack(() => mode) === "read"
+                && !untrack(() => immersive) && !untrack(() => zenMode);
+            const next = updateReaderToolbarAutoHide({
+                state: toolbarAutoHideState,
+                scrollTop: top,
+                canAutoHide,
+                engaged,
+                reducedMotion,
+                suppress,
+            });
+            toolbarAutoHideState = next;
+            if (toolbarAutoHidden !== next.hidden) toolbarAutoHidden = next.hidden;
+            if (toolbarIdleTimer !== null) window.clearTimeout(toolbarIdleTimer);
+            toolbarIdleTimer = window.setTimeout(() => {
+                toolbarIdleTimer = null;
+                toolbarAutoHideState = revealReaderToolbarAutoHide(toolbarAutoHideState);
+                toolbarAutoHidden = false;
+            }, READER_TOOLBAR_IDLE_MS);
         };
         const flushScrollPercentage = () => {
             scrollRafId = null;
@@ -2254,21 +2332,28 @@ import { aiFailureKey } from "../libs/ai-feedback";
         };
         const handleScroll = (event?: Event) => {
             if (event) lastScrollTarget = event.target;
-            if (scrollRafId !== null) return;
-            if (typeof requestAnimationFrame === "function") {
-                scrollRafId = requestAnimationFrame(flushScrollPercentage);
-            } else {
-                flushScrollPercentage();
+            if (scrollRafId === null) {
+                if (typeof requestAnimationFrame === "function") {
+                    scrollRafId = requestAnimationFrame(flushScrollPercentage);
+                } else {
+                    flushScrollPercentage();
+                }
+            }
+            if (toolbarRafId === null) {
+                if (typeof requestAnimationFrame === "function") {
+                    toolbarRafId = requestAnimationFrame(flushToolbarAutoHide);
+                } else {
+                    flushToolbarAutoHide();
+                }
             }
         };
         host.addEventListener("scroll", handleScroll, { passive: true, capture: true });
         flushScrollPercentage();
         return () => {
             host.removeEventListener("scroll", handleScroll, true);
-            if (scrollRafId !== null && typeof cancelAnimationFrame === "function") {
-                cancelAnimationFrame(scrollRafId);
-                scrollRafId = null;
-            }
+            if (scrollRafId !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(scrollRafId);
+            if (toolbarRafId !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(toolbarRafId);
+            clearToolbarIdleTimer();
         };
     });
 
@@ -3662,6 +3747,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 contextRequests.invalidate();
                 context = { ...(context?.id === current.id ? context : current), status };
             }
+            if (status === "done") traceDiagnostic(facade.pluginInstance, "reader.markDone", `docId=${current.id}`);
             facade.notifyDataChanged();
             showMessage(t(i18n, result.indexSyncFailed.length ? "msg.statusIndexPending" : "msg.statusChanged"), 3500);
         } catch (error) {
@@ -3693,6 +3779,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(t(i18n, "msg.statusFailed"), 3000);
                 return;
             }
+            traceDiagnostic(facade.pluginInstance, "reader.markDone", `docId=${current.id} next=1`);
             postCompleteClipSideEffects(facade, current.id, {
                 title: current.title,
                 readMinutes: displayedReadMinutes,
@@ -3816,12 +3903,19 @@ import { aiFailureKey } from "../libs/ai-feedback";
     data-reader-line-height={readerAppearance.lineHeight}
     data-reader-width={readerAppearance.width}
     data-reader-theme={readerAppearance.theme}
+    data-reader-toolbar-state={toolbarAutoHidden ? "hidden" : "visible"}
     data-reader-mode={mode}
     data-reader-immersive={immersive}
     data-reader-zen={zenMode}
 >
     {#if docId}
-        <div class="glean-reader__toolbar" bind:this={toolbarEl} role="group" aria-label={t(i18n, "reader.title")}>
+        <div
+            class="glean-reader__toolbar"
+            bind:this={toolbarEl}
+            role="group"
+            aria-label={t(i18n, "reader.title")}
+            onfocusin={() => { if (toolbarAutoHidden) revealReaderToolbar(); }}
+        >
             <div class="glean-reader__toolbar-left">
                 <button
                     type="button"
@@ -5661,6 +5755,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <select class="b3-select" disabled={appearanceBusy} value={readerAppearance.theme} onchange={(event) => void updateAppearance("theme", (event.currentTarget as HTMLSelectElement).value)}>
                                 <option value="follow">{t(i18n, "reader.appearanceFollow")}</option>
                                 <option value="paper">{t(i18n, "reader.appearancePaper")}</option>
+                                <option value="warm">{t(i18n, "reader.appearanceWarm")}</option>
                                 <option value="eye">{t(i18n, "reader.appearanceEye")}</option>
                             </select>
                         </label>

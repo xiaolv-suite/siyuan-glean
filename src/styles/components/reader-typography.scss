@@ -106,3 +106,116 @@
         border-radius: 12px;
     }
 }
+
+/* 12.41 拾遗 2.0：暖纸阅读主题（局部作用域，不污染全局基础类；随 reader-dialogs 懒分包加载） */
+.glean-reader[data-reader-theme="warm"] {
+    --glean-reader-background: #f2e7d0;
+    --glean-reader-foreground: #332a1f;
+}
+
+.glean-reader[data-reader-theme="warm"] :where(.protyle-wysiwyg, .protyle-preview > .b3-typography),
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg {
+    background: #f7eedc !important;
+    color: #332a1f !important;
+    border-color: #d9c6a4 !important;
+    caret-color: #6b4f2b !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-preview > .b3-typography {
+    background: #f7eedc !important;
+    color: #332a1f !important;
+    border-color: #d9c6a4 !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(h1, h2, h3, h4, h5, h6, p, li, blockquote, table, td, th) {
+    color: #332a1f;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(blockquote, table, code, pre) {
+    border-color: #d9c6a4 !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host blockquote {
+    background: color-mix(in srgb, #e7d5b4 46%, transparent) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(code, pre) {
+    background: #efe2c8 !important;
+    color: #4a3821 !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg ::selection {
+    background: #e3cda4;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] {
+    --glean-reader-background: #1f1a14;
+    --glean-reader-foreground: #eadcc6;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] :where(.protyle-wysiwyg, .protyle-preview > .b3-typography),
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg,
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-preview > .b3-typography {
+    background: #272019 !important;
+    color: #eadcc6 !important;
+    border-color: #4d3d2b !important;
+    caret-color: #e3c58f !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(h1, h2, h3, h4, h5, h6, p, li, blockquote, table, td, th) {
+    color: #eadcc6;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(blockquote, table, code, pre) {
+    border-color: #4d3d2b !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host blockquote {
+    background: color-mix(in srgb, #473a29 44%, transparent) !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(code, pre) {
+    background: #33291f !important;
+    color: #f1e5d1 !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg ::selection {
+    background: #5a452c;
+}
+
+.glean-reader__theme-dot--warm {
+    background: #e2c89c;
+}
+
+/* 12.41 阅读工具栏自动收放：绝对定位浮在正文上方，不改变滚动高度/锚点；隐藏仅 transform/opacity。 */
+.glean-reader__toolbar {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease !important;
+    will-change: transform, opacity;
+}
+
+.glean-reader[data-reader-toolbar-state="hidden"] .glean-reader__toolbar {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 正文滚动容器顶部预留工具栏高度；滚动后正文从工具栏下方滑过，不产生锚点跳动。 */
+.glean-reader__host .protyle-content,
+.glean-reader__host .protyle-preview {
+    padding-top: 44px !important;
+}
+
+.glean-reader__shortcuts,
+.glean-reader__immersive-note {
+    margin-top: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .glean-reader__toolbar {
+        transition: none !important;
+    }
+}

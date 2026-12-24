@@ -4,7 +4,7 @@ import type { ClipStatus } from "./schema.ts";
 export const READER_FONT_SIZES = ["small", "normal", "large", "xlarge"] as const;
 export const READER_LINE_HEIGHTS = ["compact", "normal", "relaxed"] as const;
 export const READER_WIDTHS = ["narrow", "normal", "wide"] as const;
-export const READER_THEMES = ["follow", "paper", "eye"] as const;
+export const READER_THEMES = ["follow", "paper", "warm", "eye"] as const;
 
 /** 桌面阅读字号档位（px 事实源：默认 normal = 18px，替代旧 13px=1em 体系）。 */
 export const READER_FONT_SIZE_PX = {

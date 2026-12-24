@@ -91,6 +91,7 @@ import { docTitleFromHPath } from "./domain/hpath.ts";
 import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
+import { installDiagnosticErrorCapture, traceDiagnostic } from "./services/diagnostic-ring.ts";
 const DOCK_TYPE = "glean-dock"; const TAB_TYPE = "glean-library"; const READER_TAB_TYPE = "glean-reader";
 function safePerfMark(name: string): void { if (typeof performance !== "undefined" && typeof performance.mark === "function") { try { performance.mark(name); } catch {} } }
 function safePerfMeasure(name: string, startMark: string, endMark: string): void { if (typeof performance !== "undefined" && typeof performance.measure === "function") { try { performance.measure(name, startMark, endMark); } catch {} } }
@@ -111,6 +112,20 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     readonly pendingReaderFocusBlocks = new Map<string, string>();
     readonly destroyedReaderTabIds = new Set<string>();
     private pendingInitialLibraryView = "";
+
+    /** 主入口包装 saveData 记录索引保存面包屑，避免把诊断服务打进所有懒分包。 */
+    private installDiagnosticSaveHook(): void {
+        const host = this as unknown as { saveData?: (name: string, value: unknown) => Promise<void> };
+        if (typeof host.saveData !== "function" || (this as unknown as { __gleanDiagSaveHook?: boolean }).__gleanDiagSaveHook) return;
+        const original = host.saveData.bind(this);
+        host.saveData = async (name: string, value: unknown): Promise<void> => {
+            await original(name, value);
+            if (name !== "glean-index.json") return;
+            const index = value && typeof value === "object" ? value as { clips?: Record<string, unknown>; candidates?: Record<string, unknown> } : {};
+            traceDiagnostic(this, "index.save", `clips=${Object.keys(index.clips ?? {}).length} candidates=${Object.keys(index.candidates ?? {}).length}`);
+        };
+        (this as unknown as { __gleanDiagSaveHook?: boolean }).__gleanDiagSaveHook = true;
+    }
 
     private createBackupRotationCoordinator() {
         return createBackupRotation({ plugin: this, getSettings: () => this.settings, setSettings: (s) => { this.settings = s; }, isLoaded: () => this.loaded, notifyDataChanged: () => this.notifyDataChanged(), disposer: this.disposer });
@@ -218,6 +233,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.disposer.add(installLvAiRouterRuntime("siyuan-glean"));
         this.disposer.add(installLvUiPrefsRuntime("siyuan-glean"));
         this.disposer.add(installLvNoticeRuntime("siyuan-glean"));
+        this.disposer.add(installDiagnosticErrorCapture(this));
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();
@@ -225,6 +241,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.addIcons(GLEAN_SVG_ICONS);
         this.settings = await loadSettings(this);
         if (!this.loaded) return;
+        traceDiagnostic(this, "plugin.load", `mobile=${this.isMobile ? 1 : 0}`, "lifecycle");
+        this.installDiagnosticSaveHook();
         try {
             const { loadIndex } = await import("./services/index-store.ts");
             const index = await loadIndex(this, { shouldPublish: () => this.loaded });
