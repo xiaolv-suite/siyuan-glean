@@ -6,7 +6,8 @@
 
 | 项目 | 实测值 |
 | --- | --- |
-| 本地候选 `package.zip` | 2,345,748 B / SHA-256 `38f30110c3d9c3a1e877caaad29ead6e831e2f2b1aa37f418aea1f37ab9a5028`（52 个条目；`plugin.json.version = 2026.12.41`；含 `README.md`，本地快照留档） |
+| 本地候选 `package.zip` | 2,345,748 B / SHA-256 `fc1b27dc7bb2c4fcc0edad753fad4994e6ae431c686b850ee85aee0bf1066aa6`（52 个条目；`plugin.json.version = 2026.12.41`；含 `README.md`，本地快照留档） |
+| 本地候选 `package.zip.sha256` | 78 B（`fc1b27dc7bb2c4fcc0edad753fad4994e6ae431c686b850ee85aee0bf1066aa6  package.zip\n`），已按本地构建回填 |
 | 本地快照 `dist/index.js` | 674,722 B raw / 218,650 B gzip（node:zlib level 6） |
 | 本地快照 `dist/index.css` | 574,352 B raw（-539） / 77,216 B gzip（-106） |
 | 本地快照 16 个懒分包 + 全局 CSS | raw 3,729,078 B / gzip 1,074,912 B，全部 within only-decrease ratchet（最紧 `chunks/onboarding.js` gzip 39,340 B ≤ 39,345 B，余 5 B） |

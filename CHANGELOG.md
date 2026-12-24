@@ -12,7 +12,7 @@
 - **可靠性根因修复**：统一候选对象键序（`applyAttrsToIndex` 与 `loadIndex` 重建候选顺序一致），修复含候选库每轮对账把内容未变误判为变化、导致周期性全量重写索引（`dataChanges=[siyuan-glean]` 循环）的根因；保留索引内容未变跳过整文件保存与同 tick 写合并 0/1/1 治理。
 - **复核修复**：诊断环跨 chunk 单例（共享状态/定时器/写链，清空后旧记录不复活）、JSON 引号/转义密钥与 `github_pat_` 脱敏、移动/窄容器工具栏动态实际高度、error 立即落盘（非 `setTimeout(0)`）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
-- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 674722 B（gzip 218650 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2345748 B / SHA-256 `38f30110c3d9c3a1e877caaad29ead6e831e2f2b1aa37f418aea1f37ab9a5028`（本地快照留档；`check:bundle` 主包 218650 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3729078 B、gzip 1074912 B；`pnpm test` 2216/2216 pass）。
+- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 674722 B（gzip 218650 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2345748 B / SHA-256 `fc1b27dc7bb2c4fcc0edad753fad4994e6ae431c686b850ee85aee0bf1066aa6`（本地快照留档；`package.zip.sha256` 已按本地构建回填 78 B；`check:bundle` 主包 218650 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3729078 B、gzip 1074912 B；`pnpm test` 2216/2216 pass）。
 
 ## v2026.12.40 - 2026-12-24
 
