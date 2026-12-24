@@ -1,7 +1,7 @@
 # 小驴拾遗当前状态
 
 更新：2026-12-24（已发布 `v2026.12.33`、`v2026.12.33.1`、`v2026.12.34`、`v2026.12.36`、`v2026.12.37`、`v2026.12.38`、`v2026.12.39`；v2026.12.39 Release 实际资产已回写 sidecar，本机 live 待同步；现进入 `v2026.12.40` 版本与文档升版：阅读页四档排版/外观 pill/更多菜单、统计热力流体与切年 roving、索引写合并、备份与 AI 批量移动适配及复核修复已合入，不改用户 Markdown/预算）。本文件是当前状态入口；旧 STATUS/HANDOFF 与路线文档保留历史，不作为当前测试或发布结论。
-- 本地候选构建（2026-12-24，v2026.12.40 本地 Windows 构建）：__GLEAN_STATUS_BUILD__；
+- 本地候选构建（2026-12-24，v2026.12.40 本地 Windows 构建）：`dist/index.js` 668448 B（gzip 216333 B）、`dist/index.css` 574352 B（gzip 77213 B）、`package.zip` 2336095 B / SHA-256 `706c43fc96f5c2829d6c708b299e3eeeef3d95ed5634a2dbdec4724bf976437a`（本地快照留档；`package.zip.sha256` 已按本地构建回填 78B）；`check:bundle` 主包 216333 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3712951 B、gzip 1069513 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；`pnpm test` 2207/2207 pass；
 - Release 实际构建（2026-12-24，v2026.12.39 tag CI Linux，release id 495808537）：`package.zip` 2323717 B / SHA-256 `66e0d106ae7c62a48a5f5c645b9cc49603492e2c779c1b9a61b9e773747a3e35`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2323717 B / SHA-256 `3ce3e7a8cd47d51948c1314dde106e686745af3a9b5f80058c9e1352472e9bda`，平台构建差异，大小相同、哈希不同，以 Release 为准）。
 - 本地候选构建（2026-12-24，v2026.12.39 本地 Windows 构建）：`dist/index.js` 667907 B（gzip 215969 B）、`dist/index.css` 574371 B、`package.zip` 2323717 B / SHA-256 `3ce3e7a8cd47d51948c1314dde106e686745af3a9b5f80058c9e1352472e9bda`（本地快照留档）；`check:bundle` 主包 215969 B ≤ 277868 B（ratchet 272420 +2%，hard 320000），16 分包与全局 `index.css` 全 PASS（16 文件 raw 3695747 B、gzip 1063479 B，均低于已批准基线；未改 chunk-budget.json/bundle-budget.json）；
 - Release 实际构建（2026-12-24，v2026.12.38 tag CI Linux，release id 495464219）：`package.zip` 2320071 B / SHA-256 `b432171a9b067436c77c3302c824d5091b88d91ee0a5674c2bd89ff32bca7eb7`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 2320071 B / SHA-256 `ed2a1a73a093b5987b0cabee8f928512c3ff99ad3d050fc8dc72c26ae679bd93`，平台构建差异，大小相同、哈希不同，以 Release 为准）。
@@ -18,7 +18,7 @@
 - v2026.12.28 Release 实际构建（Linux CI，2026-12-18）：`dist/index.js` 609308 B、`dist/index.css` 574378 B、`package.zip` 2492848 B / SHA-256 `770af1ddccde5d2f4d4808e9c8c9f5ddb93b7f177e684d2fc7788fabcd05015e`（`package.zip.sha256` 已按 Release 回填）。
 - 历史：v2026.12.22 Release 实际构建（Linux CI，2026-12-17）：`dist/index.js` 615303 B（gzip 197973 B）、`dist/index.css` 574378 B（gzip 77305 B）、`package.zip` 2487691 B / SHA-256 `ac6c4d3296139067066de384f86e9687034e99b9866436f1d4a7e2affda8ec30`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test` 结果以发版记录/CI 为准；本地构建 sidecar 仅供本地门禁，发行哈希以 tag CI 为准。
-- 已知边界：隔离真机走查未在本轮执行（遵守不碰 6806/6807/live）；LP5（块助手/低频工作台拆包）仍 blocked，不在本版；`chunks/dock-panel.js` gzip 144,533 B vs 基线 173,650 B（余 29,117 B）；16 个分包与 `index.css` 全部低于已批准基线（raw 3,705,144 B、gzip 1,067,009 B），无预算调整；按需分包 `chunks/dock-panel.css` +4,484 B raw（877 B gzip）未纳入 chunk-budget.json。
+- 已知边界：隔离真机走查未在本轮执行（遵守不碰 6806/6807/live）；LP5（块助手/低频工作台拆包）仍 blocked，不在本版；`chunks/dock-panel.js` gzip 145,884 B vs 基线 173,650 B（余 27,766 B）；16 个分包与 `index.css` 全部低于已批准基线（raw 3,712,951 B、gzip 1,069,513 B），无预算调整；按需分包 `chunks/dock-panel.css` +4,484 B raw（877 B gzip）未纳入 chunk-budget.json。
 - 下一步：live 同步与发版后复核由 lead 另行安排。
 
 ## 开放待办与历史归档（G0-3，2026-12-17）

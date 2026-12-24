@@ -12,6 +12,7 @@
 - **移动端与窄容器**：BackupPanel 备份差异表格 ≤600px 改为字段卡片（44px 勾选热区）；AiBatchPanel 改用 `@container glean-content` 紧凑布局，320px Dock 与 390px 移动下关闭/按钮 ≥44px、分页自适应；全仓无 `transition: all`，`100vh` 仅保留可视视口变量回退。
 - **复核修复**：热力图切年 roving/stale 清理与 390 可读格宽、标题/引用随字号缩放不倒挂、菜单焦点归还与新弹层不抢焦、Alt 穿透拦截、闰年第 54 列。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **本地构建（2026-12-24）**：`dist/index.js` 668448 B（gzip 216333 B）、`dist/index.css` 574352 B（gzip 77213 B）、`package.zip` 2336095 B / SHA-256 `706c43fc96f5c2829d6c708b299e3eeeef3d95ed5634a2dbdec4724bf976437a`（本地快照留档；`package.zip.sha256` 已按本地构建回填 78B；`check:bundle` 主包 216333 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3712951 B、gzip 1069513 B；`pnpm test` 2207/2207 pass）。
 
 ## v2026.12.39 - 2026-12-24
 
