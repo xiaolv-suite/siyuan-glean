@@ -37,6 +37,7 @@
 - **崩溃面包屑诊断环**：主包/分包跨 chunk 共享 globalThis 单例 controller，有界 60 条 ring 独立落盘 `diagnostic-ring.json`；记录插件加载、阅读打开、标记已读、索引保存、每日备份与 window error/unhandledrejection；敏感信息脱敏（含 JSON 引号键值、转义值、Bearer/JWT/sk-/ghp/github_pat_/xox 等）；错误立即进入共享串行写链落盘，普通动作 1.2s 合并，设置页可导出/清空。
 - **可靠性根因修复**：统一候选对象键序使对账重建与 loadIndex 指纹一致，根治含候选库每轮对账误判内容变化导致的周期性索引全量重写（`dataChanges=[siyuan-glean]` 循环），保留索引未变跳过与 0/1/1 写合并治理。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **发布回执**：v2026.12.41 已发布 GitHub Release（release id 496456736，published 2026-12-24T18:09:45Z；tag CI Linux）；Release `package.zip` 2,345,748 B / SHA-256 `9a61a72165e520198e3d2ab093a2c0be82782131e236f76498199b44122a6dae`（`package.zip.sha256` 78 B asset SHA-256 `bde30206a4d77e14fb782d199abcab184c7ca369df8574ca1d697cf180861339` 已按 Release 回写）；本地 Windows 快照 2,345,748 B / SHA-256 `fc1b27dc7bb2c4fcc0edad753fad4994e6ae431c686b850ee85aee0bf1066aa6`（同尺寸、平台哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `ee6cae028c277929b630f56eda92404aa56f6667cec1e93cb7f6c67362fef902`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
