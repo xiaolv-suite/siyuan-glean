@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.37**
+**Current version: v2026.12.38**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,19 +26,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.37 Shared Base AI Security, Legacy Zero-out and Release Workflow Close-out
+## 📝 Recent Updates · 2026.12.38 Companion Tab Persistence, Review Removal Safety and Copy Feedback
 
-**v2026.12.37 (2026-12-23)**
+**v2026.12.38 (2026-12-24)**
 
-> Follows the previous release. This release syncs the Xiaolv shared-base AI security fixes, TypeScript rebuild of all eight former legacy chunks (legacy zeroed), B-01 capture hardening and the unified reusable release workflow. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
+> Follows the previous release. This release focuses on reading and review-queue experience fixes (no shared-base changes): switching articles keeps the companion tab choice and refreshes fold nodes for the fold tab, review-queue removal requires a second click with an 8-second undo, and copy failures show a real error instead of a false success. User Markdown and budget values (`chunk-budget.json`/`bundle-budget.json`) are unchanged.
 
-- **AI security and shared base**: every explicit/shared API key must pass the authorized source allowlist; raw model output is no longer echoed in errors, and error text redacts Bearer/sk-/phone/email/ID-card/URL query values; AI wait overlays use unique per-instance ids, clean only their own stack layer, focus an initial control, trap Tab, and restore focus on close; all 8 former legacy `lv-kit` chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions, and `mountPortalOverlay` deduplicates via `parentNode`.
-- **Release workflow and gates**: all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; shared release preflight and budget gates stay green; this repo's `release.yml` migration and Node 24 preflight alignment take effect in this release.
+- **Companion tab persistence**: switching articles keeps the current companion tab (including the fold tab), persisted in preferences; selecting the fold tab refreshes fold nodes automatically so stale data from the previous article is not shown.
+- **Review removal safety and copy feedback**: removing an item from the review queue now requires a second confirmation and can be undone within 8 seconds to restore it to the queue; copying an excerpt reports the real error instead of a false success.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`; local build numbers are backfilled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.37 (2026-12-23)**: Shared base AI security hardening, legacy zero-out and release workflow close-out — explicit/shared API keys must pass the authorized source allowlist, errors are redacted, AI wait overlays use unique per-instance ids, clean only their own stack layer and support initial focus and focus-trap restore; all 8 former legacy chunks are rebuilt from TypeScript (`legacyPatches: []`), `lv-kit-compass` aligns B-02 (hide only, no click-through) and fixes 51 stray C-08 parentheses, `lv-kit-capture` escapes title/data-doc-id and whitelists upload extensions; all 8 `release.yml` files switch to the org `reusable-plugin-release` template with dry-run validation; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.36 (2026-12-22)**: Shared base batch 0 security hotfix and release-gate close-out — vault cross-year combined backups/quarantine/fail-closed, reconcile empty-shell batching and SQL fail-closed, Block Assistant 3.9 encrypted-notebook fail-closed/read-only/attribute preservation/formatting rollback, AI official-ID whitelist/cache source isolation/fail-closed secret writes/Tier2 allowedHosts/URL private-network redirect path validation/public-pool expectedOrigin egress binding, native/third-party `#message` snackbars stay visible while the notice center archives silently, and release-gate files-schema budget rules; user Markdown, budget JSON and shared kit unchanged.
 - **v2026.12.34 (2026-12-21)**: Accessibility & style hygiene close-out — five WP2 contrast fixes reach AA 4.5, reduced-motion is unified with `transition: all` cleanup, unused `--glean-gm-faint` is removed, and pending-review titles use `--glean-ink-2` with fallback; user Markdown, budget JSON and shared kit are unchanged; `pnpm check`, full `pnpm test` (2181 tests), `pnpm build`, `check:bundle`, `check:chunks` and `check:release` all green.
 - **v2026.12.33.1 (2026-12-21)**: Single-repo release: Whale Quick Comment v3.1.0 deep integration — use Whale only when installed, activated/trial valid, not version-blocked, and exposing `handleAddComment`; otherwise fall back seamlessly with a built-in annotation hint. Read-mode primary annotation routes to a single 🐋 button and restores the anchor; public methods preferred with 3 controlled IAL/block fallbacks; 22-check real SiYuan 3.9.0 Electron pilot passed.

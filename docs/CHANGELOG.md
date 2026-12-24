@@ -1,5 +1,15 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.38 - 2026-12-24
+
+### 伴生栏切文保持、待复核防误删与复制反馈
+
+> 承接 `v2026.12.37`（上一版）。本版为拾遗阅读与待复核体验修复，不涉及共享底座代码变更；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **伴生栏切文保持**：新增 `readerCompanionTab` 偏好持久化伴生栏页签选择，切换文章不再重置；切到 fold 页签时自动刷新折叠节点，避免沿用上一篇文章的折叠数据（GL-UX-03）。
+- **待复核移除确认与撤销**：待复核队列移除改为二次点击确认，8 秒内可撤销并恢复入队（`restorePendingClip`）；复制摘录失败时给出真实错误提示，不再假成功（GL-UX-10）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md`；本地构建实测值在 build commit 回填。
+
 ## v2026.12.37 - 2026-12-23
 
 ### 共享底座 AI 安全加固、legacy 清零与发布工作流收口
