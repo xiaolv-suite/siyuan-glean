@@ -36,6 +36,7 @@
 - **抓取兜底与队列**：`clip-store.ts` / `clip-sync-queue.ts` 支持粘贴全文后收录（留空仍保存书签桩）、待核查队列导出 Markdown 与批量重试，写入队列按序兜底。
 - **长文阅读与问答**：`library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` 对截断内容给出明确提示与全文入口。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **发布回执**：v2026.12.43 已发布 GitHub Release（release id 496884465，published 2026-12-25T03:23:49Z；tag CI Linux）；Release `package.zip` 2,339,510 B / SHA-256 `cad84e2fbe19eea5245a243e8b69ca599065455a792676d77bae7be203df43ab`（`package.zip.sha256` 78 B asset SHA-256 `f5905263c55cb3d0a39cb963c9eb89a678553fe5394a756234ab6d61d3174460` 已按 Release 回写）；本地 Windows 快照 2,339,510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09`（同尺寸、平台哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `b57de83f087185e51bc6ab5a1f3bc0dc7c5c3ce33421f4fcea87b8fb2c7c9ff9`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

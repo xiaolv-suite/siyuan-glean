@@ -36,6 +36,7 @@
 - **Capture fallback & queue**: `clip-store.ts` / `clip-sync-queue.ts` support pasting full text into triage (empty still saves a bookmark stub), export pending-review Markdown and retry all, with ordered queue fallback.
 - **Paged reading & QA**: `library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` show explicit truncation hints with a full-text entry.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
+- **Release receipt**: v2026.12.43 published as GitHub Release (release id 496884465, published 2026-12-25T03:23:49Z; tag CI Linux); Release `package.zip` 2,339,510 B / SHA-256 `cad84e2fbe19eea5245a243e8b69ca599065455a792676d77bae7be203df43ab` (`package.zip.sha256` 78 B asset SHA-256 `f5905263c55cb3d0a39cb963c9eb89a678553fe5394a756234ab6d61d3174460` written back from the Release); local Windows snapshot 2,339,510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,549 B / SHA-256 `b57de83f087185e51bc6ab5a1f3bc0dc7c5c3ce33421f4fcea87b8fb2c7c9ff9`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

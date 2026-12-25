@@ -11,7 +11,8 @@
 - **截断提示与问答**：`library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` 对截断内容给出明确提示并提供全文入口。
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.43`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
 
-- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 679519 B（gzip 220459 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2339510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09`（本地快照留档；`package.zip.sha256` 已按本地构建回填）；`check:bundle` PASS（主包 220459 ≤ 277868 B，余 57409 B）；16 分包与全局 CSS 全 PASS（raw 3692422 B、gzip 1062305 B，均低于已批准基线）；`pnpm test` 2219/2219 pass。
+- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 679519 B（gzip 220459 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2339510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09`（本地快照留档）；`check:bundle` PASS（主包 220459 ≤ 277868 B，余 57409 B）；16 分包与全局 CSS 全 PASS（raw 3692422 B、gzip 1062305 B，均低于已批准基线）；`pnpm test` 2219/2219 pass。
+- **发布资产**：v2026.12.43 Release（2026-12-25，tag CI Linux，release id 496884465，published 2026-12-25T03:23:49Z）：`package.zip` 2339510 B / SHA-256 `cad84e2fbe19eea5245a243e8b69ca599065455a792676d77bae7be203df43ab`（`package.zip.sha256` 已按 Release 实际资产回写；`package.zip.sha256` 78 B asset SHA-256 `f5905263c55cb3d0a39cb963c9eb89a678553fe5394a756234ab6d61d3174460`）；本地 Windows 快照 2339510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09`（平台构建差异，大小相同、哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `b57de83f087185e51bc6ab5a1f3bc0dc7c5c3ce33421f4fcea87b8fb2c7c9ff9`。
 
 ## v2026.12.42 - 2026-12-25
 
