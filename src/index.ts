@@ -7,6 +7,7 @@ const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
 type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
+import * as lvEncryptedNotebookNamespace from "./libs/lv-encrypted-notebook";
 import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
 import { getSharedAiRouter } from "./libs/lv-ai-router";
 import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
@@ -51,6 +52,7 @@ const gleanSharedGlobals = {
     __lvGleanSecretHost: lvSecretHostNamespace,
     __lvGleanAiRouter: lvAiRouterNamespace,
     __lvGleanEcosystemBridge: lvEcosystemBridgeNamespace,
+    __lvGleanEncryptedNotebook: lvEncryptedNotebookNamespace,
 };
 if (typeof window !== "undefined") {
     Object.assign(window, gleanSharedGlobals);

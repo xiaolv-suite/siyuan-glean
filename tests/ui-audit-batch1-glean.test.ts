@@ -155,10 +155,10 @@ test("隔离视觉预览夹具：注入完整 icons.ts symbol、mock 导出 Menu
 test("共享套件分包外置：secret-host/router/bridge 由主入口挂全局，避免懒分包重复打包", () => {
     const vite = read("vite.config.ts");
     const index = read("src/index.ts");
-    for (const globalId of ["lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge"]) {
+    for (const globalId of ["lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge", "lv-glean-encrypted-notebook"]) {
         assert.ok(vite.includes(`"${globalId}"`), `vite 配置缺少外置模块 ${globalId}`);
     }
-    for (const key of ["__lvGleanNoticeKit", "__lvGleanSecretHost", "__lvGleanAiRouter", "__lvGleanEcosystemBridge"]) {
+    for (const key of ["__lvGleanNoticeKit", "__lvGleanSecretHost", "__lvGleanAiRouter", "__lvGleanEcosystemBridge", "__lvGleanEncryptedNotebook"]) {
         assert.ok(index.includes(key), `主入口缺少共享全局 ${key}`);
     }
     assert.match(index, /getSharedAiRouter/);
@@ -167,4 +167,5 @@ test("共享套件分包外置：secret-host/router/bridge 由主入口挂全局
     assert.match(fixture, /globalThis\.__lvGleanSecretHost = /);
     assert.match(fixture, /globalThis\.__lvGleanAiRouter = /);
     assert.match(fixture, /globalThis\.__lvGleanEcosystemBridge = /);
+    assert.match(fixture, /globalThis\.__lvGleanEncryptedNotebook = /);
 });

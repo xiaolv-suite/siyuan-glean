@@ -50,6 +50,7 @@ declare global {
         __lvGleanSecretHost?: unknown;
         __lvGleanAiRouter?: unknown;
         __lvGleanEcosystemBridge?: unknown;
+        __lvGleanEncryptedNotebook?: unknown;
     }
 }
 

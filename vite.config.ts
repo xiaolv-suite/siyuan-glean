@@ -71,11 +71,11 @@ export default defineConfig(chunkTarget ? {
             cssFileName: chunkTarget,
         },
         rollupOptions: {
-            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge"],
+            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge", "lv-glean-encrypted-notebook"],
             output: {
                 entryFileNames: `chunks/${chunkTarget}.js`,
                 assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
-                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge" },
+                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge", "lv-glean-encrypted-notebook": "__lvGleanEncryptedNotebook" },
             },
         },
     },
@@ -179,6 +179,7 @@ function externalizeGleanNoticeKit(): Plugin {
         { file: "lv-secret-host", module: "@/libs/lv-secret-host", globalId: "lv-glean-secret-host" },
         { file: "lv-ai-router", module: "@/libs/lv-ai-router", globalId: "lv-glean-ai-router" },
         { file: "ecosystem-bridge-kit", module: "@/libs/ecosystem-bridge-kit", globalId: "lv-glean-ecosystem-bridge" },
+        { file: "lv-encrypted-notebook", module: "@/libs/lv-encrypted-notebook", globalId: "lv-glean-encrypted-notebook" },
     ].map((t) => ({ ...t, abs: resolve(import.meta.dirname, `src/libs/${t.file}.ts`).replace(/\\/g, "/") }));
     return {
         name: "externalize-glean-shared-kits",
