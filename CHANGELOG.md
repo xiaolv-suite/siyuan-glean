@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.43 - 2026-12-25
+
+### 第一波核心流程打磨：模式切换防重入、截断提示、待核查导出与粘贴全文（拾遗）
+
+> 承接 `v2026.12.42`（上一版）。本版为 2026.12.43 第一波核心流程打磨之拾遗仓：阅读/编辑模式切换增加防重入锁与取消令牌并接入 diagnostic-ring；抓取兜底支持粘贴全文、待核查队列支持导出与批量重试；长文阅读分页/问答截断提示与剪藏同步队列兜底；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **模式切换防重入**：`src/ui/ReaderTab.svelte` / `src/libs/protyle-controller.ts` / `ProtyleHost.svelte` 为阅读↔编辑切换加 `modeSwitchBusy` 与 `modeSwitchSeq` 取消令牌，避免快速连点产生半切换状态，并记录 `reader.modeSwitch` 诊断环事件。
+- **抓取兜底与队列**：`src/services/clip-store.ts` / `clip-sync-queue.ts` 抓取收录支持粘贴全文（留空仍保存书签桩），待核查条目支持导出 Markdown 与批量重试，队列写入按序兜底。
+- **截断提示与问答**：`library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` 对截断内容给出明确提示并提供全文入口。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.43`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
 ## v2026.12.42 - 2026-12-25
 
 ### 维护补丁：8 仓统一版本同步（无功能改动）

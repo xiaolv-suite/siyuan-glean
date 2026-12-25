@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.42**
+**Current version: v2026.12.43**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.42 Maintenance Patch (Unified 8-Plugin Version Sync, No Functional Changes)
+## 📝 Recent Updates · 2026.12.43 Wave 1 Core UX: Mode-Switch Guard, Capture Fallback and Truncation Hints
 
-**v2026.12.42 (2026-12-25)**
+**v2026.12.43 (2026-12-25)**
 
-> Follows the previous release (`v2026.12.41` Glean 2.0). This is a unified maintenance patch across all 8 plugins, syncing version and docs only with no functional changes; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
+> Follows the previous release (`v2026.12.42`). The 2026.12.43 Wave 1 core-UX release for Lv Glean adds read/edit mode-switch re-entry guards and cancel tokens, paste-full-text capture fallback plus pending-review export/batch retry, and explicit truncation hints with queued clip-sync fallback; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
 
-- **Maintenance version sync**: all 8 plugins release the `2026.12.42` maintenance patch; this plugin upgrades its version fields, bilingual README, CHANGELOG, current status, release candidate and release-readiness docs to `2026.12.42`.
-- **Functionality and data**: no functional/behavioral changes; fully carries over `v2026.12.41` Glean 2.0 (warm paper reading theme in light/dark, auto-hiding reader toolbar with dynamic height, crash-breadcrumb diagnostic ring, index rewrite root-cause fix); user Markdown, budget JSON and shared kit untouched.
+- **Mode-switch guard**: `ReaderTab.svelte` / `protyle-controller.ts` / `ProtyleHost.svelte` add `modeSwitchBusy` and `modeSwitchSeq` cancel tokens to avoid half-switched state on rapid toggles and record `reader.modeSwitch` diagnostics.
+- **Capture fallback & queue**: `clip-store.ts` / `clip-sync-queue.ts` support pasting full text into triage (empty still saves a bookmark stub), export pending-review Markdown and retry all, with ordered queue fallback.
+- **Paged reading & QA**: `library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` show explicit truncation hints with a full-text entry.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
-- **Release receipt**: v2026.12.42 published as GitHub Release (release id 496753363, published 2026-12-25T00:18:26Z; tag CI Linux); Release `package.zip` 2,344,775 B / SHA-256 `b28e3a639560ec78c524e7dac3accc079ecd52c2fb40d0757cfbb1f203f4e18b` (`package.zip.sha256` 78 B asset SHA-256 `a86dcce7de33e2dbfdec370e386811938f8bb617156f63f8cf00860c51fd723c` written back from the Release); local Windows snapshot 2,344,775 B / SHA-256 `f23545ed236138b22fc60f3b3746cae3fd4c7b55169b14298e9228a55efb197d` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,549 B / SHA-256 `75a4d645bef15c6a7b01affb766919a63b3d925533c9612e496c0e40ab037c5d`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.42 (2026-12-25)**: maintenance patch (unified 8-plugin version sync, no functional changes); version fields and release docs only, user Markdown and budget values untouched.
 - **v2026.12.41 (2026-12-25)**: Glean 2.0 and reliability root-cause fixes — warm paper reading theme (light/dark), auto-hiding reader toolbar with dynamic height, crash-breadcrumb diagnostic ring (cross-chunk singleton/bounded 60/redaction/export-clear/immediate flush on error), and unified candidate key order eliminating periodic full index rewrites; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.40 (2026-12-24)**: Reader modernization, index write coalescing and mobile adaptation — four-tier desktop/mobile typography with appearance pill, more-menu roving/focus return/Alt blocking, fluid readable heatmap with horizontal scroll and year-switch roving/54 leap-year columns, skip-unchanged and same-tick index write coalescing, merged mark-done attribute/index writes, backup diff cards and container-query compact AI batch layout, plus review fixes; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.39 (2026-12-24)**: Excerpt card keyboard safety, dark contrast and dirty-draft protection — excerpt cards no longer hijack keyboard events, dark read-later/change-date contrast reaches AA, the companion tab gains a one-click AI companion entry and five-tier layering, and dirty drafts in annotation/flashcard/author editors close via a three-way choice intercepting outer X/overlay/Esc; no shared-base changes, user Markdown, budget JSON and shared kit untouched.
