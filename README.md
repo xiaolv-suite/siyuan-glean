@@ -35,6 +35,7 @@
 - **维护性版本同步**：8 仓统一发布 `2026.12.42` 维护补丁；本仓版本字段、中英文 README、CHANGELOG、当前状态与发布候选/就绪文档统一升级 `2026.12.42`。
 - **功能与数据**：无功能/行为改动；完整延续 `v2026.12.41` 拾遗 2.0（暖纸阅读主题浅/深、阅读工具栏自动收放与动态高度、崩溃面包屑诊断环、索引周期重写根因修复）；不改用户 Markdown、预算 JSON 与共享 kit。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **发布回执**：v2026.12.42 已发布 GitHub Release（release id 496753363，published 2026-12-25T00:18:26Z；tag CI Linux）；Release `package.zip` 2,344,775 B / SHA-256 `b28e3a639560ec78c524e7dac3accc079ecd52c2fb40d0757cfbb1f203f4e18b`（`package.zip.sha256` 78 B asset SHA-256 `a86dcce7de33e2dbfdec370e386811938f8bb617156f63f8cf00860c51fd723c` 已按 Release 回写）；本地 Windows 快照 2,344,775 B / SHA-256 `f23545ed236138b22fc60f3b3746cae3fd4c7b55169b14298e9228a55efb197d`（同尺寸、平台哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `75a4d645bef15c6a7b01affb766919a63b3d925533c9612e496c0e40ab037c5d`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
