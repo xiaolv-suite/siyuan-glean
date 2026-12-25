@@ -11,6 +11,8 @@
 - **截断提示与问答**：`library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` 对截断内容给出明确提示并提供全文入口。
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.43`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
 
+- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 679519 B（gzip 220459 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2339513 B / SHA-256 `767b63694106bf5d74a0fc2610d349c7ccd33206548ce8eddae6713c2313b1e9`（本地快照留档；`package.zip.sha256` 已按本地构建回填）；`check:bundle` PASS（主包 220459 ≤ 277868 B，余 57409 B）；16 分包与全局 CSS 全 PASS（raw 3692422 B、gzip 1062305 B，均低于已批准基线）；`pnpm test` 2219/2219 pass。
+
 ## v2026.12.42 - 2026-12-25
 
 ### 维护补丁：8 仓统一版本同步（无功能改动）

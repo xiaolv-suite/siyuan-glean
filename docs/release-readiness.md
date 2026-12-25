@@ -6,27 +6,27 @@
 
 | 项目 | 实测值 |
 | --- | --- |
-| 本地候选 `package.zip` | 待 build 回填 |
-| 本地候选 `package.zip.sha256` | 待 build 回填 |
-| 本地快照包内元数据 | 待 build 回填（`plugin.json.version = 2026.12.43`） |
-| 本地快照 `dist/index.js` | 待 build 回填 |
-| 本地快照 `dist/index.css` | 待 build 回填 |
-| 本地快照 16 个懒分包 + 全局 CSS | 待 build 回填 |
-| 主包预算 | ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B）；实测待 build 回填 |
+| 本地候选 `package.zip` | 2339513 B / SHA-256 `767b63694106bf5d74a0fc2610d349c7ccd33206548ce8eddae6713c2313b1e9` |
+| 本地候选 `package.zip.sha256` | 78 B（与 `package.zip` 实算一致） |
+| 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.43`，`dist/plugin.json` 3391 B） |
+| 本地快照 `dist/index.js` | 679519 B raw / 220459 B gzip（node:zlib level 6） |
+| 本地快照 `dist/index.css` | 574352 B raw / 77,216 B gzip |
+| 本地快照 16 个懒分包 + 全局 CSS | raw 3692422 B / gzip 1062305 B，全部 within only-decrease ratchet |
+| 主包预算 | 220459 B ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B，余 57409 B） |
 | 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
 
 ## v2026.12.43 门禁结果（发版前本地）
 
 | 检查项 | 状态 | 证据 |
 | --- | --- | --- |
-| 本地构建 | 待 build 回填 | — |
-| `pnpm check` | 待 build 回填 | — |
-| `pnpm test` | 待 build 回填 | — |
-| `pnpm build` | 待 build 回填 | — |
-| `pnpm check:bundle` | 待 build 回填 | — |
-| `pnpm check:chunks` | 待 build 回填 | — |
-| `pnpm check:release` | 待 build 回填 | — |
-| 版本元数据 | 待复验 | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.43` |
+| 本地构建 | PASS | 生成 `dist/` + `package.zip`，`package-checksum.mjs` 回填 sidecar |
+| `pnpm check` | PASS | tsc + svelte-check 0 errors / 0 warnings |
+| `pnpm test` | PASS | 2219 tests / 2219 pass / 0 fail |
+| `pnpm build` | PASS | 生成 `dist/` + `package.zip`，`package-checksum.mjs` 回填 sidecar |
+| `pnpm check:bundle` | PASS | 主包 220459 B ≤ 277,868 B；16 文件 raw 3692422 B / gzip 1062305 B |
+| `pnpm check:chunks` | PASS | 16 files within only-decrease ratchet（raw 3692422 B / gzip 1062305 B） |
+| `pnpm check:release` | PASS | 发布门禁全部通过（含 `package.zip` 非空与 SHA-256 校验） |
+| 版本元数据 | PASS | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.43` |
 | GitHub Release | 未发布 | 仅本地候选；tag/Release 由 lead 统一执行 |
 
 ## v2026.12.42 已发布资产（历史留档）
