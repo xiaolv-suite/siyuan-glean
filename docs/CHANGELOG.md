@@ -9,6 +9,7 @@
 - **维护性版本同步**：8 仓统一发布 `2026.12.42` 维护补丁；本仓 `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.42`。
 - **功能与数据**：无功能/行为改动；延续 `v2026.12.41` 拾遗 2.0（暖纸阅读主题、阅读工具栏自动收放与动态高度、崩溃面包屑诊断环、索引周期重写根因修复）；不改用户 Markdown、预算 JSON 与共享 kit。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **本地构建（2026-12-25，Windows 本地构建）**：`dist/index.js` 674722 B（gzip 218651 B）、`dist/index.css` 574352 B（gzip 77216 B）、`package.zip` 2344775 B / SHA-256 `f23545ed236138b22fc60f3b3746cae3fd4c7b55169b14298e9228a55efb197d`（本地快照留档；`package.zip.sha256` 已按本地构建回填 78 B；`check:bundle` 主包 218651 B ≤ 277868 B，16 分包与全局 CSS 全 PASS，16 文件 raw 3729078 B、gzip 1074912 B；`pnpm test` 2216/2216 pass）。
 
 ## v2026.12.41 - 2026-12-25
 
