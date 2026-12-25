@@ -6,7 +6,7 @@
 
 | 项目 | 实测值 |
 | --- | --- |
-| 本地候选 `package.zip` | 2339510 B / SHA-256 `9c40caa5801114245430bbcc344c66e1f19352574c1c4c0b23d8b243c664ae89` |
+| 本地候选 `package.zip` | 2339510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09` |
 | 本地候选 `package.zip.sha256` | 78 B（与 `package.zip` 实算一致） |
 | 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.43`，`dist/plugin.json` 3391 B） |
 | 本地快照 `dist/index.js` | 679519 B raw / 220459 B gzip（node:zlib level 6） |
