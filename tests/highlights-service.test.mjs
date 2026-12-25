@@ -19,7 +19,7 @@ registerHooks({
 
 const {
     addAnnotationReply, copyHighlights, deleteAnnotation, exportHighlightsCsv, highlightDocumentTitle, listDocHighlights, listLibraryHighlights,
-    listLibraryQuotes, listQuoteRoots, getQuoteColor, removeAnnotationReply, setAnnotationColor, setAnnotationTag, setQuoteColor,
+    listLibraryQuotes, listLibraryQuotesPage, listQuoteRoots, getQuoteColor, removeAnnotationReply, setAnnotationColor, setAnnotationTag, setQuoteColor,
     prepareHighlightExport, revalidateHighlights, saveHighlightDraft, updateHighlightMemo,
 } = await import("../src/services/highlights.ts");
 const { listHighlightBlocks, getHighlightBlocks, listHighlightDocuments } = await import("../src/api/client.ts");
@@ -130,6 +130,10 @@ test("摘录墙读取标题与颜色标记经过统一服务入口", async () =>
     const fixture = harness();
     const rows = await listLibraryQuotes(10, 0);
     assert.deepEqual(rows, [{ id: quoteId(1), rootId: originalId, text: "真实引述", markdown: "> **真实引述**" }]);
+    const page = await listLibraryQuotesPage(10, 0);
+    assert.equal(page.total, 1);
+    assert.equal(page.hasMore, false);
+    assert.deepEqual(page.rows, rows);
     assert.deepEqual([...await listQuoteRoots([originalId, "bad-id"])], [[originalId, "文章标题"]]);
     assert.equal(await getQuoteColor(quoteId(1)), "");
     await setQuoteColor(quoteId(1), "yellow");

@@ -258,6 +258,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let toolsAppearanceOpen = $state(false);
     let excerptBusy = $state(false);
     let appearanceTouched = false;
+    let modeSwitchBusy = false;
+    let modeSwitchSeq = 0;
     let sidebarTouched = false;
     const contextRequests = createLatestRequestGate();
     let sessionGeneration = 0;
@@ -991,6 +993,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
         return value === "edit" ? "wysiwyg" : "preview";
     }
 
+    // 切文/卸载时使在途模式切换的取消令牌失效，避免迟到恢复或重入。
+    $effect(() => {
+        void docId;
+        return () => {
+            modeSwitchSeq += 1;
+            modeSwitchBusy = false;
+        };
+    });
+
     async function loadContext(id: string): Promise<void> {
         const isCurrent = contextRequests.begin();
         if (mounted && docId === id) {
@@ -1418,13 +1429,23 @@ import { aiFailureKey } from "../libs/ai-feedback";
         if (!(await ensureWritableDoc())) return;
         const savedText = excerpt.text;
         const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
+        const requestDocId = docId;
+        const requestGeneration = sessionGeneration;
         let rangeToUse = excerptRange;
 
         // 若处于阅读预览态（无 data-node-id），先切到编辑态并等待 wysiwyg DOM 就绪再定位 Range
         if (mode === "read" || !savedBlockId) {
-            await setMode("edit");
+            if (!(await setMode("edit")) && mode !== "edit") return;
             await tick();
+            if (!mounted || docId !== requestDocId || sessionGeneration !== requestGeneration) {
+                traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${requestDocId} status=whale-cancelled`, "error");
+                return;
+            }
             const wysiwyg = await waitForWysiwygReady(protyleHost, 1800);
+            if (!mounted || docId !== requestDocId || sessionGeneration !== requestGeneration) {
+                traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${requestDocId} status=whale-cancelled`, "error");
+                return;
+            }
             const matched = findTextRangeInWysiwyg(wysiwyg, savedText, savedBlockId);
             if (matched) {
                 rangeToUse = matched;
@@ -1460,11 +1481,15 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
         const savedText = excerpt.text;
         const savedBlockId = excerpt.blockId && excerpt.blockId !== docId ? excerpt.blockId : "";
+        const requestDocId = docId;
+        const requestGeneration = sessionGeneration;
         let rangeToUse = excerptRange;
         if (mode === "read" || !savedBlockId) {
-            await setMode("edit");
+            if (!(await setMode("edit")) && mode !== "edit") return;
             await tick();
+            if (!mounted || docId !== requestDocId || sessionGeneration !== requestGeneration) return;
             const wysiwyg = await waitForWysiwygReady(protyleHost, 1800);
+            if (!mounted || docId !== requestDocId || sessionGeneration !== requestGeneration) return;
             const matched = findTextRangeInWysiwyg(wysiwyg, savedText, savedBlockId);
             if (matched) rangeToUse = matched;
         }
@@ -3680,25 +3705,55 @@ import { aiFailureKey } from "../libs/ai-feedback";
         }
     }
 
-    function setMode(next: "read" | "edit"): void {
-        if (mode === next) return;
-        const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? resolveResumePosition(context)?.blockId ?? null;
-        modeSwitchAnchorId = capturedAnchor;
-        if (capturedAnchor) currentBookmarkBlockId = capturedAnchor;
+    async function setMode(next: "read" | "edit"): Promise<boolean> {
+        if (mode === next) return true;
+        if (modeSwitchBusy) {
+            traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${docId ?? ""} ${mode}->${next} status=busy-cancel`);
+            return false;
+        }
+        const token = ++modeSwitchSeq;
+        const from = mode;
         const switchDocId = docId;
-        mode = next;
-        if (protyle) {
-            protyle.setMode(modeValue(next));
-        }
-        if (next === "read" && switchDocId) {
-            clearReaderMarkdownCache(facade.pluginInstance, switchDocId);
-            void loadOutline(switchDocId);
-            void loadDocHighlights(switchDocId);
-            if (companionTab === "fold") {
-                void refreshFoldNodes(switchDocId);
+        const generation = sessionGeneration;
+        modeSwitchBusy = true;
+        traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${switchDocId ?? ""} ${from}->${next} status=start`);
+        try {
+            const capturedAnchor = readPointHandle?.captureCurrentPoint() ?? currentBookmarkBlockId ?? resolveResumePosition(context)?.blockId ?? null;
+            modeSwitchAnchorId = capturedAnchor;
+            if (capturedAnchor) currentBookmarkBlockId = capturedAnchor;
+            mode = next;
+            if (protyle) {
+                protyle.setMode(modeValue(next));
             }
+            await tick();
+            if (token !== modeSwitchSeq || !mounted || docId !== switchDocId || sessionGeneration !== generation) {
+                traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${switchDocId ?? ""} ${from}->${next} status=cancelled`);
+                return false;
+            }
+            if (next === "read" && switchDocId) {
+                clearReaderMarkdownCache(facade.pluginInstance, switchDocId);
+                void loadOutline(switchDocId);
+                void loadDocHighlights(switchDocId);
+                if (companionTab === "fold") {
+                    void refreshFoldNodes(switchDocId);
+                }
+            }
+            traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${switchDocId ?? ""} ${from}->${next} status=done`);
+            showMessage(t(i18n, next === "edit" ? "reader.editHint" : "reader.readHint"), 2500);
+            return true;
+        } catch (error) {
+            traceDiagnostic(
+                facade.pluginInstance,
+                "reader.modeSwitch",
+                `docId=${switchDocId ?? ""} ${from}->${next} status=error ${error instanceof Error ? error.message : String(error)}`,
+                "error",
+            );
+            console.warn("[glean] 阅读/编辑模式切换失败:", error);
+            showMessage(t(i18n, "msg.actionFailed"), 2500);
+            return false;
+        } finally {
+            if (token === modeSwitchSeq) modeSwitchBusy = false;
         }
-        showMessage(t(i18n, next === "edit" ? "reader.editHint" : "reader.readHint"), 2500);
     }
 
     function openSource(): void {
@@ -4263,7 +4318,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             <div class="glean-reader__progress-bar" style="width: {readingPercentage}%" role="progressbar" aria-valuenow={readingPercentage} aria-valuemin="0" aria-valuemax="100" aria-label={t(i18n, "reader.progress")}></div>
         {/if}
         {#if docId}
-            <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} />
+            <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} onModeSwitch={(event) => traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${docId ?? ""} protyle ${event.from}->${event.to} status=${event.status}${event.error ? ` ${event.error instanceof Error ? event.error.message : String(event.error)}` : ""}`, event.status === "error" ? "error" : "action")} />
             <ReaderSearch bind:open={searchOpen} host={protyleHost} {docId} {mode} stage={protyleStage} {i18n} onClose={closeReaderSearch} />
             {#if excerpt?.text && !searchOpen}
                 <div

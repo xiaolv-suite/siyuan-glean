@@ -26,8 +26,12 @@ export interface RunLocalLibraryQaOptions {
 export interface LocalLibraryQaRunResult extends LibraryQaResult {
     highlightSqlOk: boolean;
     bodySqlOk: boolean;
+    /** 正文块命中达到查询上限时为 true，提示当前结果未覆盖全文。 */
+    bodyHitsCapped?: boolean;
     partialEvidenceWarning?: string;
 }
+
+const BODY_BLOCK_QUERY_LIMIT = 80;
 
 export interface LibraryQaAiSynthesisResult {
     ok: boolean;
@@ -108,11 +112,12 @@ export async function runLocalLibraryQa(
     const bodyBlocks = await (
         options.loadBodyBlocks
             ? options.loadBodyBlocks(targetDocIds, terms)
-            : searchLibraryBodyBlocks(targetDocIds, terms, 80, { priorityDocIds: metadataMatchedDocIds })
+            : searchLibraryBodyBlocks(targetDocIds, terms, BODY_BLOCK_QUERY_LIMIT, { priorityDocIds: metadataMatchedDocIds })
     ).catch(() => {
         bodySqlOk = false;
         return [] as LibraryBodyBlockHit[];
     });
+    const bodyHitsCapped = bodySqlOk && bodyBlocks.length >= BODY_BLOCK_QUERY_LIMIT;
 
     const bodyByRoot = new Map<string, Array<{ blockId: string; text: string }>>();
     for (const blk of bodyBlocks) {
@@ -130,14 +135,16 @@ export async function runLocalLibraryQa(
     const partialParts: string[] = [];
     if (!highlightSqlOk) partialParts.push("摘录/批注索引读取失败");
     if (!bodySqlOk) partialParts.push("正文块索引读取失败");
+    if (bodyHitsCapped) partialParts.push(`正文块命中已达 ${BODY_BLOCK_QUERY_LIMIT} 块上限，当前依据未覆盖全文；可缩小检索范围或减少关键词后重试`);
     const partialEvidenceWarning = partialParts.length
-        ? `${partialParts.join("、")}，当前结果仅基于读库元信息与摘要检索。`
+        ? `${partialParts.join("、")}${highlightSqlOk && bodySqlOk ? "" : "，当前结果仅基于读库元信息与摘要检索。"}`
         : undefined;
 
     return {
         ...result,
         highlightSqlOk,
         bodySqlOk,
+        ...(bodyHitsCapped ? { bodyHitsCapped: true } : {}),
         partialEvidenceWarning,
     };
 }

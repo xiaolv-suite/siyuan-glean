@@ -7,7 +7,7 @@
     import type { App } from "siyuan";
     import { tick, untrack } from "svelte";
     import { t } from "../libs/i18n";
-    import { createProtyleController, type ProtyleController, type ProtyleMode } from "../libs/protyle-controller";
+    import { createProtyleController, type ModeSwitchEvent, type ProtyleController, type ProtyleMode } from "../libs/protyle-controller";
     import { refreshWhaleDecorationsInProtyle, waitForWysiwygReady } from "../services/siyuan-comment-bridge";
     import "../styles/components/protyle-loading.scss";
 
@@ -22,9 +22,10 @@
         stage?: "loading" | "ready" | "failed";
         className?: string;
         onOpenDocument: () => void;
+        onModeSwitch?: (event: ModeSwitchEvent) => void;
     }
 
-    let { app, docId, mode, i18n, host = $bindable(null), controller = $bindable(null), protyleInstance = $bindable(null), stage = $bindable<"loading" | "ready" | "failed">("loading"), className = "", onOpenDocument }: Props = $props();
+    let { app, docId, mode, i18n, host = $bindable(null), controller = $bindable(null), protyleInstance = $bindable(null), stage = $bindable<"loading" | "ready" | "failed">("loading"), className = "", onOpenDocument, onModeSwitch }: Props = $props();
     let attempt = $state(0);
     let retryButton = $state<HTMLButtonElement | null>(null);
     let hostHadFocus = false;
@@ -162,7 +163,9 @@
                     }
                 }
             },
+            onModeSwitch: (event) => onModeSwitch?.(event),
             onError: (error) => {
+                onModeSwitch?.({ from: untrack(() => mode), to: untrack(() => mode), status: "error", error });
                 console.debug("[glean] Protyle lifecycle failed:", error);
                 if (active) {
                     window.clearTimeout(timeout);

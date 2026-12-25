@@ -134,6 +134,7 @@ let kbdHelpOpen = $state(false);
 let captureModalOpen = $state(false);
 let captureUrlInput = $state("");
 let captureTitleInput = $state("");
+let capturePasteInput = $state("");
 let captureUrlBusy = $state(false);
 let captureModalEl = $state<HTMLElement | null>(null);
 let captureReturnFocus: HTMLElement | null = null;
@@ -454,6 +455,7 @@ async function quickCapture(): Promise<void> {
 function openCaptureModal(): void {
     captureUrlInput = "";
     captureTitleInput = "";
+    capturePasteInput = "";
     captureReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     captureModalOpen = true;
     void tick().then(() => {
@@ -488,7 +490,7 @@ async function submitCaptureUrl(): Promise<void> {
     }
     captureUrlBusy = true;
     try {
-        const res = await captureUrlToTriage(facade.pluginInstance, facade.settings, url, captureTitleInput.trim());
+        const res = await captureUrlToTriage(facade.pluginInstance, facade.settings, url, captureTitleInput.trim(), capturePasteInput);
         if (res.conflict) {
             const confTitle = res.conflict.title || res.conflict.hpath || "";
             showNotice(confTitle ? t(i18n, "inbox.duplicateSameSource", { title: confTitle }) : t(i18n, "inbox.duplicateSameUrl"), 3500, "warn");
@@ -2011,6 +2013,33 @@ async function discardPendingReview(id: string): Promise<void> {
         }
     } catch {
         showNotice(t(i18n, "msg.actionFailed"), 3000, "error");
+    }
+}
+
+async function retryAllPendingReview(): Promise<void> {
+    try {
+        const { retryAllPendingReviewClips } = await import("../services/clip-sync-queue.ts");
+        const count = await retryAllPendingReviewClips(facade);
+        await refreshPendingReview();
+        await reload();
+        if (count > 0) showNotice(t(i18n, "clip.pendingReviewAllRetried", { n: count }), 3000, "info");
+    } catch {
+        showNotice(t(i18n, "msg.captureFailed"), 3500, "error");
+    }
+}
+
+async function copyPendingReviewExport(): Promise<void> {
+    try {
+        const { exportPendingReviewMarkdown } = await import("../services/clip-sync-queue.ts");
+        const markdown = exportPendingReviewMarkdown();
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(markdown);
+            showNotice(t(i18n, "clip.pendingReviewExported"), 3000, "info");
+        } else {
+            showNotice(t(i18n, "clip.copyFailed"), 3500, "error");
+        }
+    } catch {
+        showNotice(t(i18n, "clip.copyFailed"), 3500, "error");
     }
 }
 
@@ -4375,6 +4404,8 @@ $effect(() => {
                 <strong>{t(i18n, "clip.pendingReviewTitle")}</strong>
                 <span class="glean-pending-review__count">{t(i18n, "clip.pendingReviewCount", { n: pendingReviewItems.length })}</span>
                 <span class="glean-pending-review__hint">{t(i18n, "clip.pendingReviewDesc")}</span>
+                <button type="button" class="glean-linkish" onclick={() => void retryAllPendingReview()}>{t(i18n, "clip.pendingReviewRetryAll")}</button>
+                <button type="button" class="glean-linkish" onclick={() => void copyPendingReviewExport()}>{t(i18n, "clip.pendingReviewExport")}</button>
             </div>
             <ul class="glean-pending-review__list">
                 {#each pendingReviewItems as item (item.id)}
@@ -5727,6 +5758,14 @@ $effect(() => {
                         placeholder={t(i18n, "panel.untitled")}
                         aria-label={t(i18n, "panel.untitled")}
                     />
+                    <textarea
+                        class="b3-text-field glean-gm-capture-paste"
+                        rows="3"
+                        bind:value={capturePasteInput}
+                        placeholder={t(i18n, "capture.pastePlaceholder")}
+                        aria-label={t(i18n, "capture.pastePlaceholder")}
+                    ></textarea>
+                    <p class="glean-gm-modal__desc">{t(i18n, "capture.pasteHint")}</p>
                     <div class="glean-gm-modal__foot">
                         <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" onclick={() => { closeCaptureModal(); facade.openImport(); }}>{t(i18n, "import.title")}</button>
                         <div class="glean-gm-modal__foot-right">

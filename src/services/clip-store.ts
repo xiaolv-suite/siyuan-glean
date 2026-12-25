@@ -1334,6 +1334,28 @@ export async function listClipDocs(limit = 2000, offset = 0): Promise<DocRow[]> 
     );
 }
 
+export interface ClipDocsPage {
+    rows: DocRow[];
+    total: number;
+    limit: number;
+    offset: number;
+    /** 还有未展示的读库文档；UI 应显示「已展示 N/M · 加载更多」而不是静默截断。 */
+    hasMore: boolean;
+}
+
+/** 读库文档分页 + 总数：供读库列表显示「已展示 N/M · 加载更多」，避免 2000 条默认上限静默截断。 */
+export async function listClipDocsPage(limit = 2000, offset = 0): Promise<ClipDocsPage> {
+    const safeLimit = positiveInt(limit, 2000);
+    const safeOffset = positiveInt(offset, 0);
+    const countRows = await querySql<{ count?: unknown }>(
+        `SELECT COUNT(*) AS count FROM blocks WHERE type = 'd' AND (ial LIKE '%${ATTR.status}%' OR ial LIKE '%${ATTR.url}%')`
+    );
+    const totalRaw = Number(countRows[0]?.count ?? 0);
+    const total = Number.isFinite(totalRaw) && totalRaw >= 0 ? Math.trunc(totalRaw) : 0;
+    const rows = await listClipDocs(safeLimit, safeOffset);
+    return { rows, total, limit: safeLimit, offset: safeOffset, hasMore: safeOffset + rows.length < total };
+}
+
 /** 标签锚点（DATA-CONTRACT §2 补充）：任意笔记本里带指定标签的老文档也算候选。 */
 export async function listTaggedDocs(tag: string, limit = 500, offset = 0): Promise<DocRow[]> {
     limit = positiveInt(limit, 500);
@@ -1713,6 +1735,7 @@ export async function captureUrlToTriage(
     settings: GleanSettings,
     rawUrl: string,
     customTitle?: string,
+    pastedMarkdown?: string,
 ): Promise<{
     ok: boolean;
     docId?: string;
@@ -1764,7 +1787,9 @@ export async function captureUrlToTriage(
           ? "/04-小驴拾遗"
           : "";
     const targetHPath = `${rootPrefix}/剪藏/${title}`;
-    const md = `[来源链接](${normalized})\n\n> 收录于「待分拣」`;
+    const pasted = typeof pastedMarkdown === "string" ? pastedMarkdown.trim() : "";
+    const md = pasted || `[来源链接](${normalized})\n\n> 收录于「待分拣」`;
+    const contentType = pasted ? "fulltext" : "link";
     // SY1：建文前生成唯一凭证；内核支持显式 id，超时回查只认这个 ID（或文档属性），
     // 不再按同路径最大 ID 猜测，避免同名旧文被当成新建文档。
     const requestId = newClipRequestId();
@@ -1812,7 +1837,7 @@ export async function captureUrlToTriage(
         src: "manual",
         url: normalized,
         title,
-        contentType: "link",
+        contentType,
     });
     if (captured.conflict) {
         if (!(await verifyClipDocOwnership(docId, requestId))) {

@@ -254,6 +254,18 @@ test("SY4 生产接线：DockPanel 冷启动首屏/下一页调用分页器，�
     assert.match(dock, /for \(const item of page\.items\) if \(item\?\.id\) \{ index\.clips\[item\.id\] = item; delete index\.candidates\[item\.id\]; \}/);
 });
 
+test("SY4 多笔记本读库：分页器在全部锚点笔记本中定位唯一读库数据库，不静默只看首本", async () => {
+    const fixture = harness(2);
+    fixture.settings.anchorNotebooks = [notebookId, "20261004110000-box0002"];
+    const reader = await openLibraryPagedReader(fixture.settings);
+    assert.ok(reader, "读库数据库位于非首本锚点笔记本时仍应打开分页器");
+    const sql = fixture.calls.find((call) => call.route === "/api/query/sql");
+    assert.match(String(sql?.body?.stmt), /box IN \('20261004110000-box0001','20261004110000-box0002'\)/);
+    const first = await reader.first();
+    assert.equal(first.items.length, 2);
+    reader.cancel();
+});
+
 test("SY4 生产：打开详情再返回保留筛选/选中/滚动（含移动端重建），不丢原目标", () => {
     clearLibraryReturn();
     assert.match(dock, /function openDoc\(docId: string\) \{\s*captureLibraryReturn\(\);\s*facade\.openReadingDocument\(docId\);/);

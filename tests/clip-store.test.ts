@@ -31,7 +31,7 @@ registerHooks({
     },
 });
 
-const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, clearClipSourceProbeCache, completeClipStatusWithReading, findClipUrlConflict, indexFromRows, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
+const { batchSetStatus, batchSetStatusDetailed, captureClip, captureDocument, clearClipSourceProbeCache, completeClipStatusWithReading, findClipUrlConflict, indexFromRows, isDocReadonlyByAttrs, listAnchorDocs, listClipDocs, listClipDocsPage, listDocsByIds, measureClipBody, readClipContext, rebuildIndex, reconcileIndex, scanDocScopes, scanPreview, writeClip } = await import(
     "../src/services/clip-store.ts"
 );
 const { readClipAuthor, saveClipAuthor } = await import("../src/services/clip-store.ts");
@@ -143,10 +143,12 @@ function harness() {
             }
             if (sql.includes("tag LIKE")) return [...docs.values()].filter((doc) => Boolean(doc.tag?.includes("剪藏") || attrs.get(doc.id)?.tags?.includes("剪藏"))).sort(sortDocs).slice(offset, offset + limit);
             if (sql.includes("custom-clip-status")) {
-                return [...docs.values()].filter((doc) => {
+                const matching = [...docs.values()].filter((doc) => {
                     const ial = attrs.get(doc.id) ?? {};
                     return Boolean(ial["custom-clip-status"] || (sql.includes("custom-clip-url") && ial["custom-clip-url"]));
-                }).sort(sortDocs).slice(offset, offset + limit);
+                }).sort(sortDocs);
+                if (/COUNT\(\*\)/i.test(sql)) return [{ count: matching.length }];
+                return matching.slice(offset, offset + limit);
             }
             return [];
         },
@@ -344,6 +346,10 @@ test("锚点笔记本 ID 正确加 SQL 字符串引号，URL-only 文档可被�
     assert.deepEqual((await listAnchorDocs(["box-1", "box-2"])).map((doc) => doc.id), ["url-only"]);
     assert.match(h.queries[0], /box IN \('box-1','box-2'\)/);
     assert.deepEqual((await listClipDocs()).map((doc) => doc.id), ["url-only"]);
+    const page = await listClipDocsPage(1, 0);
+    assert.equal(page.total, 1);
+    assert.equal(page.hasMore, false);
+    assert.deepEqual(page.rows.map((doc) => doc.id), ["url-only"]);
 });
 
 test("显式批量改状态覆盖旧值，持久索引与文档属性一致", async () => {

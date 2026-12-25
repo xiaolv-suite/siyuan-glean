@@ -509,3 +509,56 @@ test("Wave1B-5: doc#59 通知瘦身去重（单 error 卡/汇总同步/allowMute
         globalThis.localStorage = origLocalStorage;
     }
 });
+
+test("W1-1243 读库问答：正文块命中达到 80 块上限时显式提示未覆盖全文", async () => {
+    const qaIndex = {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        candidates: {},
+        clips: {
+            "20261202100000-doc0001": {
+                id: "20261202100000-doc0001",
+                title: "读取测试文章",
+                hpath: "/doc/1",
+                box: "nb1",
+                status: "later",
+                url: "",
+                site: "",
+                tags: [],
+                src: "clip",
+                time: "20261202100000",
+                doneTime: "",
+                words: 500,
+                minutes: 2,
+                priority: 2,
+                rating: 0,
+                favorite: false,
+                surfaced: "",
+                summary: "",
+                snapshot: "",
+                aiTags: [],
+                contentType: "article",
+                timeSource: "created",
+                updated: "20261202100000",
+            },
+        },
+    };
+    const hits = Array.from({ length: 80 }, (_, index) => ({
+        id: `20261202100000-hit${String(index).padStart(4, "0")}`,
+        rootId: "20261202100000-doc0001",
+        content: "读取测试正文命中内容",
+    }));
+    const qaRes = await runLocalLibraryQa(
+        { pluginInstance: {}, settings: DEFAULT_SETTINGS },
+        qaIndex,
+        "读取测试",
+        {
+            loadHighlights: async () => [],
+            loadBodyBlocks: async () => hits,
+        },
+    );
+    assert.equal(qaRes.bodySqlOk, true);
+    assert.equal(qaRes.bodyHitsCapped, true);
+    assert.match(qaRes.partialEvidenceWarning ?? "", /80 块上限/);
+    assert.match(qaRes.partialEvidenceWarning ?? "", /未覆盖全文/);
+});

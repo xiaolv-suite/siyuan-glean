@@ -21,9 +21,12 @@ export interface LibraryPagedReader {
 }
 
 export async function openLibraryPagedReader(settings: GleanSettings): Promise<LibraryPagedReader | null> {
-    // 只读找回唯一宿主+AV 块（同名多篇或无 AV 块时不走分页，回退整库对账）。
+    // 多笔记本读库：在所有锚点笔记本中查找唯一的「读库数据库」宿主；不唯一/不可达时回退整库对账。
+    const anchorNotebooks = [...new Set((settings.anchorNotebooks ?? []).map((id) => String(id ?? "").trim()).filter(Boolean))];
+    if (anchorNotebooks.length === 0) return null;
+    const boxes = anchorNotebooks.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
     const avRows = await querySql<{ id: string; markdown: string }>(
-        `SELECT id,markdown FROM blocks WHERE type='av' AND parent_id IN(SELECT id FROM blocks WHERE type='d' AND box='${(settings.anchorNotebooks[0] ?? "").replace(/'/g, "''")}' AND content='读库数据库')`,
+        `SELECT id,markdown FROM blocks WHERE type='av' AND parent_id IN(SELECT id FROM blocks WHERE type='d' AND box IN (${boxes}) AND content='读库数据库')`,
     ).catch(() => []);
     const avId = avRows.length === 1 ? avRows[0].markdown.match(/data-av-id="([^"]+)"/)?.[1] ?? "" : "";
     if (!avId || !avRows.length || !isValidBlockId(avId)) return null;

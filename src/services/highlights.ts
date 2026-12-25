@@ -410,6 +410,26 @@ export async function listLibraryQuotes(limit = 500, offset = 0): Promise<Librar
     });
 }
 
+export interface LibraryQuotePage {
+    rows: LibraryQuoteRow[];
+    total: number;
+    limit: number;
+    offset: number;
+    /** 还有未展示的引述块；UI 应显示「已展示 N/M · 加载更多」而不是静默截断。 */
+    hasMore: boolean;
+}
+
+/** 引述块分页 + 总数：供摘录墙显示「已展示 N/M · 加载更多」，避免 500 条默认上限静默截断。 */
+export async function listLibraryQuotesPage(limit = 500, offset = 0): Promise<LibraryQuotePage> {
+    const safeLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : 500;
+    const safeOffset = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+    const countRows = await querySql<{ count?: unknown }>("SELECT COUNT(*) AS count FROM blocks WHERE type = 'b'");
+    const totalRaw = Number(countRows[0]?.count ?? 0);
+    const total = Number.isFinite(totalRaw) && totalRaw >= 0 ? Math.trunc(totalRaw) : 0;
+    const rows = await listLibraryQuotes(safeLimit, safeOffset);
+    return { rows, total, limit: safeLimit, offset: safeOffset, hasMore: safeOffset + rows.length < total };
+}
+
 /** 批量读取引述所属文档标题；输入 ID 先做严格校验以避免拼接 SQL。 */
 export async function listQuoteRoots(rootIds: string[]): Promise<Map<string, string>> {
     const titles = new Map<string, string>();

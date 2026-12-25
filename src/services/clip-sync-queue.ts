@@ -299,6 +299,49 @@ export async function retryPendingClipAsNewCopy(facade: GleanFacade, id: string)
     return true;
 }
 
+/** 待人工核查队列导出：集中保留标题/原因/候选/正文，供用户备份或离线改写后再重试。 */
+export function exportPendingReviewMarkdown(): string {
+    const items = getPendingClips().filter((item) => item.status === "needs-review");
+    const lines = [
+        "# 小驴拾遗 · 待核查剪藏队列",
+        "",
+        `- 导出时间：${new Date().toISOString()}`,
+        `- 条目数：${items.length}`,
+        "",
+    ];
+    if (items.length === 0) {
+        lines.push("（当前没有待核查剪藏）");
+        return lines.join("\n");
+    }
+    items.forEach((item, index) => {
+        lines.push(`## ${index + 1}. ${item.title || "未命名文章"}`);
+        lines.push("");
+        lines.push(`- 队列 ID：${item.id}`);
+        lines.push(`- 核查原因：${item.reviewReason ?? "unknown"}`);
+        if (item.lastError) lines.push(`- 说明：${item.lastError}`);
+        if (item.url) lines.push(`- 来源：${item.url}`);
+        if (item.reviewCandidates?.length) {
+            lines.push("- 候选：");
+            for (const candidate of item.reviewCandidates) {
+                lines.push(`  - ${candidate.title || candidate.hpath || candidate.id}（${candidate.id}）`);
+            }
+        }
+        lines.push("", "### 正文", "", item.md || "（无正文）", "");
+    });
+    return lines.join("\n");
+}
+
+/** 集中重试待核查条目（每项都走「新建副本」独立凭证流程，复用已保留正文）。 */
+export async function retryAllPendingReviewClips(facade: GleanFacade, ids?: readonly string[]): Promise<number> {
+    const wanted = ids ? new Set(ids) : null;
+    const items = getPendingClips().filter((item) => item.status === "needs-review" && (!wanted || wanted.has(item.id)));
+    let completed = 0;
+    for (const item of items) {
+        if (await retryPendingClipAsNewCopy(facade, item.id)) completed += 1;
+    }
+    return completed;
+}
+
 let isFlushing = false;
 let hasPendingReflush = false;
 let pendingReflushForce = false;

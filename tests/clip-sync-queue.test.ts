@@ -28,6 +28,7 @@ const {
     restorePendingClip,
     updatePendingClip,
     flushPendingClips,
+    exportPendingReviewMarkdown,
     getUnpersistedClipDrafts,
     clearUnpersistedClipDraft,
 } = await import("../src/services/clip-sync-queue.ts");
@@ -96,6 +97,41 @@ test("clip-sync-queue: 弱网/离线剪藏暂存、查询、删除与重试刷�
         assert.equal(updatedClips[0].retryCount, 1);
         removePendingClip(item3.id);
         assert.deepEqual(getPendingClips(), []);
+    } finally {
+        globalThis.localStorage = originalLocalStorage;
+    }
+});
+
+test("clip-sync-queue: 待核查队列可集中导出 Markdown（含标题/原因/候选/原正文）", () => {
+    const originalLocalStorage = globalThis.localStorage;
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, String(v)); },
+        removeItem: (k: string) => { store.delete(k); },
+    };
+    try {
+        const item = enqueuePendingClip({
+            notebookId: "nb-001",
+            title: "付费墙短文",
+            md: "用户粘贴的完整正文",
+            url: "https://example.com/paywall",
+            isUrl: true,
+        });
+        updatePendingClip(item.id, {
+            status: "needs-review",
+            reviewReason: "create-unconfirmed",
+            lastError: "建文超时",
+            reviewCandidates: [{ id: "20261119100000-doc0001", title: "旧文", hpath: "/剪藏/旧文" }],
+        });
+        const exported = exportPendingReviewMarkdown();
+        assert.match(exported, /# 小驴拾遗 · 待核查剪藏队列/);
+        assert.match(exported, /付费墙短文/);
+        assert.match(exported, /用户粘贴的完整正文/);
+        assert.match(exported, /旧文/);
+        assert.match(exported, /create-unconfirmed/);
+        removePendingClip(item.id);
+        assert.match(exportPendingReviewMarkdown(), /没有待核查/);
     } finally {
         globalThis.localStorage = originalLocalStorage;
     }
