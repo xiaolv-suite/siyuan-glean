@@ -407,7 +407,7 @@
     }
     .glean-qa-panel__badge.is-warn {
         border-color: color-mix(in srgb, var(--glean-st-inbox) 45%, transparent);
-        background: color-mix(in srgb, var(--glean-st-inbox) 12%, var(--b3-theme-background));
+        background: color-mix(in srgb, var(--glean-st-inbox) 12%, var(--glean-card-surface));
         color: var(--glean-st-inbox-text);
     }
     .glean-qa-panel__meta,
