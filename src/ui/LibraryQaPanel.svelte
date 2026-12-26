@@ -358,10 +358,10 @@
     .glean-qa-panel {
         margin: 8px 0 12px;
         padding: 12px 14px;
-        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
+        border: 1px solid var(--glean-border-soft);
         border-radius: 10px;
-        background: var(--glean-card-surface, var(--b3-theme-surface));
-        color: var(--glean-ink, var(--b3-theme-on-surface));
+        background: var(--glean-card-surface);
+        color: var(--glean-ink);
         display: flex;
         flex-direction: column;
         gap: 10px;
@@ -380,7 +380,7 @@
     .glean-qa-panel__subtitle {
         margin: 2px 0 0;
         font-size: 12px;
-        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2);
     }
     .glean-qa-panel__form {
         display: flex;
@@ -401,34 +401,34 @@
     .glean-qa-panel__badge {
         padding: 2px 8px;
         border-radius: 999px;
-        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
+        border: 1px solid var(--glean-border-soft);
         font-size: 12px;
         font-weight: 600;
     }
     .glean-qa-panel__badge.is-warn {
-        border-color: color-mix(in srgb, #d97706 45%, transparent);
-        background: color-mix(in srgb, #f59e0b 16%, var(--b3-theme-background));
-        color: color-mix(in srgb, #b45309 85%, var(--b3-theme-on-background));
+        border-color: color-mix(in srgb, var(--glean-st-inbox) 45%, transparent);
+        background: color-mix(in srgb, var(--glean-st-inbox) 12%, var(--b3-theme-background));
+        color: var(--glean-st-inbox-text);
     }
     .glean-qa-panel__meta,
     .glean-qa-panel__hint,
     .glean-qa-panel__warn {
         font-size: 12px;
-        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2);
         margin: 0;
     }
     .glean-qa-panel__ai-card {
         padding: 10px 12px;
         border-radius: 8px;
-        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
-        background: var(--glean-inset-surface, var(--b3-theme-background));
+        border: 1px solid var(--glean-border-soft);
+        background: var(--glean-inset-surface);
         display: flex;
         flex-direction: column;
         gap: 6px;
     }
     .glean-qa-panel__ai-card.is-offline-draft {
-        border-color: color-mix(in srgb, #d97706 42%, var(--glean-border-soft, var(--b3-border-color)));
-        box-shadow: inset 3px 0 0 #d97706;
+        border-color: color-mix(in srgb, var(--glean-st-inbox) 42%, var(--glean-border-soft));
+        box-shadow: inset 3px 0 0 var(--glean-st-inbox);
     }
     .glean-qa-panel__ai-head {
         display: flex;
@@ -458,8 +458,8 @@
     .glean-qa-panel__item {
         padding: 10px 12px;
         border-radius: 8px;
-        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
-        background: var(--glean-inset-surface, var(--b3-theme-background));
+        border: 1px solid var(--glean-border-soft);
+        background: var(--glean-inset-surface);
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -473,7 +473,7 @@
     .glean-qa-panel__idx {
         font-size: 12px;
         font-weight: 600;
-        color: var(--glean-color-action, var(--b3-theme-primary));
+        color: var(--glean-color-action);
     }
     .glean-qa-panel__doc-link {
         background: transparent;
@@ -482,7 +482,7 @@
         font: inherit;
         font-size: 13px;
         font-weight: 600;
-        color: var(--glean-ink, var(--b3-theme-on-surface));
+        color: var(--glean-ink);
         cursor: pointer;
         text-align: left;
     }
@@ -493,8 +493,8 @@
         font-size: 12px;
         padding: 1px 6px;
         border-radius: 4px;
-        border: 1px solid var(--glean-border-soft, var(--b3-border-color));
-        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
+        border: 1px solid var(--glean-border-soft);
+        color: var(--glean-ink-2);
     }
     .glean-qa-panel__snippet {
         margin: 0;
@@ -515,7 +515,7 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: var(--glean-ink-2, var(--b3-theme-on-surface-light));
+        color: var(--glean-ink-2);
     }
     .glean-qa-panel__btn-row {
         display: flex;
