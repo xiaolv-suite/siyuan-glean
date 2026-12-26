@@ -1373,10 +1373,9 @@
     gap: var(--glean-space-2);
     padding: var(--glean-space-1-5) var(--glean-space-3);
     border-radius: var(--glean-radius-pill);
-    background: var(--glean-glass);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    box-shadow: var(--glean-shadow-float);
     transition: box-shadow var(--glean-duration-normal), border-color var(--glean-duration-normal);
 
     &:focus-within {
@@ -2134,11 +2133,10 @@
     overflow-y: auto;
     padding: var(--glean-space-3) var(--glean-space-4);
     color: var(--glean-ink-2);
-    background: color-mix(in srgb, var(--glean-card-surface) 95%, transparent);
-    backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     border-bottom: 1px solid var(--glean-border-soft);
     font-size: var(--glean-text-sm);
-    box-shadow: var(--glean-shadow-soft);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-reader__shortcuts p {
@@ -2615,9 +2613,20 @@ mark.glean-search-highlight {
 
 @media (hover: none), (pointer: coarse) {
     .glean-reader__outline-copy-ref {
+        position: relative;
         opacity: 0.7;
         min-width: 32px;
         min-height: 32px;
+
+        &::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 44px;
+            height: 44px;
+            transform: translate(-50%, -50%);
+        }
     }
 }
 
@@ -2759,14 +2768,13 @@ mark.glean-search-highlight {
     z-index: var(--glean-z-sticky);
     padding: var(--glean-space-tight) var(--glean-space-2);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 85%, transparent);
-    backdrop-filter: blur(8px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     color: var(--glean-ink-2);
     font-size: var(--glean-text-meta);
     font-weight: var(--glean-weight-medium);
     font-variant-numeric: tabular-nums;
-    box-shadow: var(--glean-shadow-card);
+    box-shadow: var(--glean-shadow-float);
     display: inline-flex;
     align-items: center;
     gap: var(--glean-space-1);
@@ -2794,10 +2802,9 @@ mark.glean-search-highlight {
     gap: var(--glean-space-1-5);
     padding: 4px 10px;
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 90%, transparent);
-    backdrop-filter: blur(8px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
-    box-shadow: var(--glean-shadow-card);
+    box-shadow: var(--glean-shadow-float);
     animation: glean-slide-up 0.18s var(--glean-ease-spring);
     user-select: none;
 }
@@ -3033,10 +3040,9 @@ mark.glean-search-highlight {
     gap: 6px;
     padding: 6px 12px;
     background: var(--glean-card-surface);
-    border: 1px solid var(--glean-line);
+    border: 1px solid var(--glean-border-soft);
     border-radius: 14px;
     box-shadow: var(--glean-shadow-float);
-    backdrop-filter: blur(8px);
     animation: glean-slide-up 0.18s var(--glean-ease-spring);
 
     @media (max-width: 640px) {
@@ -5391,8 +5397,7 @@ svg.glean-empty__mascot,
     overscroll-behavior: contain;
     scrollbar-width: thin;
     background: var(--glean-card-surface);
-    backdrop-filter: blur(12px);
-    border: 1px solid color-mix(in srgb, var(--glean-line) 40%, transparent);
+    border: 1px solid var(--glean-border-soft);
     box-shadow: var(--glean-shadow-float);
     font-size: var(--glean-text-xs-plus);
     animation: var(--glean-motion-none);
@@ -6273,9 +6278,9 @@ svg.glean-empty__mascot,
     z-index: var(--glean-z-sticky);
     margin: var(--glean-space-0) -16px -16px;
     padding: var(--glean-space-2-5) var(--glean-space-4);
-    background: color-mix(in srgb, var(--glean-app-background) 92%, transparent);
-    border-top: 1px solid var(--glean-line);
-    backdrop-filter: blur(8px);
+    background: var(--glean-app-background);
+    border-top: 1px solid var(--glean-border-soft);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-settings__status {
@@ -9949,9 +9954,8 @@ svg.glean-empty__mascot,
     /* iOS 底部安全区：Home 指示条不压住吸底动作按钮 */
     padding-bottom: max(var(--glean-space-2), env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--glean-border-soft);
-    background: color-mix(in srgb, var(--glean-app-background) 92%, transparent);
+    background: var(--glean-app-background);
     box-shadow: var(--glean-shadow-bottom-sheet);
-    backdrop-filter: blur(10px);
 }
 
 .glean-onboarding > .glean-migrate__ops {
@@ -10435,10 +10439,9 @@ svg.glean-empty__mascot,
 .glean-search {
     padding: var(--glean-space-1-5) var(--glean-space-3);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 88%, transparent);
+    background: var(--glean-card-surface);
     border-color: var(--glean-border-soft);
-    backdrop-filter: blur(12px) saturate(1.15);
-    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-q {
@@ -10696,6 +10699,11 @@ svg.glean-empty__mascot,
     width: 14px;
     height: 14px;
     flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+}
+
+.glean-icon--solid {
     fill: currentColor;
 }
 
@@ -13961,8 +13969,7 @@ body.b3-theme-dark .glean-panel--mobile,
     align-items: center;
     justify-content: center;
     gap: var(--glean-space-3);
-    background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(4px);
+    background: var(--glean-card-surface);
     border: 2px dashed var(--glean-color-action);
     border-radius: var(--glean-radius-lg, 16px);
     margin: var(--glean-space-2);
@@ -14812,9 +14819,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     padding: 6px 10px 6px 12px;
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--b3-theme-surface, var(--glean-card-surface)) 94%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
     color: var(--glean-ink-2);
     font: inherit;
@@ -15110,9 +15115,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     gap: var(--glean-space-1);
     padding: 6px 14px;
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
     font-size: 12px;
@@ -15141,10 +15144,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     gap: 3px;
     padding: 8px 14px;
     border-radius: 12px;
-    background: color-mix(in srgb, var(--glean-card-surface) 95%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glean-line);
+    background: var(--glean-card-surface);
+    border: 1px solid var(--glean-border-soft);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     pointer-events: none;
     animation: glean-pop-bubble 0.18s cubic-bezier(0.18, 0.89, 0.32, 1.28);
@@ -15552,8 +15553,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     .b3-dialog__scrim {
         background: rgba(18, 19, 28, 0.42);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
     }
 }
 
@@ -16368,9 +16367,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     min-height: 36px !important;
     padding: 0 10px !important;
     box-shadow: var(--glean-shadow-float) !important;
-    background: color-mix(in srgb, var(--glean-card-surface) 94%, transparent) !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface) !important;
+    border: 1px solid var(--glean-border-soft) !important;
     gap: 8px !important;
     border-radius: var(--glean-radius-pill) !important;
     opacity: 0.45;
@@ -16613,8 +16611,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     border: 1px solid var(--glean-border-soft, rgba(0, 0, 0, 0.12)) !important;
     background: var(--glean-card-surface, #ffffff) !important;
     box-shadow: 0 8px 24px -4px color-mix(in srgb, var(--glean-ink, #0f172a) 18%, transparent), 0 2px 6px color-mix(in srgb, var(--glean-ink, #0f172a) 8%, transparent) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
     align-items: center !important;
 
     > * {
@@ -16814,7 +16810,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 }
 
-/* 5. 无障碍减弱动效守门 */
+/* 5. 无障碍减弱动效与保留毛玻璃降级守门 */
 @media (prefers-reduced-motion: reduce) {
     .glean-panel .glean-drow,
     .glean-reading-context__maintenance[open] .glean-reading-context__maintenance-panel,
@@ -16822,6 +16818,14 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         transition: var(--glean-motion-none) !important;
         animation: none !important;
         transform: none !important;
+    }
+
+    .glean-reader__toolbar,
+    .glean-reader--immersive .glean-reader__toolbar,
+    .glean-panel--mobile .glean-mobile-nav,
+    .glean-reader-search {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
     }
 }
 
@@ -17391,8 +17395,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         background: var(--glean-inset-surface);
         border: 1px solid var(--glean-line-strong);
         border-radius: var(--glean-radius-sm);
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
+        box-shadow: none;
     }
 
     .glean-surf-card .glean-surf__summary {
@@ -18984,7 +18987,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         min-height: 44px;
     }
 }
-
 /* 12.41 暖纸阅读主题规则（令牌 --glean-paper-* 定义于 components/reader-typography.scss；置于文件末尾保持原有层叠顺序并守住分包体积基线）。 */
 .glean-reader[data-reader-theme="warm"] :where(.protyle-wysiwyg, .protyle-preview > .b3-typography),
 .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg {

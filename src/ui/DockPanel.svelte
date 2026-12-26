@@ -4075,7 +4075,7 @@ $effect(() => {
                 </div>
             </div>
             <button type="button" class="glean-workbench-rail__capture glean-gm-primary-btn" aria-busy={quickCaptureBusy || captureUrlBusy} onclick={openCaptureModal}>
-                <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><use href="#iconGleanPlus" /></svg>
                 <span>{t(i18n, "nav.captureArticle")}</span>
             </button>
             <div class="glean-gm-rail-sec">{t(i18n, "nav.sectionFlow")}</div>
@@ -4088,7 +4088,7 @@ $effect(() => {
                     onclick={() => openBucket("triage")}
                 >
                     <span class="glean-gm-rail-main">
-                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 13V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7l-1.5 6a2 2 0 0 1-2 1.5h-7a2 2 0 0 1-2-1.5L5 13Z"/></svg>
+                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><use href="#iconGleanInbox" /></svg>
                         <span>{t(i18n, "nav.triage")}</span>
                     </span>
                     <span class="glean-gm-rail-count">{triageCount}</span>
@@ -4101,7 +4101,7 @@ $effect(() => {
                     onclick={() => openBucket("list")}
                 >
                     <span class="glean-gm-rail-main">
-                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><use href="#iconGleanNews" /></svg>
                         <span>{t(i18n, "nav.readingList")}</span>
                     </span>
                     <span class="glean-gm-rail-count">{readingListCount}</span>
@@ -4114,7 +4114,7 @@ $effect(() => {
                     onclick={() => { markPrefsInteraction(); view = "highlights"; }}
                 >
                     <span class="glean-gm-rail-main">
-                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><path d="m14.5 4.5 5 5L8 21H3v-5L14.5 4.5Z"/><path d="m12 7 5 5"/></svg>
+                        <svg viewBox="0 0 24 24" class="glean-gm-svg" aria-hidden="true"><use href="#iconGleanEdit" /></svg>
                         <span>{t(i18n, "nav.highlights")}</span>
                     </span>
                 </button>
@@ -4804,7 +4804,7 @@ $effect(() => {
                         </label>
                         <label class="glean-mobile-filter-field glean-mobile-filter-field--checkbox">
                             <input type="checkbox" bind:checked={mobileFilterDraft.favoriteOnly} />
-                            <span><svg class="glean-icon glean-icon--xs glean-icon--fav" aria-hidden="true"><use href="#iconGleanHeart" /></svg> {t(i18n, "roaming.favoriteOnly")}</span>
+                            <span><svg class="glean-icon glean-icon--xs glean-icon--solid glean-icon--fav" aria-hidden="true"><use href="#iconGleanHeart" /></svg> {t(i18n, "roaming.favoriteOnly")}</span>
                         </label>
                         <div class="glean-mobile-filter-sort">
                             <label class="glean-mobile-filter-field">

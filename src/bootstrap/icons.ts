@@ -31,7 +31,7 @@ export const GLEAN_SVG_ICONS = `<symbol id="iconGleanWheat" viewBox="0 0 24 24" 
 <symbol id="iconGleanCamera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
   <path fill="none" d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle fill="none" cx="12" cy="13" r="4"/>
 </symbol>
-<symbol id="iconGleanSpark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="iconGleanSpark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
   <path fill="none" d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path fill="none" d="m14 7 3 3"/><path fill="none" d="M5 6v4"/><path fill="none" d="M19 14v4"/><path fill="none" d="M10 2v2"/><path fill="none" d="M7 8H3"/><path fill="none" d="M21 16h-4"/><path fill="none" d="M11 3H9"/>
 </symbol>
 <symbol id="iconGleanPin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
