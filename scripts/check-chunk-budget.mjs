@@ -83,12 +83,16 @@ function collectActualFiles(distDir) {
     if (!fs.existsSync(chunksDir) || !fs.statSync(chunksDir).isDirectory()) {
         fail("dist/chunks directory not found (run `pnpm build` first)");
     }
-    const chunkAssets = fs
+    const chunkJs = fs
         .readdirSync(chunksDir)
-        .filter((name) => name.endsWith(".js") || name.endsWith(".css"))
+        .filter((name) => name.endsWith(".js"))
         .sort();
-    if (chunkAssets.length === 0) fail("dist/chunks contains no .js or .css chunks (run `pnpm build` first)");
-    for (const name of chunkAssets) files.push(`chunks/${name}`);
+    if (chunkJs.length === 0) fail("dist/chunks contains no .js chunks (run `pnpm build` first)");
+    const chunkCss = fs
+        .readdirSync(chunksDir)
+        .filter((name) => name.endsWith(".css"))
+        .sort();
+    for (const name of [...chunkJs, ...chunkCss]) files.push(`chunks/${name}`);
 
     return files.map((rel) => {
         const bytes = fs.readFileSync(path.join(distDir, rel));

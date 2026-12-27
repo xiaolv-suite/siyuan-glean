@@ -44,11 +44,19 @@
     --glean-gm-accent-wash: #EEF0FD;
     --glean-gm-fresh-wash: #EDF7F2;
 
-    /* 插件作用域宿主变量别名（仅保留未在 index.scss 定义的条目） */
+    /* 插件作用域宿主变量别名（正常主题作用域；forced-colors 块另有系统色覆盖） */
+    --b3-theme-primary: var(--glean-color-action);
+    --b3-theme-on-primary: var(--glean-on-action);
+    --b3-theme-primary-light: color-mix(in srgb, var(--glean-color-action) 12%, transparent);
+    --b3-theme-background: var(--glean-app-background);
     --b3-theme-background-light: var(--glean-app-background);
+    --b3-theme-surface: var(--glean-card-surface);
+    --b3-theme-surface-light: var(--glean-card-surface-elevated);
     --b3-theme-surface-lighter: color-mix(in srgb, var(--glean-ink) 6%, var(--glean-card-surface));
+    --b3-theme-on-background: var(--glean-ink);
     --b3-theme-on-surface: var(--glean-ink-2);
     --b3-theme-on-surface-light: var(--glean-ink-3);
+    --b3-border-color: var(--glean-line);
     --b3-theme-error: var(--glean-danger);
     --b3-theme-success: var(--glean-ok);
     --b3-list-hover: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-card-surface));
