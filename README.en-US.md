@@ -36,6 +36,7 @@
 - **Mobile outline copy hit area**: the outline copy button keeps its compact look while exposing a real 44×44 touch target on mobile.
 - **Read-only kernel MCP `lv_glean`**: reuses the shared `lv-kernel-mcp` wrapper and stays read-only; `stats` / `list_inbox` / `search_items` / `get_item` use live SQL attributes as the source of truth, and `get_item` rechecks box ownership (allowlist and non-internal) before returning excerpts; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
+- **Release receipt**: v2026.12.50 published as GitHub Release (release id 499498658, published 2026-12-27T11:55:16Z; tag CI Linux); Release `package.zip` 2353820 B / SHA-256 `fa5a5cd31b24717426990ec5d583e071e9f818f8253c43ebcb4daba23dad3d4c` (`package.zip.sha256` 78 B asset SHA-256 `8aa0cb1f3124ce0a3e76d05f1aaf92aee5d6b2475c89597742a03736d06809fa` written back from the Release); local Windows snapshot 2353820 B / SHA-256 `13f73db1b8de4b455f7e95b179fc579505f4dc327086165008f5ee1c6f560384` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,792 B / SHA-256 `a99cd77b26b8c30d49e1389e5d1f1018a2cf9ff953bcc499fbd735b62fd0871d`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

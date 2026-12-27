@@ -10,6 +10,7 @@
 - **移动端大纲复制热区**：大纲复制按钮在移动端保持紧凑外观的同时提供 44×44 真实触控热区。
 - **只读内核 MCP `lv_glean`**：复用共享 `lv-kernel-mcp` 封装，保持只读；`stats` / `list_inbox` / `search_items` / `get_item` 以 SQL 实时属性为准，`get_item` 取摘录前实时复核 box 归属且排除 internal，60/60 思源 3.9.1 隔离 `/mcp` E2E 通过。
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.50`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+- **发布资产**：v2026.12.50 Release（2026-12-27，tag CI Linux，release id 499498658，published 2026-12-27T11:55:16Z）：`package.zip` 2353820 B / SHA-256 `fa5a5cd31b24717426990ec5d583e071e9f818f8253c43ebcb4daba23dad3d4c`（`package.zip.sha256` 已按 Release 实际资产回写；`package.zip.sha256` 78 B asset SHA-256 `8aa0cb1f3124ce0a3e76d05f1aaf92aee5d6b2475c89597742a03736d06809fa`）；本地 Windows 快照 2353820 B / SHA-256 `13f73db1b8de4b455f7e95b179fc579505f4dc327086165008f5ee1c6f560384`（平台构建差异，大小相同、哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,792 B / SHA-256 `a99cd77b26b8c30d49e1389e5d1f1018a2cf9ff953bcc499fbd735b62fd0871d`。
 
 ## v2026.12.48 - 2026-12-27
 
