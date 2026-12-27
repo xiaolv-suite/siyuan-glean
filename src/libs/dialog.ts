@@ -214,13 +214,9 @@ export const simpleDialog = (args: {
             const mobileCloseBtn = document.createElement("button");
             mobileCloseBtn.type = "button";
             mobileCloseBtn.className = "b3-dialog__close glean-mobile-dialog-close";
-            mobileCloseBtn.setAttribute("role", "button");
             mobileCloseBtn.setAttribute("aria-label", args.closeLabel ?? args.title);
-            mobileCloseBtn.setAttribute("tabindex", "0");
             mobileCloseBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width: 20px; height: 20px;" aria-hidden="true"><use xlink:href="#iconGleanClose"></use></svg>`;
             const btnSize = isMobileDialogViewport() ? "44px" : "32px";
-            mobileCloseBtn.style.minWidth = btnSize;
-            mobileCloseBtn.style.minHeight = btnSize;
             mobileCloseBtn.style.width = btnSize;
             mobileCloseBtn.style.height = btnSize;
             mobileCloseBtn.style.display = "inline-flex";
@@ -291,6 +287,8 @@ export const simpleDialog = (args: {
     mountPlatformDialogTitleWrap(dialog.element, args.title);
     dialog.element.querySelector(".dialog-content")?.appendChild(args.ele);
     disposeFocus = installModalFocus(modalRoot, { onClose: requestClose, returnFocus: previousFocus });
+    // 初始焦点落在对话框容器（tabindex=-1），避免打开即给关闭钮画焦点环；Tab 仍可进入首个控件。
+    setTimeout(() => modalRoot.focus(), 0);
     return {
         dialog,
         close: requestClose
