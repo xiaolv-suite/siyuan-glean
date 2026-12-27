@@ -943,11 +943,11 @@ export async function flushPendingClips(facade: GleanFacade, options: { force?: 
 
 /** 安装网络恢复与切回前台的自动同步监听器 */
 export function installClipSyncQueue(facade: GleanFacade): () => void {
-    if (facade?.i18n) boundI18n = facade.i18n;
     if (facade?.pluginInstance) {
         bindPendingClipPlugin(facade.pluginInstance);
         void hydratePendingClips(facade.pluginInstance).catch(() => undefined);
     }
+    if (facade?.i18n) boundI18n = facade.i18n;
     if (typeof window === "undefined") return () => {};
 
     const tryFlush = () => {
@@ -974,5 +974,7 @@ export function installClipSyncQueue(facade: GleanFacade): () => void {
         window.clearTimeout(initialTimer);
         window.removeEventListener("online", handleOnline);
         document.removeEventListener("visibilitychange", handleVisibility);
+        boundI18n = null;
+        boundPlugin = null;
     };
 }
