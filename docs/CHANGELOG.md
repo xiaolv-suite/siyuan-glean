@@ -12,6 +12,7 @@
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.48`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
 
 - **本地构建（2026-12-27，Windows 本地构建）**：`dist/index.js` 676419 B（gzip 220484 B）、`dist/index.css` 570603 B（gzip 77148 B）、`package.zip` 2339632 B / SHA-256 `70de6b79efcf5800591109551ab4570c9f5eb98477b6ea384a17a12d484c28bc`（本地快照留档）；`check:bundle` PASS（主包 220484 ≤ 277868 B，余 57384 B）；16 分包与全局 CSS 全 PASS（raw 3688232 B、gzip 1062188 B，均低于已批准基线）；`pnpm test` 2219 tests / 2218 pass / 0 fail / 1 skipped（既有 skip）。
+- **发布资产**：v2026.12.48 Release（2026-12-27，tag CI Linux，release id 499214720，published 2026-12-27T05:33:14Z）：`package.zip` 2339632 B / SHA-256 `558b9dc9538d500dcc94a9b98541239618a9b72b087d7e2ec8f994215ce7c173`（`package.zip.sha256` 已按 Release 实际资产回写；`package.zip.sha256` 78 B asset SHA-256 `1850a3ba36065af5d4f0c34d1219c8ecc22d59f90dd38bfd256f49dda152318c`）；本地 Windows 快照 2339632 B / SHA-256 `70de6b79efcf5800591109551ab4570c9f5eb98477b6ea384a17a12d484c28bc`（平台构建差异，大小相同、哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `f7a300065547678c27d5ff66d2e67e4ccfe214e59830b8fac05e86d0effa23cf`。
 ## v2026.12.43 - 2026-12-25
 
 ### 第一波核心流程打磨：模式切换防重入、截断提示、待核查导出与粘贴全文（拾遗）
