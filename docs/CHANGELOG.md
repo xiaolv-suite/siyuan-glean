@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.50 - 2026-12-27
+
+### 裸中文清零、移动端大纲复制热区与只读内核 MCP lv_glean 上线（拾遗）
+
+> 承接 `v2026.12.48`（上一版）。本版为 v2026.12.50 统一发版之拾遗仓：清零剩余 20 处裸中文（20→0）并补齐中英文 i18n 键；修复移动端大纲复制按钮 44×44 真实触控热区；新增只读内核 MCP 能力 `lv_glean`（`stats` / `list_inbox` / `search_items` / `get_item` 四个只读 action，SQL 实时属性为准、`get_item` 实时复核归属）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **裸中文清零（20→0）**：剩余通知与 Svelte 文本中的裸中文全部迁移到中英文 i18n 字典，缺词安全回落；不改功能逻辑。
+- **移动端大纲复制热区**：大纲复制按钮在移动端保持紧凑外观的同时提供 44×44 真实触控热区。
+- **只读内核 MCP `lv_glean`**：复用共享 `lv-kernel-mcp` 封装，保持只读；`stats` / `list_inbox` / `search_items` / `get_item` 以 SQL 实时属性为准，`get_item` 取摘录前实时复核 box 归属且排除 internal，60/60 思源 3.9.1 隔离 `/mcp` E2E 通过。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.50`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
 ## v2026.12.48 - 2026-12-27
 
 ### UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步（拾遗）
