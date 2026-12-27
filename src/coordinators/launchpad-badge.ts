@@ -213,7 +213,7 @@ export class LaunchpadBadgeCoordinator {
                     await this.addCurrentDocToLibraryFn();
                     if (typeof lvLaunchpad?.haptic === "function") lvLaunchpad.haptic(10);
                 } else {
-                    showNotice("剪贴板内容为空，请先复制需要剪藏的链接或文本", 3500, "warn");
+                    showNotice(t(this.getI18n(), "msg.launchpadClipboardEmpty"), 3500, "warn");
                 }
                 return;
             }
@@ -259,7 +259,7 @@ export class LaunchpadBadgeCoordinator {
                                 isUrl,
                                 requestId,
                                 createAttempted: true,
-                            });
+                            }, this.getI18n());
                         } catch {
                             // 队列写入失败时仍提示用户复制草稿
                         }
@@ -411,7 +411,7 @@ export class LaunchpadBadgeCoordinator {
                                 ],
                             });
                         } catch {
-                            showNotice("剪藏创建结果未知，为避免重复建文未加入重放队列", 4000, "warn");
+                            showNotice(t(this.getI18n(), "msg.clipUnknownNotQueued"), 4000, "warn");
                         }
                         return;
                     }
@@ -427,7 +427,7 @@ export class LaunchpadBadgeCoordinator {
                             isUrl,
                             requestId: requestId || undefined,
                             ...(createdDocId ? { createdDocId, createdDocVerified: true } : {}),
-                        });
+                        }, this.getI18n());
                     } catch (queueErr) {
                         console.warn("[glean] 离线队列写入失败:", queueErr);
                     }
@@ -445,7 +445,7 @@ export class LaunchpadBadgeCoordinator {
                     .slice(0, 5);
 
                 if (candidates.length === 0) {
-                    showNotice("未读文章均已生成结构化摘要", 3000, "info");
+                    showNotice(t(this.getI18n(), "msg.batchAllSummarized"), 3000, "info");
                     return;
                 }
 
@@ -491,15 +491,15 @@ export class LaunchpadBadgeCoordinator {
                 );
 
                 if (wasAborted) {
-                    showNotice(`已停止批量生成，已完成 ${okCount}/${total} 篇`, 3000, "info");
+                    showNotice(t(this.getI18n(), "msg.batchStopped", { ok: okCount, total }), 3000, "info");
                 } else if (okCount > 0) {
-                    showNotice(`已完成 ${okCount}/${total} 篇文章的 AI 结构化摘要`, 3500, "success");
+                    showNotice(t(this.getI18n(), "msg.batchSummariesDone", { ok: okCount, total }), 3500, "success");
                 } else {
-                    showNotice("未能生成 AI 结构化摘要，请检查模型配置或今日额度", 3500, "warn");
+                    showNotice(t(this.getI18n(), "msg.batchSummariesUnavailable"), 3500, "warn");
                 }
             } catch (err) {
                 console.warn("[glean] 批量生成摘要失败:", err);
-                showNotice("批量生成摘要失败", 3000, "error");
+                showNotice(t(this.getI18n(), "msg.batchSummariesFailed"), 3000, "error");
             }
             return;
         }
@@ -569,7 +569,7 @@ export class LaunchpadBadgeCoordinator {
                             isUrl: true,
                             requestId,
                             createAttempted: true,
-                        });
+                        }, this.getI18n());
                     } catch {
                         // 队列写入失败时仍提示用户复制草稿
                     }
@@ -624,12 +624,12 @@ export class LaunchpadBadgeCoordinator {
                         return;
                     } else {
                         console.warn("[glean] 网页全文收录失败:", err);
-                        showNotice("网页全文收录失败", 3000, "error");
+                        showNotice(t(this.getI18n(), "msg.webCaptureFailed"), 3000, "error");
                         return;
                     }
                 }
                 if (!isValidBlockId(docId)) {
-                    showNotice("网页全文收录失败", 3000, "error");
+                    showNotice(t(this.getI18n(), "msg.webCaptureFailed"), 3000, "error");
                     return;
                 }
                 if (!(await verifyClipDocOwnership(docId, requestId))) {
@@ -690,7 +690,7 @@ export class LaunchpadBadgeCoordinator {
                     this.notifyDataChangedFn();
                 } catch (err) {
                     console.warn("[glean] 网页全文收录后续标注入库失败:", err);
-                    showNotice("网页全文收录失败", 3000, "error");
+                    showNotice(t(this.getI18n(), "msg.webCaptureFailed"), 3000, "error");
                 }
             });
             return;

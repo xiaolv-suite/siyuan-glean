@@ -4,6 +4,7 @@
  */
 import type { GleanFacade } from "../types.ts";
 import type { GleanSettings } from "./settings.ts";
+import { t, type I18nBundle } from "../libs/i18n.ts";
 import { lvLaunchpad, notifyClipSuccess, lvActivity, showNotice, lvNotify, type CardNoticeOptions } from "../libs/notice.ts";
 import { sanitizeDocTitleSegment, sanitizeRootPrefix } from "../domain/path-sanitize.ts";
 import { newClipRequestId } from "../api/client.ts";
@@ -53,9 +54,11 @@ const unpersistedDrafts: PendingClipItem[] = [];
 type PluginQueueStorage = {
     loadData?: (name: string) => Promise<unknown>;
     saveData?: (name: string, data: unknown) => Promise<unknown>;
+    i18n?: Record<string, unknown>;
 };
 
 let boundPlugin: PluginQueueStorage | null = null;
+let boundI18n: I18nBundle | null = null;
 let memoryQueueMirror: PendingClipItem[] | null = null;
 /** 本会话已弹过待确认通知的条目；与 item.status 解耦，避免 hydrate 先行改写状态导致通知永不出。 */
 const notifiedReviewIds = new Set<string>();
@@ -72,10 +75,12 @@ function notifyQueueChanged(): void {
 
 export function bindPendingClipPlugin(plugin: PluginQueueStorage | null): void {
     boundPlugin = plugin;
+    boundI18n = (plugin?.i18n as I18nBundle | undefined) ?? null;
 }
 
 export async function hydratePendingClips(plugin: PluginQueueStorage): Promise<PendingClipItem[]> {
     boundPlugin = plugin;
+    if (plugin.i18n) boundI18n = plugin.i18n as I18nBundle;
     let diskItems: PendingClipItem[] = [];
     let diskReadOk = false;
     try {
@@ -169,20 +174,21 @@ function savePendingClips(items: PendingClipItem[]): void {
     notifyQueueChanged();
 }
 
-function copyDraftToClipboard(text: string): void {
+function copyDraftToClipboard(text: string, i18n: I18nBundle | null = boundI18n): void {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         void navigator.clipboard.writeText(text).then(() => {
-            showNotice("已复制草稿正文到剪贴板", 2500, "info");
+            showNotice(t(i18n ?? {}, "msg.draftCopied"), 2500, "info");
         }).catch(() => {
-            showNotice("无法自动复制，请手动保存当前草稿内容", 3500, "error");
+            showNotice(t(i18n ?? {}, "msg.draftCopyFailed"), 3500, "error");
         });
     } else {
-        showNotice("当前环境不支持剪贴板写入，请手动保存正文", 3500, "error");
+        showNotice(t(i18n ?? {}, "msg.clipboardUnsupported"), 3500, "error");
     }
 }
 
 /** 入队暂存：持久化失败或原队列读取失败绝不覆盖既有正文，保留可复制草稿并冒泡异常 */
-export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt">): PendingClipItem {
+export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt">, i18n?: I18nBundle): PendingClipItem {
+    const uiI18n = i18n ?? boundI18n ?? {};
     const item: PendingClipItem = {
         ...clip,
         id: `pend_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -205,16 +211,16 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
             const cardOptions: CompatCardNoticeOptions = {
                 source: "小驴拾遗",
                 category: "clip-queue-error",
-                title: "离线剪藏持久化失败",
-                message: `本地离线队列写入失败（${reason}），请复制草稿正文避免内容丢失`,
+                title: t(uiI18n, "msg.offlinePersistFailedTitle"),
+                message: t(uiI18n, "msg.offlinePersistFailedMessage", { reason }),
                 level: "error",
                 duration: 10000,
                 allowMute: false,
                 actions: [
                     {
-                        label: "复制草稿正文",
+                        label: t(uiI18n, "msg.copyDraft"),
                         primary: true,
-                        onClick: () => copyDraftToClipboard(item.md),
+                        onClick: () => copyDraftToClipboard(item.md, uiI18n),
                     },
                 ],
             };
@@ -225,7 +231,7 @@ export function enqueuePendingClip(clip: Omit<PendingClipItem, "id" | "createdAt
         throw err;
     }
     lvLaunchpad.haptic(10);
-    showNotice("网络暂不可用，已存入离线待同步队列，恢复后将自动入库", 4000, "info");
+    showNotice(t(uiI18n, "msg.offlineQueued"), 4000, "info");
     return item;
 }
 
@@ -292,7 +298,7 @@ export async function retryPendingClipAsNewCopy(facade: GleanFacade, id: string)
         nextRetryAt: undefined,
         lastError: undefined,
     })) {
-        showNotice("待确认剪藏副本创建失败：无法写入本地队列", 4000, "error");
+        showNotice(t(facade?.i18n ?? boundI18n ?? {}, "msg.pendingCopySaveFailed"), 4000, "error");
         return false;
     }
     await flushPendingClips(facade, { force: true });
@@ -605,6 +611,7 @@ function isValidBlockIdPattern(value: unknown): value is string {
 /** 静默刷新并重试离线队列 */
 export async function flushPendingClips(facade: GleanFacade, options: { force?: boolean; isLoaded?: () => boolean } = {}): Promise<number> {
     if (facade?.pluginInstance) bindPendingClipPlugin(facade.pluginInstance);
+    if (facade?.i18n) boundI18n = facade.i18n;
     const stillLoaded = (): boolean => {
         if (typeof options.isLoaded === "function") return options.isLoaded() !== false;
         const plugin = facade?.pluginInstance as { loaded?: boolean } | null | undefined;
@@ -940,6 +947,7 @@ export function installClipSyncQueue(facade: GleanFacade): () => void {
         bindPendingClipPlugin(facade.pluginInstance);
         void hydratePendingClips(facade.pluginInstance).catch(() => undefined);
     }
+    if (facade?.i18n) boundI18n = facade.i18n;
     if (typeof window === "undefined") return () => {};
 
     const tryFlush = () => {
@@ -966,5 +974,7 @@ export function installClipSyncQueue(facade: GleanFacade): () => void {
         window.clearTimeout(initialTimer);
         window.removeEventListener("online", handleOnline);
         document.removeEventListener("visibilitychange", handleVisibility);
+        boundI18n = null;
+        boundPlugin = null;
     };
 }
