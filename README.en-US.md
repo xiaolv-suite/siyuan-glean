@@ -36,6 +36,7 @@
 - **Mobile 390 real-shot fixes**: settings switches and focus rings no longer squeeze or misalign, and the reading sync floating button no longer covers content at 390 width.
 - **Shared lv-kit T0**: synced the slimmed real-time `getDoc()` `lv-notice-kit.ts` projection and the new `lv-kernel-mcp.ts` wrapper (30 generated lock entries, `sourceCommit` stays `2397956b…`).
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
+- **Release receipt**: v2026.12.48 published as GitHub Release (release id 499214720, published 2026-12-27T05:33:14Z; tag CI Linux); Release `package.zip` 2339632 B / SHA-256 `558b9dc9538d500dcc94a9b98541239618a9b72b087d7e2ec8f994215ce7c173` (`package.zip.sha256` 78 B asset SHA-256 `1850a3ba36065af5d4f0c34d1219c8ecc22d59f90dd38bfd256f49dda152318c` written back from the Release); local Windows snapshot 2339632 B / SHA-256 `70de6b79efcf5800591109551ab4570c9f5eb98477b6ea384a17a12d484c28bc` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,549 B / SHA-256 `f7a300065547678c27d5ff66d2e67e4ccfe214e59830b8fac05e86d0effa23cf`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
