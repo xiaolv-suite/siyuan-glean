@@ -436,6 +436,34 @@ async function seedTestData() {
         "custom-clip-summary": "真实归档摘要",
         "custom-clip-src": "manual",
     });
+    const staleDeletedId = await createClipDoc(openNid, "/04-小驴拾遗/MCP演示/陈旧缓存待删", "陈旧缓存待删文档", {
+        "custom-clip-status": "inbox",
+        "custom-clip-url": "https://example.invalid/stale-del",
+        "custom-clip-site": "example.invalid",
+        "custom-clip-author": "缓存",
+        "custom-clip-time": "20261222080000",
+        "custom-clip-words": "100",
+        "custom-clip-minutes": "1",
+        "custom-clip-priority": "3",
+        "custom-clip-rating": "0",
+        "custom-clip-ai-tags": "缓存",
+        "custom-clip-summary": "STALE_DELETED_SUMMARY_REAL",
+        "custom-clip-src": "manual",
+    }, "STALE_DELETED_BODY_REAL");
+    const staleMovedId = await createClipDoc(openNid, "/04-小驴拾遗/MCP演示/陈旧缓存待迁", "陈旧缓存待迁文档", {
+        "custom-clip-status": "inbox",
+        "custom-clip-url": "https://example.invalid/stale-moved",
+        "custom-clip-site": "example.invalid",
+        "custom-clip-author": "缓存",
+        "custom-clip-time": "20261222080000",
+        "custom-clip-words": "100",
+        "custom-clip-minutes": "1",
+        "custom-clip-priority": "3",
+        "custom-clip-rating": "0",
+        "custom-clip-ai-tags": "缓存",
+        "custom-clip-summary": "STALE_MOVED_SUMMARY_REAL",
+        "custom-clip-src": "manual",
+    }, "STALE_MOVED_BODY_REAL");
     const closedSecretId = await createClipDoc(closedNid, "/关闭本/MCP保密文章", "SECRET_CLOSED_TITLE_REAL", {
         "custom-clip-status": "inbox",
         "custom-clip-summary": "SECRET_CLOSED_SUMMARY_REAL",
@@ -461,10 +489,10 @@ async function seedTestData() {
             stmt: "SELECT COUNT(*) AS c FROM attributes WHERE name = 'custom-clip-status'",
         });
         indexed = Number(rows?.[0]?.c ?? 0);
-        if (indexed >= 7) break;
+        if (indexed >= 9) break;
         await sleep(500);
     }
-    if (indexed < 7) throw new Error(`custom-clip attributes not indexed, count=${indexed}`);
+    if (indexed < 9) throw new Error(`custom-clip attributes not indexed, count=${indexed}`);
 
     await api("/api/notebook/closeNotebook", { notebook: closedNid });
     const lsAfterClose = await api("/api/notebook/lsNotebooks", {});
@@ -487,30 +515,32 @@ async function seedTestData() {
             version: 1,
             updatedAt: new Date(now).toISOString(),
             clips: {
-                "doc-cache-open": {
-                    id: "doc-cache-open",
-                    title: "缓存稍后读",
-                    hpath: "/04-小驴拾遗/缓存",
+                "doc-stale-cache-only": {
+                    id: "doc-stale-cache-only",
+                    title: "STALE_CACHE_ONLY_TITLE",
+                    hpath: "/04-小驴拾遗/陈旧纯缓存",
                     box: openNid,
-                    status: "later",
-                    url: "https://example.com/cache",
-                    site: "example.com",
-                    author: "缓存作者",
-                    time: "20261221080000",
-                    words: 200,
-                    minutes: 1,
-                    priority: 3,
-                    rating: 0,
-                    favorite: false,
-                    tags: ["缓存"],
-                    aiTags: ["缓存"],
-                    summary: "缓存摘要真实",
-                    src: "import-omnivore",
-                    contentType: "fulltext",
-                    timeSource: "source",
-                    surfaced: "",
-                    pinned: "",
-                    updated: "20261221080000",
+                    status: "inbox",
+                    summary: "STALE_CACHE_ONLY_SUMMARY",
+                    updated: "20261228080000",
+                },
+                "doc-stale-moved": {
+                    id: staleMovedId,
+                    title: "陈旧缓存待迁文档",
+                    hpath: "/04-小驴拾遗/MCP演示/陈旧缓存待迁",
+                    box: openNid,
+                    status: "inbox",
+                    summary: "STALE_MOVED_SUMMARY_REAL",
+                    updated: "20261228080000",
+                },
+                "doc-stale-deleted": {
+                    id: staleDeletedId,
+                    title: "陈旧缓存待删文档",
+                    hpath: "/04-小驴拾遗/MCP演示/陈旧缓存待删",
+                    box: openNid,
+                    status: "inbox",
+                    summary: "STALE_DELETED_SUMMARY_REAL",
+                    updated: "20261228080000",
                 },
                 "doc-closed-secret": {
                     id: closedSecretId,
@@ -556,7 +586,7 @@ async function seedTestData() {
         encNid,
         otherNid,
         today,
-        docIds: { inboxId, laterId, doneId, archivedId, closedSecretId, encSecretId, otherSecretId },
+        docIds: { inboxId, laterId, doneId, archivedId, staleDeletedId, staleMovedId, closedSecretId, encSecretId, otherSecretId },
         indexed,
     };
 }
@@ -640,14 +670,14 @@ async function runNormalScenario() {
 
         const stats = await call("stats");
         const st = stats.parsed.payload;
-        must("stats 聚合正确（total=5 / 状态计数 / 候选2 / 今日重浮 / 未读 / 逾期）",
-            st?.ok === true && st?.data?.total === 5 &&
-                st.data.byStatus?.inbox === 1 && st.data.byStatus?.later === 2 &&
+        must("stats 聚合正确（total=6 / 状态计数 / 候选2 / 今日重浮 / 未读 / 逾期）",
+            st?.ok === true && st?.data?.total === 6 &&
+                st.data.byStatus?.inbox === 3 && st.data.byStatus?.later === 1 &&
                 st.data.byStatus?.reading === 0 && st.data.byStatus?.done === 1 && st.data.byStatus?.archived === 1 &&
                 st.data.byStatus?.reference === 0 &&
-                st.data.pendingTriage === 1 && st.data.pendingCandidates === 2 &&
+                st.data.pendingTriage === 3 && st.data.pendingCandidates === 2 &&
                 st.data.todayResurfaced === 1 && st.data.todayResurfaceReadable === 2 &&
-                st.data.unread?.total === 3 && st.data.overdue === 1 &&
+                st.data.unread?.total === 4 && st.data.overdue === 1 &&
                 st.data.anchorNotebooks?.configured === 3 && st.data.anchorNotebooks?.allowed === 1,
             snippet(st?.data ?? st, 300));
         const statsRaw = JSON.stringify(stats.result);
@@ -657,14 +687,13 @@ async function runNormalScenario() {
 
         const inbox = await call("list_inbox", { limit: 50 });
         const ib = inbox.parsed.payload;
+        const inboxItem = ib?.data?.items?.find((it) => it.id === seed.docIds.inboxId);
         must("list_inbox 返回 inbox 元数据且不含摘要/正文",
-            ib?.ok === true && ib?.data?.total === 1 && ib?.data?.items?.length === 1 &&
-                ib.data.items[0].id === seed.docIds.inboxId &&
-                ib.data.items[0].title === "待分拣文章甲" &&
-                ib.data.items[0].box === seed.openNid &&
-                !("summary" in ib.data.items[0]) && !("excerpt" in ib.data.items[0]) &&
-                !("content" in ib.data.items[0]) && !("markdown" in ib.data.items[0]),
-            snippet(ib?.data?.items?.[0] ?? ib, 220));
+            ib?.ok === true && ib?.data?.total === 3 && ib?.data?.items?.length === 3 &&
+                inboxItem?.title === "待分拣文章甲" &&
+                inboxItem?.box === seed.openNid &&
+                ib.data.items.every((it) => !("summary" in it) && !("excerpt" in it) && !("content" in it) && !("markdown" in it)),
+            snippet(inboxItem ?? ib, 220));
 
         const searchKeyword = await call("search_items", { keyword: "长摘要核心" });
         const sk = searchKeyword.parsed.payload;
@@ -690,13 +719,17 @@ async function runNormalScenario() {
         const searchSource = await call("search_items", { source: "web-clipper" });
         must("search_items(source=web-clipper) 命中 2 篇 web-clipper 文章",
             searchSource.parsed.payload?.ok === true && searchSource.parsed.payload?.data?.total === 2);
+        const searchCacheOnly = await call("search_items", { query: "STALE_CACHE_ONLY" });
+        must("search_items 不复活仅存在于陈旧的同锚点缓存条目",
+            searchCacheOnly.parsed.payload?.ok === true && searchCacheOnly.parsed.payload?.data?.total === 0);
         const searchCache = await call("search_items", { query: "缓存" });
-        must("search_items(query=缓存) 命中同锚点缓存条目",
-            searchCache.parsed.payload?.ok === true && searchCache.parsed.payload?.data?.items?.[0]?.id === "doc-cache-open");
+        must("search_items(query=缓存) 命中实时存在的 2 篇待迁/待删文档",
+            searchCache.parsed.payload?.ok === true && searchCache.parsed.payload?.data?.total === 2 &&
+                searchCache.parsed.payload?.data?.items?.map((i) => i.id).sort().join(",") === [seed.docIds.staleDeletedId, seed.docIds.staleMovedId].sort().join(","));
         const searchPage1 = await call("search_items", { limit: 2 });
         const searchPage2 = await call("search_items", { limit: 2, cursor: searchPage1.parsed.payload?.data?.nextCursor });
         must("search_items 分页 limit=2 + cursor 连续",
-            searchPage1.parsed.payload?.data?.total === 5 &&
+            searchPage1.parsed.payload?.data?.total === 6 &&
                 searchPage1.parsed.payload?.data?.items?.length === 2 &&
                 searchPage1.parsed.payload?.data?.nextCursor === "2" &&
                 searchPage2.parsed.payload?.data?.items?.length === 2 &&
@@ -782,7 +815,7 @@ async function runNormalScenario() {
         const modernCall = await modernPost("tools/call", { name: pluginTool.name, arguments: { action: "stats" } }, { "Mcp-Name": pluginTool.name });
         const modernCallParsed = JSON.parse(toolText(modernCall.json?.result) || "{}");
         must("现代协议 tools/call（Mcp-Method + Mcp-Name + _meta）返回 stats 成功信封",
-            modernCall.status === 200 && modernCallParsed?.ok === true && modernCallParsed?.data?.total === 5,
+            modernCall.status === 200 && modernCallParsed?.ok === true && modernCallParsed?.data?.total === 6,
             `HTTP ${modernCall.status}, total=${modernCallParsed?.data?.total}`);
         report.evidence.modernList = { status: modernList.status, toolsCount: modernTools.length };
         report.evidence.modernCall = { status: modernCall.status, total: modernCallParsed?.data?.total ?? null };
@@ -850,6 +883,35 @@ async function runEncryptedScenario() {
         } : null;
         must("隔离真核 lsNotebooks 将 encNid 标记为 encrypted=true", Boolean(encMeta && encMeta.encrypted === true), snippet(encMeta ?? null, 160));
 
+        const seed = seededData;
+        await api("/api/filetree/removeDocByID", { id: seed.docIds.staleDeletedId });
+        const staleRows = await api("/api/query/sql", { stmt: `SELECT path FROM blocks WHERE type='d' AND id='${seed.docIds.staleMovedId}' LIMIT 1` });
+        const stalePath = String(staleRows?.[0]?.path || "");
+        if (!stalePath) throw new Error("stale moved doc path missing");
+        const otherRows = await api("/api/query/sql", { stmt: `SELECT path FROM blocks WHERE type='d' AND id='${seed.docIds.otherSecretId}' LIMIT 1` });
+        const otherPath = String(otherRows?.[0]?.path || "");
+        let moved = false;
+        let moveErr = "";
+        for (const toPath of [otherPath.replace(/\.sy$/, ""), otherPath, "/"].filter(Boolean)) {
+            try {
+                await api("/api/filetree/moveDocs", { fromPaths: [stalePath], toNotebook: seed.otherNid, toPath });
+                moved = true;
+                break;
+            } catch (e) { moveErr = String(e?.message || e); }
+        }
+        if (!moved) throw new Error("moveDocs failed: " + moveErr);
+        let staleSynced = false;
+        let movedBox = "";
+        for (let i = 0; i < 40; i++) {
+            const delRows = await api("/api/query/sql", { stmt: `SELECT COUNT(*) AS c FROM blocks WHERE type='d' AND id='${seed.docIds.staleDeletedId}'` });
+            const mvRows = await api("/api/query/sql", { stmt: `SELECT box FROM blocks WHERE type='d' AND id='${seed.docIds.staleMovedId}' LIMIT 1` });
+            movedBox = String(mvRows?.[0]?.box || "");
+            if (Number(delRows?.[0]?.c ?? 0) === 0 && movedBox === seed.otherNid) { staleSynced = true; break; }
+            await sleep(300);
+        }
+        report.evidence.staleCache = { deletedId: seed.docIds.staleDeletedId, movedId: seed.docIds.staleMovedId, movedBox, staleSynced };
+        must("真实内核完成陈旧缓存夹具迁出/删除（删除不可见、迁至非锚点 otherNid）", staleSynced, snippet(report.evidence.staleCache, 200));
+
         const client = new McpClient();
         await client.initialize();
         const tools = await waitForPluginTool(client);
@@ -857,16 +919,29 @@ async function runEncryptedScenario() {
         must("加密本场景 tools/list 仍有 lv_glean 工具", Boolean(pluginTool));
         const call = async (action, extra = {}) => parseToolPayload(await client.callTool(pluginTool.name, { action, ...extra })).payload;
         const stats = await call("stats");
-        must("加密本无论 live 还是 glean-index.json 缓存均被剔除（allowed=1 / total=5 / 候选 2）",
-            stats?.ok === true && stats.data.total === 5 && stats.data.anchorNotebooks?.configured === 4 &&
+        must("加密本/迁出/删除/陈旧缓存均被剔除（allowed=1 / total=4 / 候选 2）",
+            stats?.ok === true && stats.data.total === 4 && stats.data.anchorNotebooks?.configured === 4 &&
                 stats.data.anchorNotebooks?.allowed === 1 && stats.data.pendingCandidates === 2 &&
-                !JSON.stringify(stats).includes("SECRET_ENC"),
-            snippet(stats?.data ?? stats, 240));
-        const search = await call("search_items", { keyword: "SECRET_ENC" });
-        must("加密本条目 search_items 零命中", search?.ok === true && search.data.total === 0 && !JSON.stringify(search).includes("SECRET_ENC"));
-        const get = await call("get_item", { id: seededData.docIds.encSecretId });
-        must("加密本条目 get_item 返回 ITEM_NOT_FOUND 且不泄露",
-            get?.ok === false && get?.error?.code === "ITEM_NOT_FOUND" && !JSON.stringify(get).includes("SECRET_ENC"));
+                stats.data.byStatus?.inbox === 1 && stats.data.byStatus?.later === 1 &&
+                stats.data.todayResurfaceReadable === 1 && stats.data.unread?.total === 2 &&
+                !["SECRET_ENC", "STALE_MOVED", "STALE_DELETED", "STALE_CACHE_ONLY"].some((m) => JSON.stringify(stats).includes(m)),
+            snippet(stats?.data ?? stats, 280));
+        for (const [label, keyword] of [["enc", "SECRET_ENC"], ["staleMoved", "STALE_MOVED"], ["staleDeleted", "STALE_DELETED"], ["staleCacheOnly", "STALE_CACHE_ONLY"]]) {
+            const search = await call("search_items", { keyword });
+            must(`${label} search_items 零命中`, search?.ok === true && search.data.total === 0 &&
+                !JSON.stringify(search).includes(keyword), snippet(search?.data ?? search, 140));
+        }
+        for (const [label, id, marker] of [
+            ["加密本", seededData.docIds.encSecretId, "SECRET_ENC"],
+            ["迁出陈旧缓存", seededData.docIds.staleMovedId, "STALE_MOVED"],
+            ["删除陈旧缓存", seededData.docIds.staleDeletedId, "STALE_DELETED"],
+            ["纯陈旧缓存", "doc-stale-cache-only", "STALE_CACHE_ONLY"],
+        ]) {
+            const get = await call("get_item", { id });
+            must(`${label}条目 get_item 返回 ITEM_NOT_FOUND 且不泄露`,
+                get?.ok === false && get?.error?.code === "ITEM_NOT_FOUND" && !JSON.stringify(get).includes(marker),
+                snippet(get ?? null, 140));
+        }
     } finally {
         await stopKernel();
     }

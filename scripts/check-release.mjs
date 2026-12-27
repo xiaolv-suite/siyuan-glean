@@ -117,6 +117,11 @@ if (fs.existsSync(path.join(dist, "kernel.js"))) {
         [/\bprocess\s*\./, "process."],
         [/\blocalStorage\b/, "localStorage"],
         [/\bmodule\.exports\b/, "module.exports"],
+        [/\bglobalThis\b/, "globalThis"],
+        [/\bBuffer\b/, "Buffer"],
+        [/\bXMLHttpRequest\b/, "XMLHttpRequest"],
+        [/\bcrypto\b/, "crypto"],
+        [/\bsetTimeout\b/, "setTimeout"],
     ].filter(([re]) => re.test(kernelJs)).map(([, label]) => label);
     check("kernel.js goja 安全（无 \\p{ / DOM / Node 全局）", forbidden.length === 0, forbidden.join(",") || "clean");
 }

@@ -79,7 +79,6 @@ function makeFixture() {
             "custom-clip-priority": "4",
             "custom-clip-rating": "3",
             "custom-clip-ai-tags": "效率",
-            "custom-clip-summary": "稍后读摘要",
             "custom-clip-src": "web-clipper",
             "custom-clip-last-surfaced": today,
         },
@@ -140,6 +139,12 @@ function makeFixture() {
             "custom-clip-summary": "SECRET_SQL_LEAK_SUMMARY",
             "custom-clip-src": "manual",
         },
+        "doc-live-internal": {
+            "custom-clip-status": "inbox",
+            "custom-clip-internal": "true",
+            "custom-clip-summary": "INTERNAL_LIVE_SUMMARY",
+            "custom-clip-src": "manual",
+        },
     };
     const liveRows = [
         { id: "doc-inbox-1", title: "待分拣文章甲", hpath: "/04-小驴拾遗/甲", box: "nb-open", updated: "20261227100000", tag: "工作,重要" },
@@ -151,6 +156,7 @@ function makeFixture() {
         { id: "doc-reference-1", title: "参考庚", hpath: "/04-小驴拾遗/庚", box: "nb-open", updated: "20261222080000", tag: "" },
         // 模拟 SQL 越界返回：应用层仍必须按 allowedSet 剔除
         { id: "doc-sql-leak", title: "SECRET_SQL_LEAK_TITLE", hpath: "/enc/泄露", box: "nb-enc", updated: "20261228080000", tag: "" },
+        { id: "doc-live-internal", title: "INTERNAL_LIVE_TITLE", hpath: "/04-小驴拾遗/内部", box: "nb-open", updated: "20261228010000", tag: "" },
     ];
     const files: Record<string, string> = {
         "settings.json": JSON.stringify({
@@ -163,12 +169,21 @@ function makeFixture() {
             version: 1,
             updatedAt: "2026-12-27T00:00:00.000Z",
             clips: {
-                "doc-cache-later": {
-                    id: "doc-cache-later", title: "缓存稍后读", hpath: "/04-小驴拾遗/缓存", box: "nb-open",
-                    status: "later", url: "https://example.com/cache", site: "example.com", author: "缓存作者",
-                    time: "20261221080000", words: 200, minutes: 1, priority: 3, rating: 0, favorite: false,
-                    tags: ["缓存"], aiTags: ["缓存"], summary: "缓存摘要", src: "import-omnivore",
-                    contentType: "fulltext", timeSource: "source", surfaced: "", pinned: "", updated: "20261221080000",
+                "doc-later-1": {
+                    id: "doc-later-1", title: "缓存标题不覆盖实时", box: "nb-open",
+                    status: "later", summary: "缓存补全摘要", tags: ["缓存"], updated: "20261221080000",
+                },
+                "doc-stale-moved": {
+                    id: "doc-stale-moved", title: "STALE_MOVED_TITLE", box: "nb-open", status: "inbox",
+                    summary: "STALE_MOVED_SUMMARY", updated: "20261228080000",
+                },
+                "doc-stale-deleted": {
+                    id: "doc-stale-deleted", title: "STALE_DELETED_TITLE", box: "nb-open", status: "inbox",
+                    summary: "STALE_DELETED_SUMMARY", updated: "20261228080000",
+                },
+                "doc-live-internal": {
+                    id: "doc-live-internal", title: "INTERNAL_CACHE_TITLE", box: "nb-open", status: "inbox",
+                    summary: "INTERNAL_CACHE_SUMMARY", updated: "20261228080000",
                 },
                 "doc-enc-secret": {
                     id: "doc-enc-secret", title: "SECRET_ENC_TITLE", box: "nb-enc", status: "inbox",
@@ -218,11 +233,13 @@ function makeMockSiyuan(opts: { broken?: boolean; quoteAnchor?: boolean } = {}) 
     const sqlResult = (stmt: string): unknown => {
         if (opts.quoteAnchor) return [];
         if (stmt.includes("FROM blocks b")) {
-            if (stmt.includes("b.root_id = ")) {
-                const m = stmt.match(/b\.root_id = '([^']+)'/);
-                const id = m?.[1] ?? "";
-                if (id === "doc-inbox-1") return [{ content: fixture.longBody }];
-                return [];
+            if (stmt.includes("internalFlag")) {
+                const m = stmt.match(/b\.id = '((?:[^']|'')+)'/);
+                const id = m?.[1]?.replace(/''/g, "'") ?? "";
+                const row = fixture.liveRows.find((r) => r.id === id);
+                if (!row) return [];
+                const attrs = fixture.attrsByDoc[id] ?? {};
+                return [{ id: row.id, box: row.box, internalFlag: attrs["custom-clip-internal"] ?? "" }];
             }
             if (stmt.includes("b.type = 'd'")) return fixture.liveRows;
             return [];
@@ -323,19 +340,19 @@ test("stats：锚点隔离、状态计数、候选/重浮/未读/逾期与缓存
     assert.equal(fetchCalls[0]?.endpoint, "/api/notebook/lsNotebooks");
     const d = res.data;
     assert.deepEqual(d.anchorNotebooks, { configured: 6, allowed: 1 });
-    assert.equal(d.total, 8); // 7 篇实时 + 1 篇同锚点缓存；加密/关闭/解锁/越界 SQL 行均剔除
-    assert.deepEqual(d.byStatus, { inbox: 2, later: 2, reading: 1, reference: 1, done: 1, archived: 1 });
+    assert.equal(d.total, 7); // 7 篇实时命中；陈旧/越界/内部缓存均不得复活，实时 internal 剔除
+    assert.deepEqual(d.byStatus, { inbox: 2, later: 1, reading: 1, reference: 1, done: 1, archived: 1 });
     assert.equal(d.pendingTriage, 2);
     assert.equal(d.pendingCandidates, 2); // 仅 nb-open 两个候选；加密/关闭/无 box 候选剔除
     assert.equal(d.todayResurfaced, 1);
-    assert.equal(d.todayResurfaceReadable, 2); // dailyCount=2，eligible=3（inbox2 + 未 surfacing 缓存 later1）
-    assert.deepEqual(d.unread, { inbox: 2, later: 2, reading: 1, total: 5 });
-    assert.equal(d.unreadTotal, 5);
+    assert.equal(d.todayResurfaceReadable, 2); // dailyCount=2，eligible=2（inbox2；later 今日已 surfaced）
+    assert.deepEqual(d.unread, { inbox: 2, later: 1, reading: 1, total: 4 });
+    assert.equal(d.unreadTotal, 4);
     assert.equal(d.overdue, 1);
     assert.equal(d.resurface.dailyCount, 2);
-    assert.equal(d.resurface.eligible, 3);
+    assert.equal(d.resurface.eligible, 2);
     const raw = JSON.stringify(res);
-    for (const secret of ["SECRET_ENC", "SECRET_CLOSED", "SECRET_UNLOCKED", "SECRET_SQL_LEAK"]) {
+    for (const secret of ["SECRET_ENC", "SECRET_CLOSED", "SECRET_UNLOCKED", "SECRET_SQL_LEAK", "STALE_MOVED", "STALE_DELETED", "INTERNAL_LIVE", "INTERNAL_CACHE"]) {
         assert.equal(raw.includes(secret), false, `stats 不得泄露 ${secret}`);
     }
     const sql = fetchCalls.filter((c) => c.endpoint === "/api/query/sql");
@@ -402,7 +419,8 @@ test("search_items：关键字/状态/标签/作者/来源过滤 + 摘要截断 
     const byMulti = await reg.handler({ action: "search_items", keyword: "待分拣 乙" });
     assert.deepEqual(byMulti.data.items.map((i: any) => i.id), ["doc-inbox-2"]);
     const byQueryAlias = await reg.handler({ action: "search_items", query: "缓存" });
-    assert.deepEqual(byQueryAlias.data.items.map((i: any) => i.id), ["doc-cache-later"]);
+    assert.deepEqual(byQueryAlias.data.items.map((i: any) => i.id), ["doc-later-1"]);
+    assert.equal(byQueryAlias.data.items[0].summary, "缓存补全摘要"); // 同 id/同 box 缓存仅补空字段
     const byStatus = await reg.handler({ action: "search_items", status: "archived" });
     assert.deepEqual(byStatus.data.items.map((i: any) => i.id), ["doc-archived-1"]);
     const byTag = await reg.handler({ action: "search_items", tag: "重要" });
@@ -418,13 +436,13 @@ test("search_items：关键字/状态/标签/作者/来源过滤 + 摘要截断 
     const bySite = await reg.handler({ action: "search_items", site: "mp.weixin.qq.com" });
     assert.deepEqual(bySite.data.items.map((i: any) => i.id), ["doc-inbox-2"]);
 
-    for (const secret of ["SECRET_ENC", "SECRET_CLOSED", "SECRET_UNLOCKED", "SECRET_SQL_LEAK"]) {
+    for (const secret of ["SECRET_ENC", "SECRET_CLOSED", "SECRET_UNLOCKED", "SECRET_SQL_LEAK", "STALE_MOVED", "STALE_DELETED", "INTERNAL_LIVE", "INTERNAL_CACHE"]) {
         const r = await reg.handler({ action: "search_items", keyword: secret });
         assert.equal(r.ok, true);
         assert.equal(r.data.total, 0, `search_items 不得命中 ${secret}`);
     }
     const page1 = await reg.handler({ action: "search_items", limit: 2 });
-    assert.equal(page1.data.total, 8);
+    assert.equal(page1.data.total, 7);
     assert.equal(page1.data.items.length, 2);
     assert.equal(page1.data.nextCursor, "2");
     const page2 = await reg.handler({ action: "search_items", limit: 2, cursor: page1.data.nextCursor });
@@ -456,17 +474,23 @@ test("get_item：归属 box 校验、摘要/摘录截断 ≤2000、不整篇回�
     const alias = await reg.handler({ action: "get_item", itemId: "doc-inbox-2" });
     assert.equal(alias.ok, true);
     assert.equal(alias.data.item.id, "doc-inbox-2");
-    const docAlias = await reg.handler({ action: "get_item", docId: "doc-cache-later" });
+    const docAlias = await reg.handler({ action: "get_item", docId: "doc-reading-1" });
     assert.equal(docAlias.ok, true);
-    assert.equal(docAlias.data.item.id, "doc-cache-later");
+    assert.equal(docAlias.data.item.id, "doc-reading-1");
+    assert.ok(fetchCalls.some((c) => c.endpoint === "/api/block/getChildBlocks"), "允许条目应进入摘录读取");
 
-    for (const blockedId of ["doc-enc-secret", "doc-closed-secret", "doc-unlocked-secret", "doc-sql-leak", "not-exist"]) {
+    fetchCalls.length = 0;
+    for (const blockedId of ["doc-enc-secret", "doc-closed-secret", "doc-unlocked-secret", "doc-sql-leak", "doc-stale-moved", "doc-stale-deleted", "doc-live-internal", "not-exist"]) {
         const blocked = await reg.handler({ action: "get_item", id: blockedId });
         assert.equal(blocked.ok, false);
         assert.equal(blocked.error.code, "ITEM_NOT_FOUND");
         assert.equal(JSON.stringify(blocked).includes("SECRET_"), false);
         assert.equal(JSON.stringify(blocked).includes("泄露"), false);
+        assert.equal(JSON.stringify(blocked).includes("STALE_"), false);
+        assert.equal(JSON.stringify(blocked).includes("INTERNAL_"), false);
     }
+    assert.equal(fetchCalls.some((c) => c.endpoint === "/api/block/getChildBlocks"), false, "陈旧缓存/内部/越界条目不得调用 getChildBlocks");
+    assert.ok(fetchCalls.filter((c) => c.endpoint === "/api/query/sql").length >= 8, "拒绝前必须实时 SQL 复核归属");
     const missing = await reg.handler({ action: "get_item" });
     assert.equal(missing.ok, false);
     assert.equal(missing.error.code, "MISSING_ARGUMENT");
@@ -528,4 +552,14 @@ test("内部错误不泄露凭据/Token，日志经共享运行时脱敏", async
     assert.equal(joined.includes("TOP_SECRET_BEARER_123456"), false);
     assert.equal(joined.includes("sk-abcdefghijklmnopqrstuvwxyz"), false);
     assert.equal([...infoLogs, ...warnLogs].join("\n").includes(SECRET_TOKEN), false);
+});
+
+test("onunload 注销失败日志经共享 redactSensitiveText 脱敏", async () => {
+    const { siyuan, warnLogs } = await boot();
+    siyuan.agent.unregisterCapability = async () => { throw new Error(SECRET_AUTH); };
+    await siyuan.plugin.lifecycle.onunload();
+    const joined = warnLogs.join("\n");
+    assert.ok(joined.includes("[siyuan-glean] unregisterCapability failed"));
+    assert.equal(joined.includes("TOP_SECRET_BEARER_123456"), false);
+    assert.equal(joined.includes("sk-abcdefghijklmnopqrstuvwxyz"), false);
 });

@@ -9,6 +9,7 @@ import {
     type KernelMcpSiyuanLike,
     type McpCapabilityDefinition,
     type McpSchema,
+    redactSensitiveText,
 } from "./libs/lv-kernel-mcp";
 import {
     createKernelReadonlyTransport,
@@ -269,8 +270,8 @@ function cleanAuthor(value: string): string {
 function isBlockedNotebook(notebook: NotebookLite | undefined): boolean {
     if (!notebook) return true;
     if (notebook.closed === true || notebook.encrypted === true || notebook.unlocked === true) return true;
-    const state = String(notebook.state ?? "").trim();
-    return state === "Locked" || state === "Unlocked" || state === "Locking" || state === "Unlocking";
+    const state = String(notebook.state ?? "").trim().toLowerCase();
+    return state === "locked" || state === "unlocked" || state === "locking" || state === "unlocking";
 }
 
 async function readSettings(): Promise<SettingsLite> {
@@ -482,11 +483,10 @@ function applyIndexCache(raw: unknown, allowedSet: Set<string>, live: Map<string
         const cached = recordFromIndexEntry(key, value);
         if (!cached || !allowedSet.has(cached.box)) continue;
         const existing = live.get(cached.id);
-        if (!existing) {
-            live.set(cached.id, cached);
-            continue;
-        }
-        // 实时属性优先；仅用同 box 缓存补空字段，绝不覆盖实时事实。
+        // 绝不凭陈旧缓存复活实时缺失（迁出/删除/已加密/已标 internal）条目；
+        // 缓存只能为本次实时 SQL 命中且同 box 的条目补空字段，绝不覆盖实时事实。
+        if (!existing || !allowedSet.has(existing.box)) continue;
+        if (existing.box !== cached.box) continue;
         if (!existing.summary && cached.summary) existing.summary = cached.summary;
         if (existing.tags.length === 0 && cached.tags.length > 0) existing.tags = cached.tags;
         if (existing.aiTags.length === 0 && cached.aiTags.length > 0) existing.aiTags = cached.aiTags;
@@ -755,6 +755,24 @@ async function readExcerpt(docId: string): Promise<string> {
     return parts.join("\n");
 }
 
+/** 纵深防御：返回摘录前实时复核条目仍存在、box 仍属允许锚点本且未被标记 internal。 */
+async function verifyLiveClipOwnership(id: string, allowedSet: Set<string>): Promise<boolean> {
+    const rows = await transport.sqlRows(
+        `SELECT b.id AS id, b.box AS box,
+                (SELECT a.value FROM attributes a WHERE a.block_id = b.id AND a.name = ${sqlQuote(ATTR.internal)} LIMIT 1) AS internalFlag
+         FROM blocks b
+         WHERE b.type = 'd' AND b.id = ${sqlQuote(id)}
+         LIMIT 1`,
+    );
+    const row = rows[0];
+    if (!row) return false;
+    if (asText(row.id).trim() !== id) return false;
+    const box = asText(row.box).trim();
+    if (!box || !allowedSet.has(box)) return false;
+    const internal = asText(row.internalFlag, asText(row.internal)).trim().toLowerCase() === "true";
+    return !internal;
+}
+
 async function actionGetItem(input: Record<string, unknown>): Promise<Record<string, unknown>> {
     const id = readOptionalString(input, "id", MAX_ID_LEN)
         ?? readOptionalString(input, "itemId", MAX_ID_LEN)
@@ -764,6 +782,13 @@ async function actionGetItem(input: Record<string, unknown>): Promise<Record<str
     // 只会在 allowedBoxes（anchorNotebooks ∩ 非关闭/加密/锁定本）中匹配；归属 box 未通过即按不存在拒绝。
     const clip = state.clips.find((item) => item.id === id && state.scope.allowedSet.has(item.box));
     if (!clip) throw new McpToolError("ITEM_NOT_FOUND", "未找到该条目或所属笔记本不可读");
+    let verified = false;
+    try {
+        verified = await verifyLiveClipOwnership(clip.id, state.scope.allowedSet);
+    } catch {
+        verified = false;
+    }
+    if (!verified) throw new McpToolError("ITEM_NOT_FOUND", "未找到该条目或所属笔记本不可读");
     let excerpt = "";
     try {
         excerpt = await readExcerpt(clip.id);
@@ -823,7 +848,7 @@ api.plugin.lifecycle.onunload = async () => {
         await unregisterKernelMcpCapability(api as unknown as KernelMcpSiyuanLike, CAPABILITY_NAME);
         await api.logger.info(`[${api.plugin.name}] unregistered capability ${CAPABILITY_NAME}`);
     } catch (e: unknown) {
-        await api.logger.warn(`[${api.plugin.name}] unregisterCapability failed: ${snippet(errText(e), 200)}`);
+        await api.logger.warn(`[${api.plugin.name}] unregisterCapability failed: ${redactSensitiveText(snippet(errText(e), 200), 200)}`);
     }
     registeredName = "";
 };
