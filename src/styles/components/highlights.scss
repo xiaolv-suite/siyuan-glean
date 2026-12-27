@@ -724,10 +724,9 @@
     width: min(520px, calc(100% - 24px));
     padding: 10px 14px;
     background: var(--glean-card-surface);
-    border: 1px solid var(--glean-color-action);
+    border: 1px solid var(--glean-border-soft);
     border-radius: 14px;
     box-shadow: var(--glean-shadow-float);
-    backdrop-filter: blur(12px);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -793,10 +792,9 @@
     padding: 14px 18px;
     box-sizing: border-box;
     background: var(--glean-card-surface);
-    border: 1px solid var(--glean-line);
+    border: 1px solid var(--glean-border-soft);
     border-radius: 16px;
     box-shadow: var(--glean-shadow-float);
-    backdrop-filter: blur(12px);
     display: flex;
     flex-direction: column;
     gap: 10px;

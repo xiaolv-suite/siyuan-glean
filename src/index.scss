@@ -1373,10 +1373,9 @@
     gap: var(--glean-space-2);
     padding: var(--glean-space-1-5) var(--glean-space-3);
     border-radius: var(--glean-radius-pill);
-    background: var(--glean-glass);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    box-shadow: var(--glean-shadow-float);
     transition: box-shadow var(--glean-duration-normal), border-color var(--glean-duration-normal);
 
     &:focus-within {
@@ -2134,11 +2133,10 @@
     overflow-y: auto;
     padding: var(--glean-space-3) var(--glean-space-4);
     color: var(--glean-ink-2);
-    background: color-mix(in srgb, var(--glean-card-surface) 95%, transparent);
-    backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     border-bottom: 1px solid var(--glean-border-soft);
     font-size: var(--glean-text-sm);
-    box-shadow: var(--glean-shadow-soft);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-reader__shortcuts p {
@@ -2759,14 +2757,13 @@ mark.glean-search-highlight {
     z-index: var(--glean-z-sticky);
     padding: var(--glean-space-tight) var(--glean-space-2);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 85%, transparent);
-    backdrop-filter: blur(8px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     color: var(--glean-ink-2);
     font-size: var(--glean-text-meta);
     font-weight: var(--glean-weight-medium);
     font-variant-numeric: tabular-nums;
-    box-shadow: var(--glean-shadow-card);
+    box-shadow: var(--glean-shadow-float);
     display: inline-flex;
     align-items: center;
     gap: var(--glean-space-1);
@@ -2794,10 +2791,9 @@ mark.glean-search-highlight {
     gap: var(--glean-space-1-5);
     padding: 4px 10px;
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 90%, transparent);
-    backdrop-filter: blur(8px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
-    box-shadow: var(--glean-shadow-card);
+    box-shadow: var(--glean-shadow-float);
     animation: glean-slide-up 0.18s var(--glean-ease-spring);
     user-select: none;
 }
@@ -3033,10 +3029,9 @@ mark.glean-search-highlight {
     gap: 6px;
     padding: 6px 12px;
     background: var(--glean-card-surface);
-    border: 1px solid var(--glean-line);
+    border: 1px solid var(--glean-border-soft);
     border-radius: 14px;
     box-shadow: var(--glean-shadow-float);
-    backdrop-filter: blur(8px);
     animation: glean-slide-up 0.18s var(--glean-ease-spring);
 
     @media (max-width: 640px) {
@@ -4522,37 +4517,11 @@ mark.glean-search-highlight {
 }
 
 @media (max-width: 720px) {
-    .glean-reader__body {
-        flex-direction: column;
-        overflow: auto;
-    }
 
-    .glean-reader__main {
-        flex: 0 0 min(62vh, 640px);
-        flex: 0 0 min(62dvh, 640px);
-        min-height: 360px;
-    }
 
-    .glean-reader__side {
-        width: auto;
-        max-width: none;
-        max-height: none;
-        border-top: 1px solid var(--glean-border-soft);
-        border-left: 0;
-        padding: var(--glean-space-4) max(var(--glean-space-3), var(--glean-safe-right, 0px)) calc(var(--glean-space-5) + var(--glean-safe-bottom, 0px)) max(var(--glean-space-3), var(--glean-safe-left, 0px));
-    }
 
-    .glean-reader__toolbar {
-        padding: var(--glean-space-2) max(var(--glean-space-2), var(--glean-safe-right, var(--glean-space-0))) var(--glean-space-2) max(var(--glean-space-2), var(--glean-safe-left, var(--glean-space-0)));
-    }
 
-    .glean-reader--immersive .glean-reader__toolbar {
-        flex-wrap: wrap;
-    }
 
-    .glean-reader--immersive .glean-reader__toolbar-heading {
-        flex-basis: 100%;
-    }
 
     .glean-reader--immersive .glean-reader__toolbar-native {
         max-width: 180px;
@@ -4574,37 +4543,12 @@ mark.glean-search-highlight {
         min-width: 0;
     }
 
-    .glean-reader__outline-item {
-        min-height: 36px;
-    }
 
     /* 阅读工具栏在窄屏保持“模式 → 收起 → 完成 → 辅助”的动作顺序。 */
-    .glean-reader__toolbar {
-        align-items: stretch;
-    }
 
-    .glean-reader__mode {
-        order: 1;
-        flex: 1 1 128px;
-        min-width: 0;
-    }
 
-    .glean-reader__mode .glean-seg__btn {
-        flex: 1 1 0;
-        min-width: 0;
-    }
 
-    .glean-reader__toolbar-sidebar {
-        order: 2;
-        flex: 1 1 112px;
-        min-width: 0;
-    }
 
-    .glean-reader__toolbar-primary {
-        order: 3;
-        flex: 1 1 100%;
-        min-width: 0;
-    }
 
     .glean-reader__toolbar-secondary {
         order: 4;
@@ -4612,10 +4556,6 @@ mark.glean-search-highlight {
         margin-left: var(--glean-space-0);
     }
 
-    .glean-reader__toolbar-secondary > .glean-btn {
-        flex: 1 1 0;
-        min-width: 0;
-    }
 
     .glean-reader__toolbar-focus,
     .glean-reader__toolbar-shortcut {
@@ -4726,12 +4666,6 @@ mark.glean-search-highlight {
     }
 }
 
-@media (max-width: 720px) {
-    .glean-reader__toolbar-right > .glean-reader__toolbar-appearance,
-    .glean-reader__toolbar-right > .glean-reader__toolbar-source {
-        display: none;
-    }
-}
 
 @container glean-workbench (max-width: 720px) {
     .glean-reader__toolbar-right > .glean-reader__toolbar-appearance,
@@ -4741,34 +4675,6 @@ mark.glean-search-highlight {
 }
 
 /* 窄阅读器收口：动作文字不应把模式组和正文挤出可视区。 */
-@media (max-width: 720px) {
-    .glean-reader__toolbar-heading {
-        max-width: 100%;
-    }
-
-    .glean-reader__toolbar :where(.glean-btn, .glean-seg__btn):not(.glean-action-popover__body *) {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .glean-reader__side {
-        gap: var(--glean-space-2-5);
-    }
-
-    .glean-reader__ops > .glean-btn {
-        flex: 1 1 112px;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .glean-reader__question .glean-reader__ops > .glean-btn {
-        flex-basis: 88px;
-    }
-}
 
 @container glean-workbench (max-width: 720px) {
     .glean-reader__toolbar-heading {
@@ -4800,40 +4706,16 @@ mark.glean-search-highlight {
 }
 
 @media (max-width: 420px) {
-    .glean-reader__toolbar {
-        gap: var(--glean-space-1);
-        padding-block: var(--glean-space-1-5);
-    }
 
-    .glean-reader__toolbar :where(.glean-btn, .glean-seg__btn) {
-        min-height: 36px;
-        padding-inline: var(--glean-space-2);
-    }
 
-    .glean-reader__toolbar-meta {
-        font-size: var(--glean-text-caption);
-    }
 
-    .glean-reader__mode {
-        flex-basis: 112px;
-    }
 
-    .glean-reader__toolbar-sidebar {
-        flex-basis: 108px;
-    }
 
-    .glean-reader__toolbar-focus,
-    .glean-reader__toolbar-shortcut {
-        flex-basis: 106px;
-    }
 
     .glean-reader__toolbar-secondary > .glean-btn {
         min-height: 40px;
     }
 
-    .glean-reader__host .protyle-wysiwyg {
-        padding: var(--glean-space-6) var(--glean-space-4) var(--glean-space-10);
-    }
 }
 
 @container glean-workbench (max-width: 420px) {
@@ -5504,8 +5386,7 @@ svg.glean-empty__mascot,
     overscroll-behavior: contain;
     scrollbar-width: thin;
     background: var(--glean-card-surface);
-    backdrop-filter: blur(12px);
-    border: 1px solid color-mix(in srgb, var(--glean-line) 40%, transparent);
+    border: 1px solid var(--glean-border-soft);
     box-shadow: var(--glean-shadow-float);
     font-size: var(--glean-text-xs-plus);
     animation: var(--glean-motion-none);
@@ -6386,9 +6267,9 @@ svg.glean-empty__mascot,
     z-index: var(--glean-z-sticky);
     margin: var(--glean-space-0) -16px -16px;
     padding: var(--glean-space-2-5) var(--glean-space-4);
-    background: color-mix(in srgb, var(--glean-app-background) 92%, transparent);
-    border-top: 1px solid var(--glean-line);
-    backdrop-filter: blur(8px);
+    background: var(--glean-app-background);
+    border-top: 1px solid var(--glean-border-soft);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-settings__status {
@@ -8869,11 +8750,6 @@ svg.glean-empty__mascot,
     50% { opacity: .45; transform: scale(.82); }
 }
 
-@media (max-width: 640px) {
-    .glean-reading-context { align-items: flex-start; flex-direction: column; gap: var(--glean-space-1-5); }
-    .glean-reading-context__main { width: 100%; }
-    .glean-reading-context__actions { max-width: 100%; width: 100%; }
-}
 
 @container glean-reading-context (max-width: 640px) {
     .glean-reading-context { align-items: flex-start; flex-direction: column; gap: var(--glean-space-1-5); }
@@ -10067,9 +9943,8 @@ svg.glean-empty__mascot,
     /* iOS 底部安全区：Home 指示条不压住吸底动作按钮 */
     padding-bottom: max(var(--glean-space-2), env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--glean-border-soft);
-    background: color-mix(in srgb, var(--glean-app-background) 92%, transparent);
+    background: var(--glean-app-background);
     box-shadow: var(--glean-shadow-bottom-sheet);
-    backdrop-filter: blur(10px);
 }
 
 .glean-onboarding > .glean-migrate__ops {
@@ -10553,10 +10428,9 @@ svg.glean-empty__mascot,
 .glean-search {
     padding: var(--glean-space-1-5) var(--glean-space-3);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 88%, transparent);
+    background: var(--glean-card-surface);
     border-color: var(--glean-border-soft);
-    backdrop-filter: blur(12px) saturate(1.15);
-    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+    box-shadow: var(--glean-shadow-float);
 }
 
 .glean-q {
@@ -10814,7 +10688,13 @@ svg.glean-empty__mascot,
     width: 14px;
     height: 14px;
     flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+}
+
+.glean-icon--solid {
     fill: currentColor;
+    stroke: none;
 }
 
 .glean-icon--sm { width: 16px; height: 16px; }
@@ -10839,17 +10719,6 @@ svg.glean-empty__mascot,
 
 /* ============ 统计回顾 (核心已拆解至 components/stats.scss) ============ */
 
-@media (max-width: 640px) {
-    .glean-stats__trend {
-        grid-auto-columns: minmax(3px, 1fr);
-        gap: var(--glean-space-tight);
-        padding-inline: var(--glean-space-2);
-        overflow-x: auto;
-        scrollbar-gutter: stable;
-    }
-
-    .glean-stats__trend-bar { min-width: 3px; }
-}
 
 @container glean-content (max-width: 640px) {
     .glean-stats__trend {
@@ -11061,11 +10930,6 @@ svg.glean-empty__mascot,
 }
 
 @media (max-width: 560px) {
-    .glean-highlights__head {
-        align-items: stretch;
-        flex-direction: column;
-        gap: var(--glean-space-3);
-    }
 
     .glean-highlights__tools--scope {
         width: 100%;
@@ -11186,42 +11050,6 @@ svg.glean-empty__mascot,
     }
 }
 
-@media (max-width: 640px) {
-    .glean-stats__intro {
-        align-items: stretch;
-        flex-direction: column;
-        gap: var(--glean-space-3);
-    }
-
-    .glean-stats__intro > div:first-child {
-        flex: 0 1 auto;
-        width: 100%;
-    }
-
-    .glean-stats__toolbar--filters {
-        justify-content: stretch;
-    }
-
-    .glean-stats__toolbar--filters label {
-        flex: 1 1 0;
-    }
-
-    .glean-stats__overview,
-    .glean-stats__activity,
-    .glean-stats__completed-section {
-        padding: var(--glean-space-3);
-        border-radius: var(--glean-radius-md);
-    }
-
-    .glean-stats__activity .glean-stats__heatmap {
-        gap: 2px;
-        min-width: 648px;
-    }
-
-    .glean-stats__activity .glean-stats__day {
-        border-radius: var(--glean-radius-3);
-    }
-}
 
 @container glean-content (max-width: 640px) {
     .glean-stats__intro {
@@ -13515,28 +13343,6 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 
-@media (max-width: 560px) {
-    .glean-highlights__tools--selection {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--glean-space-2);
-    }
-
-    .glean-highlights__selection-actions,
-    .glean-highlights__export-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding-left: var(--glean-space-0);
-        border-left: 0;
-    }
-
-    .glean-highlights__selection-count,
-    .glean-highlights__preview-action {
-        grid-column: 1 / -1;
-    }
-
-    .glean-highlights__selection-count { justify-self: start; }
-}
 
 @container glean-content (max-width: 560px) {
     .glean-highlights__head {
@@ -13567,9 +13373,6 @@ body.b3-theme-dark .glean-panel--mobile,
     .glean-highlights__selection-count { justify-self: start; }
 }
 
-@media (max-width: 420px) {
-    .glean-reader__main { flex: 0 0 min(56vh, 560px); flex: 0 0 min(56dvh, 560px); min-height: 300px; }
-}
 
 @container glean-workbench (max-width: 420px) {
     .glean-reader__main { flex: 0 0 min(56vh, 560px); flex: 0 0 min(56dvh, 560px); min-height: 300px; }
@@ -13816,24 +13619,6 @@ body.b3-theme-dark .glean-panel--mobile,
     opacity: 0.85;
 }
 
-@media (max-width: 520px) {
-    .glean-stats__funnel-stages {
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--glean-space-1-5);
-    }
-
-    .glean-stats__funnel-arrow {
-        align-self: center;
-        transform: rotate(90deg);
-        line-height: 1;
-    }
-
-    .glean-stats__funnel-stage--archived {
-        margin-left: 0;
-        margin-top: var(--glean-space-1);
-    }
-}
 
 @container glean-content (max-width: 520px) {
     .glean-stats__funnel-stages {
@@ -14174,8 +13959,7 @@ body.b3-theme-dark .glean-panel--mobile,
     align-items: center;
     justify-content: center;
     gap: var(--glean-space-3);
-    background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(4px);
+    background: var(--glean-card-surface);
     border: 2px dashed var(--glean-color-action);
     border-radius: var(--glean-radius-lg, 16px);
     margin: var(--glean-space-2);
@@ -14496,113 +14280,6 @@ body.b3-theme-dark .glean-panel--mobile,
     }
 }
 
-@media (max-width: 680px) {
-    .glean-reader__toolbar {
-        height: 44px;
-        min-height: 44px;
-        flex-wrap: nowrap;
-        padding: 0 var(--glean-space-2);
-        gap: var(--glean-space-1);
-    }
-
-    .glean-reader__toolbar-left {
-        flex: 1 1 auto;
-        min-width: 0;
-        gap: var(--glean-space-1);
-    }
-
-    .glean-reader__toolbar-heading {
-        flex: 1 1 auto;
-        min-width: 0;
-        order: 0;
-    }
-
-    .glean-reader__toolbar-title {
-        flex: 1 1 auto;
-        min-width: 60px;
-        max-width: none;
-        order: 0;
-        font-size: 13px;
-    }
-
-    .glean-reader__toolbar-meta,
-    .glean-reader__toolbar-center,
-    .glean-reader__toolbar-right > .glean-reader__toolbar-search,
-    .glean-reader__toolbar-right > .glean-reader__toolbar-fold,
-    .glean-reader__toolbar-right > .glean-reader__toolbar-zen,
-    .glean-reader__toolbar-right > .glean-reader__toolbar-fav {
-        display: none !important;
-    }
-
-    .glean-reader__toolbar-right {
-        flex: 0 0 auto;
-        gap: 4px;
-    }
-
-    .glean-reader__toolbar-primary {
-        flex: 0 0 auto !important;
-        max-width: 88px;
-        min-width: 0;
-        height: 44px;
-        min-height: 44px !important;
-        padding: 0 8px !important;
-        font-size: 12px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        order: 0 !important;
-    }
-
-    .glean-reader__appearance-popover {
-        position: fixed;
-        top: calc(50px + env(safe-area-inset-top, 0px));
-        left: 8px;
-        right: 8px;
-        width: auto;
-        max-width: calc(100vw - 16px);
-        z-index: 200;
-        box-sizing: border-box;
-    }
-
-    .glean-reader__body {
-        position: relative;
-        flex-direction: column;
-        overflow: hidden;
-    }
-
-    .glean-reader__main {
-        flex: 1 1 auto !important;
-        width: 100% !important;
-        min-height: 0 !important;
-    }
-
-    .glean-reader__side:not([hidden]) {
-        position: absolute !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        min-width: 0 !important;
-        max-height: min(76dvh, calc(100% - 12px)) !important;
-        z-index: 30 !important;
-        border-left: 0 !important;
-        border-top: 1px solid var(--glean-border-soft) !important;
-        border-radius: 18px 18px 0 0 !important;
-        background: var(--glean-card-surface) !important;
-        box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.22) !important;
-        overflow-y: auto !important;
-        padding: var(--glean-space-3) var(--glean-space-3) calc(var(--glean-space-5) + env(safe-area-inset-bottom, 0px)) !important;
-
-        .glean-reader__side-close {
-            display: inline-flex;
-            width: 44px;
-            height: 44px;
-            min-width: 44px;
-            min-height: 44px;
-        }
-    }
-}
 
 @container glean-workbench (max-width: 680px) {
     .glean-reader__toolbar {
@@ -15132,9 +14809,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     padding: 6px 10px 6px 12px;
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--b3-theme-surface, var(--glean-card-surface)) 94%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
     color: var(--glean-ink-2);
     font: inherit;
@@ -15430,9 +15105,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     gap: var(--glean-space-1);
     padding: 6px 14px;
     border-radius: var(--glean-radius-pill);
-    background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
     font-size: 12px;
@@ -15461,10 +15134,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     gap: 3px;
     padding: 8px 14px;
     border-radius: 12px;
-    background: color-mix(in srgb, var(--glean-card-surface) 95%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glean-line);
+    background: var(--glean-card-surface);
+    border: 1px solid var(--glean-border-soft);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
     pointer-events: none;
     animation: glean-pop-bubble 0.18s cubic-bezier(0.18, 0.89, 0.32, 1.28);
@@ -15872,8 +15543,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     .b3-dialog__scrim {
         background: rgba(18, 19, 28, 0.42);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
     }
 }
 
@@ -16688,9 +16357,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     min-height: 36px !important;
     padding: 0 10px !important;
     box-shadow: var(--glean-shadow-float) !important;
-    background: color-mix(in srgb, var(--glean-card-surface) 94%, transparent) !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glean-card-surface) !important;
+    border: 1px solid var(--glean-border-soft) !important;
     gap: 8px !important;
     border-radius: var(--glean-radius-pill) !important;
     opacity: 0.45;
@@ -16933,8 +16601,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     border: 1px solid var(--glean-border-soft, rgba(0, 0, 0, 0.12)) !important;
     background: var(--glean-card-surface, #ffffff) !important;
     box-shadow: 0 8px 24px -4px color-mix(in srgb, var(--glean-ink, #0f172a) 18%, transparent), 0 2px 6px color-mix(in srgb, var(--glean-ink, #0f172a) 8%, transparent) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
     align-items: center !important;
 
     > * {
@@ -17134,7 +16800,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 }
 
-/* 5. 无障碍减弱动效守门 */
+/* 5. 无障碍减弱动效与保留毛玻璃降级守门 */
 @media (prefers-reduced-motion: reduce) {
     .glean-panel .glean-drow,
     .glean-reading-context__maintenance[open] .glean-reading-context__maintenance-panel,
@@ -17142,6 +16808,14 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         transition: var(--glean-motion-none) !important;
         animation: none !important;
         transform: none !important;
+    }
+
+    .glean-reader__toolbar,
+    .glean-reader--immersive .glean-reader__toolbar,
+    .glean-panel--mobile .glean-mobile-nav,
+    .glean-reader-search {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
     }
 }
 
@@ -17711,8 +17385,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         background: var(--glean-inset-surface);
         border: 1px solid var(--glean-line-strong);
         border-radius: var(--glean-radius-sm);
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
+        box-shadow: none;
     }
 
     .glean-surf-card .glean-surf__summary {
@@ -19303,4 +18976,73 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-gm-modal .glean-gm-btn.glean-gm-btn--primary {
         min-height: 44px;
     }
+}
+/* 12.41 暖纸阅读主题规则（令牌 --glean-paper-* 定义于 components/reader-typography.scss；置于文件末尾保持原有层叠顺序并守住分包体积基线）。 */
+.glean-reader[data-reader-theme="warm"] :where(.protyle-wysiwyg, .protyle-preview > .b3-typography),
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg {
+    background: var(--glean-paper-surface) !important;
+    color: var(--glean-paper-ink) !important;
+    border-color: var(--glean-paper-border) !important;
+    caret-color: var(--glean-paper-caret) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-preview > .b3-typography {
+    background: var(--glean-paper-surface) !important;
+    color: var(--glean-paper-ink) !important;
+    border-color: var(--glean-paper-border) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(h1, h2, h3, h4, h5, h6, p, li, blockquote, table, td, th) {
+    color: var(--glean-paper-ink);
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(blockquote, table, code, pre) {
+    border-color: var(--glean-paper-border) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host blockquote {
+    background: color-mix(in srgb, var(--glean-paper-quote) 46%, transparent) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host :where(code, pre) {
+    background: var(--glean-paper-code-bg) !important;
+    color: var(--glean-paper-ink-code) !important;
+}
+
+.glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg ::selection {
+    background: var(--glean-paper-selection);
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] :where(.protyle-wysiwyg, .protyle-preview > .b3-typography),
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg,
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-preview > .b3-typography {
+    background: var(--glean-paper-surface) !important;
+    color: var(--glean-paper-ink) !important;
+    border-color: var(--glean-paper-border) !important;
+    caret-color: var(--glean-paper-caret) !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(h1, h2, h3, h4, h5, h6, p, li, blockquote, table, td, th) {
+    color: var(--glean-paper-ink);
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(blockquote, table, code, pre) {
+    border-color: var(--glean-paper-border) !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host blockquote {
+    background: color-mix(in srgb, var(--glean-paper-quote) 44%, transparent) !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host :where(code, pre) {
+    background: var(--glean-paper-code-bg) !important;
+    color: var(--glean-paper-ink-code) !important;
+}
+
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .glean-reader[data-reader-theme="warm"] .glean-reader__host .protyle-wysiwyg ::selection {
+    background: var(--glean-paper-selection);
+}
+
+.glean-reader__theme-dot--warm {
+    background: var(--glean-paper-dot);
 }
