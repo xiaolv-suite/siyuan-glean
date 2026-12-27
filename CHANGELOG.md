@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.51 - 2026-12-28
+
+### 移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步（拾遗）
+
+> 承接 `v2026.12.50`（上一版）。本版为 v2026.12.51 统一发版之拾遗仓：增加移动端/粗指针自动聚焦守卫并精修移动端阅读条、搜索与顶栏间距；完成 A3 审计返修并瘦身 `index.css` 令牌/重复自回退，将分包 CSS 纳入只读预算门禁；同步 `lv-kernel-mcp` union `schema.type` 校验与 `lv-kit` 548af397 加固；不改用户原始 Markdown、不改 `bundle-budget.json`。
+
+- **移动端自动聚焦守卫与密度精修**：新增 `shouldAutoFocusOnOpen()`，粗指针或 `max-width:680px` 下弹窗/面板/异步回填不再自动聚焦弹出软键盘（显式点击仍可聚焦）；清理死选择器、取消批注编辑焦点定时器并统一移动阅读条/搜索/顶栏间距；新增 `tests/topic151-mobile-density.test.ts` 与 `tests/a11y-glean-styles.test.ts` 覆盖。
+- **A3 审计返修与 CSS 瘦身**：`index.scss`/`tokens.scss` 去重与令牌收敛，恢复正常作用域 8 个宿主桥接别名；`check-chunk-budget.mjs` 将 `dist/chunks/*.css` 纳入只读棘轮并同步 `chunk-budget.json` 记录（未改 `bundle-budget.json`）。
+- **共享底座同步**：同步 `lv-kernel-mcp` union `schema.type` 校验与 `lv-kit` 548af397 加固投影（sync-kit PR #41）；不改用户原始 Markdown 与业务行为。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.51`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
 ## v2026.12.50 - 2026-12-27
 
 ### 裸中文清零、移动端大纲复制热区与只读内核 MCP lv_glean 上线（拾遗）

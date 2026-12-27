@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.50**
+**Current version: v2026.12.51**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,21 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.50 Zero Bare Chinese, Real 44×44 Mobile Outline Copy Hit Area and Read-Only Kernel MCP lv_glean
+## 📝 Recent Updates · 2026.12.51 Mobile Auto-Focus Guard, A3 CSS Slimming and lv-kit 548af397 Sync
 
-**v2026.12.50 (2026-12-27)**
+**v2026.12.51 (2026-12-28)**
 
-> Follows the previous release (`v2026.12.48`). The v2026.12.50 unified release for Lv Glean zeroes the remaining bare Chinese literals (`20→0`), fixes the real 44×44 touch target for the mobile outline copy button, and adds the read-only kernel MCP capability `lv_glean` (`stats` / `list_inbox` / `search_items` / `get_item`; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed); user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
+> Follows the previous release. The v2026.12.51 unified release for Lv Glean adds an auto-focus guard for mobile/coarse pointers and polishes mobile reader bar/search/topbar spacing; completes A3 audit follow-up with global CSS token slimming and brings chunk CSS into the read-only budget ratchet; syncs the `lv-kernel-mcp` union `schema.type` validation and `lv-kit` 548af397 hardening; user Markdown and `bundle-budget.json` are unchanged.
 
-- **Bare Chinese zeroed (20→0)**: all remaining notification and Svelte text literals migrated to zh-CN/en i18n dictionary keys with safe fallback; no business logic changed.
-- **Mobile outline copy hit area**: the outline copy button keeps its compact look while exposing a real 44×44 touch target on mobile.
-- **Read-only kernel MCP `lv_glean`**: reuses the shared `lv-kernel-mcp` wrapper and stays read-only; `stats` / `list_inbox` / `search_items` / `get_item` use live SQL attributes as the source of truth, and `get_item` rechecks box ownership (allowlist and non-internal) before returning excerpts; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed.
+- **Mobile auto-focus guard & density polish**: `shouldAutoFocusOnOpen()` prevents dialogs, panels and async refills from auto-focusing inputs (and popping the soft keyboard) on coarse pointers or `max-width:680px`, while explicit taps still focus; dead selectors removed, annotation-editor focus timers cancelled, and mobile reader bar/search/topbar spacing unified; mobile density and a11y style tests added.
+- **A3 audit follow-up & CSS slimming**: `index.scss`/`tokens.scss` deduplicated and tokens converged, 8 host bridge aliases restored in normal scope; `check-chunk-budget.mjs` now includes `dist/chunks/*.css` in the read-only ratchet and `chunk-budget.json` records the new entries (`bundle-budget.json` untouched).
+- **Shared base sync**: synced `lv-kernel-mcp` union `schema.type` validation and the `lv-kit` 548af397 hardening projection (sync-kit PR #41).
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
-- **Release receipt**: v2026.12.50 published as GitHub Release (release id 499498658, published 2026-12-27T11:55:16Z; tag CI Linux); Release `package.zip` 2353820 B / SHA-256 `fa5a5cd31b24717426990ec5d583e071e9f818f8253c43ebcb4daba23dad3d4c` (`package.zip.sha256` 78 B asset SHA-256 `8aa0cb1f3124ce0a3e76d05f1aaf92aee5d6b2475c89597742a03736d06809fa` written back from the Release); local Windows snapshot 2353820 B / SHA-256 `13f73db1b8de4b455f7e95b179fc579505f4dc327086165008f5ee1c6f560384` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,792 B / SHA-256 `a99cd77b26b8c30d49e1389e5d1f1018a2cf9ff953bcc499fbd735b62fd0871d`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.50 (2026-12-27)**: zeroed remaining bare Chinese literals (20→0), fixed the real 44×44 mobile outline copy touch target, and added the read-only kernel MCP `lv_glean` (`stats` / `list_inbox` / `search_items` / `get_item`; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed); user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.48 (2026-12-27)**: UI modernization pilot (equivalent cascade cleanup, warm-paper tokenization and raw-amber close-out, safe linear icon split with outline hit areas, non-shell heavy-blur reduction), mobile 390 real-shot fixes (settings switches/focus rings and reading sync floating button), and shared lv-kit T0 sync (real-time `getDoc()` slimming for document plus kernel MCP wrapper); user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.43 (2026-12-25)**: Wave 1 core UX for Lv Glean — read/edit mode-switch re-entry guards with cancel tokens, paste-full-text capture fallback plus pending-review export/batch retry, and explicit truncation hints with queued clip-sync fallback; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.42 (2026-12-25)**: maintenance patch (unified 8-plugin version sync, no functional changes); version fields and release docs only, user Markdown and budget values untouched.

@@ -1,4 +1,6 @@
-当前发布状态：`v2026.12.50` 已发布 GitHub Release（2026-12-27，release id 499498658，published 2026-12-27T11:55:16Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-27，分支 `chore/release-2026.12.50`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前准备状态：`v2026.12.51` 版本与文档升版（2026-12-28，分支 `release/v2026.12.51`，尚未打 tag / 发布 GitHub Release）；本地 Windows 候选构建：`dist/index.js` 676,468 B（gzip 220,468 B）、`dist/index.css` 566,999 B（gzip 76,265 B）、`package.zip` 2,354,316 B / SHA-256 `c541fc7288c7e089f9331203230c9280e4626f90b0cdc7a96ebb1cbff7349052`；31 个分包/CSS 文件 + 全局 CSS 全部 within only-decrease ratchet（raw 3,875,224 B / gzip 1,094,398 B）；`package.zip.sha256` 保持 v2026.12.50 Release 回写值，未用 Windows 哈希覆盖，正式资产与 sidecar 待新 tag Linux CI 实际值回写。
+
+历史发布状态：`v2026.12.50` 已发布 GitHub Release（2026-12-27，release id 499498658，published 2026-12-27T11:55:16Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-27，分支 `chore/release-2026.12.50`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
 ## 产物快照
 
 | 项目 | 实测值 |
