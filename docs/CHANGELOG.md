@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.48 - 2026-12-27
+
+### UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步（拾遗）
+
+> 承接 `v2026.12.43`（上一版）。本版为 v2026.12.48 统一发版之拾遗仓：完成 UI 现代化缩范围试点（级联等价去重、暖纸令牌化与裸琥珀收口、图标体系安全拆分与大纲热区、非外壳重模糊收敛）与移动端 390 实拍修复（设置开关/焦点环与阅读同步浮标），并同步 lv-kit T0（document 实时 getDoc 瘦身与内核 MCP 封装）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+
+- **UI 现代化 P0/P1**：清理等价重复级联、暖纸令牌化并收口裸琥珀；图标按线性体系安全拆分并补齐大纲热区；非外壳重模糊收敛，保留外壳玻璃与 reduced-motion。
+- **移动端 390 实拍修复**：设置开关与焦点环不再挤压错位，阅读同步浮标在 390 宽度下不再遮挡内容。
+- **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.48`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
+- **本地构建（2026-12-27，Windows 本地构建）**：`dist/index.js` 676419 B（gzip 220484 B）、`dist/index.css` 570603 B（gzip 77148 B）、`package.zip` 2339632 B / SHA-256 `70de6b79efcf5800591109551ab4570c9f5eb98477b6ea384a17a12d484c28bc`（本地快照留档）；`check:bundle` PASS（主包 220484 ≤ 277868 B，余 57384 B）；16 分包与全局 CSS 全 PASS（raw 3688232 B、gzip 1062188 B，均低于已批准基线）；`pnpm test` 2219 tests / 2218 pass / 0 fail / 1 skipped（既有 skip）。
 ## v2026.12.43 - 2026-12-25
 
 ### 第一波核心流程打磨：模式切换防重入、截断提示、待核查导出与粘贴全文（拾遗）

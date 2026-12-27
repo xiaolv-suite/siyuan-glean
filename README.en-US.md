@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.43**
+**Current version: v2026.12.48**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,21 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.43 Wave 1 Core UX: Mode-Switch Guard, Capture Fallback and Truncation Hints
+## 📝 Recent Updates · 2026.12.48 UI Modernization Pilot, Mobile 390 Polish and Shared lv-kit T0 Sync
 
-**v2026.12.43 (2026-12-25)**
+**v2026.12.48 (2026-12-27)**
 
-> Follows the previous release (`v2026.12.42`). The 2026.12.43 Wave 1 core-UX release for Lv Glean adds read/edit mode-switch re-entry guards and cancel tokens, paste-full-text capture fallback plus pending-review export/batch retry, and explicit truncation hints with queued clip-sync fallback; user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
+> Follows the previous release (`v2026.12.43`). The v2026.12.48 unified release for Lv Glean completes the scoped UI modernization pilot (equivalent cascade cleanup, warm-paper tokenization and raw-amber close-out, safe linear icon split with outline hit areas, non-shell heavy-blur reduction), ships mobile 390 real-shot fixes (settings switches/focus rings and the reading sync floating button), and syncs lv-kit T0 (real-time `getDoc()` slimming for document plus the kernel MCP wrapper); user Markdown and budget values are unchanged (`chunk-budget.json`/`bundle-budget.json` untouched).
 
-- **Mode-switch guard**: `ReaderTab.svelte` / `protyle-controller.ts` / `ProtyleHost.svelte` add `modeSwitchBusy` and `modeSwitchSeq` cancel tokens to avoid half-switched state on rapid toggles and record `reader.modeSwitch` diagnostics.
-- **Capture fallback & queue**: `clip-store.ts` / `clip-sync-queue.ts` support pasting full text into triage (empty still saves a bookmark stub), export pending-review Markdown and retry all, with ordered queue fallback.
-- **Paged reading & QA**: `library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` show explicit truncation hints with a full-text entry.
+- **UI modernization P0/P1**: removed equivalent duplicate cascade rules, tokenized warm paper and closed out raw amber; split icons safely under the linear system and filled outline hit areas; reduced non-shell heavy blur while keeping shell glass and reduced-motion.
+- **Mobile 390 real-shot fixes**: settings switches and focus rings no longer squeeze or misalign, and the reading sync floating button no longer covers content at 390 width.
+- **Shared lv-kit T0**: synced the slimmed real-time `getDoc()` `lv-notice-kit.ts` projection and the new `lv-kernel-mcp.ts` wrapper (30 generated lock entries, `sourceCommit` stays `2397956b…`).
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
-- **Release receipt**: v2026.12.43 published as GitHub Release (release id 496884465, published 2026-12-25T03:23:49Z; tag CI Linux); Release `package.zip` 2,339,510 B / SHA-256 `cad84e2fbe19eea5245a243e8b69ca599065455a792676d77bae7be203df43ab` (`package.zip.sha256` 78 B asset SHA-256 `f5905263c55cb3d0a39cb963c9eb89a678553fe5394a756234ab6d61d3174460` written back from the Release); local Windows snapshot 2,339,510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09` (same size, different platform hash; Release is authoritative); provenance `release-provenance.json` 13,549 B / SHA-256 `b57de83f087185e51bc6ab5a1f3bc0dc7c5c3ce33421f4fcea87b8fb2c7c9ff9`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.43 (2026-12-25)**: Wave 1 core UX for Lv Glean — read/edit mode-switch re-entry guards with cancel tokens, paste-full-text capture fallback plus pending-review export/batch retry, and explicit truncation hints with queued clip-sync fallback; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.42 (2026-12-25)**: maintenance patch (unified 8-plugin version sync, no functional changes); version fields and release docs only, user Markdown and budget values untouched.
 - **v2026.12.41 (2026-12-25)**: Glean 2.0 and reliability root-cause fixes — warm paper reading theme (light/dark), auto-hiding reader toolbar with dynamic height, crash-breadcrumb diagnostic ring (cross-chunk singleton/bounded 60/redaction/export-clear/immediate flush on error), and unified candidate key order eliminating periodic full index rewrites; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.40 (2026-12-24)**: Reader modernization, index write coalescing and mobile adaptation — four-tier desktop/mobile typography with appearance pill, more-menu roving/focus return/Alt blocking, fluid readable heatmap with horizontal scroll and year-switch roving/54 leap-year columns, skip-unchanged and same-tick index write coalescing, merged mark-done attribute/index writes, backup diff cards and container-query compact AI batch layout, plus review fixes; no shared-base changes, user Markdown, budget JSON and shared kit untouched.

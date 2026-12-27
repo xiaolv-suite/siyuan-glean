@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.43** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.48** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,21 +26,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.43 第一波核心流程打磨：模式切换防重入、抓取兜底与截断提示
+## 📝 最近更新｜2026.12.48 UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步
 
-**v2026.12.43（2026-12-25）**
+**v2026.12.48（2026-12-27）**
 
-> 承接上一版（`v2026.12.42`）。本版为 2026.12.43 第一波核心流程打磨之拾遗仓：阅读/编辑模式切换防重入与取消令牌、抓取兜底粘贴全文与待核查导出/批量重试、长文截断提示与剪藏同步队列兜底；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
+> 承接上一版（`v2026.12.43`）。本版为 v2026.12.48 统一发版之拾遗仓：完成 UI 现代化缩范围试点（级联等价去重、暖纸令牌化与裸琥珀收口、图标体系安全拆分与大纲热区、非外壳重模糊收敛）与移动端 390 实拍修复（设置开关/焦点环与阅读同步浮标），并同步 lv-kit T0（document 实时 getDoc 瘦身与内核 MCP 封装）；不改用户原始 Markdown，不改预算数值（未改 `chunk-budget.json`/`bundle-budget.json`）。
 
-- **模式切换防重入**：`ReaderTab.svelte` / `protyle-controller.ts` / `ProtyleHost.svelte` 增加 `modeSwitchBusy` 与 `modeSwitchSeq` 取消令牌，避免快速切换产生半状态，并记录 `reader.modeSwitch` 诊断事件。
-- **抓取兜底与队列**：`clip-store.ts` / `clip-sync-queue.ts` 支持粘贴全文后收录（留空仍保存书签桩）、待核查队列导出 Markdown 与批量重试，写入队列按序兜底。
-- **长文阅读与问答**：`library-paged-reader.ts` / `library-qa-service.ts` / `highlights.ts` 对截断内容给出明确提示与全文入口。
+- **UI 现代化 P0/P1**：清理等价重复级联、暖纸令牌化并收口裸琥珀；图标按线性体系安全拆分并补齐大纲热区；非外壳重模糊收敛，保留外壳玻璃与 reduced-motion。
+- **移动端 390 实拍修复**：设置开关与焦点环不再挤压错位，阅读同步浮标在 390 宽度下不再遮挡内容。
+- **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
-- **发布回执**：v2026.12.43 已发布 GitHub Release（release id 496884465，published 2026-12-25T03:23:49Z；tag CI Linux）；Release `package.zip` 2,339,510 B / SHA-256 `cad84e2fbe19eea5245a243e8b69ca599065455a792676d77bae7be203df43ab`（`package.zip.sha256` 78 B asset SHA-256 `f5905263c55cb3d0a39cb963c9eb89a678553fe5394a756234ab6d61d3174460` 已按 Release 回写）；本地 Windows 快照 2,339,510 B / SHA-256 `3cf9ed68d030f9a021c715ef700cea40ca766754483395658f97b082ffed3f09`（同尺寸、平台哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,549 B / SHA-256 `b57de83f087185e51bc6ab5a1f3bc0dc7c5c3ce33421f4fcea87b8fb2c7c9ff9`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.43（2026-12-25）**：第一波核心流程打磨之拾遗仓——阅读/编辑模式切换防重入与取消令牌、抓取兜底粘贴全文与待核查导出/批量重试、长文截断提示与剪藏同步队列兜底；不改用户原始 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.42（2026-12-25）**：维护补丁（8 仓统一版本同步，无功能改动）；仅升级版本字段与发布文档，不改用户 Markdown 与预算数值。
 - **v2026.12.41（2026-12-25）**：拾遗 2.0 与可靠性根因修复——暖纸阅读主题浅/深、阅读工具栏自动收放与动态高度、崩溃面包屑诊断环（跨 chunk 单例/有界 60 条/脱敏/导出清空/error 立即落盘）、统一候选对象键序根治周期索引全量重写；不改用户 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.40（2026-12-24）**：阅读页现代化、索引写合并与移动端适配——桌面/移动四档排版与外观 pill/更多菜单 roving/焦点归还与 Alt 拦截、统计热力流体可读横滚与切年 roving/闰年 54 列、索引未变跳过与同 tick 写合并、读完合并属性/索引写、备份差异卡片与 AI 批量容器查询紧凑布局及复核修复；不涉及共享底座代码变更，不改用户 Markdown、预算 JSON 与共享 kit。
