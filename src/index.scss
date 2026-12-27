@@ -12948,7 +12948,14 @@ body.b3-theme-dark .glean-panel--mobile,
         margin-left: var(--glean-space-0);
     }
 
-    .glean-settings__section .glean-set-row > .glean-sw,
+    .glean-settings__section .glean-set-row > .glean-sw {
+        flex: 0 0 44px;
+        width: 44px;
+        min-width: 44px;
+        max-width: 44px;
+        margin-left: auto;
+    }
+
     .glean-settings__section .glean-set-row > .glean-settings__usage,
     .glean-settings__section .glean-set-row > .glean-nb {
         flex-basis: auto;
@@ -15096,9 +15103,11 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
 .glean-mobile-reading-bar__sync-badge {
     position: fixed;
-    bottom: calc(58px + var(--glean-mobile-bar-bottom, 0px) + env(safe-area-inset-bottom, 12px));
-    left: 50%;
-    transform: translateX(-50%);
+    /* 贴合底部胶囊正上方右侧（胶囊高 44 + 6px 间距），避免居中悬在正文行中央。 */
+    bottom: calc(var(--glean-mobile-bar-bottom, 0px) + max(12px, env(safe-area-inset-bottom, 12px)) + 50px);
+    right: max(12px, env(safe-area-inset-right, 0px));
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
     z-index: 21;
     display: inline-flex;
     align-items: center;
@@ -15165,8 +15174,8 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 }
 
 @keyframes glean-slide-up-badge {
-    from { opacity: 0; transform: translate(-50%, 8px); }
-    to { opacity: 1; transform: translate(-50%, 0); }
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes glean-pop-bubble {
@@ -15460,6 +15469,12 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         background: color-mix(in srgb, var(--glean-st-done, #10b981) 12%, transparent) !important;
         font-weight: var(--glean-weight-bold);
     }
+}
+
+/* 初始焦点落在 dialog 容器（tabindex=-1）时不画容器焦点环；Tab 仍进入首个可聚焦控件。 */
+.glean-dialog-host .b3-dialog__container:focus,
+.glean-dialog-host .b3-dialog__container:focus-visible {
+    outline: none;
 }
 
 /* ══════════ 小驴拾遗主权弹窗外壳防护 (Sovereign Modal Shell Defense) ══════════ */
