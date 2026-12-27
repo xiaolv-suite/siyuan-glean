@@ -30,6 +30,8 @@ const ALLOWED_CHUNKS = [
     "dock-panel",
 ];
 const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHUNK! : "";
+// 内核只读 MCP（lv_glean）：VITE_BUILD_TARGET=kernel 产出根目录 kernel.js；前端 app/chunks 构建路径不变。
+const buildTarget = env.VITE_BUILD_TARGET === "kernel" ? "kernel" : "app";
 
 const pluginManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "plugin.json"), "utf8"));
 const packageImageTargets = [
@@ -45,7 +47,35 @@ console.log("isSrcmap=>", isSrcmap);
 console.log("outputDir=>", outputDir);
 if (chunkTarget) console.log("chunkTarget=>", chunkTarget);
 
-export default defineConfig(chunkTarget ? {
+export default defineConfig(buildTarget === "kernel" ? {
+    build: {
+        outDir: outputDir,
+        emptyOutDir: false,
+        minify: true,
+        sourcemap: isSrcmap ? "inline" : false,
+        lib: {
+            entry: resolve(import.meta.dirname, "src/kernel.ts"),
+            name: "LvGleanKernel",
+            fileName: () => "kernel.js",
+            formats: ["iife"],
+        },
+        rollupOptions: {
+            plugins: isDev ? [
+                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts"]),
+            ] : [
+                zipPack({
+                    inDir: "./dist",
+                    outDir: "./",
+                    outFileName: "package.zip",
+                }),
+            ],
+            external: [],
+            output: {
+                entryFileNames: "kernel.js",
+            },
+        },
+    },
+} : chunkTarget ? {
     resolve: {
         alias: {
             "@": resolve(import.meta.dirname, "src"),

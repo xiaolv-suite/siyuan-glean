@@ -65,6 +65,7 @@ const dist = path.join(root, "dist");
 for (const file of [
     "index.js",
     "index.css",
+    "kernel.js",
     "plugin.json",
     "icon.png",
     "preview.png",
@@ -102,8 +103,28 @@ check("preview.png ≤ 512KiB（集市限制）", fs.statSync(path.join(root, "p
 
 const distFiles = fs.readdirSync(dist, { recursive: false });
 const ALLOWED_LV_KIT_CHUNKS = /^lv-kit-(?:compass|compass-dock|compass-settings|ba-store|ai-hub|vault|capture|reconcile)\.js$/;
-const extraJs = distFiles.filter((name) => /\.cjs$|\.mjs$/.test(name) || (/\.js$/.test(name) && name !== "index.js" && !ALLOWED_LV_KIT_CHUNKS.test(name)));
-check("dist 无非白名单 js chunk（宿主 require shim 不解析相对路径）", extraJs.length === 0, extraJs.join(",") || "仅 index.js + lv-kit 确定性分包");
+const ALLOWED_ROOT_JS = new Set(["index.js", "kernel.js"]);
+const extraJs = distFiles.filter((name) => /\.cjs$|\.mjs$/.test(name) || (/\.js$/.test(name) && !ALLOWED_ROOT_JS.has(name) && !ALLOWED_LV_KIT_CHUNKS.test(name)));
+check("dist 无非白名单 js chunk（宿主 require shim 不解析相对路径）", extraJs.length === 0, extraJs.join(",") || "仅 index.js + kernel.js + lv-kit 确定性分包");
+
+if (fs.existsSync(path.join(dist, "kernel.js"))) {
+    const kernelJs = fs.readFileSync(path.join(dist, "kernel.js"), "utf8");
+    const forbidden = [
+        [/\\p\{/, "\\p{"],
+        [/\bwindow\b/, "window"],
+        [/\bdocument\b/, "document"],
+        [/\brequire\s*\(/, "require("],
+        [/\bprocess\s*\./, "process."],
+        [/\blocalStorage\b/, "localStorage"],
+        [/\bmodule\.exports\b/, "module.exports"],
+        [/\bglobalThis\b/, "globalThis"],
+        [/\bBuffer\b/, "Buffer"],
+        [/\bXMLHttpRequest\b/, "XMLHttpRequest"],
+        [/\bcrypto\b/, "crypto"],
+        [/\bsetTimeout\b/, "setTimeout"],
+    ].filter(([re]) => re.test(kernelJs)).map(([, label]) => label);
+    check("kernel.js goja 安全（无 \\p{ / DOM / Node 全局）", forbidden.length === 0, forbidden.join(",") || "clean");
+}
 
 const chunksDir = path.join(dist, "chunks");
 const chunkFiles = fs.existsSync(chunksDir) ? fs.readdirSync(chunksDir) : [];
