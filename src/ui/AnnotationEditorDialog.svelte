@@ -4,6 +4,7 @@
     import { lvSurfaceStack, showMessage } from "../libs/notice";
     import { t, type I18nBundle } from "../libs/i18n";
     import { installModalFocus } from "../libs/modal-focus";
+    import { shouldAutoFocusOnOpen } from "../libs/mobile-focus-guard";
     import DirtyCloseBar from "./DirtyCloseBar.svelte";
     import {
         formatHighlightShare, formatHighlightTime, resolveAnnotationTagDisplay,
@@ -97,9 +98,13 @@
         });
         let active = true;
         void tick().then(() => {
-            if (active && dialogEl === el) {
-                textareaEl?.focus({ preventScroll: true });
-            }
+            // 晚于 installModalFocus 的初始聚焦定时器（注册更早），确保桌面聚焦 textarea、移动端聚焦弹窗容器
+            window.setTimeout(() => {
+                if (!active || dialogEl !== el) return;
+                // M-Glean：移动端/粗指针不自动弹键盘，焦点落弹窗容器（tabindex="-1"）
+                if (shouldAutoFocusOnOpen()) textareaEl?.focus({ preventScroll: true });
+                else el.focus({ preventScroll: true });
+            }, 0);
         });
         return () => {
             active = false;
@@ -130,9 +135,12 @@
                 replyInput = "";
                 confirmDelete = false;
                 void tick().then(() => {
-                    if (item?.id === currentId) {
-                        textareaEl?.focus({ preventScroll: true });
-                    }
+                    window.setTimeout(() => {
+                        if (item?.id === currentId) {
+                            if (shouldAutoFocusOnOpen()) textareaEl?.focus({ preventScroll: true });
+                            else dialogEl?.focus({ preventScroll: true });
+                        }
+                    }, 0);
                 });
             });
         }

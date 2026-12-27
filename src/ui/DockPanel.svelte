@@ -4210,7 +4210,10 @@ $effect(() => {
                     </span>
                 </span>
                 {/if}
-                <button type="button" class="glean-btn glean-btn--pri glean-btn--xs glean-gm-mobile-cap-btn" onclick={openCaptureModal}>+ {t(i18n, "nav.captureArticle")}</button>
+                <button type="button" class="glean-btn glean-btn--pri glean-btn--xs glean-gm-mobile-cap-btn" title={t(i18n, "nav.captureArticle")} aria-label={t(i18n, "nav.captureArticle")} onclick={openCaptureModal}>
+                    <svg class="glean-gm-mobile-cap-btn__icon" aria-hidden="true"><use href="#iconGleanPlus" /></svg>
+                    <span class="glean-gm-mobile-cap-btn__label">+ {t(i18n, "nav.captureArticle")}</span>
+                </button>
                 {#if view === "library"}
                     <button
                         type="button"

@@ -3,6 +3,7 @@
     import { showMessage } from "../libs/notice";
     import type { GleanFacade } from "../types";
     import { t } from "../libs/i18n";
+    import { shouldAutoFocusOnOpen } from "../libs/mobile-focus-guard";
     import { aiFailureKey } from "../libs/ai-feedback";
     import { createLatestRequestGate } from "../libs/latest-request";
     import { AuthorEditError, readClipAuthor, saveClipAuthor, type AuthorEditSnapshot } from "../services/clip-store";
@@ -101,7 +102,7 @@
             needsReload = false;
             busy = false;
             await tick();
-            if (mounted && isCurrent() && docId === id) input?.focus();
+            if (mounted && isCurrent() && docId === id && shouldAutoFocusOnOpen()) input?.focus();
         } catch {
             if (mounted && isCurrent() && docId === id) { errorKey = "author.loadFailed"; needsReload = true; }
         } finally {
