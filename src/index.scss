@@ -95,8 +95,6 @@
     /* Primitive palette. Keep the host b3 variables as the theme surface;
        these are the only brand/status literals allowed in component CSS.
        --lv-brand* strictly scoped to glean roots below so we never pollute sibling plugins. */
-    --glean-color-amber-300: #eab308;
-    --glean-color-orange-500: #d97706;
     --glean-color-status-inbox: #D97706; /* 沉静琥珀 */
     --glean-color-status-later: #2563EB; /* 专注湖蓝 */
     --glean-color-status-reading: #7C3AED; /* 研读紫罗兰 */
@@ -106,11 +104,7 @@
 
     /* 两色分工架构：Graphite-Mist 强调色 vs 数据语义色 */
     --glean-color-action: #5564CE;
-    --glean-color-action-hover: #4756BC;
-    --glean-color-action-soft: #EEF0FD;
     --glean-color-data: #2A7A56;
-    --glean-color-data-hover: #1F5F42;
-    --glean-color-data-soft: #EDF7F2;
 
     /* 风格 A · 石墨清雾（Graphite-Mist）语义令牌（浅色默认） */
     --glean-gm-canvas: #F7F8FA;
@@ -147,22 +141,15 @@
     /* DL2 阶段2 补齐：b3 codemod 映射目标 token（与雷切同口径的语义补位） */
     --glean-warning: #9c6a22;
     --glean-surface-muted: #f1f3f7;
-    --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 6%, transparent);
-    --glean-on-action: #ffffff;
     --glean-on-danger: #ffffff;
 
     /* 品牌底色与卡片层次（石墨清雾极浅冷雾底 + 纯白画布） */
-    --glean-app-background: #f7f8fa;
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: #fafbfd;
 
     /* 重点对比块（视觉重音）：沉静石墨深色块 */
-    --glean-surface-dark-contrast: #1e2430;
     --glean-text-dark-contrast: #ffffff;
     --glean-text-dark-contrast-muted: #a1a8b8;
 
-    --glean-accent-a: #5564CE;
-    --glean-accent-b: #4756BC;
     --glean-grad: var(--glean-gm-primary-bg);
     --glean-grad-soft: var(--glean-gm-accent-wash);
     --glean-st-inbox: var(--glean-color-status-inbox);
@@ -198,8 +185,6 @@
     --glean-shadow-focus-primary-medium: 0 0 0 3px color-mix(in srgb, var(--glean-color-action) 18%, transparent);
     --glean-shadow-focus-error: 0 0 0 3px color-mix(in srgb, var(--glean-danger) 18%, transparent);
     --glean-shadow-inset-current: none;
-    --glean-shadow-inset-highlight: none;
-    --glean-shadow-inset-primary: none;
     --glean-shadow-inset-primary-bar: none;
     --glean-shadow-inset-primary-thin: none;
     --glean-shadow-glow: 0 0 4px currentColor;
@@ -241,11 +226,8 @@
     --glean-space-3-25: 13px;
     --glean-space-5-5: 22px;
     --glean-space-6-5: 26px;
-    --glean-space-11: 44px;
     --glean-space-13-5: 54px;
     --glean-space-16: 64px;
-    --glean-space-19: 76px;
-    --glean-space-22: 88px;
     --glean-space-28: 112px;
     --glean-space-neg-4-5: -18px;
     --glean-text-xs: 12px;
@@ -296,11 +278,9 @@
     --glean-weight-650: 600;
     --glean-weight-720: 600;
     --glean-weight-750: 600;
-    --glean-weight-760: 600;
     --glean-tracking-normal: 0;
     --glean-tracking-tight: -0.01em;
     --glean-tracking-tightest: -0.005em;
-    --glean-tracking-tight-px: -0.5px;
     --glean-tracking-0-1: 0.1px;
     --glean-tracking-0-15: 0.15px;
     --glean-tracking-neg-0-15: -0.15px;
@@ -311,7 +291,6 @@
     --glean-tracking-0-5: 0.5px;
     --glean-tracking-0-55: 0.55px;
     --glean-tracking-0-6: 0.6px;
-    --glean-tracking-0-8: 0.8px;
     --glean-tracking-0-02em: 0.02em;
     --glean-tracking-0-03em: 0.03em;
     --glean-tracking-0-04em: 0.04em;
@@ -335,12 +314,9 @@
     --glean-radius-10: 10px;
     --glean-radius-14: 12px;
     --glean-radius-18: 16px;
-    --glean-radius-24: 20px;
     --glean-shadow-card-hover: 0 3px 6px rgba(15, 23, 42, 0.04), 0 12px 26px -4px rgba(15, 23, 42, 0.08);
     --glean-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-    --glean-ease-exit: cubic-bezier(0.4, 0, 1, 1);
     --glean-duration-enter: 160ms;
-    --glean-duration-exit: 110ms;
     --glean-duration-base: 180ms;
     --glean-duration-quick: 120ms;
     --glean-duration-fast: 140ms;
@@ -360,8 +336,6 @@
     --glean-z-base: 1;
     --glean-z-sticky: 2;
     --glean-z-dock: 3;
-    --glean-z-overlay: 5;
-    --glean-z-tooltip: 7;
     --glean-z-popover: 8;
     /* Q-01：统一到全生态模态令牌（1300），低于确认框 1350；局部别名保留兼容 */
     --glean-z-modal: var(--lv-z-modal, 1300);
@@ -371,13 +345,9 @@
     --glean-btn-height-md: 34px;
     --glean-btn-height-lg: 44px;
     --glean-btn-radius: var(--glean-radius-pill);
-    --glean-btn-gap: var(--glean-space-2);
-    --glean-input-height: 36px;
-    --glean-input-radius: var(--glean-radius-control);
     --glean-card-radius: var(--glean-radius-card);
     --glean-card-padding: var(--glean-space-4);
     --glean-chip-radius: var(--glean-radius-pill);
-    --glean-chip-height: 28px;
     --glean-border-soft: var(--glean-line);
     --glean-skeleton: color-mix(in srgb, var(--glean-ink-2) 11%, transparent);
     --glean-selection-surface: color-mix(in srgb, var(--glean-color-action) 7%, var(--glean-card-surface));
@@ -531,21 +501,12 @@
     --glean-line-strong: #323846;
     --glean-danger: #f08a80;
     --glean-ok: #55bd8d;
-    --glean-on-action: #14171d;
     --glean-on-danger: #2b0a08;
     --glean-warning: #dfa953;
     --glean-surface-muted: #1f242e;
-    --glean-color-action-faint: color-mix(in srgb, var(--glean-color-action) 8%, transparent);
 
-    --glean-color-action: #8492EA;
-    --glean-color-action-hover: #9AA6F0;
     --glean-color-data: #55BD8D;
-    --glean-app-background: #14161b;
     --glean-card-surface: var(--glean-surface-base);
-    --glean-card-surface-elevated: #181b22;
-    --glean-surface-dark-contrast: #14161b;
-    --glean-accent-a: #8492EA;
-    --glean-accent-b: #9AA6F0;
     --glean-shadow-accent: 0 1px 4px rgba(91, 106, 208, 0.24);
     --glean-shadow-card: none;
     --glean-shadow-card-hover: none;
@@ -9795,7 +9756,6 @@ svg.glean-empty__mascot,
         --glean-color-action: Highlight;
         --glean-color-action-hover: Highlight;
         --glean-color-data: Highlight;
-        --glean-color-data-hover: Highlight;
         --glean-app-background: Canvas;
         --glean-card-surface: Canvas;
         --glean-card-surface-elevated: Canvas;
@@ -15960,7 +15920,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 /* ══════════ 输入框专项精修：光标 / 占位符 / 自旋钮 / 搜索清除钮 / 禁用态 ══════════ */
 :is(.glean-panel, .glean-tab-root, .glean-dialog-root, .glean-reader, .glean-dialog) {
     :is(input[type="text"], input[type="search"], input[type="number"], input[type="time"], input[type="date"], input:not([type]), textarea, .b3-text-field) {
-        caret-color: var(--glean-color-action, var(--glean-color-action));
+        caret-color: var(--glean-color-action);
         min-width: 0;
     }
 
@@ -15987,7 +15947,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     ::selection {
-        background: color-mix(in srgb, var(--glean-color-action, var(--glean-color-action)) 26%, transparent);
+        background: color-mix(in srgb, var(--glean-color-action) 26%, transparent);
     }
 }
 
@@ -16030,7 +15990,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 
     :is(select, .b3-select) :is(option, optgroup) {
         background-color: var(--glean-card-surface, var(--glean-app-background));
-        color: var(--glean-ink, var(--glean-ink));
+        color: var(--glean-ink);
     }
 }
 
@@ -16059,12 +16019,12 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 @media (hover: hover) {
     .glean-card__title:hover,
     .glean-drow__ti:hover {
-        color: var(--glean-color-action, var(--glean-color-action));
+        color: var(--glean-color-action);
     }
     .glean-stale-preview__row:hover,
     .glean-surf-undo__dismiss:hover,
     .glean-settings__ai-toggle:hover {
-        background: color-mix(in srgb, var(--glean-color-action, var(--glean-color-action)) 7%, transparent);
+        background: color-mix(in srgb, var(--glean-color-action) 7%, transparent);
     }
     .glean-filter-clear:hover {
         background: var(--glean-surface-muted);

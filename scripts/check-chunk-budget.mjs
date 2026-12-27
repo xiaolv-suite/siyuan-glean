@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 分包体积门禁（GL-07）：统计 dist/chunks/*.js + dist/index.css 的 raw 与 gzip，
+ * 分包体积门禁（GL-07）：统计 dist/chunks/*.js、dist/chunks/*.css + dist/index.css 的 raw 与 gzip，
  * 对照 chunk-budget.json 执行「只降不升」棘轮。
  *
  * 口径与 check-bundle-budget.mjs 一致：node:zlib gzipSync(bytes, { level: 6 }).length。
@@ -88,7 +88,11 @@ function collectActualFiles(distDir) {
         .filter((name) => name.endsWith(".js"))
         .sort();
     if (chunkJs.length === 0) fail("dist/chunks contains no .js chunks (run `pnpm build` first)");
-    for (const name of chunkJs) files.push(`chunks/${name}`);
+    const chunkCss = fs
+        .readdirSync(chunksDir)
+        .filter((name) => name.endsWith(".css"))
+        .sort();
+    for (const name of [...chunkJs, ...chunkCss]) files.push(`chunks/${name}`);
 
     return files.map((rel) => {
         const bytes = fs.readFileSync(path.join(distDir, rel));

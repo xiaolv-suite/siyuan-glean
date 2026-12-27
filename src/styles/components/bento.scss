@@ -82,7 +82,7 @@
 .glean-block {
     border-radius: var(--glean-radius-lg, 16px);
     padding: var(--glean-space-3) var(--glean-space-3-5);
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     box-shadow: var(--glean-shadow-card);
 }

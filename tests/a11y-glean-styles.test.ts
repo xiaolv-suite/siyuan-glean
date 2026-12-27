@@ -6,6 +6,29 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const styles = readFileSync(resolve(root, "src/index.scss"), "utf8");
 
+test("normal theme scope restores the 8 host bridge aliases (not only forced-colors)", () => {
+    const tokens = readFileSync(resolve(root, "src/styles/tokens.scss"), "utf8");
+    // 只取正常主题的第一个 :where(...) 块，明确排除 dark 块与 index.scss 的 forced-colors 映射。
+    const darkBlockIndex = tokens.search(/^\s*:where\(\[data-theme-mode/m);
+    assert.ok(darkBlockIndex > 0, "tokens.scss dark scope block missing");
+    const normalScope = tokens.slice(0, darkBlockIndex);
+    for (const alias of [
+        ["--b3-theme-primary", "var(--glean-color-action)"],
+        ["--b3-theme-on-primary", "var(--glean-on-action)"],
+        ["--b3-theme-primary-light", "color-mix(in srgb, var(--glean-color-action) 12%, transparent)"],
+        ["--b3-theme-background", "var(--glean-app-background)"],
+        ["--b3-theme-surface", "var(--glean-card-surface)"],
+        ["--b3-theme-surface-light", "var(--glean-card-surface-elevated)"],
+        ["--b3-theme-on-background", "var(--glean-ink)"],
+        ["--b3-border-color", "var(--glean-line)"],
+    ] as const) {
+        assert.ok(
+            normalScope.includes(`${alias[0]}: ${alias[1]};`),
+            `normal theme scope must keep host bridge ${alias[0]}: ${alias[1]};`,
+        );
+    }
+});
+
 test("forced-colors maps glean tokens and host bridge variables to system keywords", () => {
     assert.match(styles, /@media \(forced-colors: active\)/);
     const forcedBlock = styles.slice(styles.indexOf("@media (forced-colors: active)"));

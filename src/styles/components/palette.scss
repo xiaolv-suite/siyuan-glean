@@ -15,7 +15,7 @@
     align-items: center;
     gap: var(--glean-space-2, 8px);
     padding: var(--glean-space-2, 8px) var(--glean-space-2-5, 10px);
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-lg, 16px);
     cursor: pointer;
@@ -138,7 +138,7 @@
     top: calc(100% + 4px);
     right: 0;
     z-index: 100;
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-lg, 16px);
     padding: var(--glean-space-1);
