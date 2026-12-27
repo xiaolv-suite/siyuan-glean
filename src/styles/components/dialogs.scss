@@ -197,7 +197,7 @@
     padding: var(--glean-space-2) var(--glean-space-2-5);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-md);
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
 }
 
 .glean-onb-preview__label {
@@ -259,7 +259,7 @@
     padding: var(--glean-space-2-5) var(--glean-space-3);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-lg, 16px);
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
 }
 
 .glean-import-confirm__title {
@@ -398,7 +398,7 @@
     padding: var(--glean-space-3) var(--glean-space-4);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-lg, 16px);
-    background: var(--glean-card-surface, var(--glean-card-surface));
+    background: var(--glean-card-surface);
     color: var(--glean-ink-2);
     text-align: left;
     cursor: pointer;

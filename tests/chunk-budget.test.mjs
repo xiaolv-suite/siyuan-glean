@@ -20,6 +20,8 @@ function fixture() {
     const files = {
         "index.css": Buffer.from(".glean-panel{display:block}\n"),
         "chunks/a.js": Buffer.from("console.log('a');\n"),
+        "chunks/a.css": Buffer.from(".glean-a{display:flex}\n"),
+        "chunks/dock-panel.css": Buffer.from(".glean-dock{display:grid}\n"),
     };
     for (const [rel, content] of Object.entries(files)) writeFileSync(join(dist, rel), content);
     const config = join(dir, "chunk-budget.json");
@@ -39,7 +41,7 @@ test("分包预算门禁：命中基线通过，增长/未登记/缺失均拒绝
     try {
         const pass = run(dir, config);
         assert.equal(pass.status, 0, pass.stderr);
-        assert.match(pass.stdout, /PASS — 2 files/);
+        assert.match(pass.stdout, /PASS — 4 files/);
 
         writeFileSync(join(dist, "chunks/a.js"), Buffer.from("console.log('a much longer chunk');\n"));
         const grown = run(dir, config);
@@ -59,6 +61,30 @@ test("分包预算门禁：命中基线通过，增长/未登记/缺失均拒绝
         const untracked = run(dir, config);
         assert.equal(untracked.status, 1);
         assert.match(untracked.stderr, /chunks\/b\.js is not registered/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test("分包预算门禁：chunks/*.css 纳入同一只降不升棘轮", () => {
+    const { dir, dist, config } = fixture();
+    try {
+        // 基线内的 CSS 分包通过
+        assert.equal(run(dir, config).status, 0);
+
+        // CSS 分包增长被拒绝
+        writeFileSync(join(dist, "chunks/dock-panel.css"), Buffer.from(".glean-dock{display:grid;gap:8px;padding:12px}\n"));
+        const grown = run(dir, config);
+        assert.equal(grown.status, 1);
+        assert.match(grown.stderr, /chunks\/dock-panel\.css/);
+        assert.match(grown.stderr, /gzip/);
+
+        // 新增未登记 CSS 分包被拒绝
+        writeFileSync(join(dist, "chunks/dock-panel.css"), Buffer.from(".glean-dock{display:grid}\n"));
+        writeFileSync(join(dist, "chunks/extra.css"), Buffer.from(".glean-extra{color:red}\n"));
+        const untracked = run(dir, config);
+        assert.equal(untracked.status, 1);
+        assert.match(untracked.stderr, /chunks\/extra\.css is not registered/);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
