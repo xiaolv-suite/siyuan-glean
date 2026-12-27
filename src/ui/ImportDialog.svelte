@@ -622,7 +622,7 @@ $effect(() => {
     }
     .glean-import-progress p { color: var(--glean-ink-2); font-size: var(--glean-text-xs); line-height: 1.5; }
     .glean-import-progress__actions { display: flex; align-items: center; gap: var(--glean-space-2); flex-wrap: wrap; }
-    .glean-import-progress__check { display: flex; align-items: flex-start; gap: var(--glean-space-2); flex-wrap: nowrap; min-width: 0; }
+    .glean-import-progress__check { display: flex; align-items: flex-start; gap: var(--glean-space-2); flex-wrap: wrap; min-width: 0; }
     .glean-import-progress__check input { flex-shrink: 0; }
     .glean-import-progress__check span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .glean-import-progress__rows { max-height: 260px; overflow: auto; padding-top: 2px; }

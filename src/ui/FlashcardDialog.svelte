@@ -333,7 +333,7 @@
     .glean-flashcard__mode { flex: 0 0 auto; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--glean-color-action) 24%, var(--glean-border-soft)); border-radius: var(--glean-radius-pill); color: var(--glean-color-action); background: var(--glean-primary-soft); font: 600 var(--glean-text-xs)/1.2 var(--b3-font-family); letter-spacing: .05em; }
     .glean-flashcard__hint { margin: 0; color: var(--glean-ink-2); font-size: var(--glean-text-sm); line-height: 1.6; overflow-wrap: anywhere; }
     .glean-flashcard__source, .glean-flashcard__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--glean-space-2); overflow-wrap: anywhere; }
-    .glean-flashcard__actions--footer { position: sticky; bottom: calc(-1 * var(--glean-space-5)); z-index: 2; margin-top: auto; padding-top: var(--glean-space-3); padding-bottom: var(--glean-space-2); background: var(--glean-app-background); border-top: 1px solid var(--glean-border-soft); }
+    .glean-flashcard__actions--footer { position: sticky; bottom: calc(-1 * var(--glean-space-5)); z-index: 2; margin-top: auto; padding-top: var(--glean-space-3); padding-bottom: max(var(--glean-space-2), env(safe-area-inset-bottom, 0px)); background: var(--glean-app-background); border-top: 1px solid var(--glean-border-soft); }
     .glean-flashcard__source {
         justify-content: space-between;
         min-height: 36px;
@@ -378,7 +378,7 @@
         .glean-flashcard__actions .glean-btn,
         .glean-flashcard__source .glean-btn,
         .glean-flashcard__quote summary { min-height: 44px; }
-        .glean-flashcard { padding: var(--glean-space-4) var(--glean-space-3) calc(var(--glean-space-5) + env(safe-area-inset-bottom, 0px)); }
+        .glean-flashcard { padding: var(--glean-space-4) var(--glean-space-3) var(--glean-space-5); }
         .glean-flashcard__source { align-items: flex-start; flex-direction: column; }
         .glean-flashcard__source > span { white-space: normal; }
     }

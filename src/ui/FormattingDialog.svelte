@@ -270,7 +270,7 @@
     .glean-formatting__toolbar { display: flex; flex-wrap: wrap; gap: var(--glean-space-2); }
     .glean-formatting__toolbar .glean-btn { border-radius: var(--glean-radius-pill); padding: var(--glean-space-1-5) var(--glean-space-3-5); }
     .glean-formatting__toolbar--top { padding-bottom: var(--glean-space-2); border-bottom: 1px solid var(--glean-border-soft); }
-    .glean-formatting__toolbar--footer { position: sticky; bottom: calc(-1 * var(--glean-space-4)); z-index: 2; margin-top: auto; padding-top: var(--glean-space-3); padding-bottom: var(--glean-space-2); background: var(--glean-app-background); border-top: 1px solid var(--glean-border-soft); }
+    .glean-formatting__toolbar--footer { position: sticky; bottom: calc(-1 * var(--glean-space-4)); z-index: 2; margin-top: auto; padding-top: var(--glean-space-3); padding-bottom: max(var(--glean-space-2), env(safe-area-inset-bottom, 0px)); background: var(--glean-app-background); border-top: 1px solid var(--glean-border-soft); }
     .glean-formatting__status { display: flex; align-items: center; min-height: 32px; margin: var(--glean-space-2) 0; padding: 0 var(--glean-space-3); border-radius: var(--glean-radius-pill); overflow-wrap: anywhere; color: var(--glean-ink-2); font-size: var(--glean-text-sm); }
     .glean-formatting__status--busy { color: var(--glean-color-action); background: var(--glean-primary-soft); }
     .glean-formatting__status--message { border: 1px solid var(--glean-border-soft); background: var(--glean-status-surface); }
@@ -301,7 +301,7 @@
         .glean-formatting__comparison { grid-template-columns: minmax(0, 1fr); }
         .glean-formatting__toolbar .glean-btn,
         .glean-formatting__toolbar :global(button) { min-height: 44px; min-width: 44px; }
-        .glean-formatting { padding: var(--glean-space-3); padding-bottom: calc(var(--glean-space-4) + env(safe-area-inset-bottom, 0px)); }
+        .glean-formatting { padding: var(--glean-space-3); padding-bottom: var(--glean-space-4); }
     }
     @media (max-width: 360px) {
         .glean-formatting__toolbar .glean-btn { width: 100%; justify-content: center; }

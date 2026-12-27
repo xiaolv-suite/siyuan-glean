@@ -5,6 +5,7 @@
     import { t } from "../libs/i18n";
     import { showMessage } from "../libs/notice";
     import { installEscapeHandler } from "../libs/modal-focus";
+    import { shouldAutoFocusOnOpen } from "../libs/mobile-focus-guard";
     import AiThinkingCard from "./AiThinkingCard.svelte";
     import {
         isLibraryQaAiConfigured,
@@ -59,7 +60,9 @@
     };
 
     onMount(() => {
-        inputEl?.focus();
+        // M-Glean：移动端/粗指针打开面板不自动弹键盘，焦点落面板容器（显式点输入框仍可聚焦）
+        if (shouldAutoFocusOnOpen()) inputEl?.focus();
+        else rootEl?.focus({ preventScroll: true });
         if (query.trim()) {
             void executeSearch();
         }
@@ -186,6 +189,7 @@
     class="glean-qa-panel"
     aria-labelledby={titleId}
     aria-busy={searching || aiBusy}
+    tabindex="-1"
 >
     <header class="glean-qa-panel__head">
         <div>

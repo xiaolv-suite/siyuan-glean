@@ -51,3 +51,72 @@ test("topic#151 拾遗移动端密度：Svelte 编译无警告且 CSS 无 :has("
     assert.doesNotMatch(css, /:has\(/);
     assert.doesNotMatch(css, /:root\b/);
 });
+
+// M-Glean：移动端禁自动弹键盘 / 顶栏收紧 / 搜索与安全区修复静态契约
+test("M-Glean：移动端自动聚焦守卫覆盖 QA 面板、批注编辑器、作者编辑与搜索初始态", () => {
+    const guard = readFileSync(resolve(root, "src/libs/mobile-focus-guard.ts"), "utf8");
+    assert.match(guard, /export function shouldAutoFocusOnOpen\(\): boolean/);
+    assert.match(guard, /pointer: coarse/);
+    assert.match(guard, /max-width: 680px/);
+
+    const qa = readFileSync(resolve(root, "src/ui/LibraryQaPanel.svelte"), "utf8");
+    assert.match(qa, /import \{ shouldAutoFocusOnOpen \} from "\.\.\/libs\/mobile-focus-guard";/);
+    assert.match(qa, /if \(shouldAutoFocusOnOpen\(\)\) inputEl\?\.focus\(\);\s*\n\s*else rootEl\?\.focus\(\{ preventScroll: true \}\);/);
+    assert.match(qa, /class="glean-qa-panel"[\s\S]*?tabindex="-1"/);
+
+    const ann = readFileSync(resolve(root, "src/ui/AnnotationEditorDialog.svelte"), "utf8");
+    assert.match(ann, /import \{ shouldAutoFocusOnOpen \} from "\.\.\/libs\/mobile-focus-guard";/);
+    assert.equal((ann.match(/shouldAutoFocusOnOpen\(\)/g) ?? []).length >= 2, true);
+    assert.match(ann, /if \(shouldAutoFocusOnOpen\(\)\) textareaEl\?\.focus\(\{ preventScroll: true \}\);\s*\n\s*else el\.focus\(\{ preventScroll: true \}\);/);
+    // HIGH#3：两个 effect 的 tick/setTimeout 聚焦都必须可取消（cleanup 清 timer + active 守卫），防止 A -> null -> A 重开抢焦点
+    assert.equal((ann.match(/let timer: number \| undefined;/g) ?? []).length >= 2, true);
+    assert.equal((ann.match(/window\.clearTimeout\(timer\)/g) ?? []).length, 2);
+    assert.equal((ann.match(/if \(!active\) return;/g) ?? []).length >= 2, true);
+    assert.equal((ann.match(/active = false;\s*\n\s*if \(timer !== undefined\) \{/g) ?? []).length >= 2, true);
+
+    const author = readFileSync(resolve(root, "src/ui/AuthorEditor.svelte"), "utf8");
+    assert.match(author, /if \(mounted && isCurrent\(\) && docId === id && shouldAutoFocusOnOpen\(\)\) input\?\.focus\(\);/);
+
+    assert.match(dockSrc, /let searchOpen = \$state\(false\);/);
+    assert.match(dockSrc, /class="glean-btn glean-btn--pri glean-btn--xs glean-gm-mobile-cap-btn" title=\{t\(i18n, "nav\.captureArticle"\)\} aria-label=\{t\(i18n, "nav\.captureArticle"\)\}/);
+    assert.match(dockSrc, /class="glean-gm-mobile-cap-btn__label">\+ \{t\(i18n, "nav\.captureArticle"\)\}<\/span>/);
+});
+
+test("M-Glean：顶栏 44×44 紧凑图标钮 + 窄屏防压缩 + 搜索/粘性页脚安全区样式", () => {
+    const scss = readFileSync(resolve(root, "src/index.scss"), "utf8");
+    assert.match(scss, /\.glean-mobile-topbar \.glean-gm-mobile-cap-btn \{[^}]*width: 44px !important;[^}]*min-width: 44px !important;[^}]*height: 44px !important;[^}]*overflow: visible !important;/s);
+    assert.match(scss, /\.glean-gm-mobile-cap-btn__label \{\s*\n\s*display: none !important;/);
+    assert.match(scss, /\.glean-mobile-topbar > button \{\s*\n\s*flex-shrink: 0 !important;/);
+    assert.match(scss, /@media \(max-width: 360px\) \{\s*\n\s*\.glean-mobile-topbar__copy \{\s*\n\s*min-width: 0 !important;/);
+    assert.match(scss, /\.glean-mobile-topbar__sub \{\s*\n\s*font-size: 12px !important;[\s\S]*?white-space: nowrap !important;/);
+    // HIGH#1：不得出现 SCSS 嵌套导致编译后双重 `.glean-panel--mobile.glean-gm-shell .glean-panel--mobile.glean-gm-shell` 死选择器
+    assert.doesNotMatch(scss, /\.glean-panel--mobile\.glean-gm-shell\s+\.glean-panel--mobile\.glean-gm-shell/);
+    // MINOR：≤430px 顶栏 padding/gap 仅在一处（主包 index.scss）维护，dock-panel 分包不再覆写，避免等特异性互相覆盖
+    assert.match(scss, /@media \(max-width: 430px\) \{[\s\S]*?\.glean-mobile-topbar \{\s*\n\s*padding: 4px 6px !important;\s*\n\s*gap: 2px !important;/);
+    assert.doesNotMatch(dockSrc, /\.glean-panel--mobile\.glean-gm-shell \.glean-mobile-topbar \{[^}]*padding:/);
+    assert.doesNotMatch(dockSrc, /\.glean-panel--mobile\.glean-gm-shell \.glean-mobile-topbar \{[^}]*gap:/);
+
+    const imp = readFileSync(resolve(root, "src/ui/ImportDialog.svelte"), "utf8");
+    assert.match(imp, /\.glean-import-progress__check \{[^}]*flex-wrap: wrap;[^}]*min-width: 0;/s);
+    assert.match(imp, /\.glean-import-progress__check span \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/s);
+
+    const flash = readFileSync(resolve(root, "src/ui/FlashcardDialog.svelte"), "utf8");
+    assert.match(flash, /\.glean-flashcard__actions--footer \{[^}]*padding-bottom: max\(var\(--glean-space-2\), env\(safe-area-inset-bottom, 0px\)\);/s);
+    assert.match(flash, /\.glean-flashcard \{ padding: var\(--glean-space-4\) var\(--glean-space-3\) var\(--glean-space-5\); \}/);
+    assert.doesNotMatch(flash, /\.glean-flashcard \{ padding: var\(--glean-space-4\) var\(--glean-space-3\) calc\(var\(--glean-space-5\) \+ env/);
+
+    const fmt = readFileSync(resolve(root, "src/ui/FormattingDialog.svelte"), "utf8");
+    assert.match(fmt, /\.glean-formatting__toolbar--footer \{[^}]*padding-bottom: max\(var\(--glean-space-2\), env\(safe-area-inset-bottom, 0px\)\);/s);
+    assert.match(fmt, /\.glean-formatting \{ padding: var\(--glean-space-3\); padding-bottom: var\(--glean-space-4\); \}/);
+    assert.doesNotMatch(fmt, /padding-bottom: calc\(var\(--glean-space-4\) \+ env\(safe-area-inset-bottom/);
+
+    // HIGH#2：`.glean-highlights__search-wrap` 全仓零引用（实际模板用 `.glean-search.glean-gm-search-field`），回退无效 32px 改动
+    const hlScss = readFileSync(resolve(root, "src/styles/components/highlights.scss"), "utf8");
+    assert.match(hlScss, /\.glean-highlights__search-wrap \{[\s\S]*?input\[type="search"\] \{\s*\n\s*padding-right: 24px;/);
+    assert.doesNotMatch(hlScss, /\.glean-highlights__search-wrap \{[\s\S]*?input\[type="search"\] \{\s*\n\s*padding-right: 32px;/);
+    const statsScss = readFileSync(resolve(root, "src/styles/components/stats.scss"), "utf8");
+    assert.match(statsScss, /\.glean-stats__completed-search \{[\s\S]*?\.glean-stats__field \{\s*\n\s*min-height: 32px;\s*\n\s*padding: 4px 36px 4px 12px;/);
+
+    // MINOR：主包陈旧被遮蔽的 formatting/flashcard 安全区规则已清理，仅保留 backup/migrate
+    assert.doesNotMatch(scss, /\.glean-formatting,\s*\n\s*\.glean-backup,\s*\n\s*\.glean-flashcard \{/);
+});
