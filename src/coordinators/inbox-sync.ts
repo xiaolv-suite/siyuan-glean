@@ -193,7 +193,7 @@ export class InboxSyncCoordinator {
                     });
                 }
             } else if (duplicates > 0) {
-                showNotice(`${t(this.plugin.i18n, "inbox.duplicate")}（${duplicates} 篇）`, 3500, "warn");
+                showNotice(t(this.plugin.i18n, "inbox.duplicateCount", { n: duplicates }), 3500, "warn");
             }
             this.plugin.notifyDataChanged();
         } finally {

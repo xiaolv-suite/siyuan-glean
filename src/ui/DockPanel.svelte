@@ -3183,7 +3183,7 @@ function togglePreview(): void {
     previewEnabled = !previewEnabled;
     if (!previewEnabled) closePreview();
     void savePreviewPrefs({ workbenchPreviewEnabled: previewEnabled });
-    showNotice(previewEnabled ? "已开启双栏阅读预览" : "已恢复单栏纯净列表", 2000, "info");
+    showNotice(previewEnabled ? t(i18n, "msg.previewEnabled") : t(i18n, "msg.previewDisabled"), 2000, "info");
 }
 
 $effect(() => {
@@ -4068,7 +4068,7 @@ $effect(() => {
     {#if !facade.isMobile && isTabCanvas}
         <aside class="glean-workbench-rail glean-gm-rail" aria-label={t(i18n, "nav.sectionFlow")}>
             <div class="glean-workbench-rail__brand">
-                <span class="glean-workbench-rail__mark glean-gm-mark" aria-hidden="true">拾</span>
+                <span class="glean-workbench-rail__mark glean-gm-mark" aria-hidden="true">{t(i18n, "brand.mark")}</span>
                 <div class="glean-gm-brand-text">
                     <span class="glean-workbench-rail__name">{t(i18n, "pluginName")}</span>
                     <small class="glean-gm-brand-sub">{t(i18n, "nav.tagline")}</small>
@@ -4180,7 +4180,7 @@ $effect(() => {
                     onclick={() => mobileBack()}
                 >
                     {#if view === "library" && navBucket === "list"}
-                        <span class="glean-mobile-topbar__mark" aria-hidden="true">拾</span>
+                        <span class="glean-mobile-topbar__mark" aria-hidden="true">{t(i18n, "brand.mark")}</span>
                     {:else}
                         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iconGleanArrowLeft" /></svg>
                     {/if}
@@ -4313,7 +4313,7 @@ $effect(() => {
             </div>
         {:else}
             <div class="glean-brand">
-                <div class="glean-brand__mark glean-gm-mark">拾</div>
+                <div class="glean-brand__mark glean-gm-mark">{t(i18n, "brand.mark")}</div>
                 <div>
                     <div class="glean-brand__name">{t(i18n, "pluginName")}</div>
                     <div class="glean-brand__sub">{headerSubtitle}</div>

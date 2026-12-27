@@ -2612,10 +2612,36 @@ mark.glean-search-highlight {
 }
 
 @media (hover: none), (pointer: coarse) {
+    /* 真实布局热区：行高/按钮同为 44px，行间保留既有 gap，不依赖会裁切或重叠的 ::before 外扩 */
+    .glean-reader__outline {
+        contain-intrinsic-size: 1px 44px;
+    }
+
+    .glean-reader__outline-row {
+        min-height: 44px;
+    }
+
+    .glean-reader__outline-row .glean-reader__outline-item {
+        min-height: 44px;
+        padding-top: var(--glean-space-1-5);
+        padding-bottom: var(--glean-space-1-5);
+    }
+
     .glean-reader__outline-copy-ref {
         opacity: 0.7;
-        min-width: 32px;
-        min-height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        box-sizing: border-box;
+
+        &:hover {
+            transform: none;
+        }
     }
 }
 
