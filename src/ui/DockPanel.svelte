@@ -5831,11 +5831,10 @@ $effect(() => {
     /* topic#151 移动端密度 v1：随 dock-panel 分包下发，主包 index.css 预算不增长。 */
     :global {
         @media (max-width: 640px) {
+            /* M-Glean：顶栏 padding/gap 统一由主包 index.scss 维护，此处只锁高度与盒模型（避免跨包等特异性覆盖） */
             .glean-panel--mobile.glean-gm-shell .glean-mobile-topbar {
                 height: 48px !important;
                 min-height: 48px !important;
-                padding: 2px 8px !important;
-                gap: 4px !important;
                 box-sizing: border-box;
             }
 

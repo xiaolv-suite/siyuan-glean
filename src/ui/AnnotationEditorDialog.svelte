@@ -97,9 +97,12 @@
             returnFocus: previousFocus,
         });
         let active = true;
+        let timer: number | undefined;
         void tick().then(() => {
+            if (!active) return;
             // 晚于 installModalFocus 的初始聚焦定时器（注册更早），确保桌面聚焦 textarea、移动端聚焦弹窗容器
-            window.setTimeout(() => {
+            timer = window.setTimeout(() => {
+                timer = undefined;
                 if (!active || dialogEl !== el) return;
                 // M-Glean：移动端/粗指针不自动弹键盘，焦点落弹窗容器（tabindex="-1"）
                 if (shouldAutoFocusOnOpen()) textareaEl?.focus({ preventScroll: true });
@@ -108,6 +111,10 @@
         });
         return () => {
             active = false;
+            if (timer !== undefined) {
+                window.clearTimeout(timer);
+                timer = undefined;
+            }
             popSurface();
             dispose();
         };
@@ -122,6 +129,8 @@
         }
         if (currentId !== activeItemId) {
             activeItemId = currentId;
+            let active = true;
+            let timer: number | undefined;
             untrack(() => {
                 const current = item;
                 if (!current) return;
@@ -135,14 +144,22 @@
                 replyInput = "";
                 confirmDelete = false;
                 void tick().then(() => {
-                    window.setTimeout(() => {
-                        if (item?.id === currentId) {
-                            if (shouldAutoFocusOnOpen()) textareaEl?.focus({ preventScroll: true });
-                            else dialogEl?.focus({ preventScroll: true });
-                        }
+                    if (!active) return;
+                    timer = window.setTimeout(() => {
+                        timer = undefined;
+                        if (!active || item?.id !== currentId) return;
+                        if (shouldAutoFocusOnOpen()) textareaEl?.focus({ preventScroll: true });
+                        else dialogEl?.focus({ preventScroll: true });
                     }, 0);
                 });
             });
+            return () => {
+                active = false;
+                if (timer !== undefined) {
+                    window.clearTimeout(timer);
+                    timer = undefined;
+                }
+            };
         }
     });
 

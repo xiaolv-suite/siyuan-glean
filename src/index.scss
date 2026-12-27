@@ -10037,6 +10037,11 @@ svg.glean-empty__mascot,
     .glean-backup__actions--footer {
         margin-inline: calc(var(--glean-space-3) * -1);
         padding-inline: var(--glean-space-3);
+    }
+
+    /* M-Glean：formatting/flashcard 粘性页脚的 safe-area 由组件自身 max(space-2, env) 维护，避免双倍叠加；仅 migrate/backup 沿用此处 */
+    .glean-migrate .glean-migrate__ops--footer,
+    .glean-backup__actions--footer {
         padding-bottom: calc(var(--glean-space-2) + env(safe-area-inset-bottom, 0px));
     }
 
@@ -11481,9 +11486,8 @@ body.b3-theme-dark .glean-panel--mobile,
         min-width: 44px;
     }
 
-    .glean-formatting,
-    .glean-backup,
-    .glean-flashcard {
+    /* M-Glean：formatting/flashcard 的移动端安全区 padding 由组件自身样式维护（scoped 特异性更高），此处仅保留 backup 避免死规则与双倍安全区 */
+    .glean-backup {
         padding: calc(var(--glean-space-3) + env(safe-area-inset-top, var(--glean-space-0))) calc(var(--glean-space-3) + env(safe-area-inset-right, var(--glean-space-0))) calc(var(--glean-space-3) + env(safe-area-inset-bottom, var(--glean-space-0))) calc(var(--glean-space-3) + env(safe-area-inset-left, var(--glean-space-0)));
     }
 
@@ -18749,6 +18753,9 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-mobile-topbar__sub {
         font-size: 12px !important;
         color: var(--glean-gm-muted) !important;
+        white-space: nowrap !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .glean-mobile-task--ready {
@@ -18786,12 +18793,10 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     }
 
     @media (max-width: 430px) {
+        /* M-Glean：≤430px 顶栏 padding/gap 统一在主包 index.scss 维护（dock-panel 分包不再覆写，避免等特异性互相覆盖） */
         .glean-mobile-topbar {
             padding: 4px 6px !important;
             gap: 2px !important;
-        }
-        .glean-mobile-topbar__copy {
-            min-width: 72px;
         }
         .glean-mobile-topbar__title {
             font-size: var(--lv-m-text-topbar, 15px) !important;
@@ -18822,21 +18827,33 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         .glean-gm-mobile-cap-btn__label {
             display: none !important;
         }
-        .glean-panel--mobile.glean-gm-shell .glean-mobile-list-banners {
+        .glean-mobile-list-banners {
             gap: 2px !important;
         }
-        .glean-panel--mobile.glean-gm-shell .glean-mobile-list-banners :where(.glean-quota, .glean-candidates) {
+        .glean-mobile-list-banners :where(.glean-quota, .glean-candidates) {
             min-height: 30px !important;
             padding: 0 var(--glean-space-2) !important;
         }
     }
 
-    @media (max-width: 330px) {
+    /* M-Glean：≤360px 标题区可收缩到 0 且不挤爆顶栏（含 onClose + 非就绪任务）；副标题单行省略不折行 */
+    @media (max-width: 360px) {
         .glean-mobile-topbar__copy {
             min-width: 0 !important;
         }
+        .glean-mobile-task {
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: min(84px, 25vw);
+            overflow: hidden;
+        }
         .glean-mobile-task--ready {
             display: none !important;
+        }
+        .glean-mobile-task__label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
     }
 

@@ -68,6 +68,11 @@ test("M-Glean：移动端自动聚焦守卫覆盖 QA 面板、批注编辑器、
     assert.match(ann, /import \{ shouldAutoFocusOnOpen \} from "\.\.\/libs\/mobile-focus-guard";/);
     assert.equal((ann.match(/shouldAutoFocusOnOpen\(\)/g) ?? []).length >= 2, true);
     assert.match(ann, /if \(shouldAutoFocusOnOpen\(\)\) textareaEl\?\.focus\(\{ preventScroll: true \}\);\s*\n\s*else el\.focus\(\{ preventScroll: true \}\);/);
+    // HIGH#3：两个 effect 的 tick/setTimeout 聚焦都必须可取消（cleanup 清 timer + active 守卫），防止 A -> null -> A 重开抢焦点
+    assert.equal((ann.match(/let timer: number \| undefined;/g) ?? []).length >= 2, true);
+    assert.equal((ann.match(/window\.clearTimeout\(timer\)/g) ?? []).length, 2);
+    assert.equal((ann.match(/if \(!active\) return;/g) ?? []).length >= 2, true);
+    assert.equal((ann.match(/active = false;\s*\n\s*if \(timer !== undefined\) \{/g) ?? []).length >= 2, true);
 
     const author = readFileSync(resolve(root, "src/ui/AuthorEditor.svelte"), "utf8");
     assert.match(author, /if \(mounted && isCurrent\(\) && docId === id && shouldAutoFocusOnOpen\(\)\) input\?\.focus\(\);/);
@@ -82,7 +87,14 @@ test("M-Glean：顶栏 44×44 紧凑图标钮 + 窄屏防压缩 + 搜索/粘性�
     assert.match(scss, /\.glean-mobile-topbar \.glean-gm-mobile-cap-btn \{[^}]*width: 44px !important;[^}]*min-width: 44px !important;[^}]*height: 44px !important;[^}]*overflow: visible !important;/s);
     assert.match(scss, /\.glean-gm-mobile-cap-btn__label \{\s*\n\s*display: none !important;/);
     assert.match(scss, /\.glean-mobile-topbar > button \{\s*\n\s*flex-shrink: 0 !important;/);
-    assert.match(scss, /@media \(max-width: 330px\) \{\s*\n\s*\.glean-mobile-topbar__copy \{\s*\n\s*min-width: 0 !important;/);
+    assert.match(scss, /@media \(max-width: 360px\) \{\s*\n\s*\.glean-mobile-topbar__copy \{\s*\n\s*min-width: 0 !important;/);
+    assert.match(scss, /\.glean-mobile-topbar__sub \{\s*\n\s*font-size: 12px !important;[\s\S]*?white-space: nowrap !important;/);
+    // HIGH#1：不得出现 SCSS 嵌套导致编译后双重 `.glean-panel--mobile.glean-gm-shell .glean-panel--mobile.glean-gm-shell` 死选择器
+    assert.doesNotMatch(scss, /\.glean-panel--mobile\.glean-gm-shell\s+\.glean-panel--mobile\.glean-gm-shell/);
+    // MINOR：≤430px 顶栏 padding/gap 仅在一处（主包 index.scss）维护，dock-panel 分包不再覆写，避免等特异性互相覆盖
+    assert.match(scss, /@media \(max-width: 430px\) \{[\s\S]*?\.glean-mobile-topbar \{\s*\n\s*padding: 4px 6px !important;\s*\n\s*gap: 2px !important;/);
+    assert.doesNotMatch(dockSrc, /\.glean-panel--mobile\.glean-gm-shell \.glean-mobile-topbar \{[^}]*padding:/);
+    assert.doesNotMatch(dockSrc, /\.glean-panel--mobile\.glean-gm-shell \.glean-mobile-topbar \{[^}]*gap:/);
 
     const imp = readFileSync(resolve(root, "src/ui/ImportDialog.svelte"), "utf8");
     assert.match(imp, /\.glean-import-progress__check \{[^}]*flex-wrap: wrap;[^}]*min-width: 0;/s);
@@ -98,8 +110,13 @@ test("M-Glean：顶栏 44×44 紧凑图标钮 + 窄屏防压缩 + 搜索/粘性�
     assert.match(fmt, /\.glean-formatting \{ padding: var\(--glean-space-3\); padding-bottom: var\(--glean-space-4\); \}/);
     assert.doesNotMatch(fmt, /padding-bottom: calc\(var\(--glean-space-4\) \+ env\(safe-area-inset-bottom/);
 
+    // HIGH#2：`.glean-highlights__search-wrap` 全仓零引用（实际模板用 `.glean-search.glean-gm-search-field`），回退无效 32px 改动
     const hlScss = readFileSync(resolve(root, "src/styles/components/highlights.scss"), "utf8");
-    assert.match(hlScss, /\.glean-highlights__search-wrap \{[\s\S]*?input\[type="search"\] \{\s*\n\s*padding-right: 32px;/);
+    assert.match(hlScss, /\.glean-highlights__search-wrap \{[\s\S]*?input\[type="search"\] \{\s*\n\s*padding-right: 24px;/);
+    assert.doesNotMatch(hlScss, /\.glean-highlights__search-wrap \{[\s\S]*?input\[type="search"\] \{\s*\n\s*padding-right: 32px;/);
     const statsScss = readFileSync(resolve(root, "src/styles/components/stats.scss"), "utf8");
     assert.match(statsScss, /\.glean-stats__completed-search \{[\s\S]*?\.glean-stats__field \{\s*\n\s*min-height: 32px;\s*\n\s*padding: 4px 36px 4px 12px;/);
+
+    // MINOR：主包陈旧被遮蔽的 formatting/flashcard 安全区规则已清理，仅保留 backup/migrate
+    assert.doesNotMatch(scss, /\.glean-formatting,\s*\n\s*\.glean-backup,\s*\n\s*\.glean-flashcard \{/);
 });
