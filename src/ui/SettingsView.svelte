@@ -13,6 +13,7 @@ import { listCheckinItems, type CheckinItemOption } from "../services/checkin-br
 import { testDirectChannel } from "../api/ai-direct";
 import { inspectCustomEndpointSecurity } from "../domain/ai-direct";
 import { t } from "../libs/i18n";
+import { searchSettings, type SettingsSearchHit, type SettingsSearchSectionId as SettingsSectionId } from "../domain/settings-search";
 import { DEFAULT_SETTINGS, cloneSettings, loadSettings, mergeSettingsDraft, normalizeSettings, SettingsConflictError, settingsEqual, type GleanSettings } from "../services/settings";
 import { loadUiPrefs, saveUiPrefs } from "../services/prefs";
 import type { GleanFacade } from "../types";
@@ -42,7 +43,6 @@ const navLabelId = `${idPrefix}-nav-label`;
 const panelId = `${idPrefix}-panel`;
 
 /** 设置分类（T-3314）：参照 Obsidian/思源的"左导航 + 右内容"设置范式，11 个平铺组归并为 8 个大类。 */
-type SettingsSectionId = "workspace" | "resurface" | "reading" | "ai" | "aiChannel" | "integration" | "data" | "maintenance";
 const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; labelKey: string; titleKey: string; descKey: string; iconHref: string }> = [
     { id: "workspace", labelKey: "settings.nav.workspace", titleKey: "settings.workspaceGroup", descKey: "settings.desc.workspace", iconHref: "#iconGleanWheat" },
     { id: "resurface", labelKey: "settings.nav.resurface", titleKey: "settings.resurfaceGroup", descKey: "settings.desc.resurface", iconHref: "#iconGleanRefresh" },
@@ -55,6 +55,14 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; labelKey: string; titleK
 ];
 let activeSection = $state<SettingsSectionId>("workspace");
 const activeSectionMeta = $derived(SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0]);
+let searchQuery = $state("");
+let searchInput = $state<HTMLInputElement | null>(null);
+let contentElement = $state<HTMLElement | null>(null);
+let searchHitTimer: ReturnType<typeof setTimeout> | null = null;
+const searchActive = $derived(searchQuery.trim().length > 0);
+const searchResults = $derived(searchActive ? searchSettings((key) => t(i18n, key), searchQuery) : []);
+const pageTitle = $derived(searchActive ? t(i18n, "settings.searchTitle") : t(i18n, activeSectionMeta.titleKey));
+const pageDesc = $derived(searchActive ? t(i18n, "settings.searchDesc") : t(i18n, activeSectionMeta.descKey));
 
 let notebooks = $state<NotebookMeta[]>([]);
 let notebookLoading = $state(false);
@@ -155,6 +163,127 @@ function selectSection(id: SettingsSectionId): void {
     if (id === "maintenance") maintenanceVisited = true;
 }
 
+function selectSectionFromNav(id: SettingsSectionId): void {
+    if (searchQuery) clearSearch(false);
+    selectSection(id);
+}
+
+function sectionLabelKey(section: SettingsSectionId): string {
+    return SETTINGS_SECTIONS.find((item) => item.id === section)?.labelKey ?? "settings.nav.workspace";
+}
+
+function clearSearchHit(): void {
+    if (searchHitTimer) {
+        clearTimeout(searchHitTimer);
+        searchHitTimer = null;
+    }
+    settingsRoot?.querySelectorAll<HTMLElement>('[data-settings-search-hit="true"]').forEach((target) => target.removeAttribute("data-settings-search-hit"));
+}
+
+function handleSearchInput(): void {
+    clearSearchHit();
+    if (searchQuery.trim() && contentElement) contentElement.scrollTop = 0;
+}
+
+function focusSearch(): void {
+    if (saveBusy) return;
+    if (contentElement) contentElement.scrollTop = 0;
+    searchInput?.focus();
+    searchInput?.select();
+}
+
+function clearSearch(refocus = true): void {
+    searchQuery = "";
+    clearSearchHit();
+    if (refocus) searchInput?.focus();
+}
+
+function handleSearchKeydown(event: KeyboardEvent): void {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (searchQuery) {
+            clearSearch(true);
+        } else {
+            searchInput?.blur();
+            settingsRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+        }
+        return;
+    }
+    if (event.key === "Enter") {
+        if (searchResults.length > 0) {
+            event.preventDefault();
+            void openSearchResult(searchResults[0]);
+        }
+        return;
+    }
+    if (event.key === "ArrowDown" && searchResults.length > 0) {
+        event.preventDefault();
+        focusSearchResult(0);
+    }
+}
+
+function focusSearchResult(index: number): void {
+    void tick().then(() => {
+        const items = settingsRoot?.querySelectorAll<HTMLButtonElement>("[data-settings-search-result]");
+        if (!items?.length) return;
+        const bounded = Math.max(0, Math.min(index, items.length - 1));
+        items[bounded]?.focus();
+    });
+}
+
+function handleSearchResultKeydown(event: KeyboardEvent, index: number): void {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "ArrowDown") {
+        event.preventDefault();
+        focusSearchResult((index + 1) % Math.max(1, searchResults.length));
+    } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        if (index <= 0) searchInput?.focus();
+        else focusSearchResult(index - 1);
+    } else if (event.key === "Home") {
+        event.preventDefault();
+        focusSearchResult(0);
+    } else if (event.key === "End") {
+        event.preventDefault();
+        focusSearchResult(searchResults.length - 1);
+    } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        clearSearch(true);
+    }
+}
+
+async function openSearchResult(result: SettingsSearchHit): Promise<void> {
+    clearSearchHit();
+    searchQuery = "";
+    selectSection(result.entry.section);
+    await tick();
+    if (contentElement) contentElement.scrollTop = 0;
+    const findTargets = (id: string) => Array.from(settingsRoot?.querySelectorAll<HTMLElement>(`[data-settings-search-id="${id}"]`) ?? []);
+    let targets = findTargets(result.entry.id);
+    if (targets.length === 0 && result.entry.fallbackId) targets = findTargets(result.entry.fallbackId);
+    if (targets.length === 0) return;
+    const reduceMotion = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    targets.forEach((target) => target.setAttribute("data-settings-search-hit", "true"));
+    searchHitTimer = setTimeout(() => {
+        searchHitTimer = null;
+        targets.forEach((target) => target.removeAttribute("data-settings-search-hit"));
+    }, 1800);
+    targets[0].scrollIntoView({block: "center", behavior: reduceMotion ? "auto" : "smooth"});
+    const focusableSelector = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+    const focusTarget = targets
+        .flatMap((target) => Array.from(target.querySelectorAll<HTMLElement>(focusableSelector)))
+        .find((element) => element.getClientRects().length > 0);
+    if (focusTarget) {
+        focusTarget.focus({preventScroll: true});
+    } else {
+        targets[0].setAttribute("tabindex", "-1");
+        targets[0].focus({preventScroll: true});
+    }
+}
+
 /** ARIA tabs 键盘模式：左右（竖排时上下）方向键在分类间移动焦点并激活，Home/End 跳两端。 */
 function onNavKeydown(event: KeyboardEvent): void {
     const keys = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End"];
@@ -251,16 +380,46 @@ function handleWindowKeydown(event: KeyboardEvent): void {
         return;
     }
 
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopPropagation();
+        focusSearch();
+        return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    const typingInField = Boolean(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable));
+    if (event.key === "/" && !typingInField && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        focusSearch();
+        return;
+    }
+
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         if (!saveBusy && draftDirty) {
             event.preventDefault();
             event.stopPropagation();
+            if (searchQuery) clearSearch(false);
             void save();
         }
         return;
     }
 
     if (event.key === "Escape") {
+        if (searchQuery) {
+            event.preventDefault();
+            event.stopPropagation();
+            clearSearch(true);
+            return;
+        }
+        if (document.activeElement === searchInput) {
+            event.preventDefault();
+            event.stopPropagation();
+            searchInput?.blur();
+            settingsRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+            return;
+        }
         if (notebookFilter && document.activeElement?.classList.contains("glean-nb-search__input")) {
             event.preventDefault();
             event.stopPropagation();
@@ -292,6 +451,15 @@ $effect(() => {
         }
         if (confirmDiscardOpen) {
             keepEditing();
+            return true;
+        }
+        if (searchQuery) {
+            clearSearch(true);
+            return true;
+        }
+        if (document.activeElement === searchInput) {
+            searchInput?.blur();
+            settingsRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
             return true;
         }
         if (notebookFilter && document.activeElement?.classList.contains("glean-nb-search__input")) {
@@ -348,6 +516,7 @@ onMount(() => {
     return () => {
         active = false;
         mounted = false;
+        clearSearchHit();
         testAbort?.abort();
         testAbort = null;
         unregisterCloseGuard?.();
@@ -821,7 +990,7 @@ async function openVaultRestoreWizard() {
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<section class="glean-settings" bind:this={settingsRoot} aria-labelledby={titleId} aria-busy={saveBusy || testBusy || boardBusy || rebuildBusy || Boolean(exportBusy) || dismissHintBusy || notebookLoading || checkinLoading || aiLogLoading}>
+<section class="glean-settings" bind:this={settingsRoot} data-settings-searching={searchActive ? "true" : undefined} aria-labelledby={titleId} aria-busy={saveBusy || testBusy || boardBusy || rebuildBusy || Boolean(exportBusy) || dismissHintBusy || notebookLoading || checkinLoading || aiLogLoading}>
     {#if validationError}<div class="glean-load-error" role="alert" aria-live="assertive">{validationError}</div>{/if}
     <div class="glean-settings__layout">
         <nav class="glean-settings__nav" aria-labelledby={navLabelId}>
@@ -845,7 +1014,7 @@ async function openVaultRestoreWizard() {
                         aria-selected={activeSection === section.id}
                         aria-controls={panelId}
                         disabled={saveBusy}
-                        onclick={() => selectSection(section.id)}
+                        onclick={() => selectSectionFromNav(section.id)}
                     >
                         <svg class="glean-icon glean-icon--sm glean-settings__tab-icon" aria-hidden="true"><use href={section.iconHref} /></svg>
                         <span class="glean-settings__tab-label">{t(i18n, section.labelKey)}</span>
@@ -856,11 +1025,59 @@ async function openVaultRestoreWizard() {
                 {/each}
             </div>
         </nav>
-        <div id={panelId} class="glean-settings__content" role="tabpanel" aria-labelledby={`${idPrefix}-tab-${activeSection}`} tabindex="-1" inert={saveBusy}>
+        <div id={panelId} class="glean-settings__content" bind:this={contentElement} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${activeSection}`} tabindex="-1" inert={saveBusy}>
             <header class="glean-settings__pagehead">
-                <div class="glean-settings__page-title" role="heading" aria-level="2">{t(i18n, activeSectionMeta.titleKey)}</div>
-                <div class="glean-settings__page-desc">{t(i18n, activeSectionMeta.descKey)}</div>
+                <div class="glean-settings__page-title" role="heading" aria-level="2">{pageTitle}</div>
+                <div class="glean-settings__page-desc">{pageDesc}</div>
+                <div class="glean-nb-search glean-settings__search" style="flex:none;width:min(100%,440px);max-width:440px" role="search">
+                    <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
+                    <input
+                        bind:this={searchInput}
+                        class="glean-nb-search__input glean-settings__search-input"
+                        type="search"
+                        placeholder={t(i18n, "settings.searchPlaceholder")}
+                        aria-label={t(i18n, "settings.searchAria")}
+                        title={t(i18n, "settings.searchShortcutHint")}
+                        aria-keyshortcuts="Control+K Meta+K /"
+                        autocomplete="off"
+                        spellcheck="false"
+                        enterkeyhint="search"
+                        bind:value={searchQuery}
+                        oninput={handleSearchInput}
+                        onkeydown={handleSearchKeydown}
+                    />
+                    {#if searchQuery}
+                        <button class="glean-linkish glean-nb-search__clear" type="button" aria-label={t(i18n, "settings.searchClear")} onclick={() => clearSearch(true)}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanClose" /></svg></button>
+                    {/if}
+                </div>
             </header>
+            {#if searchActive}
+                <div class="glean-set-group glean-settings__search-panel" role="region" aria-label={t(i18n, "settings.searchResultsLabel")}>
+                    {#if searchResults.length > 0}
+                        <div class="glean-settings__search-status" role="status" aria-live="polite">{t(i18n, "settings.searchResultsCount", { n: searchResults.length })}</div>
+                        {#each searchResults as result, index (result.entry.id)}
+                            <button
+                                type="button"
+                                class="glean-settings__search-item"
+                                data-settings-search-result={result.entry.id}
+                                onclick={() => void openSearchResult(result)}
+                                onkeydown={(event) => handleSearchResultKeydown(event, index)}
+                            >
+                                <span class="glean-settings__search-item-main">
+                                    <span class="glean-settings__search-item-title">{result.title}</span>
+                                    {#if result.description}<span class="glean-settings__search-item-desc">{result.description}</span>{/if}
+                                </span>
+                                <span class="glean-settings__search-item-section">{t(i18n, sectionLabelKey(result.entry.section))}</span>
+                            </button>
+                        {/each}
+                    {:else}
+                        <div class="glean-settings__search-empty" role="status" aria-live="polite">
+                            <strong>{t(i18n, "settings.searchNoResults", { query: searchQuery.trim() })}</strong>
+                            <span>{t(i18n, "settings.searchNoResultsHint")}</span>
+                        </div>
+                    {/if}
+                </div>
+            {/if}
             {#if showNewbieHint && activeSection === "workspace"}
                 <div class="glean-set-group glean-settings__newbie-hint glean-settings__newbie-banner" role="status">
                     <div class="glean-settings__newbie-banner-icon" aria-hidden="true">
@@ -888,13 +1105,13 @@ async function openVaultRestoreWizard() {
             {#if activeSection === "workspace"}
     <div class="glean-settings__section glean-settings__section--core glean-settings__section--workspace">
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="anchorNotebooks">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.anchorNotebooks")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.anchorNotebooksDesc")}</div>
                 </div>
             </div>
-            <div class="glean-nb-tools">
+            <div class="glean-nb-tools" data-settings-search-id="anchorNotebooks">
                 <div class="glean-nb-search">
                     <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanSearch" /></svg>
                     <input
@@ -956,21 +1173,21 @@ async function openVaultRestoreWizard() {
                 {/if}
                 {/if}
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="snapshotOnCapture">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.snapshotOnCapture")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.snapshotOnCaptureHint")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={snapshotOnCapture} aria-label={t(i18n, "settings.snapshotOnCapture")} aria-pressed={snapshotOnCapture} onclick={() => { snapshotOnCapture = !snapshotOnCapture; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="cloudInboxEnabled">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.cloudInboxEnabled")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.cloudInboxEnabledDesc")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={cloudInboxEnabled} aria-label={t(i18n, "settings.cloudInboxEnabled")} aria-pressed={cloudInboxEnabled} onclick={() => { cloudInboxEnabled = !cloudInboxEnabled; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="autoTriageEnabled">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.autoTriageEnabled")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.autoTriageEnabledDesc")}</div>
@@ -984,13 +1201,13 @@ async function openVaultRestoreWizard() {
     {#if activeSection === "ai"}
     <div class="glean-settings__section glean-settings__section--core" aria-labelledby={`${idPrefix}-ai-title`}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiEnrichMode">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiEnrichMode")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiEnrichModeDesc")}</div>
                 </div>
             </div>
-            <div class="glean-set-row glean-seg-row">
+            <div class="glean-set-row glean-seg-row" data-settings-search-id="aiEnrichMode">
                 <div class="glean-seg" role="group" aria-label={t(i18n, "settings.aiEnrichMode")}>
                     <button
                         class="glean-seg__btn"
@@ -1012,64 +1229,64 @@ async function openVaultRestoreWizard() {
                     >{t(i18n, "settings.modeAuto")}</button>
                 </div>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiDailyCap">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiDailyCap")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiDailyCapDesc")}</div>
                 </div>
                 <input class="glean-mini-input" type="number" inputMode="numeric" min="0" max="500" aria-invalid={validationField === "aiDailyCap"} aria-label={t(i18n, "settings.aiDailyCap")} bind:value={aiDailyCap} />
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiTodayUsage">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiTodayUsage")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiTodayUsageDesc")}</div>
                 </div>
                 <span class="chip glean-chip glean-settings__usage">{usageCount ?? t(i18n, "settings.usageUnknown")}{usageCount !== null && aiDailyCap > 0 ? " / " + aiDailyCap : ""}</span>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiDedup">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiDedup")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiDedupDesc")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={aiDedup} aria-label={t(i18n, "settings.aiDedup")} aria-pressed={aiDedup} onclick={() => void toggleAi("dedup")}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiRelated">
                 <div class="glean-set-row__lb">{t(i18n, "settings.aiRelated")}</div>
                 <button class="glean-sw" class:glean-sw--on={aiRelated} aria-label={t(i18n, "settings.aiRelated")} aria-pressed={aiRelated} onclick={() => void toggleAi("related")}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiFormatting">
                 <div class="glean-set-row__lb">
                     {t(i18n, "formatting.enable")}
                     <div class="glean-set-row__desc">{t(i18n, "formatting.enableHint")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={aiFormatting} aria-label={t(i18n, "formatting.enable")} aria-pressed={aiFormatting} onclick={() => { aiFormatting = !aiFormatting; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiActions">
                 <div class="glean-set-row__lb">{t(i18n, "settings.aiSummaryActions")}</div>
                 <button class="glean-sw" class:glean-sw--on={aiActions} aria-label={t(i18n, "settings.aiSummaryActions")} aria-pressed={aiActions} onclick={() => void toggleAi("actions")}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiAuthorSuggestion">
                 <div class="glean-set-row__lb">
                     {t(i18n, "author.suggestion.enable")}
                     <div class="glean-set-row__desc">{t(i18n, "author.suggestion.enableHint")}</div>
                 </div>
                 <button type="button" role="switch" class="glean-sw" class:glean-sw--on={aiAuthorSuggestion} aria-label={t(i18n, "author.suggestion.enable")} aria-checked={aiAuthorSuggestion} onclick={() => { aiAuthorSuggestion = !aiAuthorSuggestion; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiQuestionCard">
                 <div class="glean-set-row__lb">
                     {t(i18n, "flashcard.aiEnable")}
                     <div class="glean-set-row__desc">{t(i18n, "flashcard.aiEnableHint")}</div>
                 </div>
                 <button type="button" role="switch" class="glean-sw" class:glean-sw--on={aiQuestionCard} aria-label={t(i18n, "flashcard.aiEnable")} aria-checked={aiQuestionCard} onclick={() => { aiQuestionCard = !aiQuestionCard; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiReaderAi">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiReaderAi")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiReaderAiDesc")}</div>
                 </div>
                 <button type="button" role="switch" class="glean-sw" class:glean-sw--on={aiReaderAi} aria-label={t(i18n, "settings.aiReaderAi")} aria-checked={aiReaderAi} onclick={() => { aiReaderAi = !aiReaderAi; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiArticleQuestion">
                 <div class="glean-set-row__lb">
                     {t(i18n, "reader.articleQuestion.enable")}
                     <div class="glean-set-row__desc">{t(i18n, "reader.articleQuestion.enableHint")}</div>
@@ -1083,13 +1300,13 @@ async function openVaultRestoreWizard() {
     {#if activeSection === "aiChannel"}
     <div class="glean-settings__section glean-settings__section--advanced" aria-labelledby={`${idPrefix}-ai-channel-title`}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiChannel">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiChannel")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiChannelDesc")}</div>
                 </div>
             </div>
-            <div class="glean-set-row glean-seg-row">
+            <div class="glean-set-row glean-seg-row" data-settings-search-id="aiChannel">
                 <div class="glean-seg glean-seg--two" role="group" aria-label={t(i18n, "settings.aiChannel")}>
                     <button
                         class="glean-seg__btn"
@@ -1114,7 +1331,7 @@ async function openVaultRestoreWizard() {
                 </div>
             </div>
             {#if aiChannel === "custom"}
-                <div class="glean-set-row">
+                <div class="glean-set-row" data-settings-search-id="customBaseUrl">
                     <div class="glean-set-row__lb">{t(i18n, "settings.customBaseUrl")}</div>
                     <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customBaseUrl")} aria-invalid={validationField === "customBaseUrl"} disabled={ecosystemToggles.aiSiyuanOnly} placeholder="https://…/v1" bind:value={customBaseUrl} />
                 </div>
@@ -1123,18 +1340,18 @@ async function openVaultRestoreWizard() {
                         <span class="glean-settings__error">{t(i18n, "settings.customBaseUrlInsecure")}</span>
                     </div>
                 {/if}
-                <div class="glean-set-row">
+                <div class="glean-set-row" data-settings-search-id="customModel">
                     <div class="glean-set-row__lb">{t(i18n, "settings.customModel")}</div>
                     <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customModel")} aria-invalid={validationField === "customModel"} disabled={ecosystemToggles.aiSiyuanOnly} placeholder="free-model" bind:value={customModel} />
                 </div>
-                <div class="glean-set-row">
+                <div class="glean-set-row" data-settings-search-id="customSecretName">
                     <div class="glean-set-row__lb">
                         {t(i18n, "settings.customSecretName")}
                         <div class="glean-set-row__desc">{t(i18n, "settings.customSecretDesc")}</div>
                     </div>
                     <input class="glean-mini-input glean-settings__wide-input" aria-label={t(i18n, "settings.customSecretName")} aria-invalid={validationField === "customSecretName"} disabled={ecosystemToggles.aiSiyuanOnly} bind:value={customSecretName} />
                 </div>
-                <div class="glean-set-row">
+                <div class="glean-set-row" data-settings-search-id="testConnection">
                     <div class="glean-set-row__lb">{t(i18n, "settings.testConnection")}</div>
                     <button class="glean-btn glean-action-btn" aria-busy={testBusy} disabled={testBusy || ecosystemToggles.aiSiyuanOnly} onclick={() => void testChannel()}>
                         {testBusy ? t(i18n, "panel.loading") : t(i18n, "settings.testConnection")}
@@ -1157,19 +1374,19 @@ async function openVaultRestoreWizard() {
     {#if activeSection === "resurface"}
     <div class="glean-settings__section glean-settings__section--core" aria-labelledby={`${idPrefix}-resurface-title`}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="resurfaceCount">
                 <div class="glean-set-row__lb">{t(i18n, "settings.resurfaceCount")}</div>
                 <input class="glean-mini-input" type="number" inputMode="numeric" min="1" max="10" aria-invalid={validationField === "dailyCount"} aria-label={t(i18n, "settings.resurfaceCount")} bind:value={dailyCount} />
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="resurfaceIncludeDone">
                 <div class="glean-set-row__lb">{t(i18n, "settings.resurfaceIncludeDone")}</div>
                 <button class="glean-sw" class:glean-sw--on={includeDone} aria-label={t(i18n, "settings.resurfaceIncludeDone")} aria-pressed={includeDone} onclick={() => { includeDone = !includeDone; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="inboxQuota">
                 <div class="glean-set-row__lb">{t(i18n, "settings.inboxQuota")}</div>
                 <input class="glean-mini-input" type="number" inputMode="numeric" min="5" max="1000" aria-invalid={validationField === "inboxQuota"} aria-label={t(i18n, "settings.inboxQuota")} bind:value={inboxQuota} />
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="staleDays">
                 <div class="glean-set-row__lb">{t(i18n, "settings.staleDays")}</div>
                 <input class="glean-mini-input" type="number" inputMode="numeric" min="7" max="3650" aria-invalid={validationField === "staleDays"} aria-label={t(i18n, "settings.staleDays")} bind:value={staleDays} />
             </div>
@@ -1180,7 +1397,7 @@ async function openVaultRestoreWizard() {
     {#if dataVisited}
     <div class="glean-settings__section glean-settings__section--maintenance" style:display={activeSection === "data" ? "" : "none"}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="mountBoard">
                 <div class="glean-set-row__lb">
                     {t(i18n, "board.mountTitle")}
                     <div class="glean-set-row__desc">{t(i18n, "board.mountDesc")}</div>
@@ -1189,7 +1406,7 @@ async function openVaultRestoreWizard() {
                     {boardBusy ? t(i18n, "panel.loading") : t(i18n, "board.mountAction")}
                 </button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="exportLibraryCsv">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.exportLibraryCsv")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.exportLibraryCsvDesc")}</div>
@@ -1198,7 +1415,7 @@ async function openVaultRestoreWizard() {
                     {exportBusy === "csv" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportLibraryCsv")}
                 </button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="exportDiagnostic">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.exportDiagnostic")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.exportDiagnosticDesc")}</div>
@@ -1207,7 +1424,7 @@ async function openVaultRestoreWizard() {
                     {exportBusy === "diagnostic" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportDiagnostic")}
                 </button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="crashBreadcrumbs">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.crashBreadcrumbsTitle")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.crashBreadcrumbsDesc")}</div>
@@ -1224,7 +1441,7 @@ async function openVaultRestoreWizard() {
                     </button>
                 </div>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="exportMarkdownArchive">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.exportMarkdownArchive")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.exportMarkdownArchiveDesc")}</div>
@@ -1233,7 +1450,7 @@ async function openVaultRestoreWizard() {
                     {exportBusy === "markdownArchive" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportMarkdownArchive")}
                 </button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="unregisterList">
                 <div class="glean-set-row__lb">
                     {t(i18n, "unregister.listTitle")}
                     <div class="glean-set-row__desc">{t(i18n, "unregister.entryDesc")}</div>
@@ -1255,7 +1472,7 @@ async function openVaultRestoreWizard() {
     {#if dataVisited}
     <div class="glean-settings__section glean-settings__section--maintenance glean-settings__section--data" style:display={activeSection === "data" ? "" : "none"}>
         <div class="glean-set-group">
-            <div class="glean-set-row glean-settings__vault-row">
+            <div class="glean-set-row glean-settings__vault-row" data-settings-search-id="vault">
                 <div class="glean-set-row__lb">
                     {t(i18n, "vault.title")}
                     <div class="glean-set-row__desc">{t(i18n, "vault.desc")}</div>
@@ -1275,7 +1492,7 @@ async function openVaultRestoreWizard() {
             <div class="glean-settings__extension-card glean-settings__extension-card--recovery">
                 <FlashcardRecoveryPanel {facade} />
             </div>
-            <div class="glean-set-row glean-settings__import-row">
+            <div class="glean-set-row glean-settings__import-row" data-settings-search-id="importData">
                 <div class="glean-set-row__lb">
                     {t(i18n, "import.title")}
                     <div class="glean-set-row__desc">{t(i18n, "import.entryDesc")}</div>
@@ -1284,7 +1501,7 @@ async function openVaultRestoreWizard() {
                     {t(i18n, "import.entryAction")}
                 </button>
             </div>
-            <div class="glean-set-row glean-settings__import-row">
+            <div class="glean-set-row glean-settings__import-row" data-settings-search-id="portableConfig">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.portableConfig")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.portableConfigDesc")}</div>
@@ -1317,7 +1534,7 @@ async function openVaultRestoreWizard() {
     {#if activeSection === "integration"}
     <div class="glean-settings__section glean-settings__section--integration" aria-labelledby={`${idPrefix}-checkin-title`}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="checkinEnable">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.checkinEnable")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.checkinEnableDesc")}</div>
@@ -1330,28 +1547,28 @@ async function openVaultRestoreWizard() {
                     <button class="glean-btn glean-btn--ghost" type="button" disabled={checkinLoading} onclick={() => void loadCheckinItems()}>{t(i18n, "action.retry")}</button>
                 </div>
             {/if}
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="bridgeReadEnabled">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.bridgeReadEnabled")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.bridgeReadEnabledDesc")}</div>
                 </div>
                 <button type="button" role="switch" class="glean-sw" class:glean-sw--on={bridgeReadEnabled} aria-label={t(i18n, "settings.bridgeReadEnabled")} aria-checked={bridgeReadEnabled} onclick={() => { bridgeReadEnabled = !bridgeReadEnabled; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="bridgeWriteEnabled">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.bridgeWriteEnable")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.bridgeWriteEnableDesc")}</div>
                 </div>
                 <button class="glean-sw" class:glean-sw--on={bridgeWriteEnabled} aria-label={t(i18n, "settings.bridgeWriteEnable")} aria-pressed={bridgeWriteEnabled} onclick={() => { bridgeWriteEnabled = !bridgeWriteEnabled; }}></button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="flashcardDeck">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.flashcardDeck")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.flashcardDeckDesc")}</div>
                 </div>
                 <input class="glean-mini-input" type="text" maxlength="60" aria-label={t(i18n, "settings.flashcardDeck")} bind:value={flashcardDeck} />
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="dailyNoteEnabled">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.dailyNoteEnable")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.dailyNoteEnableDesc")}</div>
@@ -1359,7 +1576,7 @@ async function openVaultRestoreWizard() {
                 <button class="glean-sw" class:glean-sw--on={dailyNoteEnabled} aria-label={t(i18n, "settings.dailyNoteEnable")} aria-pressed={dailyNoteEnabled} onclick={() => { dailyNoteEnabled = !dailyNoteEnabled; }}></button>
             </div>
             {#if checkinEnabled}
-                <div class="glean-set-row">
+                <div class="glean-set-row" data-settings-search-id="checkinItem">
                     <div class="glean-set-row__lb">
                         {t(i18n, "settings.checkinItem")}
                         <div class="glean-set-row__desc">
@@ -1381,7 +1598,7 @@ async function openVaultRestoreWizard() {
     {#if activeSection === "reading"}
     <div class="glean-settings__section glean-settings__section--experimental" aria-labelledby={`${idPrefix}-reader-title`}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="readerNativeTab">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.readerNativeTab")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.readerNativeTabHint")}</div>
@@ -1395,7 +1612,7 @@ async function openVaultRestoreWizard() {
                     onclick={() => { readerNativeTab = !readerNativeTab; }}
                 ></button>
             </div>
-            <div class="glean-set-row glean-seg-row">
+            <div class="glean-set-row glean-seg-row" data-settings-search-id="readerMode">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.readerMode")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.readerModeHint")}</div>
@@ -1422,7 +1639,7 @@ async function openVaultRestoreWizard() {
     {#if maintenanceVisited}
     <div class="glean-settings__section glean-settings__section--maintenance glean-settings__section--danger" style:display={activeSection === "maintenance" ? "" : "none"}>
         <div class="glean-set-group">
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="rebuildIndex">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.rebuildIndex")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.rebuildIndexDesc")}</div>
@@ -1431,7 +1648,7 @@ async function openVaultRestoreWizard() {
                     {rebuildBusy ? t(i18n, "panel.loading") : t(i18n, "settings.rebuildIndex")}
                 </button>
             </div>
-            <div class="glean-set-row">
+            <div class="glean-set-row" data-settings-search-id="aiLog">
                 <div class="glean-set-row__lb">
                     {t(i18n, "settings.aiLog")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.aiLogDesc")}</div>
@@ -1524,7 +1741,7 @@ async function openVaultRestoreWizard() {
             <button class="glean-btn" disabled={saveBusy} onclick={cancel}>
                 {t(i18n, "action.cancel")}
             </button>
-            <button class="glean-btn glean-btn--pri" bind:this={saveButton} aria-busy={saveBusy} disabled={saveBusy || !draftDirty} onclick={() => void save()}>
+            <button class="glean-btn glean-btn--pri" bind:this={saveButton} aria-busy={saveBusy} disabled={saveBusy || !draftDirty} onclick={() => { if (searchQuery) clearSearch(false); void save(); }}>
                 {saveBusy ? t(i18n, "panel.loading") : t(i18n, "action.save")}
             </button>
         {/if}

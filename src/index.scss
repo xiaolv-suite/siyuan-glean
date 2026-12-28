@@ -19185,3 +19185,30 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-reader__width-handle { display: none !important; }
     .glean-reader__width-free { display: none !important; }
 }
+
+/* T-2713 设置搜索（快赢）：全局样式挂在 index.css 余量内；settings.css 预算零余量 */
+.glean-settings[data-settings-searching="true"] :is(.glean-settings__section, .glean-settings__newbie-hint, .glean-settings__guide-link) { display: none !important; }
+.glean-settings__search input::-webkit-search-cancel-button { display: none; }
+.glean-settings__search-panel { display: grid; gap: 2px; padding: 6px; }
+.glean-settings__search-status { padding: 4px 8px 6px; color: var(--glean-ink-2); font-size: 12px; }
+.glean-settings__search-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 9px 12px; border: 0; border-radius: var(--glean-radius-md); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.glean-settings__search-item:hover { background: var(--glean-inset-surface); }
+.glean-settings__search-item:focus-visible { background: var(--glean-inset-surface); outline: 2px solid var(--glean-color-action); outline-offset: -2px; }
+.glean-settings__search-item-main { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.glean-settings__search-item-title { color: var(--glean-ink); font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.glean-settings__search-item-desc { color: var(--glean-ink-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.glean-settings__search-item-section { flex: 0 0 auto; color: var(--glean-ink-2); font-size: 12px; line-height: 1.8; white-space: nowrap; }
+.glean-settings__search-empty { display: grid; gap: 4px; padding: 12px 10px; color: var(--glean-ink-2); font-size: 12px; line-height: 1.6; }
+.glean-settings__search-empty strong { color: var(--glean-ink); font-size: 13px; overflow-wrap: anywhere; }
+.glean-settings [data-settings-search-hit="true"] { outline: 2px solid var(--glean-color-action); outline-offset: -2px; border-radius: var(--glean-radius-md); transition: outline-color 160ms var(--glean-ease-out); }
+@media (max-width: 640px) {
+    .glean-settings .glean-settings__search .glean-nb-search__input { font-size: 16px; }
+    .glean-settings__search-item { min-height: 56px; }
+}
+@media (forced-colors: active) {
+    .glean-settings__search-item:focus-visible,
+    .glean-settings [data-settings-search-hit="true"] { outline: 2px solid Highlight !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .glean-settings [data-settings-search-hit="true"] { transition: none; }
+}
