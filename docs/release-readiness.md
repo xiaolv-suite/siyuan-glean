@@ -1,4 +1,32 @@
-当前发布状态：`v2026.12.51` 已发布 GitHub Release（2026-12-28，release id 500171030，published 2026-12-28T00:34:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-28，分支 `release/v2026.12.51`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前准备状态：`v2026.12.52` 版本与文档升版（2026-12-28，分支 `release/2026.12.52-glean`，基于 `f50370ed`，尚未打 tag / 发布 GitHub Release）；本地候选构建与门禁结果在 build commit 回填，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.52 候选产物快照（本地 Windows，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 本地候选 `package.zip` | 2,358,364 B / SHA-256 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939` |
+| 本地候选 `package.zip.sha256` | 78 B，内容 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939  package.zip\n`（本地构建回填） |
+| 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.52`，`dist/plugin.json` 含 2026.12.52） |
+| 本地快照 `dist/index.js` | 676468 B raw / 220468 B gzip（node:zlib level 6） |
+| 本地快照 `dist/index.css` | 566999 B raw / 76265 B gzip |
+| 本地快照 31 个分包/CSS 文件 + 全局 CSS | raw 3887773 B / gzip 1098357 B，全部 within only-decrease ratchet |
+| 主包预算 | 220468 B ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B，余 57400 B） |
+| 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
+
+## v2026.12.52 门禁结果（发版前本地）
+
+| 检查项 | 状态 | 证据 |
+| --- | --- | --- |
+| 本地构建 | PASS | 生成 `dist/` + `package.zip`，`package-checksum.mjs` 回填 sidecar（2358364 B / `399080da…`） |
+| `pnpm check` | PASS | tsc + svelte-check 0 errors / 0 warnings |
+| `pnpm test` | PASS | 2235 tests / 2234 pass / 0 fail / 1 skipped |
+| `pnpm build` | PASS | 生成 `dist/`（含 `dist/kernel.js`）+ `package.zip`，`package-checksum.mjs` 回填 sidecar |
+| `pnpm check:bundle` | PASS | 主包 220468 B ≤ 277,868 B；31 文件 raw 3887773 B / gzip 1098357 B |
+| `pnpm check:release` | PASS | 发布门禁全部通过（含 `package.zip` 非空与 SHA-256 校验） |
+| `pnpm test:ecosystem:reliability` | PASS | 81/81 |
+| `bazaar-release-preflight --tag v2026.12.52` | PASS | `BAZAAR_PREFLIGHT_OK repo=xiaolv-suite/siyuan-glean version=2026.12.52 listed=2026.12.51 zip=2358364B` |
+| 版本元数据 | PASS | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.52` |
+| GitHub Release | 未发布 | 仅本地候选；tag/Release 由 lead 统一执行 |
 
 ## v2026.12.51 已发布资产与门禁（Release 回写）
 
@@ -136,5 +164,5 @@
 ## 风险与边界
 
 - 本文件同时保留本地 Windows 候选快照与 Release 实际资产；tag CI Linux 的 `package.zip` 哈希 `5960f98420f5b2835dbe12d53de2a9865ed19d8eb6f5a650d1ffb5bd0e87e44c` 已回写 `package.zip.sha256` 与发布文档，本地快照仅作留档（平台构建差异致哈希不同，以 Release 为准）。
-- 本版为 v2026.12.51 统一发版之拾遗仓（移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步）；未执行隔离真机 live 走查，未写入用户思源库/真实库/线上工作区；发布与集市授权仍由作者/lead 单独确认。
+- 本版为 v2026.12.52 统一发版之拾遗仓（高亮/划线直转原位属性闪卡 G-07、CURRENT-STATUS 过期指针清理、GitHub Actions 依赖组升级）；未执行隔离真机 live 走查，未写入用户思源库/真实库/线上工作区；发布与集市授权仍由作者/lead 单独确认。
 - 未改 `bundle-budget.json` 与测试基线，未放宽任何门禁。

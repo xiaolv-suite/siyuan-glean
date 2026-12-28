@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.52 - 2026-12-28
+
+### 高亮/划线直转原位属性闪卡（G-07）与 12.52 维护（拾遗）
+
+> 承接 `v2026.12.51`（上一版）。本版为 v2026.12.52 统一发版之拾遗仓：高亮/划线在闪卡已安装且来源文档/块合法时直转原位属性闪卡（免建独立卡片文档），补齐 G-07；清理 CURRENT-STATUS 过期遗留指针并升级 GitHub Actions 依赖组；不改用户原始 Markdown、不改预算 JSON/预算基线、不改门禁与测试基线。
+
+- **划线直转原位属性闪卡（G-07）**：`src/services/highlight-pipeline-service.ts` 复用既有 `flashcard-service` 原位制卡入口（`confirmInPlaceFlashcard` / `createFlashcardSession`），向高亮/划线来源块写入 `custom-riff-title`、`custom-lv-source="siyuan-glean"`、`custom-lv-carded` 并调用 `addRiffCards` 入组，不再为高亮新建独立卡片文档；来源块无效/来源变化时回退既有闪卡桥接，未安装闪卡时不写原位属性并保留剪贴板降级；原位写链失败如实失败、不回退独立卡片，避免重复制卡；新增 3 项 `tests/highlight-pipeline-service.test.ts` 回归（原位成功/未装闪卡/入组失败）。
+- **文档与依赖维护**：`docs/CURRENT-STATUS.md` 清理旧《12.22 遗留与验证债》§六 与过期后移指针（`G-07` 标已交付，`G-11` 保留待重评；`F-07`/`F-08`/`E-06`/`X-04` 标已闭环并移除）；GitHub Actions 依赖组 6 项升级（PR #23：`codeql-action`、`checkout`、`pnpm/action-setup`、`setup-node`、`upload-artifact`）。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.52`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
+- **本地构建（2026-12-28，Windows 本地构建）**：`dist/index.js` 676468 B（gzip 220468 B）、`dist/index.css` 566999 B（gzip 76265 B）、`package.zip` 2358364 B / SHA-256 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939`（本地快照留档；`package.zip.sha256` 已按本地构建回填）；`check:bundle` PASS（主包 220468 B ≤ 277868 B，余 57400 B），31 个分包/CSS 门禁文件全 PASS（raw 3887773 B、gzip 1098357 B）；`pnpm test` 2235 tests / 2234 pass / 0 fail / 1 skipped；`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability` 81/81、`tests/release-candidate.test.ts` 3/3、`bazaar-release-preflight --tag v2026.12.52` BAZAAR_PREFLIGHT_OK 均通过。
+
 ## v2026.12.51 - 2026-12-28
 
 ### 移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步（拾遗）
