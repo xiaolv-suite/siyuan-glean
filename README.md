@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.53** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.54** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,19 +26,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.53 阅读器正文两端对齐与阅读列宽自由拉伸（热修）
+## 📝 最近更新｜2026.12.54 设置页全局搜索、SiYuan 1.3.0 适配与依赖维护
 
-**v2026.12.53（2026-12-28）**
+**v2026.12.54（2026-12-28）**
 
-> 承接上一版。本版为 v2026.12.53 三仓热修发版之拾遗仓：阅读器正文段落两端对齐；阅读列宽可自由拉伸——纸面左右拖拽手柄与外观面板自由宽度滑杆（640–1600px）、px 读数、恢复默认并持久化到偏好，刷新后保持；移动端保持全宽不显示手柄与滑块。不改用户原始 Markdown，不改预算 JSON、门禁或测试基线。
+> 承接上一版。本版为 v2026.12.54 统一发版之拾遗仓：设置页新增全局搜索（`/` 或 `Ctrl/Cmd+K` 聚焦，覆盖 8 个分类 43 个主设置项，键盘导航、跳转与高亮、只读定位）；适配 SiYuan 1.3.0 `openTab` 可空返回；升级 5 项 minor/patch devDependencies（Svelte 单包暂缓升级以守分包只降棘轮）；修正过期状态指针。不改用户原始 Markdown，不改预算 JSON、门禁或测试基线。
 
-- **阅读器正文两端对齐**：仅阅读模式正文段落启用两端对齐（`inter-ideograph`），标题/引用/列表/代码块/表格与编辑模式不受影响。
-- **阅读列宽自由拉伸**：纸面左右边缘拖拽手柄（pointer + 键盘 ←/→/Shift/Home）与外观面板自由宽度滑块（640–1600px）、px 读数、恢复默认；宽度持久化到既有 ui prefs；移动/粗指针隐藏手柄与滑块。
+- **设置页全局搜索**：设置页头部搜索框支持 `/`（输入态不抢占）或 `Ctrl/Cmd+K` 聚焦；NFKC/小写/空白归一化、多词 AND 与标题/描述/别名加权；`Enter` 打开首命中、方向键/`Home`/`End`/`Esc` 键盘流；只读切换到目标分类、滚动居中、聚焦首个控件并约 1.8s 高亮；条件字段未渲染时回退所属开关组；搜索态长任务面板保持挂载、不写设置、不清草稿。
+- **SiYuan 1.3.0 适配**：`openTab()` 可空返回加守卫，阅读页签打开失败回退同一篇原生文档，工作台页签失败返回 null 并提示。
+- **依赖与文档维护**：升级 Vite 8.4.6 / plugin-svelte 7.4.0 / sass 1.109.0 / svelte-check 4.8.2 / @types/node 26.6.12 等 5 项 minor/patch；Svelte 升级暂缓留 OPEN（5.62+ 注入 `init-operations` 使 5 个 IIFE 分包超 only-decrease 棘轮，不改预算）；修正 G-01/G-02/G-03/G-12/Q-01 过期状态指针。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability` 与 bazaar preflight 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.53（2026-12-28）**：阅读器正文两端对齐与阅读列宽自由拉伸（热修）——仅阅读模式正文段落启用两端对齐，标题/引用/列表/代码块/表格与编辑模式不受影响；纸面左右拖拽手柄与外观面板自由宽度滑块（640–1600px）、px 读数、恢复默认并持久化，移动端保持全宽隐藏手柄与滑块；不改用户原始 Markdown、预算 JSON 与测试基线。
 - **v2026.12.52（2026-12-28）**：高亮/划线直转原位属性闪卡（G-07）与维护收口——闪卡已安装且来源文档/块合法时直转原位属性闪卡（免建独立卡片文档），保留未装闪卡与来源变化降级；清理 CURRENT-STATUS 过期遗留指针并升级 GitHub Actions 依赖组 6 项；不改用户原始 Markdown、预算 JSON 与测试基线。
 - **v2026.12.51（2026-12-28）**：移动端/粗指针自动聚焦守卫与阅读条/搜索/顶栏间距精修，A3 审计返修与全局 CSS 瘦身并将分包 CSS 纳管只读预算门禁，同步 lv-kernel-mcp 与 lv-kit 加固；不改用户原始 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.50（2026-12-27）**：裸中文清零（20→0）、移动端大纲复制按钮 44×44 真实触控热区，并新增只读内核 MCP 能力 `lv_glean`（`stats` / `list_inbox` / `search_items` / `get_item`，思源 3.9.1 隔离 `/mcp` E2E 60/60 通过）；不改用户原始 Markdown、预算 JSON 与共享 kit。

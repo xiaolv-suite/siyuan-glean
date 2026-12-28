@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.54 - 2026-12-28
+
+### 设置页全局搜索、SiYuan 1.3.0 兼容适配与依赖维护
+
+> 承接 `v2026.12.53`（上一版）。本版为 v2026.12.54 统一发版之拾遗仓：设置页新增全局搜索（`/` 或 `Ctrl/Cmd+K`，覆盖 8 个分类 43 个主设置项，键盘导航、跳转与高亮、只读定位）；适配 SiYuan 1.3.0 `openTab` 可空返回；升级 5 项 minor/patch devDependencies 并暂缓 Svelte 升级（守分包只降棘轮）；修正过期状态指针。不改用户原始 Markdown，不改预算 JSON/预算基线/门禁/测试基线，不改 lv-kit。
+
+- **设置页全局搜索**：设置页头部搜索框（`role="search"`、`aria-label`、快捷键提示）；页内 `/`（输入态不抢占、IME 保护）或 `Ctrl/Cmd+K` 聚焦；NFKC/小写/空白归一化、多词 AND、标题精确/前缀/包含/描述/别名加权排序；`Enter` 打开首命中，`ArrowUp/Down/Home/End` 导航，`Esc` 清空/退出并归还焦点；只读切换到目标分类、滚动居中、聚焦首个可操作控件并约 1.8s 高亮（reduced-motion 瞬时）；折叠 `<details>` 自动展开，条件字段未渲染时回退所属开关组；搜索态仅 CSS 隐藏不卸载长任务面板，不写设置、不清草稿。
+- **SiYuan 1.3.0 兼容适配**：`openTab()` 可空返回加守卫——阅读页签失败回退同一篇原生文档，工作台页签失败返回 null 并提示；新增 2 项回归。
+- **依赖维护**：升级 5 项 minor/patch devDependencies（Vite 8.4.6 / plugin-svelte 7.4.0 / sass 1.109.0 / svelte-check 4.8.2 / @types/node 26.6.12）；Svelte 5.62+ 注入 `init-operations` 使 5 个独立 IIFE 分包超 only-decrease 棘轮，Svelte 单包暂缓升级留 OPEN（不改预算 JSON/门禁/测试基线）。
+- **文档与验证**：修正 G-01/G-02/G-03/G-12/Q-01 过期状态指针（已随 v2026.12.29 发布）；`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.54`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、bazaar preflight 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
+- **本地构建（2026-12-28，Windows 本地构建）**：`dist/index.js` 673076 B（gzip 219273 B）、`dist/index.css` 570898 B（gzip 77045 B）、`package.zip` 2360294 B / SHA-256 `c184220e166e31a618f1c4e380070f6e187fae975d03176266538770247caaa7`；`package.zip.sha256` 已按本地构建回填（78 B，`c184220e166e31a618f1c4e380070f6e187fae975d03176266538770247caaa7  package.zip`）；`pnpm check` PASS（0 errors / 0 warnings）、`pnpm test` 2244 tests / 2243 pass / 0 fail / 1 skipped、`pnpm check:bundle` PASS（主包 219273 B ≤ 277868 B，31 文件 raw 3904084 B / gzip 1098334 B）、`pnpm check:release` PASS、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.54` BAZAAR_PREFLIGHT_OK（listed=2026.12.53, zip=2360294B）。
+
 ## v2026.12.53 - 2026-12-28
 
 ### 阅读器正文两端对齐与阅读列宽自由拉伸（热修）

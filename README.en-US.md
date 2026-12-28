@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.53**
+**Current version: v2026.12.54**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,19 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.53 Justified Reader Body and Freely Resizable Reading Width (Hotfix)
+## 📝 Recent Updates · 2026.12.54 Settings Global Search, SiYuan 1.3.0 Compatibility and Dependency Maintenance
 
-**v2026.12.53 (2026-12-28)**
+**v2026.12.54 (2026-12-28)**
 
-> Follows the previous release. This v2026.12.53 three-repo hotfix for Lv Glean justifies body paragraphs in the reader; the reading column width can be freely resized via drag handles on the paper edges and a free-width slider (640–1600px) in the appearance panel, with px readout, reset to default, and persistence in preferences across reloads; mobile keeps full width and hides the handles and slider. User Markdown, budget JSON, gates and test baselines are unchanged.
+> Follows the previous release. This v2026.12.54 unified release for Lv Glean adds global settings search (`/` or `Ctrl/Cmd+K`, covering 43 main settings across 8 categories with keyboard navigation, jump and highlight, read-only positioning); adapts to SiYuan 1.3.0's nullable `openTab()` return; upgrades five minor/patch devDependencies (Svelte upgrade deferred to keep the only-decrease chunk ratchet); and fixes stale status pointers. User Markdown, budget JSON, gates and test baselines are unchanged.
 
-- **Justified reader body**: only body paragraphs in reading mode enable justification (`inter-ideograph`); headings, quotes, lists, code blocks, tables and edit mode are unaffected.
-- **Freely resizable reading width**: drag handles on the left/right paper edges (pointer + keyboard ←/→/Shift/Home) and a free-width slider (640–1600px), px readout and reset to default in the appearance panel; width persists in existing ui prefs; handles and slider are hidden on mobile/coarse pointers.
+- **Global settings search**: the settings header search box focuses with `/` (never stealing input typing) or `Ctrl/Cmd+K`; NFKC/lowercase/whitespace normalization, multi-term AND and title/description/alias weighting; `Enter` opens the first hit, arrow keys/`Home`/`End`/`Esc` keyboard flow; read-only category switch, centered scroll, focusing the first control and ~1.8s highlight; conditional rows fall back to their owning switch group; long-task panels stay mounted while searching, no settings are written and drafts are kept.
+- **SiYuan 1.3.0 compatibility**: nullable `openTab()` returns are guarded — reader tab falls back to the same native document when opening fails, and workspace tab failure returns null with a prompt.
+- **Dependency & docs maintenance**: upgrades Vite 8.4.6 / plugin-svelte 7.4.0 / sass 1.109.0 / svelte-check 4.8.2 / @types/node 26.6.12 (5 minor/patch devDependencies); Svelte upgrade remains OPEN (5.62+ injects `init-operations`, pushing five IIFE chunks over the only-decrease ratchet; budget JSON untouched); corrects stale G-01/G-02/G-03/G-12/Q-01 status pointers.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability` and bazaar preflight results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.53 (2026-12-28)**: Justified reader body and freely resizable reading width (hotfix) — only body paragraphs in reading mode enable justification while headings/quotes/lists/code blocks/tables and edit mode stay unaffected; drag handles on the paper edges plus a free-width slider (640–1600px), px readout, reset to default and persistence in preferences, with mobile staying full width and hiding handles/slider; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.52 (2026-12-28)**: Highlight/underline direct-to-in-place flashcards (G-07) and maintenance closeout — when Lv Cards is installed and the source doc/block is valid, highlights turn into in-place attribute flashcards without a standalone card document, keeping fallbacks when Lv Cards is missing or the source changes; cleans stale CURRENT-STATUS pointers and bumps 6 GitHub Actions dependency updates; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.51 (2026-12-28)**: mobile/coarse-pointer auto-focus guard and mobile reader bar/search/topbar spacing polish, A3 audit follow-up with global CSS slimming and chunk CSS brought into the read-only budget ratchet, plus lv-kernel-mcp and lv-kit hardening sync; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.50 (2026-12-27)**: zeroed remaining bare Chinese literals (20→0), fixed the real 44×44 mobile outline copy touch target, and added the read-only kernel MCP `lv_glean` (`stats` / `list_inbox` / `search_items` / `get_item`; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed); user Markdown, budget JSON and shared kit untouched.
