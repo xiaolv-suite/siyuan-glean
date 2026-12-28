@@ -502,6 +502,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         try {
             const tab = await openTab({ app: this.app, custom: { id: `${this.name}${READER_TAB_TYPE}`, icon: "iconGleanWheat", title: t(this.i18n, "reader.title") }, keepCursor: false });
             try { this.openWorkbenchPopupSingleton.close(); } catch {}
+            if (!tab) throw new Error("openReaderTab: no tab returned");
             if (!this.loaded || request !== this.readerOpenRequest || this.destroyedReaderTabIds.has(tab.id)) return;
             this.pendingReaderDocIds.set(tab.id, docId);
             // 阅读页签是懒分包：事件可能早于 ReaderTab 挂载，定位块必须与文档一起排队。
@@ -622,6 +623,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (!this.loaded) return null;
         try {
             const tab = await openTab({ app: this.app, custom: { id: `${this.name}${TAB_TYPE}`, icon: "iconGleanWheat", title: t(this.i18n, "workbench.title") }, keepCursor: false });
+            if (!tab) throw new Error("openLibraryTab: no tab returned");
             return this.loaded && request === this.libraryOpenRequest && !this.destroyedLibraryTabIds.has(tab.id) ? tab.id : null;
         } catch {
             if (this.loaded && request === this.libraryOpenRequest) showMessage(t(this.i18n, "msg.actionFailed"), 3500);

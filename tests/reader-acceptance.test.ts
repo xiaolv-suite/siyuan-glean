@@ -406,6 +406,14 @@ test("返回读库只路由到 openTab 确切工作台，隐藏工作台、浮�
     assert.equal(plugin.consumeLibraryFocus("target"), "");
 });
 
+test("工作台页签未创建（openTab 返回 undefined）时返回 null 并提示失败回退", async () => {
+    const { plugin, openRequests, messages } = libraryRoutingHarness();
+    const pending = plugin.openLibraryTab();
+    openRequests.shift()!.resolve(undefined as any);
+    assert.equal(await pending, null);
+    assert.deepEqual(messages, ["msg.actionFailed"]);
+});
+
 test("工作台异步挂载仅消费自身一次性定位请求，无关实例不能抢走", async () => {
     const { plugin, openRequests, mountTab } = libraryRoutingHarness();
     const pending = plugin.openLibraryArticle("article-A");
@@ -615,6 +623,18 @@ test("自定义阅读页签创建失败时回退打开同一篇原生页签", as
     await waitForRequests(1);
     assert.equal(openCalls.length, 2);
     assert.equal(openCalls[1]?.doc?.id, "native-fallback");
+    openRequests.shift()!.resolve({ id: "native-tab" });
+    await opening;
+    assert.deepEqual(messages, []);
+});
+
+test("自定义阅读页签未创建（openTab 返回 undefined）时按失败回退同一篇原生文档", async () => {
+    const { plugin, openRequests, openCalls, messages, waitForRequests } = readerRoutingHarness();
+    const opening = plugin.openReaderTab("native-fallback-undefined");
+    openRequests.shift()!.resolve(undefined as any);
+    await waitForRequests(1);
+    assert.equal(openCalls.length, 2);
+    assert.equal(openCalls[1]?.doc?.id, "native-fallback-undefined");
     openRequests.shift()!.resolve({ id: "native-tab" });
     await opening;
     assert.deepEqual(messages, []);
