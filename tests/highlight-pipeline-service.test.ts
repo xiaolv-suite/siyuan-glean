@@ -15,7 +15,7 @@ registerHooks({
         if (url === "glean-test:siyuan") {
             return {
                 format: "module",
-                source: "export const showMessage = (msg) => msg; export const getFrontend = () => 'desktop';",
+                source: "export const showMessage = (msg) => msg; export const getFrontend = () => 'desktop'; export const fetchSyncPost = (...args) => globalThis.__gleanG07Post(...args);",
                 shortCircuit: true,
             };
         }
@@ -26,6 +26,10 @@ registerHooks({
 const { dispatchHighlightToFlashcard } = await import("../src/services/highlight-pipeline-service.ts");
 const { initGleanBridgeCallerProof, clearGleanBridgeCallerProof } = await import("../src/services/bridge-caller-proof.ts");
 const { buildHighlightFlashcardPayload } = await import("../src/domain/highlight-pipeline.ts");
+const { buildQuoteCard } = await import("../src/domain/flashcard.ts");
+const { DEFAULT_SETTINGS } = await import("../src/services/settings.ts");
+const { clearEncryptedNotebookCache } = await import("../src/services/encrypted-notebook.ts");
+const { clearFlashcardV2DetectionCache } = await import("../src/api/riff.ts");
 const { lvAutomation } = await import("../src/libs/notice.ts");
 
 const dummyPayload = buildHighlightFlashcardPayload({
@@ -241,4 +245,166 @@ test("highlight-pipeline-service: requestId 对齐闪卡 identity（含 sourceDo
     assert.notEqual(seen[2], seen[0], "不同 sourceDocId 必须产生不同 requestId");
     assert.notEqual(seen[3], seen[0], "不同 tags 必须产生不同 requestId");
     assert.ok(seen[0].startsWith("glean:extract:"), "requestId 应带 glean 命名空间前缀");
+});
+
+/* ---------- G-07 划线直转原位属性闪卡 ---------- */
+
+async function withInPlaceHarness(run, options = {}) {
+    clearEncryptedNotebookCache();
+    clearFlashcardV2DetectionCache();
+    const docId = "20261004120000-doc0001";
+    const blockId = "20261004120000-blk0001";
+    const calls = [];
+    const attrsStore = new Map();
+    const files = new Map();
+    let createCardCalls = 0;
+    let addRiffFail = options.addRiffFail === true;
+    const originalWindow = globalThis.window;
+    const originalPost = globalThis.__gleanG07Post;
+    const plugin = {
+        name: "siyuan-glean",
+        async loadData(name) { return structuredClone(files.get(name) ?? null); },
+        async saveData(name, value) { files.set(name, structuredClone(value)); },
+        async removeData(name) { files.delete(name); },
+    };
+    const bridge = options.cardsInstalled === false ? {} : {
+        xiaolvCards: {
+            protocol: 1,
+            capabilities: ["createCard"],
+            whenReady: async () => true,
+            hasCapability: () => true,
+            createCard: async () => {
+                createCardCalls += 1;
+                return { ok: true, data: { createdBlockID: "standalone-card", kind: "atomic", enrolled: true } };
+            },
+        },
+    };
+    globalThis.window = {
+        siyuan: { ws: { app: { plugins: [plugin] } } },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        ...bridge,
+    };
+    initGleanBridgeCallerProof(plugin);
+    globalThis.__gleanG07Post = async (route, body) => {
+        calls.push({ route, body: structuredClone(body) });
+        if (route === "/api/query/sql") {
+            const stmt = String(body?.stmt ?? "");
+            if (stmt.includes(`id='${docId}'`)) {
+                return { code: 0, msg: "", data: [{ id: docId, type: "d", box: "test-box", content: "精读实践", hpath: "/精读实践" }] };
+            }
+            if (stmt.includes(`id='${blockId}'`)) {
+                return { code: 0, msg: "", data: [{ id: blockId, root_id: docId, type: "p", box: "test-box" }] };
+            }
+            return { code: 0, msg: "", data: [] };
+        }
+        if (route === "/api/notebook/lsNotebooks") return { code: 0, msg: "", data: { notebooks: [{ id: "test-box", name: "读库" }] } };
+        if (route === "/api/riff/getRiffDecks") return { code: 0, msg: "", data: [{ id: "deck-glean-1", name: "拾遗卡片", size: 3 }] };
+        if (route === "/api/riff/createRiffDeck") return { code: 0, msg: "", data: { id: "deck-glean-1", name: "拾遗卡片", size: 0 } };
+        if (route === "/api/riff/addRiffCards") {
+            return addRiffFail ? { code: 1, msg: "riff fail", data: null } : { code: 0, msg: "", data: { id: body?.deckID, name: "拾遗卡片", size: 4 } };
+        }
+        if (route === "/api/attr/setBlockAttrs") {
+            attrsStore.set(body.id, { ...(attrsStore.get(body.id) ?? {}), ...body.attrs });
+            return { code: 0, msg: "", data: null };
+        }
+        if (route === "/api/attr/getBlockAttrs") return { code: 0, msg: "", data: { ...(attrsStore.get(body?.id) ?? {}) } };
+        return { code: 0, msg: "", data: null };
+    };
+    const facade = {
+        i18n: {
+            "flashcard.inPlaceDone": "原位属性制卡成功，已直接加入复习卡组",
+            "flashcard.save.registerFailed": "牌组登记失败",
+            "pipeline.cardCopiedFallback": "未安装闪卡规则，已复制闪卡 Markdown 到剪贴板",
+            "pipeline.copyFailed": "复制失败",
+        },
+        settings: structuredClone(DEFAULT_SETTINGS),
+        pluginInstance: plugin,
+    };
+    try {
+        await run({
+            facade, calls, attrs: attrsStore, docId, blockId,
+            createCardCalls: () => createCardCalls,
+            setAddRiffFail: (value) => { addRiffFail = value; },
+        });
+    } finally {
+        clearGleanBridgeCallerProof(plugin);
+        clearEncryptedNotebookCache();
+        clearFlashcardV2DetectionCache();
+        globalThis.window = originalWindow;
+        globalThis.__gleanG07Post = originalPost;
+    }
+}
+
+test("highlight-pipeline-service: G-07 高亮直转原位属性闪卡，写 custom-riff-title 并入组且不新建独立卡片文档", async () => {
+    await withInPlaceHarness(async ({ facade, calls, attrs, docId, blockId, createCardCalls }) => {
+        const payload = buildHighlightFlashcardPayload({
+            highlightText: "<mark>原位直转核心要点</mark>",
+            contextText: "原位直转核心要点所在段落。",
+            sourceBlockId: blockId,
+            sourceDocId: docId,
+            sourceTitle: "精读实践",
+            deckName: "拾遗卡片",
+            docTags: ["学习方法"],
+        });
+        const result = await dispatchHighlightToFlashcard(facade, payload);
+        assert.deepEqual(result, { success: true, mode: "automated", inPlace: true });
+        assert.equal(createCardCalls(), 0, "原位直转不应调用独立卡片桥");
+        assert.equal(
+            calls.some((call) => call.route === "/api/block/insertBlock" || call.route === "/api/block/updateBlock" || call.route === "/api/filetree/createDocWithMd"),
+            false,
+            "原位直转严禁篡改正文 Markdown 或创建独立卡片文档",
+        );
+        const blockAttrs = attrs.get(blockId) ?? {};
+        assert.equal(blockAttrs["custom-riff-title"], buildQuoteCard("精读实践", "原位直转核心要点").front);
+        assert.equal(blockAttrs["custom-lv-source"], "siyuan-glean");
+        assert.equal(blockAttrs["custom-lv-carded"], "true");
+        assert.equal(blockAttrs["custom-lv-glean-carded"], "true");
+        const riffCalls = calls.filter((call) => call.route === "/api/riff/addRiffCards");
+        assert.equal(riffCalls.length, 1);
+        assert.equal(riffCalls[0].body.deckID, "deck-glean-1");
+        assert.deepEqual(riffCalls[0].body.blockIDs, [blockId]);
+    });
+});
+
+test("highlight-pipeline-service: G-07 未安装闪卡时入口不写入原位属性，保持复制降级", async () => {
+    const clipboard = installClipboardSpy();
+    try {
+        await withInPlaceHarness(async ({ facade, calls, docId, blockId }) => {
+            const payload = buildHighlightFlashcardPayload({
+                highlightText: "未装闪卡降级校验",
+                contextText: "未装闪卡降级校验所在段落。",
+                sourceBlockId: blockId,
+                sourceDocId: docId,
+                sourceTitle: "精读实践",
+            });
+            const result = await dispatchHighlightToFlashcard(facade, payload);
+            assert.equal(result.success, true);
+            assert.equal(result.mode, "clipboard");
+            assert.equal(result.inPlace, undefined);
+            assert.equal(calls.some((call) => call.route === "/api/attr/setBlockAttrs"), false, "未安装闪卡不得写入原位属性");
+            assert.equal(calls.some((call) => call.route === "/api/riff/addRiffCards"), false, "未安装闪卡不得登记牌组");
+            assert.ok(clipboard.writes[0]?.includes("# 拾遗闪卡"));
+        }, { cardsInstalled: false });
+    } finally {
+        clipboard.restore();
+    }
+});
+
+test("highlight-pipeline-service: G-07 原位入组失败如实失败，不偷偷回退新建独立卡片", async () => {
+    await withInPlaceHarness(async ({ facade, calls, attrs, docId, blockId, createCardCalls, setAddRiffFail }) => {
+        setAddRiffFail(true);
+        const payload = buildHighlightFlashcardPayload({
+            highlightText: "原位入组失败校验",
+            contextText: "原位入组失败校验所在段落。",
+            sourceBlockId: blockId,
+            sourceDocId: docId,
+            sourceTitle: "精读实践",
+        });
+        const result = await dispatchHighlightToFlashcard(facade, payload);
+        assert.deepEqual(result, { success: false, mode: "failed" });
+        assert.equal(createCardCalls(), 0, "原位部分失败不得再建独立卡片");
+        assert.equal(attrs.get(blockId)?.["custom-riff-title"], undefined, "入组失败不得写入原位提问");
+        assert.equal(calls.some((call) => call.route === "/api/block/insertBlock" || call.route === "/api/filetree/createDocWithMd"), false);
+    });
 });

@@ -8,16 +8,20 @@ import { showMessage } from "../libs/notice";
 import type { GleanFacade } from "../types.ts";
 import { t } from "../libs/i18n.ts";
 import { lvLaunchpad, lvActivity } from "../libs/notice.ts";
-import { createCardSafely } from "../libs/ecosystem-bridge-kit.ts";
+import { createCardSafely, getBridgeSafely } from "../libs/ecosystem-bridge-kit.ts";
 import { getGleanBridgeCallerProof } from "./bridge-caller-proof.ts";
 import { extractDeliveryKey } from "../domain/extract-delivery.ts";
+import { canUseInPlaceFlashcard } from "../domain/flashcard.ts";
 import { DEFAULT_FLASHCARD_DECK_NAME, formatFlashcardMarkdown, type HighlightFlashcardPayload } from "../domain/highlight-pipeline.ts";
 import { markHighlightCarded } from "./clip-store.ts";
 import { assertOwnersWritable, EncryptedNotebookError } from "./encrypted-notebook.ts";
+import { confirmInPlaceFlashcard, createFlashcardSession } from "./flashcard-service.ts";
 
 export interface PipelineDispatchResult {
     success: boolean;
     mode: "automated" | "clipboard" | "failed";
+    /** G-07：划线/高亮直接落成原位属性闪卡（未新建独立卡片文档）。 */
+    inPlace?: boolean;
 }
 
 /**
@@ -42,6 +46,62 @@ const FAILURE_MESSAGE_KEYS: Record<string, string> = {
     applied: "pipeline.cardFailed",
 };
 
+/**
+ * G-07 划线直转原位属性闪卡：复用既有 flashcard-service 原位制卡入口
+ * （写入 custom-riff-title / custom-lv-source 并 addRiffCards，免建独立文档）。
+ * - 需要闪卡已安装（桥可用）、来源文档 + 合法来源块，且来源块确实属于该文档；
+ * - 无法原位（无有效块 / 来源已变化）时返回 null，交给既有闪卡桥接/剪贴板降级路径；
+ * - 已进入原位写链后的失败（登记/检查点/回读/加密本）不再回退到独立卡片，避免重复制卡。
+ */
+async function tryDispatchInPlaceFlashcard(
+    facade: GleanFacade,
+    payload: HighlightFlashcardPayload,
+): Promise<PipelineDispatchResult | null> {
+    const sourceDocId = payload.sourceDocId?.trim() ?? "";
+    const sourceBlockId = payload.sourceBlockId.trim();
+    if (!sourceDocId || !canUseInPlaceFlashcard({ docId: sourceDocId, blockId: sourceBlockId })) return null;
+    const plugin = facade?.pluginInstance;
+    const settings = facade?.settings;
+    if (!plugin || !settings) return null;
+    if (typeof window === "undefined" || !getBridgeSafely("cards")) return null;
+
+    const session = createFlashcardSession({
+        title: payload.sourceTitle,
+        quote: payload.front,
+        docId: sourceDocId,
+        blockId: sourceBlockId,
+    });
+    const outcome = await confirmInPlaceFlashcard(plugin, session, settings, {
+        front: session.draft.front,
+        deckName: payload.deckName || settings.integration?.flashcardDeck || DEFAULT_FLASHCARD_DECK_NAME,
+    });
+    if (outcome.ok) {
+        try {
+            await markHighlightCarded(sourceBlockId);
+        } catch {
+            // 持久化高亮标记失败不阻断已成功的原位制卡回执。
+        }
+        lvLaunchpad?.haptic?.(10);
+        lvActivity?.record?.({
+            source: "拾遗",
+            category: "clip",
+            title: `高亮转闪卡: ${payload.sourceTitle}`,
+            linkBlockId: outcome.cardBlockId ?? sourceBlockId,
+        });
+        showMessage(t(facade.i18n, "flashcard.inPlaceDone"), 2500);
+        return { success: true, mode: "automated", inPlace: true };
+    }
+    if (outcome.reason === "noBlockId" || outcome.reason === "sourceChanged") return null;
+    const messageKey = outcome.reason === "encryptedNotebook"
+        ? "flashcard.save.encryptedNotebook"
+        : `flashcard.save.${outcome.reason ?? "setupFailed"}`;
+    showMessage(t(facade.i18n, messageKey, {
+        id: outcome.cardBlockId ?? "",
+        name: outcome.notebookName ?? "",
+    }), 4500);
+    return { success: false, mode: "failed" };
+}
+
 export async function dispatchHighlightToFlashcard(
     facade: GleanFacade,
     payload: HighlightFlashcardPayload
@@ -61,6 +121,9 @@ export async function dispatchHighlightToFlashcard(
         }
         // 判定失败放行，交给闪卡端与内核兜底
     }
+
+    const inPlace = await tryDispatchInPlaceFlashcard(facade, payload);
+    if (inPlace) return inPlace;
 
     const targetDeckName = (
         payload.deckName

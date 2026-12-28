@@ -1,5 +1,11 @@
 # 更新日志（CHANGELOG）
 
+## 未发布 · v2026.12.52 维护（G-07 划线直转原位属性闪卡）
+
+### 高亮/划线直转原位属性闪卡（G-07）
+
+- **划线直转原位属性闪卡**：`highlight-pipeline-service` 在闪卡插件已安装、来源文档与来源块合法时复用既有 `flashcard-service` 原位制卡入口：向来源块写入 `custom-riff-title` / `custom-lv-source="siyuan-glean"` / `custom-lv-carded`，调用 `addRiffCards` 入组，不再为高亮新建独立卡片文档；原有闪卡桥接（无有效来源块/来源变化）与未安装剪贴板降级路径保留，原位写链失败不再偷偷回退独立卡片，避免重复制卡。新增 `tests/highlight-pipeline-service.test.ts` 覆盖原位成功、未安装闪卡不写入与入组失败不重复制卡。不改 `index.css`、预算 JSON、版本号与原文 Markdown。
+
 ## v2026.12.51 - 2026-12-28
 
 ### 移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步（拾遗）
