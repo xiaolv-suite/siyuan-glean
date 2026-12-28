@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.51** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.52** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,20 +26,20 @@
 
 ---
 
-## 📝 最近更新｜2026.12.51 移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步
+## 📝 最近更新｜2026.12.52 高亮/划线直转原位属性闪卡（G-07）与维护收口
 
-**v2026.12.51（2026-12-28）**
+**v2026.12.52（2026-12-28）**
 
-> 承接上一版。本版为 v2026.12.51 统一发版之拾遗仓：移动端/粗指针自动聚焦守卫与阅读条/搜索/顶栏间距精修，完成 A3 审计返修并瘦身全局 CSS、将分包 CSS 纳管进预算门禁，同步 `lv-kernel-mcp` union `schema.type` 校验与 `lv-kit` 548af397 加固；不改用户原始 Markdown，不改 `bundle-budget.json`。
+> 承接上一版。本版为 v2026.12.52 统一发版之拾遗仓：高亮/划线在闪卡已安装且来源文档/块合法时直转原位属性闪卡（免建独立卡片文档），补齐 G-07；清理 CURRENT-STATUS 过期遗留指针并升级 GitHub Actions 依赖组；不改用户原始 Markdown，不改预算 JSON、门禁或测试基线。
 
-- **移动端自动聚焦守卫与密度精修**：新增 `shouldAutoFocusOnOpen()`，粗指针或 `max-width:680px` 下弹窗/面板/异步回填不再自动聚焦弹出软键盘（显式点击仍可聚焦）；清理死选择器、取消批注编辑焦点定时器，统一移动阅读条/搜索/顶栏间距；补齐移动密度与无障碍样式测试。
-- **A3 审计返修与 CSS 瘦身**：`index.scss`/`tokens.scss` 去重与令牌收敛，恢复正常作用域 8 个宿主桥接别名；`check-chunk-budget.mjs` 将 `dist/chunks/*.css` 纳入只读棘轮并同步 `chunk-budget.json` 记录（未改 `bundle-budget.json`）。
-- **共享底座同步**：同步 `lv-kernel-mcp` union `schema.type` 校验与 `lv-kit` 548af397 加固投影（sync-kit PR #41）。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **高亮/划线直转原位属性闪卡（G-07）**：复用既有原位制卡入口，直接向高亮/划线来源块写入 `custom-riff-title`、`custom-lv-source="siyuan-glean"`、`custom-lv-carded` 并加入闪卡牌组，不再为高亮新建独立卡片文档；未安装闪卡、来源块无效/已变化与原位写链失败保留明确降级/提示，不重复制卡；补齐 3 项回归测试。
+- **文档与依赖维护**：清理 `docs/CURRENT-STATUS.md` 过期遗留指针与旧 §六 引用；GitHub Actions 依赖组 6 项升级（`codeql-action`、`checkout`、`pnpm/action-setup`、`setup-node`、`upload-artifact`）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability` 与 bazaar preflight 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.51（2026-12-28）**：移动端/粗指针自动聚焦守卫与阅读条/搜索/顶栏间距精修，A3 审计返修与全局 CSS 瘦身并将分包 CSS 纳管只读预算门禁，同步 lv-kernel-mcp 与 lv-kit 加固；不改用户原始 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.50（2026-12-27）**：裸中文清零（20→0）、移动端大纲复制按钮 44×44 真实触控热区，并新增只读内核 MCP 能力 `lv_glean`（`stats` / `list_inbox` / `search_items` / `get_item`，思源 3.9.1 隔离 `/mcp` E2E 60/60 通过）；不改用户原始 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.48（2026-12-27）**：UI 现代化试点（级联等价去重、暖纸令牌化与裸琥珀收口、线性图标拆分与大纲热区、非外壳重模糊收敛）、移动端 390 实拍修复（设置开关/焦点环与阅读同步浮标）与共享 lv-kit T0 同步（document 实时 getDoc 瘦身、内核 MCP 封装）；不改用户原始 Markdown、预算 JSON 与共享 kit。
 - **v2026.12.43（2026-12-25）**：第一波核心流程打磨之拾遗仓——阅读/编辑模式切换防重入与取消令牌、抓取兜底粘贴全文与待核查导出/批量重试、长文截断提示与剪藏同步队列兜底；不改用户原始 Markdown、预算 JSON 与共享 kit。

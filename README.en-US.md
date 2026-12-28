@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.51**
+**Current version: v2026.12.52**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.51 Mobile Auto-Focus Guard, A3 CSS Slimming and lv-kit 548af397 Sync
+## 📝 Recent Updates · 2026.12.52 Highlight/Underline Direct-to-In-Place Flashcard (G-07) and Maintenance Closeout
 
-**v2026.12.51 (2026-12-28)**
+**v2026.12.52 (2026-12-28)**
 
-> Follows the previous release. The v2026.12.51 unified release for Lv Glean adds an auto-focus guard for mobile/coarse pointers and polishes mobile reader bar/search/topbar spacing; completes A3 audit follow-up with global CSS token slimming and brings chunk CSS into the read-only budget ratchet; syncs the `lv-kernel-mcp` union `schema.type` validation and `lv-kit` 548af397 hardening; user Markdown and `bundle-budget.json` are unchanged.
+> Follows the previous release. The v2026.12.52 unified release for Lv Glean turns highlights/underlines into in-place attribute flashcards when Lv Cards is installed and the source doc/block is valid (no standalone card document), completing G-07; it also cleans stale CURRENT-STATUS pointers and upgrades the GitHub Actions dependency group; user Markdown, budget JSON, gates and test baselines are unchanged.
 
-- **Mobile auto-focus guard & density polish**: `shouldAutoFocusOnOpen()` prevents dialogs, panels and async refills from auto-focusing inputs (and popping the soft keyboard) on coarse pointers or `max-width:680px`, while explicit taps still focus; dead selectors removed, annotation-editor focus timers cancelled, and mobile reader bar/search/topbar spacing unified; mobile density and a11y style tests added.
-- **A3 audit follow-up & CSS slimming**: `index.scss`/`tokens.scss` deduplicated and tokens converged, 8 host bridge aliases restored in normal scope; `check-chunk-budget.mjs` now includes `dist/chunks/*.css` in the read-only ratchet and `chunk-budget.json` records the new entries (`bundle-budget.json` untouched).
-- **Shared base sync**: synced `lv-kernel-mcp` union `schema.type` validation and the `lv-kit` 548af397 hardening projection (sync-kit PR #41).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:chunks` and `pnpm check:release` results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
+- **Direct-to-in-place attribute flashcards (G-07)**: reuses the existing in-place flashcard entry to write `custom-riff-title`, `custom-lv-source="siyuan-glean"` and `custom-lv-carded` onto the highlighted source block and enroll it via `addRiffCards`, instead of creating a standalone card document; missing Lv Cards, invalid/changed source blocks and in-place write failures keep explicit fallbacks/prompts without duplicate cards; adds 3 regression tests.
+- **Docs and dependency maintenance**: cleans stale CURRENT-STATUS backlog pointers and old section-six references; bumps 6 GitHub Actions dependency updates (`codeql-action`, `checkout`, `pnpm/action-setup`, `setup-node`, `upload-artifact`).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability` and bazaar preflight results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.51 (2026-12-28)**: mobile/coarse-pointer auto-focus guard and mobile reader bar/search/topbar spacing polish, A3 audit follow-up with global CSS slimming and chunk CSS brought into the read-only budget ratchet, plus lv-kernel-mcp and lv-kit hardening sync; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.50 (2026-12-27)**: zeroed remaining bare Chinese literals (20→0), fixed the real 44×44 mobile outline copy touch target, and added the read-only kernel MCP `lv_glean` (`stats` / `list_inbox` / `search_items` / `get_item`; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed); user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.48 (2026-12-27)**: UI modernization pilot (equivalent cascade cleanup, warm-paper tokenization and raw-amber close-out, safe linear icon split with outline hit areas, non-shell heavy-blur reduction), mobile 390 real-shot fixes (settings switches/focus rings and reading sync floating button), and shared lv-kit T0 sync (real-time `getDoc()` slimming for document plus kernel MCP wrapper); user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.43 (2026-12-25)**: Wave 1 core UX for Lv Glean — read/edit mode-switch re-entry guards with cancel tokens, paste-full-text capture fallback plus pending-review export/batch retry, and explicit truncation hints with queued clip-sync fallback; user Markdown, budget JSON and shared kit untouched.

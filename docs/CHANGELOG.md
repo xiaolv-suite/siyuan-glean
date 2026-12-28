@@ -1,10 +1,16 @@
 # 更新日志（CHANGELOG）
 
-## 未发布 · v2026.12.52 维护（G-07 划线直转原位属性闪卡）
+## v2026.12.52 - 2026-12-28
 
-### 高亮/划线直转原位属性闪卡（G-07）
+### 高亮/划线直转原位属性闪卡（G-07）与 12.52 维护（拾遗）
 
-- **划线直转原位属性闪卡**：`highlight-pipeline-service` 在闪卡插件已安装、来源文档与来源块合法时复用既有 `flashcard-service` 原位制卡入口：向来源块写入 `custom-riff-title` / `custom-lv-source="siyuan-glean"` / `custom-lv-carded`，调用 `addRiffCards` 入组，不再为高亮新建独立卡片文档；原有闪卡桥接（无有效来源块/来源变化）与未安装剪贴板降级路径保留，原位写链失败不再偷偷回退独立卡片，避免重复制卡。新增 `tests/highlight-pipeline-service.test.ts` 覆盖原位成功、未安装闪卡不写入与入组失败不重复制卡。不改 `index.css`、预算 JSON、版本号与原文 Markdown。
+> 承接 `v2026.12.51`（上一版）。本版为 v2026.12.52 统一发版之拾遗仓：高亮/划线在闪卡已安装且来源文档/块合法时直转原位属性闪卡（免建独立卡片文档），补齐 G-07；清理 CURRENT-STATUS 过期遗留指针并升级 GitHub Actions 依赖组；不改用户原始 Markdown、不改预算 JSON/预算基线、不改门禁与测试基线。
+
+- **划线直转原位属性闪卡（G-07）**：`src/services/highlight-pipeline-service.ts` 复用既有 `flashcard-service` 原位制卡入口（`confirmInPlaceFlashcard` / `createFlashcardSession`），向高亮/划线来源块写入 `custom-riff-title`、`custom-lv-source="siyuan-glean"`、`custom-lv-carded` 并调用 `addRiffCards` 入组，不再为高亮新建独立卡片文档；来源块无效/来源变化时回退既有闪卡桥接，未安装闪卡时不写原位属性并保留剪贴板降级；原位写链失败如实失败、不回退独立卡片，避免重复制卡；新增 3 项 `tests/highlight-pipeline-service.test.ts` 回归（原位成功/未装闪卡/入组失败）。
+- **文档与依赖维护**：`docs/CURRENT-STATUS.md` 清理旧《12.22 遗留与验证债》§六 与过期后移指针（`G-07` 标已交付，`G-11` 保留待重评；`F-07`/`F-08`/`E-06`/`X-04` 标已闭环并移除）；GitHub Actions 依赖组 6 项升级（PR #23：`codeql-action`、`checkout`、`pnpm/action-setup`、`setup-node`、`upload-artifact`）。
+- **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.52`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
+- **本地构建（2026-12-28，Windows 本地构建）**：待回填（见随后 build 提交）。
 
 ## v2026.12.51 - 2026-12-28
 

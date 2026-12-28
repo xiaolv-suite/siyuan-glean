@@ -1,4 +1,31 @@
-当前发布状态：`v2026.12.51` 已发布 GitHub Release（2026-12-28，release id 500171030，published 2026-12-28T00:34:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-28，分支 `release/v2026.12.51`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前准备状态：`v2026.12.52` 版本与文档升版（2026-12-28，分支 `release/2026.12.52-glean`，基于 `f50370ed`，尚未打 tag / 发布 GitHub Release）；本地候选构建与门禁结果在 build commit 回填，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.52 候选产物快照（本地 Windows，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 本地候选 `package.zip` | 待 build 回填 |
+| 本地候选 `package.zip.sha256` | 待 build 回填 |
+| 本地快照包内元数据 | 待 build 回填（`plugin.json.version = 2026.12.52`） |
+| 本地快照 `dist/index.js` | 待 build 回填 |
+| 本地快照 `dist/index.css` | 待 build 回填 |
+| 本地快照 31 个分包/CSS 文件 + 全局 CSS | 待 build 回填 |
+| 主包预算 | ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B）；实测待 build 回填 |
+| 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
+
+## v2026.12.52 门禁结果（发版前本地）
+
+| 检查项 | 状态 | 证据 |
+| --- | --- | --- |
+| 本地构建 | 待 build 回填 | — |
+| `pnpm check` | 待 build 回填 | — |
+| `pnpm test` | 待 build 回填 | — |
+| `pnpm build` | 待 build 回填 | — |
+| `pnpm check:bundle` | 待 build 回填 | — |
+| `pnpm check:release` | 待 build 回填 | — |
+| `pnpm test:ecosystem:reliability` | 待 build 回填 | — |
+| 版本元数据 | 待复验 | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.52` |
+| GitHub Release | 未发布 | 仅本地候选；tag/Release 由 lead 统一执行 |
 
 ## v2026.12.51 已发布资产与门禁（Release 回写）
 
@@ -136,5 +163,5 @@
 ## 风险与边界
 
 - 本文件同时保留本地 Windows 候选快照与 Release 实际资产；tag CI Linux 的 `package.zip` 哈希 `5960f98420f5b2835dbe12d53de2a9865ed19d8eb6f5a650d1ffb5bd0e87e44c` 已回写 `package.zip.sha256` 与发布文档，本地快照仅作留档（平台构建差异致哈希不同，以 Release 为准）。
-- 本版为 v2026.12.51 统一发版之拾遗仓（移动端防自动聚焦精修、A3 样式瘦身与 lv-kit 548af397 同步）；未执行隔离真机 live 走查，未写入用户思源库/真实库/线上工作区；发布与集市授权仍由作者/lead 单独确认。
+- 本版为 v2026.12.52 统一发版之拾遗仓（高亮/划线直转原位属性闪卡 G-07、CURRENT-STATUS 过期指针清理、GitHub Actions 依赖组升级）；未执行隔离真机 live 走查，未写入用户思源库/真实库/线上工作区；发布与集市授权仍由作者/lead 单独确认。
 - 未改 `bundle-budget.json` 与测试基线，未放宽任何门禁。
