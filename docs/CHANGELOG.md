@@ -11,7 +11,7 @@
 - **依赖维护**：升级 5 项 minor/patch devDependencies（Vite 8.4.6 / plugin-svelte 7.4.0 / sass 1.109.0 / svelte-check 4.8.2 / @types/node 26.6.12）；Svelte 5.62+ 注入 `init-operations` 使 5 个独立 IIFE 分包超 only-decrease 棘轮，Svelte 单包暂缓升级留 OPEN（不改预算 JSON/门禁/测试基线）。
 - **文档与验证**：修正 G-01/G-02/G-03/G-12/Q-01 过期状态指针（已随 v2026.12.29 发布）；`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.54`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、bazaar preflight 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
 
-- **本地构建（2026-12-28，Windows 本地构建）**：待回填（见随后 build 提交）。
+- **本地构建（2026-12-28，Windows 本地构建）**：`dist/index.js` 673076 B（gzip 219273 B）、`dist/index.css` 570898 B（gzip 77045 B）、`package.zip` 2360294 B / SHA-256 `c184220e166e31a618f1c4e380070f6e187fae975d03176266538770247caaa7`；`package.zip.sha256` 已按本地构建回填（78 B，`c184220e166e31a618f1c4e380070f6e187fae975d03176266538770247caaa7  package.zip`）；`pnpm check` PASS（0 errors / 0 warnings）、`pnpm test` 2244 tests / 2243 pass / 0 fail / 1 skipped、`pnpm check:bundle` PASS（主包 219273 B ≤ 277868 B，31 文件 raw 3904084 B / gzip 1098334 B）、`pnpm check:release` PASS、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.54` BAZAAR_PREFLIGHT_OK（listed=2026.12.53, zip=2360294B）。
 
 ## v2026.12.53 - 2026-12-28
 
