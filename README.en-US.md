@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.52**
+**Current version: v2026.12.53**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,19 +26,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.52 Highlight/Underline Direct-to-In-Place Flashcard (G-07) and Maintenance Closeout
+## 📝 Recent Updates · 2026.12.53 Justified Reader Body and Freely Resizable Reading Width (Hotfix)
 
-**v2026.12.52 (2026-12-28)**
+**v2026.12.53 (2026-12-28)**
 
-> Follows the previous release. The v2026.12.52 unified release for Lv Glean turns highlights/underlines into in-place attribute flashcards when Lv Cards is installed and the source doc/block is valid (no standalone card document), completing G-07; it also cleans stale CURRENT-STATUS pointers and upgrades the GitHub Actions dependency group; user Markdown, budget JSON, gates and test baselines are unchanged.
+> Follows the previous release. This v2026.12.53 three-repo hotfix for Lv Glean justifies body paragraphs in the reader; the reading column width can be freely resized via drag handles on the paper edges and a free-width slider (640–1600px) in the appearance panel, with px readout, reset to default, and persistence in preferences across reloads; mobile keeps full width and hides the handles and slider. User Markdown, budget JSON, gates and test baselines are unchanged.
 
-- **Direct-to-in-place attribute flashcards (G-07)**: reuses the existing in-place flashcard entry to write `custom-riff-title`, `custom-lv-source="siyuan-glean"` and `custom-lv-carded` onto the highlighted source block and enroll it via `addRiffCards`, instead of creating a standalone card document; missing Lv Cards, invalid/changed source blocks and in-place write failures keep explicit fallbacks/prompts without duplicate cards; adds 3 regression tests.
-- **Docs and dependency maintenance**: cleans stale CURRENT-STATUS backlog pointers and old section-six references; bumps 6 GitHub Actions dependency updates (`codeql-action`, `checkout`, `pnpm/action-setup`, `setup-node`, `upload-artifact`).
+- **Justified reader body**: only body paragraphs in reading mode enable justification (`inter-ideograph`); headings, quotes, lists, code blocks, tables and edit mode are unaffected.
+- **Freely resizable reading width**: drag handles on the left/right paper edges (pointer + keyboard ←/→/Shift/Home) and a free-width slider (640–1600px), px readout and reset to default in the appearance panel; width persists in existing ui prefs; handles and slider are hidden on mobile/coarse pointers.
 - **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability` and bazaar preflight results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.52 (2026-12-28)**: Highlight/underline direct-to-in-place flashcards (G-07) and maintenance closeout — when Lv Cards is installed and the source doc/block is valid, highlights turn into in-place attribute flashcards without a standalone card document, keeping fallbacks when Lv Cards is missing or the source changes; cleans stale CURRENT-STATUS pointers and bumps 6 GitHub Actions dependency updates; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.51 (2026-12-28)**: mobile/coarse-pointer auto-focus guard and mobile reader bar/search/topbar spacing polish, A3 audit follow-up with global CSS slimming and chunk CSS brought into the read-only budget ratchet, plus lv-kernel-mcp and lv-kit hardening sync; user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.50 (2026-12-27)**: zeroed remaining bare Chinese literals (20→0), fixed the real 44×44 mobile outline copy touch target, and added the read-only kernel MCP `lv_glean` (`stats` / `list_inbox` / `search_items` / `get_item`; 60/60 isolated SiYuan 3.9.1 `/mcp` E2E passed); user Markdown, budget JSON and shared kit untouched.
 - **v2026.12.48 (2026-12-27)**: UI modernization pilot (equivalent cascade cleanup, warm-paper tokenization and raw-amber close-out, safe linear icon split with outline hit areas, non-shell heavy-blur reduction), mobile 390 real-shot fixes (settings switches/focus rings and reading sync floating button), and shared lv-kit T0 sync (real-time `getDoc()` slimming for document plus kernel MCP wrapper); user Markdown, budget JSON and shared kit untouched.

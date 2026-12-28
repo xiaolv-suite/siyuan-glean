@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.53 - 2026-12-28
+
+### 阅读器正文两端对齐与阅读列宽自由拉伸（热修）
+
+> 承接 `v2026.12.52`（上一版）。本版为 v2026.12.53 三仓热修发版之拾遗仓：阅读器正文段落两端对齐（标题/引用/列表/代码/表格与编辑模式不受影响）；阅读列宽可自由拉伸——纸面左右拖拽手柄 + 外观面板自由宽度滑杆（640–1600px）、px 读数、恢复默认并持久化到偏好；移动端保持全宽不显示手柄与滑块。不改用户原始 Markdown，不改预算 JSON/预算基线/门禁/测试基线，不改 lv-kit，不改版本以外的既有功能。
+
+- **阅读器正文两端对齐**：仅阅读模式正文段落启用 `text-align: justify` + `text-justify: inter-ideograph`，标题/列表/代码块/表格/引用、编辑模式与原网页不受影响。
+- **阅读列宽自由拉伸**：`ReaderAppearance` 新增 `custom` 宽度与 `widthPx`（640–1600，normalize/clamp，持久化到既有 ui prefs）；阅读器正文纸面左右边缘提供拖拽手柄（pointer + 键盘 ←/→/Shift/Home），外观面板提供自由宽度滑块、px 读数与恢复默认；移动/粗指针隐藏手柄与滑块；样式落 `src/index.scss`（`reader-dialogs.css` 懒分包预算零余量，`index.css` 仍有基线余量，`check:bundle` PASS）。
+- **测试与验证**：更新/新增 `tests/reader.test.ts`、`tests/prefs.test.ts`、`tests/ui-prefs.test.ts`、`tests/1241-glean-reading-reliability.test.ts` 等回归；中英文 i18n 新增 3 键（`zh_CN.json`/`en_US.json`）；`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.53`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+
+- **本地构建（2026-12-28，Windows 本地构建）**：待回填（见随后 build 提交）。
+
 ## v2026.12.52 - 2026-12-28
 
 ### 高亮/划线直转原位属性闪卡（G-07）与 12.52 维护（拾遗）
