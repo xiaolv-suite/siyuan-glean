@@ -450,6 +450,35 @@ test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390
     assert.match(scss, /@media \(max-width: 640px\), \(pointer: coarse\)\s*\{[\s\S]*?\.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*44px;/);
 });
 
+test("12.52 阅读器：正文两端对齐 + 自由栏宽（滑块/拖拽手柄，移动隐藏，不改编辑与原网页）", () => {
+    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const scss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
+    // 仅阅读模式正文段落两端对齐；标题/列表/代码块/表格/引用/编辑模式不被该规则命中。
+    assert.match(scss, /\.glean-reader\[data-reader-mode="read"\]\s+\.glean-reader__host\s+\.protyle-preview > \.b3-typography\s+:is\(p, \[data-type="NodeParagraph"\]\):not\(blockquote \*, li \*, td \*, th \*, pre \*\)\s*\{[^}]*text-align:\s*justify;[^}]*text-justify:\s*inter-ideograph;/);
+    assert.doesNotMatch(scss, /text-align:\s*justify[^}]*\.protyle-wysiwyg/s, "编辑模式 .protyle-wysiwyg 不启用两端对齐");
+    // 自定义宽度变量与 640–1600 clamp 事实源。
+    assert.match(scss, /\.glean-reader\[data-reader-width="custom"\]\s*\{\s*--glean-reader-width:\s*min\(100%,\s*var\(--glean-reader-width-custom,\s*820px\)\);\s*\}/);
+    assert.match(tab, /style=\{`--glean-reader-toolbar-height: \$\{toolbarHeight\}px; --glean-reader-width-custom: \$\{readerAppearance\.widthPx \?\? READER_WIDTH_PX\.normal\}px`\}/);
+    assert.match(tab, /READER_WIDTH_MIN_PX/);
+    assert.match(tab, /READER_WIDTH_MAX_PX/);
+    // 左右拖拽手柄 + 滑杆 + 恢复默认，且移动端不渲染手柄。
+    assert.match(tab, /class="glean-reader__width-handle glean-reader__width-handle--left"/);
+    assert.match(tab, /class="glean-reader__width-handle glean-reader__width-handle--right"/);
+    assert.match(tab, /\{#if !facade\.isMobile\}\s*<button\s+type="button"\s+class="glean-reader__width-handle glean-reader__width-handle--left"\s+aria-label=/);
+    assert.match(tab, /onpointerdown=\{\(event\) => onWidthHandlePointerDown\(event, "right"\)\}/);
+    assert.match(tab, /onkeydown=\{onWidthHandleKeydown\}/);
+    assert.match(tab, /type="range"\s+class="glean-reader__width-slider"/);
+    assert.match(tab, /onclick=\{resetReaderWidth\}/);
+    assert.match(tab, /await saveUiPrefs\(facade\.pluginInstance, \{ readerAppearance: next \}\);/);
+    assert.match(scss, /\.glean-reader__width-handle\s*\{[\s\S]*?cursor:\s*col-resize;/);
+    assert.match(scss, /@media \(pointer: coarse\), \(max-width: 680px\)\s*\{[\s\S]*?\.glean-reader__width-handle\s*\{\s*display:\s*none !important;\s*\}[\s\S]*?\.glean-reader__width-free\s*\{\s*display:\s*none !important;\s*\}/);
+    // 中英词条对齐。
+    for (const [file, key] of [["zh_CN.json", "reader.appearanceWidthCustom"], ["en_US.json", "reader.appearanceWidthCustom"], ["zh_CN.json", "reader.appearanceWidthReset"], ["en_US.json", "reader.appearanceWidthReset"], ["zh_CN.json", "reader.widthHandleLabel"], ["en_US.json", "reader.widthHandleLabel"]] as const) {
+        const dict = JSON.parse(readFileSync(new URL(`../public/i18n/${file}`, import.meta.url), "utf8"));
+        assert.ok(dict[key], `${file} 缺 ${key}`);
+    }
+});
+
 test("12.40 移动端阅读外观：四档 15/16/18/21 与统一 CSS 变量映射", () => {
     const mobileBar = readFileSync(new URL("../src/ui/MobileReadingBar.svelte", import.meta.url), "utf8");
     const scss = readFileSync(new URL("../src/styles/components/mobile-reader.scss", import.meta.url), "utf8");

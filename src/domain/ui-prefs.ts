@@ -3,7 +3,7 @@ import type { ClipStatus } from "./schema.ts";
 
 export const READER_FONT_SIZES = ["small", "normal", "large", "xlarge"] as const;
 export const READER_LINE_HEIGHTS = ["compact", "normal", "relaxed"] as const;
-export const READER_WIDTHS = ["narrow", "normal", "wide"] as const;
+export const READER_WIDTHS = ["narrow", "normal", "wide", "custom"] as const;
 export const READER_THEMES = ["follow", "paper", "warm", "eye"] as const;
 
 /** 桌面阅读字号档位（px 事实源：默认 normal = 18px，替代旧 13px=1em 体系）。 */
@@ -21,12 +21,20 @@ export const READER_LINE_HEIGHT_VALUE = {
     relaxed: 1.95,
 } as const satisfies Record<(typeof READER_LINE_HEIGHTS)[number], number>;
 
-/** 桌面正文栏宽档位（px 事实源）。 */
+/** 桌面正文栏宽档位（px 事实源）；custom 使用 widthPx（拖拽/滑杆自由宽度）。 */
 export const READER_WIDTH_PX = {
     narrow: 680,
     normal: 820,
     wide: 960,
-} as const satisfies Record<(typeof READER_WIDTHS)[number], number>;
+} as const satisfies Record<Exclude<(typeof READER_WIDTHS)[number], "custom">, number>;
+export const READER_WIDTH_MIN_PX = 640;
+export const READER_WIDTH_MAX_PX = 1600;
+
+export function clampReaderWidthPx(value: unknown): number | null {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return Math.min(READER_WIDTH_MAX_PX, Math.max(READER_WIDTH_MIN_PX, Math.round(n)));
+}
 
 /** 移动端四档字号（px）与三档行高，与桌面档位映射口径保持一致。 */
 export const MOBILE_READER_FONT_SIZES = [15, 16, 18, 21] as const;
@@ -38,6 +46,8 @@ export type ReaderAppearance = {
     fontSize: (typeof READER_FONT_SIZES)[number];
     lineHeight: (typeof READER_LINE_HEIGHTS)[number];
     width: (typeof READER_WIDTHS)[number];
+    /** width === "custom" 时的自由阅读列宽（px，640–1600）；档位宽度时为 null。 */
+    widthPx?: number | null;
     theme: (typeof READER_THEMES)[number];
 };
 
@@ -110,6 +120,7 @@ export const DEFAULT_READER_APPEARANCE: ReaderAppearance = {
     fontSize: "normal",
     lineHeight: "normal",
     width: "normal",
+    widthPx: null,
     theme: "follow",
 };
 
@@ -158,10 +169,16 @@ function optionalString(value: unknown): string | undefined {
 
 export function normalizeReaderAppearance(raw: unknown): ReaderAppearance {
     const value = raw && typeof raw === "object" ? raw as Partial<ReaderAppearance> : {};
+    let width: ReaderAppearance["width"] = isOneOf(READER_WIDTHS, value.width) ? value.width : DEFAULT_READER_APPEARANCE.width;
+    let widthPx = width === "custom" ? clampReaderWidthPx(value.widthPx) : null;
+    // 只有 custom 才带自由宽度；custom 缺少合法 px 时回退默认档位，避免半残 preferences。
+    if (width === "custom" && widthPx === null) width = DEFAULT_READER_APPEARANCE.width;
+    if (width !== "custom") widthPx = null;
     return {
         fontSize: isOneOf(READER_FONT_SIZES, value.fontSize) ? value.fontSize : DEFAULT_READER_APPEARANCE.fontSize,
         lineHeight: isOneOf(READER_LINE_HEIGHTS, value.lineHeight) ? value.lineHeight : DEFAULT_READER_APPEARANCE.lineHeight,
-        width: isOneOf(READER_WIDTHS, value.width) ? value.width : DEFAULT_READER_APPEARANCE.width,
+        width,
+        widthPx,
         theme: isOneOf(READER_THEMES, value.theme) ? value.theme : DEFAULT_READER_APPEARANCE.theme,
     };
 }

@@ -256,7 +256,7 @@ test("12.41 暖纸主题注册、持久化归一与取暖纸设置/外观入口"
     assert.ok(READER_THEMES.includes("warm"));
     assert.equal(normalizeReaderAppearance({ theme: "warm" }).theme, "warm");
     assert.deepEqual(normalizeReaderAppearance({ theme: "unknown" }), {
-        fontSize: "normal", lineHeight: "normal", width: "normal", theme: "follow",
+        fontSize: "normal", lineHeight: "normal", width: "normal", widthPx: null, theme: "follow",
     });
     const reader = read("src/ui/ReaderTab.svelte");
     assert.match(reader, /case "warm": return t\(i18n, "reader\.appearanceWarm"\)/);
@@ -279,7 +279,7 @@ test("12.41 工具栏接线与诊断环设置入口/错误捕获静态守门", (
     assert.match(reader, /revealReaderToolbar\(900\)/);
     assert.match(reader, /function measureToolbarHeight\(\)/);
     assert.match(reader, /new ResizeObserver\(sync\)/);
-    assert.match(reader, /style=\{`--glean-reader-toolbar-height: \$\{toolbarHeight\}px`\}/);
+    assert.match(reader, /style=\{`--glean-reader-toolbar-height: \$\{toolbarHeight\}px; --glean-reader-width-custom: \$\{readerAppearance\.widthPx \?\? READER_WIDTH_PX\.normal\}px`\}/);
     assert.match(reader, /traceDiagnostic\(facade\.pluginInstance, "reader\.open"/);
     assert.match(reader, /traceDiagnostic\(facade\.pluginInstance, "reader\.markDone"/);
     const css = read("src/styles/components/reader-typography.scss");

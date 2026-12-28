@@ -68,6 +68,8 @@ import { aiFailureKey } from "../libs/ai-feedback";
         READER_FONT_SIZE_PX,
         READER_LINE_HEIGHT_VALUE,
         READER_WIDTH_PX,
+        READER_WIDTH_MIN_PX,
+        READER_WIDTH_MAX_PX,
         type ReaderAppearance,
     } from "../domain/ui-prefs";
     import { loadReadingOutline } from "../services/outline-service";
@@ -1764,7 +1766,11 @@ import { aiFailureKey } from "../libs/ai-feedback";
 
     async function updateAppearance(key: keyof ReaderAppearance, value: string): Promise<void> {
         appearanceTouched = true;
-        const next = normalizeReaderAppearance({ ...readerAppearance, [key]: value });
+        const next = normalizeReaderAppearance({
+            ...readerAppearance,
+            [key]: value,
+            ...(key === "width" && value !== "custom" ? { widthPx: null } : {}),
+        });
         readerAppearance = next;
         appearanceBusy = true;
         try {
@@ -1776,6 +1782,146 @@ import { aiFailureKey } from "../libs/ai-feedback";
             appearanceBusy = false;
         }
     }
+
+    /** 当前正文纸面的实际宽度（px）：优先量测卡片，量不到时回退档位/自定义值。 */
+    function currentReaderWidthPx(): number {
+        const card = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg:not(.fn__none), .protyle-preview:not(.fn__none) > .b3-typography");
+        const measured = card?.getBoundingClientRect().width;
+        if (measured && measured > 80) return Math.round(measured);
+        if (readerAppearance.width === "custom" && readerAppearance.widthPx) return readerAppearance.widthPx;
+        const tier = readerAppearance.width as keyof typeof READER_WIDTH_PX;
+        return READER_WIDTH_PX[tier] ?? READER_WIDTH_PX.normal;
+    }
+
+    function readerWidthBounds(): { min: number; max: number } {
+        const mainWidth = readerRoot?.querySelector<HTMLElement>(".glean-reader__main")?.clientWidth
+            ?? (typeof window !== "undefined" ? window.innerWidth : READER_WIDTH_MAX_PX);
+        return {
+            min: READER_WIDTH_MIN_PX,
+            max: Math.max(READER_WIDTH_MIN_PX, Math.min(READER_WIDTH_MAX_PX, Math.floor(mainWidth - 72))),
+        };
+    }
+
+    /** 应用自由阅读列宽（px→档位/自定义）：persist=false 仅改本地状态供拖拽实时预览，结束时再持久化。 */
+    function applyReaderWidthPx(px: number, persist: boolean): void {
+        appearanceTouched = true;
+        const bounds = readerWidthBounds();
+        const clamped = Math.min(bounds.max, Math.max(bounds.min, Math.round(px)));
+        const tier = clamped === READER_WIDTH_PX.narrow ? "narrow"
+            : clamped === READER_WIDTH_PX.normal ? "normal"
+                : clamped === READER_WIDTH_PX.wide ? "wide" : "custom";
+        const next = normalizeReaderAppearance({
+            ...readerAppearance,
+            width: tier,
+            widthPx: tier === "custom" ? clamped : null,
+        });
+        readerAppearance = next;
+        if (persist) void persistReaderAppearance(next);
+    }
+
+    async function persistReaderAppearance(next: ReaderAppearance): Promise<void> {
+        appearanceBusy = true;
+        try {
+            await saveUiPrefs(facade.pluginInstance, { readerAppearance: next });
+        } catch (error) {
+            console.debug("[glean] 阅读外观保存失败:", error);
+            showMessage(t(i18n, "settings.saveFailed"), 3000);
+        } finally {
+            appearanceBusy = false;
+        }
+    }
+
+    function resetReaderWidth(): void {
+        appearanceTouched = true;
+        const next = normalizeReaderAppearance({ ...readerAppearance, width: "normal", widthPx: null });
+        readerAppearance = next;
+        void persistReaderAppearance(next);
+    }
+
+    let widthDrag: { startX: number; startWidth: number; side: "left" | "right"; pointerId: number; target: HTMLElement } | null = null;
+
+    function onWidthHandlePointerDown(event: PointerEvent, side: "left" | "right"): void {
+        if (event.button !== undefined && event.button !== 0) return;
+        const cardWidth = currentReaderWidthPx();
+        event.preventDefault();
+        const target = event.currentTarget as HTMLElement;
+        widthDrag = { startX: event.clientX, startWidth: cardWidth, side, pointerId: event.pointerId, target };
+        try { target.setPointerCapture?.(event.pointerId); } catch { /* synthetic events may not capture */ }
+        window.addEventListener("pointermove", onWidthHandlePointerMove);
+        window.addEventListener("pointerup", onWidthHandlePointerEnd);
+        window.addEventListener("pointercancel", onWidthHandlePointerEnd);
+    }
+
+    function onWidthHandlePointerMove(event: PointerEvent): void {
+        if (!widthDrag) return;
+        const dx = event.clientX - widthDrag.startX;
+        const delta = widthDrag.side === "right" ? dx * 2 : -dx * 2;
+        applyReaderWidthPx(widthDrag.startWidth + delta, false);
+    }
+
+    function onWidthHandlePointerEnd(): void {
+        if (!widthDrag) return;
+        try { widthDrag.target.releasePointerCapture?.(widthDrag.pointerId); } catch { /* ignore */ }
+        widthDrag = null;
+        window.removeEventListener("pointermove", onWidthHandlePointerMove);
+        window.removeEventListener("pointerup", onWidthHandlePointerEnd);
+        window.removeEventListener("pointercancel", onWidthHandlePointerEnd);
+        appearanceTouched = true;
+        void persistReaderAppearance(readerAppearance);
+    }
+
+    function onWidthHandleKeydown(event: KeyboardEvent): void {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Home") {
+            resetReaderWidth();
+            return;
+        }
+        const step = event.shiftKey ? 100 : 20;
+        applyReaderWidthPx(currentReaderWidthPx() + (event.key === "ArrowRight" ? step : -step), true);
+    }
+
+    /** 把左右拖拽手柄对齐到正文卡片实际左右边缘（居中列随栏宽/侧栏/模式变化）。 */
+    function measureReaderWidthHandles(): void {
+        const root = readerRoot;
+        const main = root?.querySelector<HTMLElement>(".glean-reader__main");
+        const card = protyleHost?.querySelector<HTMLElement>(".protyle-wysiwyg:not(.fn__none), .protyle-preview:not(.fn__none) > .b3-typography");
+        if (!root || !main || !card) return;
+        const mr = main.getBoundingClientRect();
+        const cr = card.getBoundingClientRect();
+        if (!cr.width || !mr.width) return;
+        root.style.setProperty("--glean-width-handle-left", `${Math.max(0, Math.round(cr.left - mr.left - 8))}px`);
+        root.style.setProperty("--glean-width-handle-right", `${Math.max(0, Math.round(mr.right - cr.right - 8))}px`);
+    }
+
+    $effect(() => {
+        // 任何会影响正文列左右位置的状态变化后重算手柄对齐。
+        void readerAppearance.width;
+        void readerAppearance.widthPx;
+        void mode;
+        void marginNotesOpen;
+        void sidebarCollapsed;
+        void protyleStage;
+        void protyleHost;
+        if (typeof window === "undefined") return;
+        let raf = 0;
+        const schedule = () => {
+            if (raf) cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(() => measureReaderWidthHandles());
+        };
+        schedule();
+        const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+        const main = readerRoot?.querySelector<HTMLElement>(".glean-reader__main");
+        if (observer && main) observer.observe(main);
+        if (observer && protyleHost) observer.observe(protyleHost);
+        window.addEventListener("resize", schedule);
+        return () => {
+            if (raf) cancelAnimationFrame(raf);
+            observer?.disconnect();
+            window.removeEventListener("resize", schedule);
+        };
+    });
 
     function cycleTheme(): void {
         const order: Array<"follow" | "paper" | "warm" | "eye"> = ["follow", "paper", "warm", "eye"];
@@ -3984,7 +4130,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     data-reader-width={readerAppearance.width}
     data-reader-theme={readerAppearance.theme}
     data-reader-toolbar-state={toolbarAutoHidden ? "hidden" : "visible"}
-    style={`--glean-reader-toolbar-height: ${toolbarHeight}px`}
+    style={`--glean-reader-toolbar-height: ${toolbarHeight}px; --glean-reader-width-custom: ${readerAppearance.widthPx ?? READER_WIDTH_PX.normal}px`}
     data-reader-mode={mode}
     data-reader-immersive={immersive}
     data-reader-zen={zenMode}
@@ -4134,18 +4280,43 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         </div>
                         <div class="glean-reader__appearance-row">
                             <span class="glean-reader__appearance-label">{t(i18n, "reader.appearanceWidth")}</span>
-                            <div class="glean-reader__appearance-seg" role="group" aria-label={t(i18n, "reader.appearanceWidth")}>
-                                {#each readerWidthTiers as tier (tier.value)}
+                            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;">
+                                <div class="glean-reader__appearance-seg" role="group" aria-label={t(i18n, "reader.appearanceWidth")}>
+                                    {#each readerWidthTiers as tier (tier.value)}
+                                        <button
+                                            type="button"
+                                            class="glean-reader__appearance-seg-btn"
+                                            class:is-active={readerAppearance.width === tier.value}
+                                            aria-pressed={readerAppearance.width === tier.value}
+                                            aria-label={`${t(i18n, "reader.appearanceWidth")} ${tier.px}px`}
+                                            disabled={appearanceBusy}
+                                            onclick={() => void updateAppearance("width", tier.value)}
+                                        >{t(i18n, tier.key)}</button>
+                                    {/each}
+                                </div>
+                                <div class="glean-reader__width-free">
+                                    <input
+                                        type="range"
+                                        class="glean-reader__width-slider"
+                                        min={READER_WIDTH_MIN_PX}
+                                        max={READER_WIDTH_MAX_PX}
+                                        step="10"
+                                        value={Math.min(READER_WIDTH_MAX_PX, Math.max(READER_WIDTH_MIN_PX, currentReaderWidthPx()))}
+                                        aria-label={t(i18n, "reader.appearanceWidthCustom")}
+                                        title={t(i18n, "reader.appearanceWidthCustom")}
+                                        oninput={(event) => applyReaderWidthPx(Number((event.currentTarget as HTMLInputElement).value), false)}
+                                        onchange={(event) => applyReaderWidthPx(Number((event.currentTarget as HTMLInputElement).value), true)}
+                                    />
+                                    <span class="glean-reader__width-value" aria-live="off">{currentReaderWidthPx()}px</span>
                                     <button
                                         type="button"
-                                        class="glean-reader__appearance-seg-btn"
-                                        class:is-active={readerAppearance.width === tier.value}
-                                        aria-pressed={readerAppearance.width === tier.value}
-                                        aria-label={`${t(i18n, "reader.appearanceWidth")} ${tier.px}px`}
+                                        class="glean-btn glean-btn--ghost glean-reader__width-reset"
+                                        title={t(i18n, "reader.appearanceWidthReset")}
+                                        aria-label={t(i18n, "reader.appearanceWidthReset")}
                                         disabled={appearanceBusy}
-                                        onclick={() => void updateAppearance("width", tier.value)}
-                                    >{t(i18n, tier.key)}</button>
-                                {/each}
+                                        onclick={resetReaderWidth}
+                                    >{t(i18n, "reader.appearanceWidthReset")}</button>
+                                </div>
                             </div>
                         </div>
                         <div class="glean-reader__appearance-row">
@@ -4319,6 +4490,26 @@ import { aiFailureKey } from "../libs/ai-feedback";
         {/if}
         {#if docId}
             <ProtyleHost app={facade.pluginInstance.app} {docId} mode={modeValue(mode)} {i18n} bind:host={protyleHost} bind:controller={protyle} bind:protyleInstance bind:stage={protyleStage} className="glean-reader__host" onOpenDocument={() => { if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: docId } }); }} onModeSwitch={(event) => traceDiagnostic(facade.pluginInstance, "reader.modeSwitch", `docId=${docId ?? ""} protyle ${event.from}->${event.to} status=${event.status}${event.error ? ` ${event.error instanceof Error ? event.error.message : String(event.error)}` : ""}`, event.status === "error" ? "error" : "action")} />
+            {#if !facade.isMobile}
+                <button
+                    type="button"
+                    class="glean-reader__width-handle glean-reader__width-handle--left"
+                    aria-label={t(i18n, "reader.widthHandleLabel")}
+                    aria-keyshortcuts="ArrowLeft ArrowRight Home"
+                    title={t(i18n, "reader.widthHandleLabel")}
+                    onpointerdown={(event) => onWidthHandlePointerDown(event, "left")}
+                    onkeydown={onWidthHandleKeydown}
+                ><span class="glean-reader__width-grip" aria-hidden="true"></span></button>
+                <button
+                    type="button"
+                    class="glean-reader__width-handle glean-reader__width-handle--right"
+                    aria-label={t(i18n, "reader.widthHandleLabel")}
+                    aria-keyshortcuts="ArrowLeft ArrowRight Home"
+                    title={t(i18n, "reader.widthHandleLabel")}
+                    onpointerdown={(event) => onWidthHandlePointerDown(event, "right")}
+                    onkeydown={onWidthHandleKeydown}
+                ><span class="glean-reader__width-grip" aria-hidden="true"></span></button>
+            {/if}
             <ReaderSearch bind:open={searchOpen} host={protyleHost} {docId} {mode} stage={protyleStage} {i18n} onClose={closeReaderSearch} />
             {#if excerpt?.text && !searchOpen}
                 <div

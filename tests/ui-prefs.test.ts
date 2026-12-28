@@ -6,10 +6,22 @@ import { applySavedView, createSavedView, deleteSavedView, normalizeReaderAppear
 
 test("ui prefs normalizes reader appearance and drops invalid saved views", () => {
     assert.deepEqual(normalizeReaderAppearance({ fontSize: "huge", theme: "eye" }), {
-        fontSize: "normal", lineHeight: "normal", width: "normal", theme: "eye",
+        fontSize: "normal", lineHeight: "normal", width: "normal", widthPx: null, theme: "eye",
     });
     assert.deepEqual(normalizeReaderAppearance({ fontSize: "xlarge", lineHeight: "compact", width: "wide" }), {
-        fontSize: "xlarge", lineHeight: "compact", width: "wide", theme: "follow",
+        fontSize: "xlarge", lineHeight: "compact", width: "wide", widthPx: null, theme: "follow",
+    });
+    // 12.52 自由栏宽：custom 才带 widthPx，clamp 到 640–1600；缺 px 回退 normal；档位模式丢弃 widthPx。
+    assert.deepEqual(normalizeReaderAppearance({ width: "custom", widthPx: 5000 }), {
+        fontSize: "normal", lineHeight: "normal", width: "custom", widthPx: 1600, theme: "follow",
+    });
+    assert.equal(normalizeReaderAppearance({ width: "custom", widthPx: 420.4 }).widthPx, 640);
+    assert.equal(normalizeReaderAppearance({ width: "custom", widthPx: 1234.6 }).widthPx, 1235);
+    assert.deepEqual(normalizeReaderAppearance({ width: "custom", widthPx: "bad" }), {
+        fontSize: "normal", lineHeight: "normal", width: "normal", widthPx: null, theme: "follow",
+    });
+    assert.deepEqual(normalizeReaderAppearance({ width: "wide", widthPx: 1200 }), {
+        fontSize: "normal", lineHeight: "normal", width: "wide", widthPx: null, theme: "follow",
     });
     assert.deepEqual(normalizeSavedViews([
         { id: "a", name: "  Inbox  ", layout: "list", filter: { status: "inbox", includeCandidates: true } },

@@ -19104,3 +19104,84 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
 .glean-reader__theme-dot--warm {
     background: var(--glean-paper-dot);
 }
+
+/* 12.52 阅读器：正文两端对齐 + 自由阅读列宽（置于主样式尾部：懒分包 reader-dialogs.css 预算无余量，index.css 仍有基线余量；仅作用 .glean-reader 作用域） */
+.glean-reader[data-reader-width="custom"] {
+    --glean-reader-width: min(100%, var(--glean-reader-width-custom, 820px));
+}
+
+/* 仅阅读模式下的正文段落两端对齐；标题、列表、代码块、表格、引用与编辑模式保持原样。 */
+.glean-reader[data-reader-mode="read"] .glean-reader__host .protyle-preview > .b3-typography :is(p, [data-type="NodeParagraph"]):not(blockquote *, li *, td *, th *, pre *) {
+    text-align: justify;
+    text-justify: inter-ideograph;
+    overflow-wrap: anywhere;
+}
+
+.glean-reader__width-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--glean-line);
+}
+.glean-reader__width-handle--left { left: var(--glean-width-handle-left, 8px); }
+.glean-reader__width-handle--right { right: var(--glean-width-handle-right, 8px); }
+.glean-reader__width-grip {
+    width: 4px;
+    height: 56px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--glean-ink-2, var(--glean-ink)) 24%, transparent);
+    transition: background-color 160ms ease, height 160ms ease;
+    pointer-events: none;
+}
+.glean-reader__width-handle:hover .glean-reader__width-grip,
+.glean-reader__width-handle:focus-visible .glean-reader__width-grip {
+    background: var(--glean-accent);
+    height: 88px;
+}
+.glean-reader__width-handle:focus-visible {
+    outline: 2px solid var(--glean-accent);
+    outline-offset: 2px;
+    border-radius: 999px;
+}
+
+.glean-reader__width-free {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.glean-reader__width-slider {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 20px;
+    accent-color: var(--glean-accent);
+}
+.glean-reader__width-value {
+    min-width: 44px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--glean-ink-2);
+    font-variant-numeric: tabular-nums;
+}
+.glean-reader__width-reset {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+@media (pointer: coarse), (max-width: 680px) {
+    .glean-reader__width-handle { display: none !important; }
+    .glean-reader__width-free { display: none !important; }
+}
