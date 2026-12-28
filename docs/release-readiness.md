@@ -4,27 +4,28 @@
 
 | 项目 | 实测值 |
 | --- | --- |
-| 本地候选 `package.zip` | 待 build 回填 |
-| 本地候选 `package.zip.sha256` | 待 build 回填 |
-| 本地快照包内元数据 | 待 build 回填（`plugin.json.version = 2026.12.52`） |
-| 本地快照 `dist/index.js` | 待 build 回填 |
-| 本地快照 `dist/index.css` | 待 build 回填 |
-| 本地快照 31 个分包/CSS 文件 + 全局 CSS | 待 build 回填 |
-| 主包预算 | ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B）；实测待 build 回填 |
+| 本地候选 `package.zip` | 2,358,364 B / SHA-256 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939` |
+| 本地候选 `package.zip.sha256` | 78 B，内容 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939  package.zip\n`（本地构建回填） |
+| 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.52`，`dist/plugin.json` 含 2026.12.52） |
+| 本地快照 `dist/index.js` | 676468 B raw / 220468 B gzip（node:zlib level 6） |
+| 本地快照 `dist/index.css` | 566999 B raw / 76265 B gzip |
+| 本地快照 31 个分包/CSS 文件 + 全局 CSS | raw 3887773 B / gzip 1098357 B，全部 within only-decrease ratchet |
+| 主包预算 | 220468 B ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B，余 57400 B） |
 | 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
 
 ## v2026.12.52 门禁结果（发版前本地）
 
 | 检查项 | 状态 | 证据 |
 | --- | --- | --- |
-| 本地构建 | 待 build 回填 | — |
-| `pnpm check` | 待 build 回填 | — |
-| `pnpm test` | 待 build 回填 | — |
-| `pnpm build` | 待 build 回填 | — |
-| `pnpm check:bundle` | 待 build 回填 | — |
-| `pnpm check:release` | 待 build 回填 | — |
-| `pnpm test:ecosystem:reliability` | 待 build 回填 | — |
-| 版本元数据 | 待复验 | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.52` |
+| 本地构建 | PASS | 生成 `dist/` + `package.zip`，`package-checksum.mjs` 回填 sidecar（2358364 B / `399080da…`） |
+| `pnpm check` | PASS | tsc + svelte-check 0 errors / 0 warnings |
+| `pnpm test` | PASS | 2235 tests / 2234 pass / 0 fail / 1 skipped |
+| `pnpm build` | PASS | 生成 `dist/`（含 `dist/kernel.js`）+ `package.zip`，`package-checksum.mjs` 回填 sidecar |
+| `pnpm check:bundle` | PASS | 主包 220468 B ≤ 277,868 B；31 文件 raw 3887773 B / gzip 1098357 B |
+| `pnpm check:release` | PASS | 发布门禁全部通过（含 `package.zip` 非空与 SHA-256 校验） |
+| `pnpm test:ecosystem:reliability` | PASS | 81/81 |
+| `bazaar-release-preflight --tag v2026.12.52` | PASS | `BAZAAR_PREFLIGHT_OK repo=xiaolv-suite/siyuan-glean version=2026.12.52 listed=2026.12.51 zip=2358364B` |
+| 版本元数据 | PASS | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.52` |
 | GitHub Release | 未发布 | 仅本地候选；tag/Release 由 lead 统一执行 |
 
 ## v2026.12.51 已发布资产与门禁（Release 回写）

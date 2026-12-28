@@ -10,7 +10,7 @@
 - **文档与依赖维护**：`docs/CURRENT-STATUS.md` 清理旧《12.22 遗留与验证债》§六 与过期后移指针（`G-07` 标已交付，`G-11` 保留待重评；`F-07`/`F-08`/`E-06`/`X-04` 标已闭环并移除）；GitHub Actions 依赖组 6 项升级（PR #23：`codeql-action`、`checkout`、`pnpm/action-setup`、`setup-node`、`upload-artifact`）。
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.52`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
 
-- **本地构建（2026-12-28，Windows 本地构建）**：待回填（见随后 build 提交）。
+- **本地构建（2026-12-28，Windows 本地构建）**：`dist/index.js` 676468 B（gzip 220468 B）、`dist/index.css` 566999 B（gzip 76265 B）、`package.zip` 2358364 B / SHA-256 `399080dac157f2f875e0b85c4657e2b9bfbced961d05f0a8db63c5d8e3801939`（本地快照留档；`package.zip.sha256` 已按本地构建回填）；`check:bundle` PASS（主包 220468 B ≤ 277868 B，余 57400 B），31 个分包/CSS 门禁文件全 PASS（raw 3887773 B、gzip 1098357 B）；`pnpm test` 2235 tests / 2234 pass / 0 fail / 1 skipped；`pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability` 81/81、`tests/release-candidate.test.ts` 3/3、`bazaar-release-preflight --tag v2026.12.52` BAZAAR_PREFLIGHT_OK 均通过。
 
 ## v2026.12.51 - 2026-12-28
 
