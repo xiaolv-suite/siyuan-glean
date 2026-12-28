@@ -10,6 +10,7 @@
 - **A3 审计返修与 CSS 瘦身**：`index.scss`/`tokens.scss` 去重与令牌收敛，恢复正常作用域 8 个宿主桥接别名；`check-chunk-budget.mjs` 将 `dist/chunks/*.css` 纳入只读棘轮并同步 `chunk-budget.json` 记录（未改 `bundle-budget.json`）。
 - **共享底座同步**：同步 `lv-kernel-mcp` union `schema.type` 校验与 `lv-kit` 548af397 加固投影（sync-kit PR #41）；不改用户原始 Markdown 与业务行为。
 - **文档与验证**：`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.51`；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:chunks`、`pnpm check:release` 结果见当前状态与就绪文档；本地构建实测值在 build commit 回填。
+- **发布资产**：v2026.12.51 Release（2026-12-28，tag CI Linux，release id 500171030，published 2026-12-28T00:34:03Z）：`package.zip` 2354316 B / SHA-256 `5960f98420f5b2835dbe12d53de2a9865ed19d8eb6f5a650d1ffb5bd0e87e44c`（`package.zip.sha256` 已按 Release 实际资产回写；`package.zip.sha256` 78 B asset SHA-256 `16ce395fb248d13596997e8d8d3b2745cccd8b5fa35e3e84cc9b69f5c26c4a52`）；本地 Windows 快照 2354316 B / SHA-256 `c541fc7288c7e089f9331203230c9280e4626f90b0cdc7a96ebb1cbff7349052`（平台构建差异，大小相同、哈希不同，以 Release 为准）；provenance `release-provenance.json` 13,792 B / SHA-256 `52ce207bd1522ad70a0c722d3d57cc71ea9489e2e732f86b3502c50e6dd274d8`。
 
 ## v2026.12.50 - 2026-12-27
 
