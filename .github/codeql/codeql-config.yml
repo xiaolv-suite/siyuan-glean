@@ -1,0 +1,7 @@
+name: "Xiaolv CodeQL config"
+
+# 测试文件仅做字符串/URL 契约断言，不是可执行攻击面；不参与 CodeQL 安全告警扫描。
+paths-ignore:
+  - tests
+  - "**/node_modules"
+  - "**/dist"
