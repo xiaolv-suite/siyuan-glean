@@ -5,7 +5,7 @@
   "version": "2026.12.57",
   "minAppVersion": "3.8.4",
   "settingsWindow": true,
-  "disabledInPublish": false,
+  "disabledInPublish": true,
   "publish": {
     "resources": [
       "chunks/stats-view.js",
@@ -101,7 +101,9 @@
     "web clipper",
     "read later",
     "reading list",
-    "inbox"
+    "inbox",
+    "MCP",
+    "Readwise"
   ],
   "kernels": [
     "windows",
