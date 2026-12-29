@@ -297,6 +297,16 @@ test("Dock 搜索打开后自动聚焦，并提供清空、关闭和 Esc 返回�
     assert.match(source, /aria-label=\{t\(i18n, "panel\.searchClose"\)\}/);
 });
 
+test("DockPanel 空态装饰图标隐藏于辅助技术，英文文案无残留中文", () => {
+    const source = read("src/ui/DockPanel.svelte");
+    for (const icon of ["iconGleanNews", "iconGleanDownload", "iconGleanWheat"]) {
+        assert.match(source, new RegExp(`<svg class="glean-icon" aria-hidden="true"><use href="#${icon}" /></svg>`));
+    }
+    const en = JSON.parse(read("public/i18n/en_US.json")) as Record<string, unknown>;
+    const cjk = Object.entries(en).filter(([, value]) => typeof value === "string" && /[\u4e00-\u9fff]/.test(value));
+    assert.deepEqual(cjk, [], "英文文案不得残留中文");
+});
+
 test("mobile onboarding entry remains guarded by frontend detection", () => {
     const source = read("src/index.ts");
     assert.match(source, /const frontend = getFrontend\(\);/);

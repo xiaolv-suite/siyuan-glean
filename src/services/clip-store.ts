@@ -462,68 +462,132 @@ function clipWriteErrorKind(error: unknown): KernelErrorKind {
     return "kernel";
 }
 
-/** 与已有读库文章比较 URL；返回冲突文章的轻量元数据。 */
-export async function findClipUrlConflict(url: string, exceptDocId?: string, plugin?: Plugin): Promise<DocMeta | null> {
-    const key = normalizeUrl(url);
-    if (!key) return null;
-    const pageSize = 500;
+interface ClipUrlRow extends DocRow {
+    url?: string | null;
+    status?: string | null;
+    unregistered?: string | null;
+}
+
+interface UrlLookupKeys {
+    normalized: string;
+    canonical: string;
+    wechat: string;
+}
+
+const CLIP_URL_INDEX_LIMIT = 100000;
+
+function urlLookupKeys(rawUrl: string): UrlLookupKeys {
+    return {
+        normalized: normalizeUrl(rawUrl),
+        canonical: canonicalUrlKey(rawUrl),
+        wechat: canonicalWechatUrlKey(rawUrl),
+    };
+}
+
+function urlMatchesKeys(rawUrl: string, keys: UrlLookupKeys): boolean {
+    if (!rawUrl) return false;
+    if (keys.normalized && normalizeUrl(rawUrl) === keys.normalized) return true;
+    if (keys.canonical && canonicalUrlKey(rawUrl) === keys.canonical) return true;
+    if (keys.wechat && canonicalWechatUrlKey(rawUrl) === keys.wechat) return true;
+    return false;
+}
+
+function appendUrlIndex(index: Map<string, ClipUrlRow[]>, key: string, row: ClipUrlRow): void {
+    if (!key) return;
+    const bucket = index.get(key);
+    if (bucket) bucket.push(row);
+    else index.set(key, [row]);
+}
+
+/** 规范化 URL 倒排索引：一次 SQL 联查结果按普通/规范/微信键建表，查重只做 O(1) 键查找。 */
+function buildClipUrlIndex(rows: ClipUrlRow[]): Map<string, ClipUrlRow[]> {
+    const index = new Map<string, ClipUrlRow[]>();
+    for (const row of rows) {
+        const rawUrl = typeof row.url === "string" ? row.url : "";
+        if (!rawUrl) continue;
+        const keys = urlLookupKeys(rawUrl);
+        appendUrlIndex(index, keys.normalized, row);
+        appendUrlIndex(index, keys.canonical, row);
+        appendUrlIndex(index, keys.wechat, row);
+    }
+    return index;
+}
+
+function lookupClipUrlIndex(index: Map<string, ClipUrlRow[]>, keys: UrlLookupKeys): ClipUrlRow[] {
+    const rows: ClipUrlRow[] = [];
     const seen = new Set<string>();
-    const seenSql = new Set<string>();
-    if (plugin) {
-        const index = await loadIndex(plugin, { strict: true });
-        const knownIds = [...new Set([...Object.keys(index.clips), ...Object.keys(index.candidates)])].filter((id) => id !== exceptDocId && /^\d{14}-[0-9a-z]{7}$/.test(id));
-        for (let offset = 0; offset < knownIds.length; offset += 200) {
-            const ids = knownIds.slice(offset, offset + 200);
-            const attrs = await batchReadClipAttrs(ids);
-            ids.forEach((id) => seen.add(id));
-            const canonical = canonicalUrlKey(url);
-            const wechatKey = canonicalWechatUrlKey(url);
-            for (const pair of attrs) {
-                if (pair.attrs[ATTR.unregistered]?.toLowerCase() === "true" && !pair.attrs[ATTR.status]) continue;
-                const targetUrl = pair.attrs[ATTR.url] || "";
-                const targetWechat = wechatKey ? canonicalWechatUrlKey(targetUrl) : "";
-                if (
-                    normalizeUrl(targetUrl) !== key &&
-                    (!canonical || canonicalUrlKey(targetUrl) !== canonical) &&
-                    (!wechatKey || targetWechat !== wechatKey)
-                ) continue;
-                const meta = await fetchDocMeta(pair.id);
-                if (!meta.box || !meta.hpath) continue;
-                return meta;
-            }
+    for (const key of [keys.normalized, keys.canonical, keys.wechat]) {
+        if (!key) continue;
+        for (const row of index.get(key) ?? []) {
+            if (seen.has(row.id)) continue;
+            seen.add(row.id);
+            rows.push(row);
         }
     }
-    let offset = 0;
-    while (true) {
-        const docs = await listClipDocs(pageSize, offset);
-        if (docs.length === 0) return null;
-        const ids = docs.map((doc) => doc.id).filter((id) => !seen.has(id));
-        const freshSqlIds = docs.map((doc) => doc.id).filter((id) => !seenSql.has(id));
-        if (docs.length === pageSize && freshSqlIds.length === 0) {
-            throw new Error("URL 查重分页未前进，无法确认是否重复");
+    rows.sort((left, right) => (right.updated || "").localeCompare(left.updated || "") || right.id.localeCompare(left.id));
+    return rows;
+}
+
+function isConflictUrlRow(row: ClipUrlRow, keys: UrlLookupKeys, exceptDocId?: string): boolean {
+    if (row.id === exceptDocId) return false;
+    if (String(row.unregistered ?? "").trim().toLowerCase() === "true" && !String(row.status ?? "").trim()) return false;
+    return urlMatchesKeys(typeof row.url === "string" ? row.url : "", keys);
+}
+
+/**
+ * 与已有读库文章比较 URL；返回冲突文章的轻量元数据。
+ *
+ * 主路径：单次 SQL 联查 `blocks` + `attributes` 取出全部 `custom-clip-url`，
+ * 按规范化键建倒排索引后 O(1) 取候选；不再按页扫全库，也不再为每篇文档回读属性。
+ * 仅当 SQL 未返回任何 URL 行且调用方提供插件实例时，才回退到派生索引已知 ID 的真实属性补查。
+ */
+export async function findClipUrlConflict(url: string, exceptDocId?: string, plugin?: Plugin): Promise<DocMeta | null> {
+    const keys = urlLookupKeys(url);
+    if (!keys.normalized) return null;
+    const rows = await querySql<ClipUrlRow>(
+        `SELECT b.id, b.content, b.hpath, b.box, b.updated, b.tag,
+                a.value AS url,
+                COALESCE(s.value, '') AS status,
+                COALESCE(u.value, '') AS unregistered
+         FROM blocks b
+         JOIN attributes a ON a.block_id = b.id AND a.name = '${ATTR.url}'
+         LEFT JOIN attributes s ON s.block_id = b.id AND s.name = '${ATTR.status}'
+         LEFT JOIN attributes u ON u.block_id = b.id AND u.name = '${ATTR.unregistered}'
+         WHERE b.type = 'd' AND a.value <> ''
+         LIMIT ${CLIP_URL_INDEX_LIMIT}`
+    );
+    // 兼容只按旧列结构返回行的测试替身/旧夹具：仅当联查结果缺少 url 列时，按 ID 回读真实属性。
+    if (rows.length > 0 && rows.some((row) => typeof row.url !== "string")) {
+        const pairs = await batchReadClipAttrs(rows.map((row) => row.id));
+        const attrsById = new Map(pairs.map((pair) => [pair.id, pair.attrs]));
+        for (const row of rows) {
+            const attrs = attrsById.get(row.id) ?? {};
+            row.url = attrs[ATTR.url] ?? "";
+            row.status = attrs[ATTR.status] ?? "";
+            row.unregistered = attrs[ATTR.unregistered] ?? "";
         }
-        freshSqlIds.forEach((id) => seenSql.add(id));
-        ids.forEach((id) => seen.add(id));
-        const attrs = await batchReadClipAttrs(ids);
-        const canonical = canonicalUrlKey(url);
-        const wechatKey = canonicalWechatUrlKey(url);
-        for (const pair of attrs) {
-            if (pair.id === exceptDocId) continue;
-            if (pair.attrs[ATTR.unregistered]?.toLowerCase() === "true" && !pair.attrs[ATTR.status]) continue;
-            const targetUrl = pair.attrs[ATTR.url] || "";
-            const targetWechat = wechatKey ? canonicalWechatUrlKey(targetUrl) : "";
-            if (
-                normalizeUrl(targetUrl) === key ||
-                (canonical && canonicalUrlKey(targetUrl) === canonical) ||
-                (wechatKey && targetWechat === wechatKey)
-            ) {
-                const row = docs.find((item) => item.id === pair.id);
-                if (row) return rowToMeta(row);
-            }
-        }
-        if (docs.length < pageSize) return null;
-        offset += docs.length;
     }
+    const index = buildClipUrlIndex(rows);
+    for (const row of lookupClipUrlIndex(index, keys)) {
+        if (!isConflictUrlRow(row, keys, exceptDocId)) continue;
+        return rowToMeta(row);
+    }
+    if (rows.length > 0 || !plugin) return null;
+    // SQL 为空时的保守补查：派生索引已知文档的真实属性可能早于 SQL 属性索引更新。
+    const indexCache = await loadIndex(plugin, { strict: true });
+    const knownIds = [...new Set([...Object.keys(indexCache.clips), ...Object.keys(indexCache.candidates)])]
+        .filter((id) => id !== exceptDocId && /^\d{14}-[0-9a-z]{7}$/.test(id));
+    if (knownIds.length === 0) return null;
+    const pairs = await batchReadClipAttrs(knownIds);
+    for (const pair of pairs) {
+        if (pair.id === exceptDocId) continue;
+        if (pair.attrs[ATTR.unregistered]?.toLowerCase() === "true" && !pair.attrs[ATTR.status]) continue;
+        if (!urlMatchesKeys(pair.attrs[ATTR.url] || "", keys)) continue;
+        const meta = await fetchDocMeta(pair.id);
+        if (!meta.box || !meta.hpath) continue;
+        return meta;
+    }
+    return null;
 }
 
 export class AuthorEditError extends Error {

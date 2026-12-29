@@ -150,6 +150,18 @@ function makeKernel({ createMode = "success", withConflict = false } = {}) {
                     if (/SELECT content, hpath FROM blocks/.test(sql)) return ok([{ content: doc.content, hpath: doc.hpath }]);
                     return ok([{ id: doc.id, content: doc.content, hpath: doc.hpath, box: doc.box, updated: doc.updated, tag: "" }]);
                 }
+                if (/join\s+attributes\s+a/i.test(sql) && sql.includes("custom-clip-url")) {
+                    return ok([...docs.values()].filter((doc) => Boolean(attrs.get(doc.id)?.["custom-clip-url"])).map((doc) => {
+                        const ial = attrs.get(doc.id) ?? {};
+                        return {
+                            ...doc,
+                            tag: "",
+                            url: ial["custom-clip-url"] ?? "",
+                            status: ial["custom-clip-status"] ?? "",
+                            unregistered: ial["custom-clip-unregistered"] ?? "",
+                        };
+                    }));
+                }
                 if (sql.includes("ial LIKE") && (sql.includes("custom-clip-status") || sql.includes("custom-clip-url"))) {
                     return ok([...docs.values()].filter((doc) => {
                         const ial = attrs.get(doc.id) ?? {};

@@ -141,6 +141,21 @@ function harness() {
                 const boxes = [...(sql.match(/box IN \(([^)]+)\)/)?.[1].matchAll(/'([^']+)'/g) ?? [])].map((m) => m[1]);
                 return [...docs.values()].filter((doc) => boxes.includes(doc.box)).sort(sortDocs).slice(offset, offset + limit);
             }
+            if (/join\s+attributes\s+a/i.test(sql) && sql.includes("custom-clip-url")) {
+                const matching = [...docs.values()]
+                    .map((doc) => {
+                        const ial = attrs.get(doc.id) ?? {};
+                        return {
+                            ...doc,
+                            url: ial["custom-clip-url"] ?? "",
+                            status: ial["custom-clip-status"] ?? "",
+                            unregistered: ial["custom-clip-unregistered"] ?? "",
+                        };
+                    })
+                    .filter((row) => Boolean(row.url))
+                    .sort(sortDocs);
+                return matching.slice(offset, offset + limit).map((row) => ({ ...row }));
+            }
             if (sql.includes("tag LIKE")) return [...docs.values()].filter((doc) => Boolean(doc.tag?.includes("剪藏") || attrs.get(doc.id)?.tags?.includes("剪藏"))).sort(sortDocs).slice(offset, offset + limit);
             if (sql.includes("custom-clip-status")) {
                 const matching = [...docs.values()].filter((doc) => {
@@ -470,27 +485,86 @@ test("查重补查派生索引已知ID的真实属性，不依赖SQL IAL及时�
     await writeClip(h.plugin as never, id, {});
     const api = (globalThis as Record<string, any>).__gleanTestApi;
     const query = api.querySql;
-    api.querySql = (sql: string) => sql.includes("ial LIKE") ? Promise.resolve([]) : query(sql);
-    const found = await findClipUrlConflict("https://example.com/new", undefined, h.plugin as never);
-    assert.equal(found?.id, id);
-    h.attrs.get(id)!["custom-clip-url"] = "https://manual.example/changed";
-    assert.equal(await findClipUrlConflict("https://example.com/new", undefined, h.plugin as never), null);
-    assert.equal((await findClipUrlConflict("https://manual.example/changed", undefined, h.plugin as never))?.id, id);
-    assert.equal(await findClipUrlConflict("https://manual.example/changed", id, h.plugin as never), null);
+    api.querySql = (sql: string) => /join\s+attributes\s+a/i.test(sql) ? Promise.resolve([]) : query(sql);
+    try {
+        const found = await findClipUrlConflict("https://example.com/new", undefined, h.plugin as never);
+        assert.equal(found?.id, id);
+        h.attrs.get(id)!["custom-clip-url"] = "https://manual.example/changed";
+        assert.equal(await findClipUrlConflict("https://example.com/new", undefined, h.plugin as never), null);
+        assert.equal((await findClipUrlConflict("https://manual.example/changed", undefined, h.plugin as never))?.id, id);
+        assert.equal(await findClipUrlConflict("https://manual.example/changed", id, h.plugin as never), null);
+    } finally {
+        api.querySql = query;
+    }
 });
 
-test("查重已知ID全部覆盖SQL首个满页时仍读取后续分页，读取失败拒绝无冲突", async () => {
+test("URL 查重单次 SQL 联查规范化倒排索引，不再分页扫全库", async () => {
     const h = harness();
     const ids = Array.from({ length: 500 }, (_value, index) => `20261004120000-${index.toString(36).padStart(7, "0")}`);
     ids.forEach((id) => h.add(id, "box-1", { "custom-clip-status": "inbox", "custom-clip-url": `https://example.com/${id}` }));
     await reconcileIndex(h.plugin as never, { anchorNotebooks: [] } as never);
     h.add("00000000000000-zzzzzzz", "box-1", { "custom-clip-status": "inbox", "custom-clip-url": "https://later.example/target" });
-    assert.equal((await findClipUrlConflict("https://later.example/target", undefined, h.plugin as never))?.id, "00000000000000-zzzzzzz");
-    assert.ok(h.queries.some((sql) => sql.includes("OFFSET 500")));
-    await assert.rejects(findClipUrlConflict("https://none.example", undefined, { async loadData() { throw new Error("index read failed"); } } as never), /index read failed/);
+    h.queries.length = 0;
     const api = (globalThis as Record<string, any>).__gleanTestApi;
-    api.batchGetBlockAttrs = async () => { throw new Error("attribute read failed"); };
-    await assert.rejects(findClipUrlConflict("https://none.example", undefined, h.plugin as never), /attribute read failed/);
+    const origBatch = api.batchGetBlockAttrs;
+    let batchCalls = 0;
+    api.batchGetBlockAttrs = async (batchIds: string[]) => {
+        batchCalls += 1;
+        return origBatch(batchIds);
+    };
+    try {
+        assert.equal((await findClipUrlConflict("https://later.example/target", undefined, h.plugin as never))?.id, "00000000000000-zzzzzzz");
+        const joinQueries = h.queries.filter((sql) => /join\s+attributes\s+a/i.test(sql));
+        assert.equal(joinQueries.length, 1);
+        assert.ok(joinQueries[0]!.includes("LIMIT"));
+        assert.ok(!joinQueries[0]!.includes("OFFSET"));
+        assert.ok(!h.queries.some((sql) => /OFFSET\s+[1-9]\d*/i.test(sql)), "不得再分页扫全库");
+        assert.equal(batchCalls, 0, "主路径不得为每篇文档回读属性");
+    } finally {
+        api.batchGetBlockAttrs = origBatch;
+    }
+    const query = api.querySql;
+    api.querySql = async () => { throw new Error("query failed"); };
+    try {
+        await assert.rejects(findClipUrlConflict("https://none.example", undefined, h.plugin as never), /query failed/);
+    } finally {
+        api.querySql = query;
+    }
+    api.querySql = async () => [];
+    try {
+        api.batchGetBlockAttrs = async () => { throw new Error("attribute read failed"); };
+        await assert.rejects(findClipUrlConflict("https://none.example", undefined, h.plugin as never), /attribute read failed/);
+        api.batchGetBlockAttrs = origBatch;
+        await assert.rejects(findClipUrlConflict("https://none.example", undefined, { async loadData() { throw new Error("index read failed"); } } as never), /index read failed/);
+    } finally {
+        api.querySql = query;
+        api.batchGetBlockAttrs = origBatch;
+    }
+});
+
+test("URL 倒排索引覆盖协议/尾斜杠/跟踪参数/微信变体并跳过未登记 URL-only", async () => {
+    const h = harness();
+    h.add("canonical-doc", "box-1", {
+        "custom-clip-status": "inbox",
+        "custom-clip-url": "HTTPS://Example.COM/path/?utm_source=x&b=2&a=1#frag",
+    });
+    h.add("wechat-doc", "box-1", {
+        "custom-clip-status": "reading",
+        "custom-clip-url": "https://mp.weixin.qq.com/s?__biz=AbC&mid=123&idx=2&sn=ignored&chksm=x",
+    });
+    h.add("unregistered-only", "box-1", {
+        "custom-clip-url": "https://skip.example/a",
+        "custom-clip-unregistered": "true",
+    });
+    h.add("unregistered-with-status", "box-1", {
+        "custom-clip-url": "https://skip.example/b",
+        "custom-clip-unregistered": "true",
+        "custom-clip-status": "inbox",
+    });
+    assert.equal((await findClipUrlConflict("https://example.com/path/?a=1&b=2#section"))?.id, "canonical-doc");
+    assert.equal((await findClipUrlConflict("https://mp.weixin.qq.com/s?__biz=AbC&mid=123&idx=2&sn=other"))?.id, "wechat-doc");
+    assert.equal(await findClipUrlConflict("https://skip.example/a"), null);
+    assert.equal((await findClipUrlConflict("https://skip.example/b"))?.id, "unregistered-with-status");
 });
 
 test("显式收录发现同 URL 时返回冲突并保留第二份需显式允许", async () => {

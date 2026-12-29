@@ -426,7 +426,7 @@ export async function retryMigrateErrors(plugin: Plugin, expectedTaskId: string)
     return withProgressLock(plugin, async () => {
         const progress = await loadMigrateProgressUnlocked(plugin);
         assertExpectedTask(progress, expectedTaskId);
-        if (!progress) throw new Error("没有可续跑的迁移任务，请先执行 dry-run");
+        if (!progress) throw new Error("没有可续跑的迁移任务，请先执行迁移预检");
         const first = progress.rows.findIndex((row) => row.state === "error");
         if (first < 0) return progress;
         for (const row of progress.rows) {
@@ -722,7 +722,7 @@ async function runBackfillBatchUnlocked(
 ): Promise<BackfillTick> {
     const progress = await loadMigrateProgressUnlocked(plugin);
     assertExpectedTask(progress, opts?.expectedTaskId ?? "");
-    if (!progress) throw new Error("没有可续跑的迁移任务，请先执行 dry-run");
+    if (!progress) throw new Error("没有可续跑的迁移任务，请先执行迁移预检");
     if (progress.finished) {
         return tickOf(progress, progress.rows.length, true);
     }
