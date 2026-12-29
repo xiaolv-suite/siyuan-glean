@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.56** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.57** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,20 +26,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.56 剪藏模板头、URL 括号来源证据与文本统计修复（P0-3）
+## 📝 最近更新｜2026.12.57 同步盘写入迁出、懒分包运行时桥与共享底座对齐
 
-**v2026.12.56（2026-12-29）**
+**v2026.12.57（2026-12-29）**
 
-> 承接上一版。本版为 v2026.12.56 统一发版之拾遗仓：修复真实剪藏/迁移链路的 3 项 P0-3 缺陷——官方默认剪藏模板头不再把标题/站点/摘要/日期计为正文（空正文不再虚报 34 字/fulltext，10 字正文不再虚高为 46 字）；URL 提取/对比兼容 Wikipedia `Mercury_(planet)` 等成对括号与 `%28/%29` 百分号编码（pixnet 模板正确识别为 `clipper-template` 来源证据）；`stripMarkdown` 保留围栏/行内代码语义文本并剥离 HTML 标签与属性（`data-type` 等不再当正文词）。不改用户原始 Markdown，不改预算 JSON、门禁或测试基线，不改 lv-kit。
+> 本版为 2026.12.57 统一发版之拾遗仓：诊断环与导入临时进度迁出 `petal/` 同步盘——小状态 localStorage 总上限 50KB、日志环/大进度走独立 IndexedDB LRU，静置 60s/连续错误/进度读写同步盘 `saveData`/`loadData` 归零；拆出共享 Svelte 运行时桥懒分包并升级 Svelte 5.63，解除 CSS 预算死锁并改为测试动态发现；同步 Wave 1b 共享 lv-kit（vault 60min/内容哈希、compass 迁出 petal、encrypted-notebook fail-closed、`lv-ui` 修复）、`check-redlines.mjs` 与 CI Node 24/eco 对齐。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
 
-- **模板头不再误计正文**：仅在文档开头元数据区跳过官方默认模板的 `- 标题 - 站点`、来源链接、摘要与 `- YYYY-MM-DD HH:mm:ss` 日期行；正文普通 `- ` 列表与后段模板样式行保持不动；`stripFrontmatter` 只匹配真正 `key: value` YAML 前言。
-- **URL 括号与编码**：`Mercury_(planet)` 的结尾 `)` 不再被当行尾标点截断；模板解码文字与 `%28/%29` 编码 href 解码归一后匹配，编辑/迁移/候选均拿到完整来源 URL。
-- **`stripMarkdown` 可见文本**：围栏代码块（反引号/波浪线、4 反引号嵌套）与行内代码保留内容；HTML 标签属性/注释/doctype、HTML 实体、引用定义与自动链接按可见文本处理，代码段占位保护。
-- **验证口径**：新增 8 个内联回归测试；`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability` 与 bazaar preflight 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`，本地构建实测值在 build commit 回填。
+- **同步盘降频（T-W1-12）**：新增 `src/services/browser-cache.ts`（localStorage 小状态按插件前缀管理、总上限 50KB、LRU 淘汰与异常降级；独立 IndexedDB `siyuan-glean-cache` LRU，失败退化插件级内存）；`diagnostic-ring` 改走大缓存 LRU，不再 `loadData`/`saveData`；`import-progress` ≤49KB 走小状态、超限/配额失败走大缓存，`discard` 双清，乐观锁/busy/超时/损坏 fail-closed 语义保留。
+- **懒分包与运行时（T-W1-02）**：共享 Svelte 运行时桥懒分包、Svelte 5.63 升级、CSS 预算解死锁、测试动态发现；主包/分包守只降棘轮。
+- **共享底座与卫生（Wave 1b）**：lv-kit vault 60min+真变更哈希、compass 迁内存/localStorage ≤50KB、encrypted-notebook fail-closed、`lv-ui` strict:false 修复；原样同步 `scripts/check-redlines.mjs`（未抬基线；4 处 empty-catch-risky 改为具名 catch + debug）；CI 统一 Node `"24"` 并显式执行 eco/redlines/bazaar preflight。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.57` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.56（2026-12-29）**：P0-3 剪藏模板元数据头不误计正文、URL 成对括号/`%28/%29` 百分号编码来源证据、`stripMarkdown` 保留代码并剥离 HTML 标签/属性文本。
 - **v2026.12.54（2026-12-28）**：设置页全局搜索、SiYuan 1.3.0 适配与依赖维护——设置页头部搜索支持 `/` 或 `Ctrl/Cmd+K` 聚焦、8 分类 43 个主设置项键盘导航与约 1.8s 高亮（只读、不写设置）；`openTab()` 可空返回守卫（阅读页签失败回退原文档、工作台返回 null 并提示）；升级 5 项 minor/patch devDependencies，Svelte 升级暂缓留 OPEN；修正过期状态指针；不改用户原始 Markdown、预算 JSON 与测试基线。
 - **v2026.12.53（2026-12-28）**：阅读器正文两端对齐与阅读列宽自由拉伸（热修）——仅阅读模式正文段落启用两端对齐，标题/引用/列表/代码块/表格与编辑模式不受影响；纸面左右拖拽手柄与外观面板自由宽度滑块（640–1600px）、px 读数、恢复默认并持久化，移动端保持全宽隐藏手柄与滑块；不改用户原始 Markdown、预算 JSON 与测试基线。
 - **v2026.12.52（2026-12-28）**：高亮/划线直转原位属性闪卡（G-07）与维护收口——闪卡已安装且来源文档/块合法时直转原位属性闪卡（免建独立卡片文档），保留未装闪卡与来源变化降级；清理 CURRENT-STATUS 过期遗留指针并升级 GitHub Actions 依赖组 6 项；不改用户原始 Markdown、预算 JSON 与测试基线。

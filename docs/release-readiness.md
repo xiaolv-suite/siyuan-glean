@@ -1,4 +1,16 @@
-当前发布状态：`v2026.12.56` 已发布 GitHub Release（2026-12-29，release id 501754043，published 2026-12-29T02:16:08Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-29，分支 `release/2026.12.56-glean`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.57` 为本地发版准备候选（2026-12-29，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.56` 已发布 GitHub Release（2026-12-29，release id 501754043，published 2026-12-29T02:16:08Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-29，分支 `release/2026.12.56-glean`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.57 本地候选快照（2026-12-29，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 本地 Windows 候选 `package.zip` | 2,197,750 B / SHA-256 `933e1f53d61a5b5b8920fb9f1f3a5a85d8112830979bcfe0f25111bc13d9a3ed` |
+| 本地 `dist/index.js` / `dist/index.css` | 766,498 B raw / 252,667 B gzip；570,886 B raw |
+| 31 个分包/CSS 文件 + 全局 CSS | raw 3,543,565 B / gzip 901,426 B，全部 only-decrease PASS |
+| 主包预算 | 252,667 B ≤ 277,868 B（ratchet 余 25,201 B） |
+| 全量测试 | `pnpm test` 2277 tests / 2276 pass / 0 fail / 1 skipped |
+| 门禁 | `pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 |
+| 说明 | tracked `package.zip.sha256` 保持官方 v2026.12.56 sidecar，Release 实际资产以 tag CI 为准并回写 |
 
 ## v2026.12.56 已发布资产与门禁（Release 回写）
 
