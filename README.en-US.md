@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.60**
+**Current version: v2026.12.61**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,21 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.60 Wave 2 SQL URL-Lookup, Copy Cleanup & Shared Base
+## 📝 Recent Updates · 2026.12.61 Wave 3 Shared-Base Sync, Deterministic Packaging & Monolith Refactor
 
-**v2026.12.60 (2026-12-29)**
+**v2026.12.61 (2026-12-30)**
 
-> This 2026.12.60 unified release for Lv Glean replaces full-library paged URL lookup with a single SQL join over `blocks` + `attributes` and a normalized/canonical/WeChat-key inverted index for O(1) conflict checks, clears the bare "dry-run" term in migration copy and 3 residual Chinese strings in DockPanel, syncs Wave 2 Stage B shared lv-kit (36 lock entries including 6 new core primitives) with the updated `check-redlines.mjs`, and adds CI/metadata hardening (`readme.default=README.md`, MCP keywords, 40-char `upload-artifact` SHA, `run-provenance: true` + extra release assets, verbatim `release-provenance.mjs`). User Markdown, budget JSON/gates and test baselines are unchanged.
+> This 2026.12.61 unified release for Lv Glean syncs the Wave 3 Stage B shared lv-kit baseline (six new core primitives: async-scope, batch-write, boundary-schema, bounded-log, host-readonly and window-bus, plus the notice base and lock file) and switches to deterministic `package.zip` packaging (fixed `SOURCE_DATE_EPOCH` / CalVer month-anchored mtime that no longer overflows across months); completes T-W3-08 monolith work by splitting `reader-dialogs.js` into a standalone `reader-tab.js` (reader-dialogs 654,682 B → 192,596 B, dialogs chunk -71%; reader-tab 519,924 B), extracting keyboard/speech/batch-copy modules from ReaderTab/DockPanel, trimming layered `!important` overrides in `index.scss` (1455/1459, decrease-only) and keeping the paginated library windows in DockPanel. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **Single SQL URL-lookup join (T-W2-08)**: `findClipUrlConflict` now runs one SQL join over `blocks`+`attributes`, builds an inverted index over normalized/canonical/WeChat keys and resolves conflicts in O(1); the full-library 500-row paged scan and per-document `fetchDocMeta` round-trips are removed, while unregistered/status skip, `exceptDocId` exclusion and the conservative fallback for empty SQL results are preserved.
-- **i18n & copy cleanup**: `migrate-service.ts` drops the bare "dry-run" term, `DockPanel.svelte` clears 3 residual Chinese strings in English UI with `public/i18n/en_US.json` aligned; user Markdown is untouched.
-- **Stage B shared base (generated=36)**: syncs lv-kit projections and publish chunks, adding the 6 new core primitives `lv-concurrency`, `lv-ime`, `lv-kernel-readonly`, `lv-lunar`, `lv-storage-layers` and `lv-sync-safe-persist` at ABI 210 / kit 1.0.0; verbatim updated `check-redlines.mjs` (baseline untouched).
-- **CI/metadata slice**: locks `upload-artifact` to a 40-char SHA and corrects the `setup-node` comment to v7.2.0; `release.yml` enables `run-provenance: true` and extra release assets; verbatim `release-provenance.mjs`; keeps `readme.default=README.md`, `disabledInPublish=true` and adds MCP and related keywords.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.60` tag CI Release.
+- **Wave 3 Stage B shared base**: syncs the lv-kit baseline (`lv-async-scope`, `lv-batch-write`, `lv-boundary-schema`, `lv-bounded-log`, `lv-host-readonly`, `lv-window-bus` new core primitives) and updated `check-redlines.mjs`; read-only baselines stay unraised.
+- **Deterministic packaging (T-W3-03)**: `package.zip` entries use fixed dates/order and a month-anchored CalVer mtime (`2026.12.61` no longer overflows); two consecutive builds of the same source produce the same SHA-256.
+- **T-W3-08 monolith refactor**: splits a standalone `reader-tab` lazy chunk (reader-dialogs 654,682 B/200,484 B gzip → 192,596 B/58,851 B gzip; reader-tab 519,924 B/143,454 B gzip), adds `reader-keyboard.ts`, `reader-speech.ts` and `dock-batch-copy.ts` submodules; trims tail layered `!important` in `index.scss` (1455/1459, decrease-only); DockPanel paginated library windows remain active.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.61` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.60 (2026-12-29)**: URL conflict lookup moved to a single SQL join over `blocks`+`attributes` with normalized/WeChat inverted index O(1) lookup; bare "dry-run" migration copy and 3 residual Chinese strings in DockPanel cleared; Wave 2 Stage B shared lv-kit (36 lock entries, 6 new core primitives) plus CI/metadata slice.
 - **v2026.12.57 (2026-12-29)**: diagnostic ring and temporary import progress moved out of the `petal/` sync directory (localStorage ≤50KB + independent IndexedDB LRU, zero sync-disk writes); shared Svelte runtime bridge lazy chunk and Svelte 5.63 with CSS budget unlock; Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.
 - **v2026.12.56 (2026-12-29)**: P0-3 fixes — official clip template header no longer counted as body, paired-bracket/`%28/%29` encoded URL source evidence, and `stripMarkdown` preserving code while stripping HTML tags/attributes.
 - **v2026.12.54 (2026-12-28)**: Settings global search, SiYuan 1.3.0 compatibility and dependency maintenance — settings header search focuses with `/` or `Ctrl/Cmd+K` across 43 main settings in 8 categories with keyboard navigation and ~1.8s highlight (read-only, no settings writes); nullable `openTab()` guards (reader tab falls back to the native doc, workspace tab returns null with a prompt); five minor/patch devDependencies upgraded while Svelte stays OPEN; stale status pointers fixed; user Markdown, budget JSON and test baselines untouched.

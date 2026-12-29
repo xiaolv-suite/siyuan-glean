@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.60** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,21 +26,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.60 Wave 2 URL 查重 SQL 联查、文案清理与共享底座
+## 📝 最近更新｜2026.12.61 Wave 3 共享底座同步、确定性打包与拾遗拆巨石
 
-**v2026.12.60（2026-12-29）**
+**v2026.12.61（2026-12-30）**
 
-> 本版为 2026.12.60 统一发版之拾遗仓：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 并按规范化/规范/微信键建倒排索引（O(1) 查重，告别全库分页扫与逐篇回读属性）；迁移文案清理裸 “dry-run”，DockPanel 清除 3 处残中；同步 Wave 2 Stage B 共享 lv-kit（36 项 lock，含 6 个新 core 原语）与新版 `check-redlines.mjs`；补齐 CI/元数据切片（`readme.default=README.md`、MCP 关键词、`upload-artifact` 40 位 SHA、`run-provenance: true` + 附加发布资产、`release-provenance.mjs`）。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
+> 本版为 2026.12.61 统一发版之拾遗仓：同步 Wave 3 Stage B 共享 lv-kit 基线（async-scope、batch-write、boundary-schema、bounded-log、host-readonly、window-bus 6 个新 core 原语，并同步通知基座与锁文件）并切换确定性 `package.zip` 打包（固定 `SOURCE_DATE_EPOCH` / CalVer 月内锚定 mtime，跨月不再溢出）；完成 T-W3-08 巨石治理：拆 `reader-dialogs.js` 为独立 `reader-tab.js`（reader-dialogs 654,682 B → 192,596 B，弹窗包 -71%；reader-tab 519,924 B），ReaderTab/DockPanel 抽出 keyboard/speech/batch-copy 三个子模块，清理 `index.scss` 尾部叠层 `!important`（1455/1459，只降不升），DockPanel 读库列表保留分页窗口。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **URL 查重单次 SQL 联查（T-W2-08）**：`findClipUrlConflict` 主路径改为单次 SQL 联查 `blocks`+`attributes` 并按普通/规范/微信键建倒排索引，冲突候选 O(1) 查找；移除全库 500/页分页扫描与逐篇 `fetchDocMeta` 往返，保留未注册无状态跳过、`exceptDocId` 排除与 SQL 空结果保守补查。
-- **i18n 与文案清理**：`migrate-service.ts` 清理裸 “dry-run” 术语，`DockPanel.svelte` 清除 3 处英文界面残中并同步 `public/i18n/en_US.json`；不改用户原始 Markdown。
-- **Stage B 共享底座（generated=36）**：同步 lv-kit 投影与发布分包，新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语，ABI 210、kit 1.0.0；原样同步新版 `check-redlines.mjs`（不抬基线）。
-- **CI/元数据切片**：`upload-artifact` 锁 40 位 SHA、`setup-node` 注释修正 v7.2.0；`release.yml` 启用 `run-provenance: true` 与附加发布资产；原样同步 `release-provenance.mjs`；保持 `readme.default=README.md`、`disabledInPublish=true` 并补 MCP 等关键词。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
+- **Wave 3 Stage B 共享底座**：同步 lv-kit 基线（`lv-async-scope`、`lv-batch-write`、`lv-boundary-schema`、`lv-bounded-log`、`lv-host-readonly`、`lv-window-bus` 6 个新 core 原语）与新版 `check-redlines.mjs`；原样保持只读基线，不抬高预算。
+- **确定性打包（T-W3-03）**：`package.zip` 条目固定日期与顺序，`SOURCE_DATE_EPOCH` 或 CalVer 版本驱动的月内锚定 mtime（`2026.12.61` 不再跨月溢出），同一源码连续构建 SHA-256 一致。
+- **T-W3-08 拾遗拆巨石**：拆出独立 `reader-tab` 懒分包（reader-dialogs 654,682 B/200,484 B gzip → 192,596 B/58,851 B gzip；reader-tab 519,924 B/143,454 B gzip），新增 `reader-keyboard.ts`、`reader-speech.ts`、`dock-batch-copy.ts` 子模块；`index.scss` 清理尾部叠层 `!important`（1455/1459，只降不升）；DockPanel 大读库列表分页窗口保持生效。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.61` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.60（2026-12-29）**：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 与规范/微信倒排索引 O(1) 查重；迁移文案去裸 “dry-run”、DockPanel 英文界面残中清零；同步 Wave 2 Stage B 共享 lv-kit（36 项 lock、6 个新 core 原语）与 CI/元数据切片。
 - **v2026.12.57（2026-12-29）**：诊断环/导入临时进度迁出 `petal/` 同步盘（localStorage ≤50KB + 独立 IndexedDB LRU，同步盘写入归零）；共享 Svelte 运行时桥懒分包与 Svelte 5.63、CSS 预算解死锁；Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56（2026-12-29）**：P0-3 剪藏模板元数据头不误计正文、URL 成对括号/`%28/%29` 百分号编码来源证据、`stripMarkdown` 保留代码并剥离 HTML 标签/属性文本。
 - **v2026.12.54（2026-12-28）**：设置页全局搜索、SiYuan 1.3.0 适配与依赖维护——设置页头部搜索支持 `/` 或 `Ctrl/Cmd+K` 聚焦、8 分类 43 个主设置项键盘导航与约 1.8s 高亮（只读、不写设置）；`openTab()` 可空返回守卫（阅读页签失败回退原文档、工作台返回 null 并提示）；升级 5 项 minor/patch devDependencies，Svelte 升级暂缓留 OPEN；修正过期状态指针；不改用户原始 Markdown、预算 JSON 与测试基线。
