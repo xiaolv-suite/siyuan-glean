@@ -1,3 +1,33 @@
+当前准备状态：`v2026.12.56` 版本与文档升版（2026-12-29，分支 `release/2026.12.56-glean`，基于 `c39a271b`，尚未打 tag / 发布 GitHub Release）；本地候选构建与门禁结果在 build commit 回填，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.56 候选产物快照（本地 Windows，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 本地候选 `package.zip` | 2,372,446 B（本地快照留档） |
+| 本地候选 `package.zip.sha256` | 78 B（`bd7e58fc5539ba77627816c62e04a380176431a5d1fdf47231c13523349955af  package.zip\n`） |
+| 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.56`，`dist/plugin.json` 含 2026.12.56） |
+| 本地快照 `dist/index.js` | 675946 B raw / 220476 B gzip（node:zlib level 6） |
+| 本地快照 `dist/index.css` | 570898 B raw / 77045 B gzip |
+| 本地快照 31 个分包/CSS 文件 + 全局 CSS | raw 3928582 B / gzip 1108922 B，全部 within only-decrease ratchet |
+| 主包预算 | 220476 B ≤ 277,868 B（ratchet 272,420 B +2%，hard 320,000 B，余 57392 B） |
+| 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
+
+## v2026.12.56 门禁结果（发版前本地）
+
+| 检查项 | 状态 | 证据 |
+| --- | --- | --- |
+| 本地构建 | PASS | 生成 `dist/` + `package.zip`，`package-checksum.mjs` 回填 sidecar（2372446 B / `bd7e58fc…`） |
+| `pnpm check` | PASS | tsc + svelte-check 0 errors / 0 warnings |
+| `pnpm test` | PASS | 2252 tests / 2251 pass / 0 fail / 1 skipped |
+| `pnpm build` | PASS | 生成 `dist/`（含 `dist/kernel.js`）+ `package.zip`，`package-checksum.mjs` 回填 sidecar |
+| `pnpm check:bundle` | PASS | 主包 220476 B ≤ 277,868 B；31 文件 raw 3928582 B / gzip 1108922 B |
+| `pnpm check:release` | PASS | 发布门禁全部通过（含 `package.zip` 非空与 SHA-256 校验） |
+| `pnpm test:ecosystem:reliability` | PASS | 81/81 |
+| `release.py bazaar-check --version 2026.12.56` | PASS | `BAZAAR_GATE_OK`（repo xiaolv-suite/siyuan-glean，listedVersion 2026.12.54，entries=53，bytes=2372446） |
+| 版本元数据 | PASS | `package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、CHANGELOG、CURRENT-STATUS、RELEASE-CANDIDATE 统一为 `2026.12.56` |
+| GitHub Release | 未发布 | 仅本地候选；tag/Release 由家机统一执行 |
+
 当前发布状态：`v2026.12.54` 已发布 GitHub Release（2026-12-28，release id 501165022，published 2026-12-28T16:41:22Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-28，分支 `release/2026.12.54-glean`）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
 
 ## v2026.12.54 已发布资产与门禁（Release 回写）
