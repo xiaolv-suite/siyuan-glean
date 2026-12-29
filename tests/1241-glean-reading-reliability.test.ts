@@ -19,6 +19,7 @@ import {
     loadDiagnosticRing,
     traceDiagnostic,
 } from "../src/services/diagnostic-ring.ts";
+import { readLargeCache } from "../src/services/browser-cache.ts";
 import {
     READER_TOOLBAR_HIDE_AFTER_DOWN_PX,
     READER_TOOLBAR_MIN_HIDE_TOP_PX,
@@ -95,15 +96,16 @@ test("12.41 诊断环：脱敏（含 JSON 键值与 github_pat_）、有界、�
 });
 
 function makeRingPlugin() {
-    const saved = new Map<string, unknown>();
+    const calls = { load: 0, save: 0 };
     const plugin = {
         name: "siyuan-glean",
-        saved,
-        async loadData(name: string) {
-            return structuredClone(saved.get(name) ?? null);
+        calls,
+        async loadData(_name: string) {
+            calls.load += 1;
+            return null;
         },
-        async saveData(name: string, value: unknown) {
-            saved.set(name, structuredClone(value));
+        async saveData(_name: string, _value: unknown) {
+            calls.save += 1;
         },
     };
     return plugin;
@@ -116,8 +118,10 @@ test("12.41 诊断环服务：记录阅读/标记已读/保存索引动作与错
     traceDiagnostic(plugin as never, "index.save", "clips=2 candidates=1 reason=reconcile", "action", { usedJSHeapSize: 777 });
     traceDiagnostic(plugin as never, "window.error", "boom token=secret-value", "error");
     assert.equal(await flushDiagnosticRing(plugin as never), true);
-    const saved = plugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: Array<{ action: string; detail?: string; memory?: { usedJSHeapSize?: number } }> };
-    assert.ok(saved, "flush 后诊断环写入插件 storage");
+    const saved = await readLargeCache<any>(plugin, DIAGNOSTIC_RING_FILE) as { entries: Array<{ action: string; detail?: string; memory?: { usedJSHeapSize?: number } }> };
+    assert.ok(saved, "flush 后诊断环写入独立 IndexedDB/内存 LRU");
+    assert.equal(plugin.calls.load, 0, "诊断环不得读取 petal 同步目录");
+    assert.equal(plugin.calls.save, 0, "诊断环不得写入 petal 同步目录");
     assert.deepEqual(saved.entries.map((entry) => entry.action), ["reader.open", "reader.markDone", "index.save", "window.error"]);
     assert.equal(saved.entries[2].memory?.usedJSHeapSize, 777);
     assert.ok(!String(saved.entries[3].detail).includes("secret-value"), "错误文案必须脱敏");
@@ -128,19 +132,20 @@ test("12.41 诊断环服务：记录阅读/标记已读/保存索引动作与错
     assert.equal(exported.count, 4);
     assert.equal(exported.exportedAt, "2026-12-25T02:00:00.000Z");
     assert.equal((await loadDiagnosticRing(plugin as never)).entries.length, 4);
-    assert.ok(plugin.saved.has(DIAGNOSTIC_RING_FILE));
+    assert.ok(await readLargeCache(plugin, DIAGNOSTIC_RING_FILE));
 
     const cleared = await clearDiagnosticRing(plugin as never);
     assert.equal(cleared.entries.length, 0);
-    assert.equal((plugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: unknown[] }).entries.length, 0);
+    assert.equal((await readLargeCache<any>(plugin, DIAGNOSTIC_RING_FILE)).entries.length, 0);
     assert.equal((await loadDiagnosticRing(plugin as never)).entries.length, 0);
+    assert.equal(plugin.calls.save, 0);
 });
 
 test("12.41 诊断环：受界 ring 默认 60 条、window 错误捕获可清理", async () => {
     const plugin = makeRingPlugin();
     for (let index = 0; index < 70; index++) traceDiagnostic(plugin as never, "reader.scroll", `n=${index}`);
     await flushDiagnosticRing(plugin as never);
-    const saved = plugin.saved.get(DIAGNOSTIC_RING_FILE) as { capacity: number; entries: Array<{ detail?: string }> };
+    const saved = await readLargeCache<any>(plugin, DIAGNOSTIC_RING_FILE) as { capacity: number; entries: Array<{ detail?: string }> };
     assert.equal(saved.capacity, 60);
     assert.equal(saved.entries.length, 60);
     assert.equal(saved.entries[0].detail, "n=10");
@@ -171,25 +176,27 @@ test("12.41 诊断环：error 立即自动落盘，普通动作 1.2s 合并延�
     traceDiagnostic(errorPlugin as never, "window.error", "boom", "error");
     let errorSaved = false;
     for (let attempt = 0; attempt < 30; attempt++) {
-        if (errorPlugin.saved.has(DIAGNOSTIC_RING_FILE)) { errorSaved = true; break; }
+        if (await readLargeCache(errorPlugin, DIAGNOSTIC_RING_FILE)) { errorSaved = true; break; }
         await wait(20);
     }
     assert.equal(errorSaved, true, "error 必须自动立即落盘，不能依赖手动 flush 或 1.2s 定时器");
     assert.equal((await loadDiagnosticRing(errorPlugin as never)).entries[0]?.kind, "error");
+    assert.equal(errorPlugin.calls.save, 0, "错误记录不写 petal 同步目录");
 
     const actionPlugin = makeRingPlugin();
     traceDiagnostic(actionPlugin as never, "reader.open", "docId=doc-auto");
     traceDiagnostic(actionPlugin as never, "reader.markDone", "docId=doc-auto");
     await wait(80);
-    assert.equal(actionPlugin.saved.has(DIAGNOSTIC_RING_FILE), false, "普通动作在合并窗口内不应写盘");
+    assert.equal(await readLargeCache(actionPlugin, DIAGNOSTIC_RING_FILE), null, "普通动作在合并窗口内不应落盘");
     let actionSaved = false;
     for (let attempt = 0; attempt < 80; attempt++) {
-        if (actionPlugin.saved.has(DIAGNOSTIC_RING_FILE)) { actionSaved = true; break; }
+        if (await readLargeCache(actionPlugin, DIAGNOSTIC_RING_FILE)) { actionSaved = true; break; }
         await wait(30);
     }
     assert.equal(actionSaved, true, "普通动作应在合并窗口后自动落盘");
-    const entries = (actionPlugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: Array<{ action: string }> }).entries;
-    assert.deepEqual(entries.map((entry) => entry.action), ["reader.open", "reader.markDone"], "同窗口动作合并为一次写盘且记录不丢");
+    const entries = (await readLargeCache<any>(actionPlugin, DIAGNOSTIC_RING_FILE)).entries;
+    assert.deepEqual(entries.map((entry: { action: string }) => entry.action), ["reader.open", "reader.markDone"], "同窗口动作合并为一次写盘且记录不丢");
+    assert.equal(actionPlugin.calls.save, 0, "动作合并写盘不写 petal 同步目录");
 });
 
 test("12.41 诊断环跨 chunk 单例：两个模块实例共享 WeakMap/事件链，并发记录不覆盖、清空后旧记录不复活", async () => {
@@ -211,7 +218,7 @@ test("12.41 诊断环跨 chunk 单例：两个模块实例共享 WeakMap/事件�
     assert.equal((await chunkA.loadDiagnosticRing(plugin)).entries.length, 0);
     assert.equal(await chunkA.flushDiagnosticRing(plugin), true);
     assert.equal((await chunkB.loadDiagnosticRing(plugin)).entries.length, 0);
-    assert.equal((plugin.saved.get(DIAGNOSTIC_RING_FILE) as { entries: unknown[] }).entries.length, 0);
+    assert.equal((await readLargeCache<any>(plugin, DIAGNOSTIC_RING_FILE)).entries.length, 0);
 
     // 跨插件实例仍隔离（不同 WeakMap key），清空一个不影响另一个。
     const otherPlugin = makeRingPlugin();
