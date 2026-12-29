@@ -29,7 +29,8 @@ test("ECOSYSTEM_EVENTS：包含 Task Horizon 标准事件声明", () => {
 });
 
 test("ReaderTab 契约守门：接入 extractToHorizonTask 与 Alt+T 快捷键", () => {
-    const source = fs.readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const source = fs.readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8")
+        + "\n" + fs.readFileSync(new URL("../src/ui/reader/reader-keyboard.ts", import.meta.url), "utf8");
     assert.match(source, /extractToHorizonTask/);
     assert.match(source, /formatTaskHorizonItem/);
     assert.match(source, /event\.altKey && \(event\.key === "t" \|\| event\.key === "T"\)/);

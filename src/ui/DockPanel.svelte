@@ -15,7 +15,7 @@ import { normalizeUrl } from "../domain/url";
 import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, type StatusWriteResult } from "../services/clip-store";
 import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
-import { exportArticleMarkdown, exportSelectedClipsCsv } from "../services/library-export-service";
+import { exportArticleMarkdown } from "../services/library-export-service";
 import { dedupeById, filterAndSortLibrary, libraryFacets, matchLibraryReason, type LibraryItem, type LibraryMatchTarget, type LibrarySortDirection, type LibrarySortKey, type ReadingTimeTier } from "../domain/library-view.ts";
 import { openLibraryPagedReader, type LibraryPagedReader } from "../services/library-paged-reader";
 import { clearLibraryReturn, libraryReturnState, rememberLibraryReturn, type LibraryReturnState } from "../domain/library-return.ts";
@@ -51,6 +51,7 @@ import { installEscapeHandler, installModalFocus } from "../libs/modal-focus";
 import { createRefreshQueue } from "../libs/refresh-queue";
 import { kernelErrorKind, querySql } from "../api/client";
 import { applySavedView, createSavedView, deleteSavedView, displayTagAlias, governanceCueMuted, localDateStamp, setDefaultSavedView, normalizeTagAliases, SMART_VIEW_PRESETS, instantiateSmartViewPreset, type GovernanceCueKey, type GovernanceMuted, type SavedView, type TagAlias } from "../domain/ui-prefs";
+import { createDockBatchCopy } from "./dock/dock-batch-copy";
 
 async function openDocContextMenu(e: MouseEvent, entry: { id?: string; box?: string }): Promise<void> {
     if (!entry?.id) return;
@@ -1532,117 +1533,24 @@ async function batchAddTag(tag: string): Promise<void> {
     }
 }
 
-async function batchCopyBlockRefs(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const lines = ids.map((id) => {
-        const entry = index.clips[id] || index.candidates[id];
-        const title = entry?.title || t(i18n, "panel.untitled");
-        return `- ((${id} '${title}'))`;
-    });
-    try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showMessage(t(i18n, "library.batchBlockRefsCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
-async function batchCopyCitations(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const lines = ids.map((id, indexNum) => {
-        const clip = index.clips[id] || index.candidates[id];
-        const citItem: CitationItem = {
-            id,
-            title: clip?.title || t(i18n, "panel.untitled"),
-            author: clip?.author,
-            site: clip?.site,
-            url: clip?.url,
-            time: clip?.time,
-        };
-        const cit = formatGBT7714(citItem);
-        return `[${indexNum + 1}] ${cit}`;
-    });
-    try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showMessage(t(i18n, "library.batchCitationsCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
-async function batchCopyBibTeX(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const blocks = ids.map((id) => {
-        const clip = index.clips[id] || index.candidates[id];
-        const citItem: CitationItem = {
-            id,
-            title: clip?.title || t(i18n, "panel.untitled"),
-            author: clip?.author,
-            site: clip?.site,
-            url: clip?.url,
-            time: clip?.time,
-        };
-        return formatBibTeX(citItem);
-    });
-    try {
-        await navigator.clipboard.writeText(blocks.join("\n\n"));
-        showMessage(t(i18n, "library.batchBibtexCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
-async function batchCopyAPA(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const lines = ids.map((id, indexNum) => {
-        const clip = index.clips[id] || index.candidates[id];
-        const citItem: CitationItem = {
-            id,
-            title: clip?.title || t(i18n, "panel.untitled"),
-            author: clip?.author,
-            site: clip?.site,
-            url: clip?.url,
-            time: clip?.time,
-        };
-        const cit = formatAPA(citItem);
-        return `[${indexNum + 1}] ${cit}`;
-    });
-    try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showMessage(t(i18n, "library.batchApaCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
-async function batchCopyMLA(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const lines = ids.map((id, indexNum) => {
-        const clip = index.clips[id] || index.candidates[id];
-        const citItem: CitationItem = {
-            id,
-            title: clip?.title || t(i18n, "panel.untitled"),
-            author: clip?.author,
-            site: clip?.site,
-            url: clip?.url,
-            time: clip?.time,
-        };
-        const cit = formatMLA(citItem);
-        return `[${indexNum + 1}] ${cit}`;
-    });
-    try {
-        await navigator.clipboard.writeText(lines.join("\n"));
-        showMessage(t(i18n, "library.batchMlaCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
+const {
+    batchCopyBlockRefs,
+    batchCopyCitations,
+    batchCopyBibTeX,
+    batchCopyAPA,
+    batchCopyMLA,
+    batchCopySummaryList,
+    batchExportCsv,
+} = createDockBatchCopy({
+    getFacade: () => facade,
+    getI18n: () => i18n,
+    notify: (key, params, timeout) => showMessage(t(i18n, key, params), timeout),
+    getIndex: () => index,
+    getSelection: () => selection,
+    isBusy: () => batchBusy,
+    setBusy: (busy) => { batchBusy = busy; },
+    reload: () => reload(),
+});
 async function batchFavorite(nextFav: boolean): Promise<void> {
     if (batchBusy || selection.size === 0) return;
     batchBusy = true;
@@ -1717,56 +1625,6 @@ async function batchSetRating(rating: number): Promise<void> {
             facade.notifyDataChanged();
             await reload();
         }
-        batchBusy = false;
-    }
-}
-
-async function batchCopySummaryList(): Promise<void> {
-    if (selection.size === 0) return;
-    const ids = Array.from(selection);
-    const lines = ids.map((id) => {
-        const clip = index.clips[id] || index.candidates[id];
-        const title = clip?.title || t(i18n, "panel.untitled");
-        const parts = [`- **[${title}](siyuan://blocks/${id})**`];
-        if (clip?.author) parts.push(t(i18n, "library.summaryAuthor", { author: clip.author }));
-        if (clip?.site) parts.push(t(i18n, "library.summarySite", { site: clip.site }));
-        if (clip?.minutes) parts.push(`*⏱️ ${clip.minutes}m*`);
-        if (clip?.tags?.length) parts.push(`#${clip.tags.join(" #")}`);
-        let line = parts.join(" · ");
-        if (clip?.summary) {
-            line += `\n  > ${clip.summary.trim()}`;
-        }
-        return line;
-    });
-    try {
-        await navigator.clipboard.writeText(lines.join("\n\n"));
-        showMessage(t(i18n, "library.batchSummaryListCopied", { n: ids.length }), 2500);
-    } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2000);
-    }
-}
-
-async function batchExportCsv(): Promise<void> {
-    if (batchBusy || selection.size === 0) return;
-    batchBusy = true;
-    const ids = Array.from(selection);
-    try {
-        const csvContent = await exportSelectedClipsCsv(facade.pluginInstance, facade.settings, ids);
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        const dateStr = localDateStamp();
-        a.download = `glean-selected-${dateStr}.csv`;
-        document.body.append(a);
-        a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showMessage(t(i18n, "library.batchExportedCsv", { n: ids.length }), 2500);
-    } catch (err) {
-        console.warn("[g] batch export fail:", err);
-        showMessage(t(i18n, "msg.actionFailed"), 3000);
-    } finally {
         batchBusy = false;
     }
 }

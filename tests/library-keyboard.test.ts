@@ -10,7 +10,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { moveLibraryCursor, moveKanbanCursor2D, moveKanbanCursorVertical, resolveLibraryShortcut, cyclePriorityValue, cycleRatingValue, type LibraryKeyboardContext } from "../src/domain/library-keyboard.ts";
 
-const dock = readFileSync(new URL("../src/ui/DockPanel.svelte", import.meta.url), "utf8");
+const dock = [
+    readFileSync(new URL("../src/ui/DockPanel.svelte", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/ui/dock/dock-batch-copy.ts", import.meta.url), "utf8"),
+].join("\n");
 const styles = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
 
 const key = (value: string, extra: Record<string, unknown> = {}) => ({ key: value, ...extra });

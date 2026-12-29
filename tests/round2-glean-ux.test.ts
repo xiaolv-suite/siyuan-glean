@@ -10,6 +10,7 @@ import { isFindShortcut } from "../src/domain/reader-search.ts";
 const root = resolve(import.meta.dirname, "..");
 const highlightViewSrc = readFileSync(resolve(root, "src/ui/HighlightView.svelte"), "utf8");
 const readerTabSrc = readFileSync(resolve(root, "src/ui/ReaderTab.svelte"), "utf8");
+const readerKeyboardSrc = readFileSync(resolve(root, "src/ui/reader/reader-keyboard.ts"), "utf8");
 const readerSearchSrc = readFileSync(resolve(root, "src/ui/ReaderSearch.svelte"), "utf8");
 
 test("20261126-01: HighlightView 与 ReaderTab 制卡集合使用 SvelteSet 响应式集合，消除 $state(new Set()) 原地修改失效", () => {
@@ -56,7 +57,7 @@ test("20261126-02: ReaderSearch 关闭（Esc / ×）后经 closeReaderSearch 自
 
     // 2. ReaderTab.svelte 定义 closeReaderSearch 并在 Esc 与 ReaderSearch onClose 两路均回焦 readerRoot（preventScroll: true + tabindex="-1"）
     assert.match(readerTabSrc, /function closeReaderSearch\(\): void \{[\s\S]*?searchOpen = false;[\s\S]*?root\.focus\(\{ preventScroll: true \}\);[\s\S]*?tick\(\)\.then\(/);
-    assert.match(readerTabSrc, /if\s*\(searchOpen\)\s*\{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*closeReaderSearch\(\);\s*return;\s*\}/);
+    assert.match(readerKeyboardSrc, /if\s*\(ctx\.searchOpen\)\s*\{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*ctx\.closeReaderSearch\(\);\s*return;\s*\}/);
     assert.match(readerTabSrc, /<ReaderSearch[\s\S]*?onClose=\{closeReaderSearch\}/);
     assert.match(readerTabSrc, /bind:this=\{readerRoot\}[\s\S]*?tabindex="-1"/);
 

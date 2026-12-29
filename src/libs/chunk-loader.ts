@@ -21,6 +21,7 @@ export type GleanChunkName =
     | "annotation-editor"
     | "lifecycle-dialogs"
     | "reader-dialogs"
+    | "reader-tab"
     | "workbench-preview"
     | "dock-panel";
 
@@ -74,6 +75,7 @@ export const APPROVED_GLEAN_CHUNK_NAMES: ReadonlySet<string> = new Set<GleanChun
     "annotation-editor",
     "lifecycle-dialogs",
     "reader-dialogs",
+    "reader-tab",
     "workbench-preview",
     "dock-panel",
 ]);

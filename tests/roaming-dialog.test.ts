@@ -89,7 +89,8 @@ test("ResurfaceView 今日拾遗漫游盲盒入口与全部读完空态契约", 
 });
 
 test("ReaderTab 漫游盲盒展台与 Alt+B/Alt+R 双快捷键契约", () => {
-    const readerSource = fs.readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const readerSource = fs.readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8")
+        + "\n" + fs.readFileSync(new URL("../src/ui/reader/reader-keyboard.ts", import.meta.url), "utf8");
     assert.match(readerSource, /import \{ openRoamingDialog \} from "\.\/roaming-dialog"/);
     assert.match(readerSource, /openRoamingDialog\(facade, pick/);
     assert.match(readerSource, /event\.key === "b" \|\| event\.key === "B"/);

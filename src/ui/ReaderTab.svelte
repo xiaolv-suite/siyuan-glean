@@ -1,7 +1,8 @@
 <script lang="ts">
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
-    import { isFindShortcut } from "../domain/reader-search";
+    import { createReaderSpeechController } from "./reader/reader-speech";
+    import { handleReaderKey, type ReaderKeyContext } from "./reader/reader-keyboard";
     import { joinHPath, splitHPath } from "../domain/hpath.ts";
     /**
      * 内嵌阅读页签（D-0029/T-1730）：左 = 真实思源编辑器（Protyle 实例），右 = 伴生栏。
@@ -24,7 +25,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { canCountReading, createReadingTimer, readingTimerMinutes, setReadingTimerActive, type ReadingTimerState } from "../domain/reading-timer";
     import { hasSourceAction, resolveCarrier, sourceUrlForCarrier } from "../domain/carrier";
     import { isWechatUrl, cleanWechatArticleUrl, extractWechatAuthor, displayWechatAuthor, cleanWechatNoise, repairWechatContent } from "../domain/wechat";
-    import { chunkSpeechText, clampSpeechRate, resumeSpeechChunkIndex, speechLanguage } from "../domain/speech";
     import type { ClipStatus } from "../domain/schema";
     import { DEFAULT_SETTINGS, type GleanSettings } from "../services/settings";
     import { safeDocTitleFromHPath } from "../libs/lv-notice-kit";
@@ -119,7 +119,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     import { estimateReadingPercentage } from "../domain/reading-position";
     import { findMatchingOutlineItemId, type OutlineItem } from "../domain/outline";
     import { findActiveOutlineItemInHost } from "../libs/reading-position";
-    import { readerShortcut } from "../domain/reader-shortcuts";
     import { createLatestRequestGate } from "../libs/latest-request";
     import { loadIndex } from "../services/index-store";
     import { resolveReadingTimeTier } from "../domain/library-view";
@@ -713,7 +712,6 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let speechRateTouched = false;
     let speechChunks = $state<string[]>([]);
     let speechChunkIndex = $state(0);
-    let speechGeneration = 0;
     const speechSupported = $derived(!facade.isMobile && typeof window !== "undefined" && "speechSynthesis" in window);
 
     const bodyState = $derived(context ? fulltextBodyState(context.contentType, context.words) : "na");
@@ -774,177 +772,31 @@ import { aiFailureKey } from "../libs/ai-feedback";
     let highlightOutlineGeneration = 0;
     let authorArticlesGeneration = 0;
 
-    let activeTtsEl: HTMLElement | null = null;
-    let clearActiveTtsOverlay: (() => void) | null = null;
-
-    function highlightTtsChunk(chunk: string): void {
-        if (!protyleHost || !chunk.trim()) return;
-        clearTtsHighlight();
-        const snippet = chunk.trim().slice(0, 30);
-        const candidates = mode === "read"
-            ? Array.from(protyleHost.querySelectorAll<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography [id], .protyle-preview:not(.fn__none) [data-node-id]"))
-            : Array.from(protyleHost.querySelectorAll<HTMLElement>(".protyle-wysiwyg:not(.fn__none) [data-node-id]"));
-        const blocks = candidates.length > 0
-            ? candidates
-            : Array.from(protyleHost.querySelectorAll<HTMLElement>("[data-node-id]"));
-        for (const el of blocks) {
-            if (el.textContent && el.textContent.includes(snippet)) {
-                el.scrollIntoView({ behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest" });
-                if (isInWysiwygEditor(el)) {
-                    clearActiveTtsOverlay = showDetachedPulseOverlay(el, 0, "glean-tts-reading-pulse");
-                } else {
-                    el.classList.add("glean-tts-reading-pulse");
-                    activeTtsEl = el;
-                }
-                break;
-            }
-        }
-    }
-
-    function clearTtsHighlight(): void {
-        if (clearActiveTtsOverlay) {
-            clearActiveTtsOverlay();
-            clearActiveTtsOverlay = null;
-        }
-        if (activeTtsEl) {
-            activeTtsEl.classList.remove("glean-tts-reading-pulse");
-            activeTtsEl = null;
-        }
-    }
-
-    function speechSynthesis(): SpeechSynthesis | null {
-        return speechSupported ? window.speechSynthesis : null;
-    }
-
-    function stopSpeech(): void {
-        speechGeneration += 1;
-        speechSynthesis()?.cancel();
-        clearTtsHighlight();
-        speechState = "idle";
-    }
-
-    function isVisibleProtylePane(el: HTMLElement | null | undefined): el is HTMLElement {
-        if (!el) return false;
-        if (el.classList.contains("fn__none") || el.closest(".fn__none")) return false;
-        return el.clientHeight > 0 || el.getClientRects().length > 0;
-    }
-
-    function resolveActiveScrollContainer(host: HTMLElement | null | undefined, currentMode: "read" | "edit"): HTMLElement | null {
-        if (!host) return null;
-        const selectors = currentMode === "read"
-            ? [".protyle-preview:not(.fn__none)", ".protyle-content:not(.fn__none)", ".protyle-wysiwyg:not(.fn__none)"]
-            : [".protyle-content:not(.fn__none)", ".protyle-wysiwyg:not(.fn__none)", ".protyle-preview:not(.fn__none)"];
-        let fallbackVisible: HTMLElement | null = null;
-        for (const selector of selectors) {
-            for (const el of Array.from(host.querySelectorAll<HTMLElement>(selector))) {
-                if (!isVisibleProtylePane(el)) continue;
-                if (el.scrollHeight > el.clientHeight + 1) return el;
-                if (!fallbackVisible) fallbackVisible = el;
-            }
-        }
-        return fallbackVisible;
-    }
-
-    function speechBodyText(): string {
-        const preview = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-preview:not(.fn__none) .b3-typography, .protyle-preview:not(.fn__none)") ?? [])
-            .find((el) => isVisibleProtylePane(el));
-        const wysiwyg = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-wysiwyg:not(.fn__none)") ?? [])
-            .find((el) => isVisibleProtylePane(el));
-        const root = (mode === "read" ? (preview ?? wysiwyg) : (wysiwyg ?? preview))
-            ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview, .protyle-wysiwyg")
-            ?? protyleHost;
-        return root?.innerText ?? "";
-    }
-
-    function speakCurrent(generation: number): void {
-        if (generation !== speechGeneration || speechState !== "playing") return;
-        const api = speechSynthesis();
-        const chunk = speechChunks[speechChunkIndex];
-        if (!api || !chunk) {
-            speechState = "idle";
-            clearTtsHighlight();
-            return;
-        }
-
-        const utterance = new SpeechSynthesisUtterance(chunk);
-        utterance.lang = speechLanguage(chunk);
-        utterance.rate = speechRate;
-        utterance.onend = () => {
-            if (generation !== speechGeneration || speechState !== "playing") return;
-            speechChunkIndex += 1;
-            if (speechChunkIndex >= speechChunks.length) {
-                speechState = "idle";
-                clearTtsHighlight();
-                return;
-            }
-            speakCurrent(generation);
-        };
-        utterance.onerror = (event) => {
-            clearTtsHighlight();
-            if (generation !== speechGeneration || event.error === "canceled" || event.error === "interrupted") return;
-            speechState = "idle";
-            showMessage(t(i18n, "reader.speechFailed"), 3000);
-        };
-        highlightTtsChunk(chunk);
-        api.speak(utterance);
-    }
-
-    function startSpeech(scope: SpeechScope, continueCurrent = false): void {
-        const api = speechSynthesis();
-        if (!api) return;
-        if (!continueCurrent) {
-            const text = scope === "selection" ? excerpt?.text ?? "" : speechBodyText();
-            speechChunks = chunkSpeechText(text);
-            speechChunkIndex = 0;
-            speechScope = scope;
-        } else {
-            speechChunkIndex = resumeSpeechChunkIndex(speechChunks, speechChunkIndex);
-        }
-        if (speechChunkIndex >= speechChunks.length) {
-            showMessage(t(i18n, "reader.speechNoText"), 2500);
-            return;
-        }
-        api.cancel();
-        speechGeneration += 1;
-        speechState = "playing";
-        speakCurrent(speechGeneration);
-    }
-
-    function toggleSpeechPause(): void {
-        const api = speechSynthesis();
-        if (!api) return;
-        if (speechState === "playing") {
-            api.pause();
-            speechState = "paused";
-        } else if (speechState === "paused") {
-            api.resume();
-            speechState = "playing";
-        }
-    }
-
-    function setSpeechRate(value: number): void {
-        speechRateTouched = true;
-        const next = clampSpeechRate(value);
-        if (next === speechRate) return;
-        speechRate = next;
-        void saveUiPrefs(facade.pluginInstance, { speechRate: next }).catch(() => undefined);
-        if (speechState !== "playing" && speechState !== "paused") return;
-        const api = speechSynthesis();
-        if (!api) return;
-        const resumePaused = speechState === "paused";
-        api.cancel();
-        speechGeneration += 1;
-        speechState = "playing";
-        const generation = speechGeneration;
-        window.setTimeout(() => {
-            speakCurrent(generation);
-            if (resumePaused && generation === speechGeneration) {
-                api.pause();
-                speechState = "paused";
-            }
-        }, 0);
-    }
-
+    const speechController = createReaderSpeechController({
+        getMode: () => mode,
+        getProtyleHost: () => protyleHost,
+        getExcerptText: () => excerpt?.text ?? "",
+        isSupported: () => speechSupported,
+        notify: (key: string, timeout: number) => showMessage(t(i18n, key), timeout),
+        getPluginInstance: () => facade.pluginInstance,
+        getState: () => speechState,
+        setState: (value) => { speechState = value; },
+        getScope: () => speechScope,
+        setScope: (value) => { speechScope = value; },
+        getRate: () => speechRate,
+        setRate: (value) => { speechRate = value; },
+        setRateTouched: () => { speechRateTouched = true; },
+        getChunks: () => speechChunks,
+        setChunks: (value) => { speechChunks = value; },
+        getChunkIndex: () => speechChunkIndex,
+        setChunkIndex: (value) => { speechChunkIndex = value; },
+    });
+    const stopSpeech = speechController.stopSpeech;
+    const isVisibleProtylePane = speechController.isVisibleProtylePane;
+    const resolveActiveScrollContainer = speechController.resolveActiveScrollContainer;
+    const startSpeech = speechController.startSpeech;
+    const toggleSpeechPause = speechController.toggleSpeechPause;
+    const setSpeechRate = speechController.setSpeechRate;
     function isCurrentDocReadonly(): boolean {
         if (typeof window !== "undefined") {
             const sy = (window as unknown as { siyuan?: { isReadOnly?: boolean; isPublish?: boolean; config?: { readonly?: boolean } } }).siyuan;
@@ -2205,242 +2057,39 @@ import { aiFailureKey } from "../libs/ai-feedback";
         return mounted && docId === id && sessionGeneration === generation;
     }
 
+    const readerKeyContext: ReaderKeyContext = {
+        get mode() { return mode; }, get excerpt() { return excerpt; }, set excerpt(value) { excerpt = value; },
+        get docId() { return docId; }, get context() { return context; }, get statusBusy() { return statusBusy; },
+        get searchOpen() { return searchOpen; }, set searchOpen(value) { searchOpen = value; },
+        get shortcutHelp() { return shortcutHelp; }, set shortcutHelp(value) { shortcutHelp = value; },
+        get moreToolsOpen() { return moreToolsOpen; }, set moreToolsOpen(value) { moreToolsOpen = value; },
+        get appearanceOpen() { return appearanceOpen; }, set appearanceOpen(value) { appearanceOpen = value; },
+        get marginNotesOpen() { return marginNotesOpen; }, set marginNotesOpen(value) { marginNotesOpen = value; },
+        get aiResult() { return aiResult; }, set aiResult(value) { aiResult = value; },
+        get questionResult() { return questionResult; }, set questionResult(value) { questionResult = value; },
+        get ghostreaderOpen() { return ghostreaderOpen; }, set ghostreaderOpen(value) { ghostreaderOpen = value; },
+        get ghostreaderResult() { return ghostreaderResult; }, get ghostreaderSnapshot() { return ghostreaderSnapshot; },
+        set ghostreaderSnapshot(value) { ghostreaderSnapshot = value; },
+        get memoInputOpen() { return memoInputOpen; }, set memoInputOpen(value) { memoInputOpen = value; },
+        get immersive() { return immersive; }, get protyleHost() { return protyleHost; }, get readerRoot() { return readerRoot; },
+        get zenMode() { return zenMode; }, get excerptBusy() { return excerptBusy; },
+        get docHighlights() { return docHighlights; },
+        notify: (key: string, timeout: number) => showMessage(t(i18n, key), timeout),
+        toggleZenMode, exitZenMode, setMode, incrementalExtractToCards, cycleTheme, extractToHorizonTask, roamNext,
+        toggleFavorite, copyCitation, quoteCardFromExcerpt, quoteCardFromHighlight, takeSnapshot, toggleFoldReader,
+        closeReaderSearch, cancelGhostreader, exitImmersive, enterImmersive, copyArticleBlockRef, writeStatus,
+        jumpToNextHighlight, jumpToPrevHighlight, quoteExcerpt, revealReaderToolbar, openSource,
+    };
+
     function onReaderKey(event: KeyboardEvent): void {
         if (event.isComposing || event.keyCode === 229) return;
-        const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="menu"], [role="dialog"], [aria-modal="true"]'))
-            .some((element) => element.getClientRects().length > 0);
-        if (event.key === "F11") {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleZenMode();
-            return;
-        }
-        if (event.key === "Escape" && zenMode) {
-            event.preventDefault();
-            event.stopPropagation();
-            exitZenMode();
-            return;
-        }
-        if (event.altKey && (event.repeat || modalOpen)) return;
-        if (event.altKey && (event.key === "e" || event.key === "E")) {
-            event.preventDefault();
-            event.stopPropagation();
-            setMode(mode === "read" ? "edit" : "read");
-            return;
-        }
-        if (event.altKey && (event.key === "x" || event.key === "X")) {
-            if (excerpt?.text) {
-                event.preventDefault();
-                event.stopPropagation();
-                void incrementalExtractToCards();
-                return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            showMessage(t(i18n, "flashcard.noSelection"), 2500);
-            return;
-        }
-        if (event.altKey && (event.key === "p" || event.key === "P")) {
-            event.preventDefault();
-            event.stopPropagation();
-            cycleTheme();
-            return;
-        }
-        if (event.altKey && (event.key === "t" || event.key === "T")) {
-            if (excerpt?.text) {
-                event.preventDefault();
-                event.stopPropagation();
-                void extractToHorizonTask();
-                return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            showMessage(t(i18n, "reader.excerptHint"), 2500);
-            return;
-        }
-        if (event.altKey && (event.key === "r" || event.key === "R" || event.key === "b" || event.key === "B")) {
-            event.preventDefault();
-            event.stopPropagation();
-            void roamNext();
-            return;
-        }
-        if (event.altKey && (event.key === "m" || event.key === "M")) {
-            event.preventDefault();
-            event.stopPropagation();
-            marginNotesOpen = !marginNotesOpen;
-            return;
-        }
-        if (event.altKey && (event.key === "f" || event.key === "F")) {
-            event.preventDefault();
-            event.stopPropagation();
-            void toggleFavorite();
-            return;
-        }
-        if (event.altKey && (event.key === "c" || event.key === "C")) {
-            event.preventDefault();
-            event.stopPropagation();
-            if (event.shiftKey) {
-                void copyCitation("bibtex");
-            } else {
-                void copyCitation("gbt");
-            }
-            return;
-        }
-        if (event.altKey && (event.key === "q" || event.key === "Q")) {
-            event.preventDefault();
-            event.stopPropagation();
-            if (excerpt?.text) {
-                quoteCardFromExcerpt();
-            } else if (docHighlights.length > 0) {
-                quoteCardFromHighlight(docHighlights[0]);
-            }
-            return;
-        }
-        if (event.altKey && (event.key === "s" || event.key === "S")) {
-            event.preventDefault();
-            event.stopPropagation();
-            void takeSnapshot();
-            return;
-        }
         if (event.altKey && (event.key === "z" || event.key === "Z")) {
             event.preventDefault();
             event.stopPropagation();
             toggleFoldReader();
             return;
         }
-        const root = readerRoot;
-        const target = event.target instanceof Element ? event.target : null;
-        const active = document.activeElement;
-        const blockedTarget = target?.closest('input, textarea, select, button, a, [role="textbox"], [role="combobox"], [role="menu"], [role="menuitem"], [role="dialog"], [contenteditable]:not([contenteditable="false"])');
-        if (event.key === "Escape") {
-            if (searchOpen) {
-                event.preventDefault();
-                event.stopPropagation();
-                closeReaderSearch();
-                return;
-            }
-            if (shortcutHelp) {
-                event.preventDefault();
-                event.stopPropagation();
-                shortcutHelp = false;
-                return;
-            }
-            if (moreToolsOpen || appearanceOpen) {
-                event.preventDefault();
-                event.stopPropagation();
-                moreToolsOpen = false;
-                appearanceOpen = false;
-                return;
-            }
-            if (aiResult || questionResult) {
-                event.preventDefault();
-                event.stopPropagation();
-                aiResult = null;
-                questionResult = null;
-                return;
-            }
-            if (ghostreaderOpen || ghostreaderResult) {
-                event.preventDefault();
-                event.stopPropagation();
-                cancelGhostreader();
-                ghostreaderOpen = false;
-                ghostreaderSnapshot = null;
-                return;
-            }
-            if (excerpt || memoInputOpen) {
-                event.preventDefault();
-                event.stopPropagation();
-                excerpt = null;
-                memoInputOpen = false;
-                return;
-            }
-            if (immersive) {
-                event.preventDefault();
-                event.stopPropagation();
-                void exitImmersive();
-                return;
-            }
-            return;
-        }
-        if (isFindShortcut(event) || (event.key === "/" && mode === "read" && !blockedTarget && !modalOpen && !event.ctrlKey && !event.altKey && !event.metaKey)) {
-            event.preventDefault();
-            event.stopPropagation();
-            searchOpen = true;
-            return;
-        }
-        if ((event.key === " " || event.key === "Spacebar") && mode === "read" && !blockedTarget && !modalOpen && !event.ctrlKey && !event.altKey && !event.metaKey) {
-            event.preventDefault();
-            event.stopPropagation();
-            revealReaderToolbar(600);
-            const scroller = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-content, .protyle-preview, .protyle-wysiwyg") ?? [])
-                .find((element) => element.clientHeight > 0 && element.scrollHeight > element.clientHeight + 1) ?? protyleHost;
-            scroller?.scrollBy({ top: (event.shiftKey ? -1 : 1) * Math.max(200, (scroller.clientHeight || 600) * 0.8), behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
-            return;
-        }
-        const action = readerShortcut({
-            key: event.key, mode, focused: Boolean(root && active && root.contains(active) && root.getClientRects().length),
-            blocked: Boolean(blockedTarget || modalOpen), defaultPrevented: event.defaultPrevented,
-            isComposing: event.isComposing, keyCode: event.keyCode, ctrlKey: event.ctrlKey,
-            altKey: event.altKey, metaKey: event.metaKey, shiftKey: event.shiftKey, repeat: event.repeat,
-        });
-        if (!action || !docId) return;
-        if (action === "openSource") {
-            event.preventDefault();
-            event.stopPropagation();
-            openSource();
-            return;
-        }
-        if (action === "toggleImmersive") {
-            event.preventDefault();
-            event.stopPropagation();
-            if (immersive) exitImmersive();
-            else enterImmersive();
-            return;
-        }
-        if (action === "copyBlockRef") {
-            event.preventDefault();
-            event.stopPropagation();
-            void copyArticleBlockRef();
-            return;
-        }
-        if (action === "later") {
-            if (!context || context.id !== docId || statusBusy || context.status === "later") return;
-            event.preventDefault();
-            event.stopPropagation();
-            void writeStatus("later");
-            return;
-        }
-        if (action === "reference") {
-            if (!context || context.id !== docId || statusBusy || context.status === "reference") return;
-            event.preventDefault();
-            event.stopPropagation();
-            void writeStatus("reference");
-            return;
-        }
-        if (action === "done" && (!context || context.id !== docId || statusBusy || context.status === "done")) return;
-        if (action === "excerpt") {
-            excerpt = excerptFromSelection(protyleHost, window.getSelection(), docId);
-            if (!excerpt?.text || !docId || excerptBusy) return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        if (action === "nextHighlight") {
-            jumpToNextHighlight();
-            return;
-        }
-        if (action === "prevHighlight") {
-            jumpToPrevHighlight();
-            return;
-        }
-        if (action === "scrollDown" || action === "scrollUp") {
-            revealReaderToolbar(600);
-            const scroller = Array.from(protyleHost?.querySelectorAll<HTMLElement>(".protyle-content, .protyle-preview") ?? [])
-                .find((element) => element.clientHeight > 0 && element.scrollHeight > element.clientHeight + 1) ?? protyleHost;
-            scroller?.scrollBy({ top: (action === "scrollDown" ? 1 : -1) * Math.max(80, (scroller.clientHeight || 500) / 4), behavior: "auto" });
-        } else if (action === "edit") setMode("edit");
-        else if (action === "done") void writeStatus("done");
-        else if (action === "excerpt") void quoteExcerpt();
-        else shortcutHelp = !shortcutHelp;
+        handleReaderKey(event, readerKeyContext);
     }
 
     $effect(() => {

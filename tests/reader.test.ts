@@ -17,6 +17,12 @@ import { createLatestRequestGate } from "../src/libs/latest-request.ts";
 import { createFlashcardCloseController } from "../src/ui/flashcard-close-controller.ts";
 import { shouldRestorePopoverFocus } from "../src/domain/popover-focus.ts";
 
+const readReaderTab = () => [
+    readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/ui/reader/reader-keyboard.ts", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/ui/reader/reader-speech.ts", import.meta.url), "utf8"),
+].join("\n");
+
 const escape = (value: string) => value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -132,8 +138,8 @@ test("上下文请求：迟到的旧文响应不能覆盖新文，卸载使当�
 });
 
 test("ReaderTab 快捷键接线：稍后读(A)、打开原文(O)与帮助浮层Escape关闭（T-3401）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
-    assert.match(tab, /if \(action === "later"\) \{[\s\S]*?void writeStatus\("later"\);/);
+    const tab = readReaderTab();
+    assert.match(tab, /if \(action === "later"\) \{[\s\S]*?void (?:ctx\.)?writeStatus\("later"\);/);
     assert.match(tab, /if \(action === "openSource"\) \{[\s\S]*?openSource\(\);/);
     assert.match(tab, /if \(event\.key === "Escape"\) \{[\s\S]*?shortcutHelp = false;/);
     assert.match(tab, /<div><dt><kbd>a<\/kbd><\/dt><dd>\{t\(i18n, "reader\.shortcutLater"\)\}<\/dd><\/div>/);
@@ -142,9 +148,9 @@ test("ReaderTab 快捷键接线：稍后读(A)、打开原文(O)与帮助浮层E
 });
 
 test("ReaderTab 伴读 AI 结果卡片可关闭与问答输入 Escape 清空（T-3402）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
-    assert.match(tab, /if \(aiResult \|\| questionResult\) \{[\s\S]*?aiResult = null;[\s\S]*?questionResult = null;/);
-    assert.match(tab, /if \(immersive\) \{[\s\S]*?void exitImmersive\(\);/);
+    const tab = readReaderTab();
+    assert.match(tab, /if \((?:ctx\.)?aiResult \|\| (?:ctx\.)?questionResult\) \{[\s\S]*?(?:ctx\.)?aiResult = null;[\s\S]*?(?:ctx\.)?questionResult = null;/);
+    assert.match(tab, /if \((?:ctx\.)?immersive\) \{[\s\S]*?void (?:ctx\.)?exitImmersive\(\);/);
     assert.match(tab, /if \(event\.key === "Escape" && question\) \{ event\.stopPropagation\(\); question = ""; \}/);
     assert.match(tab, /onclick=\{\(\) => \{ aiResult = null; \}\}>[\s\S]*?\{t\(i18n, "action\.close"\)\}/);
     assert.match(tab, /onclick=\{\(\) => \{ questionResult = null; \}\}>[\s\S]*?\{t\(i18n, "action\.close"\)\}/);
@@ -164,7 +170,7 @@ test("buildAiCalloutBlockDom 格式化与 ReaderTab 插入正文开头接线（T
     assert.equal(buildAiCalloutBlockDom("", { title: "空" }, escape), "");
     assert.equal(buildAiCalloutBlockDom("   \n\n  ", { title: "空" }, escape), "");
 
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     assert.match(tab, /insertAiCalloutToDocument/);
     assert.match(tab, /insertAiResultCallout/);
     assert.match(tab, /insertQuestionCallout/);
@@ -172,9 +178,9 @@ test("buildAiCalloutBlockDom 格式化与 ReaderTab 插入正文开头接线（T
 });
 
 test("ReaderTab 正文搜索与高亮批注伴生栏接线（T-3419 与批注优化）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     assert.match(tab, /import ReaderSearch from "\.\/ReaderSearch\.svelte";/);
-    assert.match(tab, /import \{ isFindShortcut \} from "\.\.\/domain\/reader-search";/);
+    assert.match(tab, /import \{ isFindShortcut \} from "[./]+(?:\.\.\/)?domain\/reader-search";|import \{ isFindShortcut \} from "\.\.\/\.\.\/domain\/reader-search";/);
     assert.match(tab, /import \{ listDocHighlights, type HighlightItem \} from "\.\.\/services\/highlights";/);
     assert.match(tab, /import \{ estimateReadingPercentage \} from "\.\.\/domain\/reading-position";/);
     assert.match(tab, /<ReaderSearch bind:open=\{searchOpen\}/);
@@ -209,7 +215,7 @@ test("ReaderTab 正文搜索与高亮批注伴生栏接线（T-3419 与批注优
     assert.match(tab, /examFromHighlight\(hl\)/);
     assert.match(tab, /class="glean-reader__floating-progress"/);
     assert.match(tab, /\{t\(i18n, "reader\.remainingMinutes", \{ n: remainingMinutes \}\)\}/);
-    assert.match(tab, /if \(excerpt \|\| memoInputOpen\) \{/);
+    assert.match(tab, /if \((?:ctx\.)?excerpt \|\| (?:ctx\.)?memoInputOpen\) \{/);
     assert.match(tab, /class="glean-reader__floating-speech"/);
     assert.match(tab, /class="glean-reader__speech-pulse"/);
     assert.match(tab, /onclick=\{toggleSpeechPause\}/);
@@ -222,7 +228,7 @@ test("ReaderTab 正文搜索与高亮批注伴生栏接线（T-3419 与批注优
 });
 
 test("ReaderTab 顶栏红心收藏按钮、Alt+F/Alt+C 快捷键与帮助说明（T-3498 / T-3516）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     assert.match(tab, /glean-reader__toolbar-fav/);
     assert.match(tab, /toggleFavorite/);
     assert.match(tab, /event\.altKey && \(event\.key === "f" \|\| event\.key === "F"\)/);
@@ -245,7 +251,7 @@ test("ReaderTab 顶栏红心收藏按钮、Alt+F/Alt+C 快捷键与帮助说明�
 });
 
 test("ReaderTab 大纲项章节块引用复制与过滤框 Escape 清空接线（T-3506）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     assert.match(tab, /copyOutlineBlockRef/);
     assert.match(tab, /glean-reader__outline-copy-ref/);
     assert.match(tab, /glean-reader__outline-row/);
@@ -253,7 +259,7 @@ test("ReaderTab 大纲项章节块引用复制与过滤框 Escape 清空接线�
 });
 
 test("GL-UX-03: ReaderTab 切文不重置 companionTab，加载/保存伴生栏偏好", () => {
-    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const reader = readReaderTab();
     assert.doesNotMatch(reader, /readingPercentage = null;\s*companionTab = "notes";/, "文档加载重置块不得强制回到 notes");
     assert.match(reader, /prefs\.readerCompanionTab/, "ReaderTab 应读取持久化的 readerCompanionTab");
     assert.match(reader, /readerCompanionTab:\s*next/, "ReaderTab 切换 tab 应保存 readerCompanionTab");
@@ -262,7 +268,7 @@ test("GL-UX-03: ReaderTab 切文不重置 companionTab，加载/保存伴生栏�
 });
 
 test("GL-UX-11: 摘录卡移除整卡 role=button，原文按钮与更多菜单不再互相劫持", () => {
-    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const reader = readReaderTab();
     assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*role="button"/, "摘录卡容器不得再是 role=button");
     assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*tabindex="0"/, "摘录卡容器不得再整卡进入 Tab 顺序");
     assert.doesNotMatch(reader, /glean-reader__highlight-card[^>]*onclick=/, "摘录卡容器不得再绑定整卡点击");
@@ -271,7 +277,7 @@ test("GL-UX-11: 摘录卡移除整卡 role=button，原文按钮与更多菜单�
 });
 
 test("GL-UX-04: 伴生栏一级直达 AI 伴读与五阶分层", () => {
-    const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const reader = readReaderTab();
     const navStart = reader.indexOf('<div class="glean-reader__side-nav" role="tablist"');
     const navEnd = reader.indexOf("{#if isWechatArticle", navStart);
     const nav = reader.slice(navStart, navEnd);
@@ -435,7 +441,7 @@ test("12.40 阅读排版：桌面 16/18/21/24 默认 18px、行高 1.78、宽度
 });
 
 test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390 触控不低于 44px", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     const scss = readFileSync(new URL("../src/styles/components/reader-typography.scss", import.meta.url), "utf8");
     const popoverStart = tab.indexOf("id={appearancePanelId}");
     const popoverEnd = tab.indexOf("</details>", popoverStart);
@@ -451,7 +457,7 @@ test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390
 });
 
 test("12.52 阅读器：正文两端对齐 + 自由栏宽（滑块/拖拽手柄，移动隐藏，不改编辑与原网页）", () => {
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     const scss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
     // 仅阅读模式正文段落两端对齐；标题/列表/代码块/表格/引用/编辑模式不被该规则命中。
     assert.match(scss, /\.glean-reader\[data-reader-mode="read"\]\s+\.glean-reader__host\s+\.protyle-preview > \.b3-typography\s+:is\(p, \[data-type="NodeParagraph"\]\):not\(blockquote \*, li \*, td \*, th \*, pre \*\)\s*\{[^}]*text-align:\s*justify;[^}]*text-justify:\s*inter-ideograph;/);
@@ -493,7 +499,7 @@ test("12.40 移动端阅读外观：四档 15/16/18/21 与统一 CSS 变量映�
 
 test("12.40 ActionPopover 现代化：分组/图标/kbd/aria-checked/菜单焦点与 roving 键盘", () => {
     const pop = readFileSync(new URL("../src/ui/ActionPopover.svelte", import.meta.url), "utf8");
-    const tab = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
+    const tab = readReaderTab();
     const scss = readFileSync(new URL("../src/styles/components/action-popover.scss", import.meta.url), "utf8");
     const indexScss = readFileSync(new URL("../src/index.scss", import.meta.url), "utf8");
     assert.match(pop, /menu\?: boolean;/);
