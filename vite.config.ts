@@ -1,9 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import zipPack from "vite-plugin-zip-pack";
 import fg from "fast-glob";
 
 import { useLiveReload } from "./scripts/siyuan_live_reload.js";
@@ -71,6 +72,49 @@ console.log("isSrcmap=>", isSrcmap);
 console.log("outputDir=>", outputDir);
 if (chunkTarget) console.log("chunkTarget=>", chunkTarget);
 
+function resolveReleaseZipMtime(): Date {
+    const envEpoch = Number.parseInt(process.env.SOURCE_DATE_EPOCH || "", 10);
+    if (Number.isFinite(envEpoch) && envEpoch > 0) return new Date(envEpoch * 1000);
+    const calver = /^(\d{4})\.(\d{1,2})\.(\d{1,2})(?:$|[.-])/.exec(String(pluginManifest.version || ""));
+    if (calver) return new Date(Date.UTC(Number(calver[1]), Number(calver[2]) - 1, Number(calver[3]), 12, 0, 0));
+    return new Date(Date.UTC(2026, 0, 1, 12, 0, 0));
+}
+const RELEASE_ZIP_MTIME = resolveReleaseZipMtime();
+function deterministicZipPack(options: { inDir: string; outDir: string; outFileName: string }): Plugin {
+    return {
+        name: "deterministic-zip-pack",
+        apply: "build",
+        enforce: "post",
+        closeBundle: {
+            sequential: true,
+            async handler() {
+                const req = createRequire(import.meta.url);
+                const jszipPath = req.resolve("jszip", { paths: [req.resolve("vite-plugin-zip-pack")] });
+                const JSZip = req(jszipPath);
+                const zip = new JSZip();
+                function addDir(dir: string, zipFolder: any) {
+                    const entries = readdirSync(dir).sort();
+                    for (const entry of entries) {
+                        const fullPath = resolve(dir, entry);
+                        const stat = statSync(fullPath);
+                        if (stat.isDirectory()) {
+                            zipFolder.file(entry, null, { dir: true, date: RELEASE_ZIP_MTIME });
+                            addDir(fullPath, zipFolder.folder(entry));
+                        } else {
+                            zipFolder.file(entry, readFileSync(fullPath), { date: RELEASE_ZIP_MTIME });
+                        }
+                    }
+                }
+                addDir(resolve(options.inDir), zip);
+                const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 9 } });
+                writeFileSync(resolve(options.outDir, options.outFileName), buffer);
+                const digest = createHash("sha256").update(buffer).digest("hex");
+                console.log(`  - Deterministic package.zip generated (${buffer.length} bytes, SHA-256: ${digest})`);
+            },
+        },
+    };
+}
+
 export default defineConfig(buildTarget === "kernel" ? {
     build: {
         outDir: outputDir,
@@ -87,7 +131,7 @@ export default defineConfig(buildTarget === "kernel" ? {
             plugins: isDev ? [
                 watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts"]),
             ] : [
-                zipPack({
+                deterministicZipPack({
                     inDir: "./dist",
                     outDir: "./",
                     outFileName: "package.zip",
@@ -191,7 +235,7 @@ export default defineConfig(buildTarget === "kernel" ? {
                    集市包会被 WebDAV 同步按 mtime 判旧而回滚用户已装的新版
                    （siyuan-speed-switch 0.23.1 实故）。vite-plugin-zip-pack
                    直接采用 dist 文件落盘时间，满足该约束。 */
-                zipPack({
+                deterministicZipPack({
                     inDir: "./dist",
                     outDir: "./",
                     outFileName: "package.zip"
