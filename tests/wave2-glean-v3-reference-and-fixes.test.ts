@@ -242,7 +242,7 @@ test("2. 快捷键 B 与 4 入口零膨胀参考·归档 UI 契约", () => {
 });
 
 test("3. 只读态 TTS/回顶、切模式进度锁定、手机底栏防遮挡与热力图色系统一", async () => {
-    const reader = read("src/ui/ReaderTab.svelte");
+    const reader = read("src/ui/ReaderTab.svelte") + "\n" + read("src/ui/reader/reader-speech.ts");
     assert.match(reader, /speechBodyText\(\)[\s\S]*?\.protyle-preview:not\(\.fn__none\)/);
     assert.match(reader, /scrollToTop\(\)[\s\S]*?\.protyle-preview:not\(\.fn__none\)/);
     assert.match(reader, /restoreWriteFrozen/);
@@ -551,7 +551,7 @@ test("8. Neon P0/P1/P2 回归：MobileReadingBar body Portal 避让 #mobileBotto
     assert.match(mobileBar, /--glean-protyle-mobile-bottom-pad/);
     assert.match(mobileBar, /shortLabelKey/);
 
-    const readerSrc = read("src/ui/ReaderTab.svelte");
+    const readerSrc = read("src/ui/ReaderTab.svelte") + "\n" + read("src/ui/reader/reader-speech.ts");
     assert.match(readerSrc, /function isVisibleProtylePane/);
     assert.match(readerSrc, /el\.closest\("\.fn__none"\)/);
     assert.match(readerSrc, /function resolveActiveScrollContainer/);

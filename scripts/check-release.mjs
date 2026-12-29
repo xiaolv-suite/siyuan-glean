@@ -43,6 +43,8 @@ const REQUIRED_CHUNK_FILES = [
     "chunks/lifecycle-dialogs.css",
     "chunks/reader-dialogs.js",
     "chunks/reader-dialogs.css",
+    "chunks/reader-tab.js",
+    "chunks/reader-tab.css",
     "chunks/workbench-preview.js",
     "chunks/workbench-preview.css",
     "chunks/dock-panel.js",

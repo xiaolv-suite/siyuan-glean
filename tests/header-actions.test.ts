@@ -5,6 +5,11 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
+const readReaderTab = () => [
+    read("src/ui/ReaderTab.svelte"),
+    read("src/ui/reader/reader-keyboard.ts"),
+    read("src/ui/reader/reader-speech.ts"),
+].join("\n");
 
 test("wide workbench header exposes prototype capture plus popup, organize and settings actions", () => {
     const source = read("src/ui/DockPanel.svelte");
@@ -910,7 +915,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     // 60. 5 阶语义折叠交互阅读器 (Folded Reader) WAI-ARIA、1-5 数字键缩放、双栏滚动联动与保真契约守门
     const freshFoldedReader = read("src/ui/FoldedReaderView.svelte");
-    const freshReaderTab = read("src/ui/ReaderTab.svelte");
+    const freshReaderTab = readReaderTab();
     const freshFoldedScss = read("src/styles/components/folded-reader.scss");
 
     assert.match(freshFoldedReader, /<div\s+class="glean-fold-reader__levels"\s+role="radiogroup"/);

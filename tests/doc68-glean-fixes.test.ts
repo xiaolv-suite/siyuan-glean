@@ -39,16 +39,17 @@ test("2. DockPanel keyboardContext 检测 .glean-preview-pane 时跳过列表单
 });
 
 test("3. ReaderTab 按 Esc 在清空 excerpt 之前先关闭 Ghostreader 并调用 cancelGhostreader()", () => {
-    const reader = read("src/ui/ReaderTab.svelte");
+    const reader = read("src/ui/ReaderTab.svelte") + "\n" + read("src/ui/reader/reader-keyboard.ts");
     const escBlockStart = reader.indexOf('if (event.key === "Escape")');
     const escBlockEnd = reader.indexOf("if (isFindShortcut(event)", escBlockStart);
     const escBlock = reader.slice(escBlockStart, escBlockEnd);
 
-    const ghostIdx = escBlock.indexOf("if (ghostreaderOpen || ghostreaderResult)");
-    const excerptIdx = escBlock.indexOf("if (excerpt || memoInputOpen)");
+    const ghostIdx = escBlock.indexOf("ctx.ghostreaderOpen || ctx.ghostreaderResult");
+    const excerptIdx = escBlock.indexOf("if (ctx.excerpt || ctx.memoInputOpen)");
     assert.ok(ghostIdx >= 0, "Escape 分支必须检查 ghostreaderOpen || ghostreaderResult");
     assert.ok(excerptIdx > ghostIdx, "Ghostreader 关闭优先级必须高于清空 excerpt");
     assert.match(escBlock.slice(ghostIdx, excerptIdx), /cancelGhostreader\(\)/);
+    assert.ok(excerptIdx > ghostIdx, "excerpt 分支需带 ctx 前缀并位于 Ghostreader 之后");
 });
 
 test("4. ReaderTab 伴生栏在 all 分支下消除 <details> 与 <summary> 重复 id={highlightsTitleId}", () => {

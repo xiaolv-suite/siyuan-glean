@@ -8770,8 +8770,6 @@ svg.glean-empty__mascot,
         max-width: 100% !important;
         width: 100% !important;
         display: flex !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
         gap: 4px !important;
         padding-bottom: 2px !important;
     }
@@ -14025,10 +14023,8 @@ body.b3-theme-dark .glean-panel--mobile,
 
 /* BL-34: 伴生栏极简悬浮圆点胶囊模式 */
 .glean-reading-context--pill {
-    width: auto !important;
     min-width: 0 !important;
     padding: 4px 8px !important;
-    border-radius: var(--glean-radius-pill) !important;
     position: fixed;
     bottom: calc(16px + var(--glean-keyboard-inset, 0px));
     right: 24px;
@@ -19205,10 +19201,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-settings .glean-settings__search .glean-nb-search__input { font-size: 16px; }
     .glean-settings__search-item { min-height: 56px; }
 }
-@media (forced-colors: active) {
-    .glean-settings__search-item:focus-visible,
-    .glean-settings [data-settings-search-hit="true"] { outline: 2px solid Highlight !important; }
-}
+/* 设置搜索的强制色焦点环由上方统一 forced-colors 块覆盖，避免尾部叠层重复 !important。 */
 @media (prefers-reduced-motion: reduce) {
     .glean-settings [data-settings-search-hit="true"] { transition: none; }
 }

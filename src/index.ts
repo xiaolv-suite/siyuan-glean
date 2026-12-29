@@ -323,12 +323,12 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
                 plugin.destroyedReaderTabIds.delete(this.tab.id);
                 plugin.attachReaderTabModel?.(this.tab.id, this);
                 const container = document.createElement("div"); container.className = "glean-tab-root fn__flex-1"; this.element.appendChild(container);
-                // 阅读页整页在 reader-dialogs 懒分包里：只有真正打开阅读页签时才加载，
-                // 主包不再为 357 KB 的 ReaderTab 付首屏代价。契约与弹层同一套（四态 + 重试）。
+                // 阅读页整页在独立 reader-tab 懒分包里：只有真正打开阅读页签时才加载，
+                // 主包不再为 357 KB 的 ReaderTab 付首屏代价；弹窗类留在 reader-dialogs。契约与弹层同一套（四态 + 重试）。
                 this.__gleanReaderInstance = mount(ChunkHostMount, {
                     target: container,
                     props: {
-                        chunkName: "reader-dialogs",
+                        chunkName: "reader-tab",
                         title: t(plugin.i18n, "reader.title"),
                         loadingText: t(plugin.i18n, "chunk.loadingDefault"),
                         i18n: plugin.i18n,
