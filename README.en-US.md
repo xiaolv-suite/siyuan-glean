@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.54**
+**Current version: v2026.12.56**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.54 Settings Global Search, SiYuan 1.3.0 Compatibility and Dependency Maintenance
+## 📝 Recent Updates · 2026.12.56 Clip Template Header, Bracket URL Evidence and Plain-Text Stat Fixes (P0-3)
 
-**v2026.12.54 (2026-12-28)**
+**v2026.12.56 (2026-12-29)**
 
-> Follows the previous release. This v2026.12.54 unified release for Lv Glean adds global settings search (`/` or `Ctrl/Cmd+K`, covering 43 main settings across 8 categories with keyboard navigation, jump and highlight, read-only positioning); adapts to SiYuan 1.3.0's nullable `openTab()` return; upgrades five minor/patch devDependencies (Svelte upgrade deferred to keep the only-decrease chunk ratchet); and fixes stale status pointers. User Markdown, budget JSON, gates and test baselines are unchanged.
+> Follows the previous release. This v2026.12.56 unified release for Lv Glean fixes three P0-3 defects in the real clip/migration path: the official default clip template header no longer counts title/site/excerpt/date lines as article body (an empty body no longer reports 34 words/fulltext, and a 10-character body is no longer inflated to 46 words); URL extraction/comparison supports paired parentheses such as Wikipedia `Mercury_(planet)` and `%28/%29` percent-encoding (pixnet template lines match as `clipper-template` source evidence); `stripMarkdown` preserves fenced/inline code text and strips HTML tags/attributes (`data-type` etc. no longer count as body words). User Markdown, budget JSON, gates and test baselines are unchanged, and lv-kit is untouched.
 
-- **Global settings search**: the settings header search box focuses with `/` (never stealing input typing) or `Ctrl/Cmd+K`; NFKC/lowercase/whitespace normalization, multi-term AND and title/description/alias weighting; `Enter` opens the first hit, arrow keys/`Home`/`End`/`Esc` keyboard flow; read-only category switch, centered scroll, focusing the first control and ~1.8s highlight; conditional rows fall back to their owning switch group; long-task panels stay mounted while searching, no settings are written and drafts are kept.
-- **SiYuan 1.3.0 compatibility**: nullable `openTab()` returns are guarded — reader tab falls back to the same native document when opening fails, and workspace tab failure returns null with a prompt.
-- **Dependency & docs maintenance**: upgrades Vite 8.4.6 / plugin-svelte 7.4.0 / sass 1.109.0 / svelte-check 4.8.2 / @types/node 26.6.12 (5 minor/patch devDependencies); Svelte upgrade remains OPEN (5.62+ injects `init-operations`, pushing five IIFE chunks over the only-decrease ratchet; budget JSON untouched); corrects stale G-01/G-02/G-03/G-12/Q-01 status pointers.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability` and bazaar preflight results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
+- **Template header excluded from word count**: only the leading metadata region skips the official template's `- Title - Site`, source link, excerpt and `- YYYY-MM-DD HH:mm:ss` date lines; ordinary body lists and later template-like lines stay; `stripFrontmatter` matches only real `key: value` YAML frontmatter.
+- **Bracket and encoded URLs**: a closing `)` in `Mercury_(planet)` is no longer trimmed as punctuation; decoded template text matches percent-encoded hrefs after harmless normalization, giving candidate/migration/edit the full source URL.
+- **Visible text in `stripMarkdown`**: fenced code blocks (backtick/tilde fences, nested 4-backtick fences) and inline code keep their content; HTML tag attributes/comments/doctype, entities, reference definitions and autolinks are handled as visible text with code segments stashed.
+- **Verification**: 8 new inline regression tests; `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability` and bazaar preflight results are in `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`; local build numbers are filled in the build commit.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.54 (2026-12-28)**: Settings global search, SiYuan 1.3.0 compatibility and dependency maintenance — settings header search focuses with `/` or `Ctrl/Cmd+K` across 43 main settings in 8 categories with keyboard navigation and ~1.8s highlight (read-only, no settings writes); nullable `openTab()` guards (reader tab falls back to the native doc, workspace tab returns null with a prompt); five minor/patch devDependencies upgraded while Svelte stays OPEN; stale status pointers fixed; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.53 (2026-12-28)**: Justified reader body and freely resizable reading width (hotfix) — only body paragraphs in reading mode enable justification while headings/quotes/lists/code blocks/tables and edit mode stay unaffected; drag handles on the paper edges plus a free-width slider (640–1600px), px readout, reset to default and persistence in preferences, with mobile staying full width and hiding handles/slider; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.52 (2026-12-28)**: Highlight/underline direct-to-in-place flashcards (G-07) and maintenance closeout — when Lv Cards is installed and the source doc/block is valid, highlights turn into in-place attribute flashcards without a standalone card document, keeping fallbacks when Lv Cards is missing or the source changes; cleans stale CURRENT-STATUS pointers and bumps 6 GitHub Actions dependency updates; user Markdown, budget JSON and test baselines untouched.
 - **v2026.12.51 (2026-12-28)**: mobile/coarse-pointer auto-focus guard and mobile reader bar/search/topbar spacing polish, A3 audit follow-up with global CSS slimming and chunk CSS brought into the read-only budget ratchet, plus lv-kernel-mcp and lv-kit hardening sync; user Markdown, budget JSON and shared kit untouched.

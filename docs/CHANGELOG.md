@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.56 - 2026-12-29
+
+### 剪藏模板头误计正文、URL 括号来源证据与 stripMarkdown 失真修复（P0-3）
+
+> 承接 `v2026.12.54`（上一版）。本版为 v2026.12.56 统一发版之拾遗仓：修复真实剪藏/迁移链路的 3 项 P0-3 缺陷（官方默认剪藏模板元数据行误计正文；URL 提取/对比不兼容成对括号与百分号编码；`stripMarkdown` 丢弃代码文本并把 HTML 标签属性当正文）；不改用户原始 Markdown，不改预算 JSON/门禁/测试基线，不改 lv-kit。
+
+- **模板元数据行不再误计正文**：`src/domain/content.ts` 仅在文档开头元数据区精准跳过官方默认剪藏模板的 `- 标题 - 站点`、来源链接、摘要与 `- YYYY-MM-DD HH:mm:ss` 日期行，正文普通列表与后段模板样式行保持不动；`src/domain/url.ts` 的 `stripFrontmatter` 只匹配真正 `key: value` YAML 前言。空正文不再虚报 34 字/fulltext，10 字正文不再虚高为 46 字。
+- **URL 提取/对比兼容成对括号与百分号编码**：`src/domain/url.ts` 新增 `comparableUrl` / `findMarkdownLinks` / `parseStandaloneMarkdownLink` / `trimUrlPunctuation`；`src/domain/candidate-policy.ts` 与 `src/domain/migrate.ts` 支持 Wikipedia `Mercury_(planet)` 等成对括号 URL 不再截断 `)`，pixnet 模板解码文字与 `%28/%29` 编码 href 正确匹配为 `clipper-template` 来源证据。
+- **`stripMarkdown` 保留代码语义文本并剥离 HTML 标签/属性**：`src/domain/migrate.ts` 围栏/行内代码（含 4 反引号嵌套）保留内容仅去围栏与反引号；HTML 标签/属性/注释/doctype、HTML 实体、引用定义、自动链接与引用前缀按可见文本处理，代码段占位保护，避免代码密集页面字数归零或 `data-type` 等属性词虚高。
+- **回归与门禁**：新增 8 个内联回归测试（`tests/content-url.test.ts`、`tests/candidate-policy.test.ts`、`tests/migrate.test.ts`）；2 个旧空正文样本改为纯图片空输入、旧「code() 被删」断言改为保留；`package.json` / `plugin.json` / `PLUGIN_VERSION`、中英文 README、根目录与 `docs/` CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md` 统一升级 `2026.12.56`；本地构建与门禁实测值在 build commit 回填。
+
+- **本地构建（2026-12-29，Windows 本地构建）**：`dist/index.js` 675946 B（gzip 220476 B）、`dist/index.css` 570898 B（gzip 77045 B）、`package.zip` 2372446 B / SHA-256 `bd7e58fc5539ba77627816c62e04a380176431a5d1fdf47231c13523349955af`；`pnpm check` PASS（0 errors / 0 warnings）、`pnpm test` 2252 tests / 2251 pass / 0 fail / 1 skipped、`pnpm check:bundle` PASS（主包 220476 B ≤ 277868 B，31 文件 raw 3928582 B / gzip 1108922 B）、`pnpm check:release` PASS、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.56` BAZAAR_PREFLIGHT_OK（listed=2026.12.54, zip=2372446B）、`release.py bazaar-check --version 2026.12.56` BAZAAR_GATE_OK。
+
 ## v2026.12.54 - 2026-12-28
 
 ### 设置页全局搜索、SiYuan 1.3.0 兼容适配与依赖维护
