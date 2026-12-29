@@ -355,7 +355,7 @@ test("读取正文期间关闭 AI，执行中的总结也不调用模型", async
     assert.equal(await usageToday(fixture.plugin), 0);
 });
 
-for (const markdown of ["", " \n\t ", "![image](assets/test.png)\n\n```js\nignored code\n```\n{: id=\"empty\"}"]) {
+for (const markdown of ["", " \n\t ", "![image](assets/test.png)\n{: id=\"empty\"}"]) {
     test(`总结空文本 ${JSON.stringify(markdown)} 如实失败且不调用模型`, async () => {
         const fixture = harness(markdown);
         assert.deepEqual(await readerSummarize(fixture.plugin, docId, fixture.settings), { ok: false, skipped: "error" });

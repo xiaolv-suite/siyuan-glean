@@ -8,7 +8,7 @@
  */
 
 import { ATTR, CLIP_STATUSES, siteFromUrl } from "./schema.ts";
-import { normalizeUrl } from "./url.ts";
+import { comparableUrl, normalizeUrl, parseStandaloneMarkdownLink, stripFrontmatter, trimUrlPunctuation } from "./url.ts";
 import { splitHPath } from "./hpath.ts";
 
 export const CANDIDATE_EVIDENCE = [
@@ -62,15 +62,6 @@ function isHttpUrl(value: string): boolean {
     return !/\s/.test(value.trim()) && Boolean(normalizeUrl(value));
 }
 
-/** 去掉 markdown 链接行末的常见标点，但不改变 URL 的路径/查询语义。 */
-function trimUrl(value: string): string {
-    return value.trim().replace(/[),.;!?'"\]]+$/, "");
-}
-
-function comparableUrl(value: string): string {
-    return normalizeUrl(value);
-}
-
 function hasExactClipTag(...sources: Array<string | string[] | undefined>): boolean {
     for (const source of sources) {
         const items = Array.isArray(source) ? source : String(source ?? "").split(/[,，\s]+/);
@@ -89,22 +80,27 @@ function templateUrl(markdown: string | undefined): { url: string; evidence: Can
     if (!markdown) return null;
     // 思源导出会在正文前加 YAML frontmatter；它不是剪藏正文行，不应挤掉
     // 官方模板链接的前十行资格窗口。
-    const body = markdown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+    const body = stripFrontmatter(markdown);
     const lines = body.split(/\r?\n/).slice(0, 10);
-    const markdownLink = /^\s*[-*+]\s+\[([^\]]+)\]\((https?:\/\/[^)\s]+)(?:\s+"[^"]*")?\)\s*$/i;
+    const listMarker = /^\s*[-*+]\s+/;
     const bareUrl = /^\s*(https?:\/\/\S+)\s*$/i;
     for (const line of lines) {
-        const match = markdownLink.exec(line);
-        if (match) {
-            const text = trimUrl(match[1]);
-            const href = trimUrl(match[2]);
-            if (isHttpUrl(text) && isHttpUrl(href) && comparableUrl(text) === comparableUrl(href)) {
-                return { url: href, evidence: "clipper-template" };
+        const marker = listMarker.exec(line);
+        if (marker) {
+            const link = parseStandaloneMarkdownLink(line.slice(marker[0].length));
+            if (link) {
+                const text = trimUrlPunctuation(link.text);
+                const href = trimUrlPunctuation(link.href);
+                const textKey = comparableUrl(text);
+                if (isHttpUrl(text) && isHttpUrl(href) && textKey !== "" && textKey === comparableUrl(href)) {
+                    return { url: href, evidence: "clipper-template" };
+                }
             }
         }
         const bare = bareUrl.exec(line);
-        if (bare && isHttpUrl(trimUrl(bare[1]))) {
-            return { url: trimUrl(bare[1]), evidence: "source-line" };
+        if (bare) {
+            const url = trimUrlPunctuation(bare[1]);
+            if (isHttpUrl(url)) return { url, evidence: "source-line" };
         }
     }
     return null;

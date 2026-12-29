@@ -43,12 +43,62 @@ test("尾随标点被清理", () => {
     assert.equal(first.url, "https://example.com/a");
 });
 
-test("stripMarkdown：代码块/图片/链接/标题标记移除", () => {
+test("URL 成对括号不被误当标点截断（P0-3）", () => {
+    const wiki = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    assert.equal(extractUrlCandidates(wiki)[0].url, wiki);
+    assert.equal(extractUrlCandidates(`${wiki}.`)[0].url, wiki);
+    assert.equal(extractUrlCandidates(`${wiki}).`)[0].url, wiki);
+    const markdownLink = `- [${wiki}](${wiki})`;
+    const best = bestUrlCandidate(markdownLink);
+    assert.ok(best);
+    assert.equal(best.url, wiki);
+    assert.equal(best.reason, "clipper-template-link");
+});
+
+test("官方模板解码文字与百分号编码 href 视为同一来源（pixnet 形态，P0-3）", () => {
+    const href = "http://stevenhgm.pixnet.net/blog/post/39926056-%e6%96%b0%e7%ab%b9%e5%b0%96%e7%9f%b3_%e7%be%8e%e6%a8%b9%e7%87%9f%e5%9c%b0%e8%b3%9e%e6%a5%93-%282%29";
+    const text = "http://stevenhgm.pixnet.net/blog/post/39926056-新竹尖石_美樹營地賞楓-(2)";
+    const line = `- [${text}](${href})`;
+    const best = bestUrlCandidate(line);
+    assert.ok(best);
+    assert.equal(best.url, href);
+    assert.equal(best.reason, "clipper-template-link");
+});
+
+test("stripMarkdown：代码保留语义文本，图片/链接语法/标题/代码围栏标记移除", () => {
     const stripped = stripMarkdown("# 标题\n\n![](img.png)\n\n[链接](https://x)\n\n```js\ncode()\n```\n\n- 列表项");
-    assert.ok(!stripped.includes("code()"));
+    assert.ok(stripped.includes("code()"));
+    assert.ok(!stripped.includes("```js"));
     assert.ok(!stripped.includes("img.png"));
     assert.ok(stripped.includes("链接"));
     assert.ok(stripped.includes("标题"));
+});
+
+test("stripMarkdown：围栏/行内代码保留内容，HTML 标签属性不进入正文（P0-3）", () => {
+    const stripped = stripMarkdown("点击 <span data-type=\"a\" data-href=\"https://example.com/a_(b)\">这里</span> 查看，调用 <span data-type=\"code\">fetchUser()</span>。");
+    assert.equal(stripped.replace(/\s+/g, " ").trim(), "点击 这里 查看，调用 fetchUser() 。");
+    assert.ok(!stripped.includes("data-type"));
+    assert.ok(!stripped.includes("data-href"));
+    assert.ok(!stripped.includes("span"));
+
+    assert.equal(stripMarkdown("`important`").replace(/\s+/g, " ").trim(), "important");
+    assert.equal(stripMarkdown("请调用 `fetchUser()` 后重试").replace(/\s+/g, " ").trim(), "请调用 fetchUser() 后重试");
+    assert.ok(stripMarkdown("```js\nconst veryLongVariableName = 123;\n```\n正文").includes("veryLongVariableName"));
+    assert.ok(stripMarkdown("~~~js\nconst veryLongVariableName = 123;\n~~~").includes("veryLongVariableName"));
+    const nested = stripMarkdown("````md\n```js\nlet x = 1;\n```\n````");
+    assert.ok(nested.includes("```js"));
+    assert.ok(nested.includes("let x = 1;"));
+});
+
+test("stripMarkdown：HTML 实体/引用定义/标签块按可见文本计数（P0-3）", () => {
+    const div = stripMarkdown("<div class=\"callout warning\">可见正文 <strong>重点</strong></div>");
+    assert.equal(div.replace(/\s+/g, " ").trim(), "可见正文 重点");
+    assert.equal(stripMarkdown("Tom &amp; Jerry").trim(), "Tom & Jerry");
+    assert.equal(stripMarkdown("访问 <https://example.com/some/path> 查看").trim(), "访问 https://example.com/some/path 查看");
+    const reference = stripMarkdown("见 [示例文档][doc] 的说明。\n\n[doc]: https://example.com/very/long/path");
+    assert.ok(reference.includes("示例文档"));
+    assert.ok(!reference.includes("very/long/path"));
+    assert.ok(!reference.includes("][doc]"));
 });
 
 test("批量约束：默认 25，上限 50（规划书 T-1102）", () => {

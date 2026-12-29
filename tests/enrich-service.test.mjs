@@ -258,7 +258,7 @@ test("属性保存失败不退模型额度，队列继续按上限拒绝后续�
     assert.doesNotMatch(JSON.stringify(fixture.files.get("ai-log.json")), /private attribute details/);
 });
 
-for (const markdown of ["", " \n\t ", "![image](assets/test.png)\n\n```js\nignored code\n```\n{: id=\"empty\"}"]) {
+for (const markdown of ["", " \n\t ", "![image](assets/test.png)\n{: id=\"empty\"}"]) {
     test(`空正文 ${JSON.stringify(markdown)} 不调用模型、不记额度且如实失败`, async () => {
         const fixture = harness();
         fixture.documents.set("empty", { markdown });
