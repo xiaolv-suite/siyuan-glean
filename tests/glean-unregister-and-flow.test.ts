@@ -168,6 +168,19 @@ function createHarness() {
                 const ids = [...stmt.matchAll(/'([^']+)'/g)].map((m) => m[1]);
                 return ids.filter((id) => docs.has(id)).map((id) => structuredClone(docs.get(id)!));
             }
+            if (/join\s+attributes\s+a/i.test(stmt) && stmt.includes(ATTR.url)) {
+                return [...docs.values()]
+                    .filter((d) => Boolean(attrs.get(d.id)?.[ATTR.url]))
+                    .map((d) => {
+                        const ial = attrs.get(d.id) ?? {};
+                        return {
+                            ...structuredClone(d),
+                            url: ial[ATTR.url] ?? "",
+                            status: ial[ATTR.status] ?? "",
+                            unregistered: ial[ATTR.unregistered] ?? "",
+                        };
+                    });
+            }
             if (stmt.includes(ATTR.unregistered)) {
                 return [...docs.values()]
                     .filter((d) => Boolean(attrs.get(d.id)?.[ATTR.unregistered]))

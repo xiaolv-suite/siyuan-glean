@@ -5144,21 +5144,21 @@ $effect(() => {
                             {:else if !hasFilters && totalClips === 0}
                                 <div class="glean-empty__quick-cards" role="region" aria-label={t(i18n, "library.quickStart")}>
                                     <button type="button" class="glean-empty__card" disabled={seedingDemoArticles} onclick={() => void handleSeedDemoArticles()}>
-                                        <div class="glean-empty__card-icon"><svg class="glean-icon"><use href="#iconGleanNews" /></svg></div>
+                                        <div class="glean-empty__card-icon"><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanNews" /></svg></div>
                                         <div class="glean-empty__card-text">
                                             <div class="glean-empty__card-title">{t(i18n, "library.seedDemoTitle")}</div>
                                             <div class="glean-empty__card-desc">{t(i18n, "library.seedDemoDesc")}</div>
                                         </div>
                                     </button>
                                     <button type="button" class="glean-empty__card" onclick={() => facade.openImport()}>
-                                        <div class="glean-empty__card-icon"><svg class="glean-icon"><use href="#iconGleanDownload" /></svg></div>
+                                        <div class="glean-empty__card-icon"><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanDownload" /></svg></div>
                                         <div class="glean-empty__card-text">
                                             <div class="glean-empty__card-title">{t(i18n, "library.importBookmarksTitle")}</div>
                                             <div class="glean-empty__card-desc">{t(i18n, "library.importBookmarksDesc")}</div>
                                         </div>
                                     </button>
                                     <button type="button" class="glean-empty__card" onclick={() => facade.openOnboarding()}>
-                                        <div class="glean-empty__card-icon"><svg class="glean-icon"><use href="#iconGleanWheat" /></svg></div>
+                                        <div class="glean-empty__card-icon"><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanWheat" /></svg></div>
                                         <div class="glean-empty__card-text">
                                             <div class="glean-empty__card-title">{t(i18n, "library.onboardingGuideTitle")}</div>
                                             <div class="glean-empty__card-desc">{t(i18n, "library.onboardingGuideDesc")}</div>
