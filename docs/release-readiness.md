@@ -1,4 +1,17 @@
-当前发布状态：`v2026.12.60` 已发布 GitHub Release（2026-12-29，release id 502703339，published 2026-12-29T16:45:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-29，v2026.12.60）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.61` 为本地发版准备候选（2026-12-30，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.60` 已发布 GitHub Release（2026-12-29，release id 502703339，published 2026-12-29T16:45:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.61 本地候选快照（2026-12-30，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 本地 Windows 候选 `package.zip` | 2,229,137 B / SHA-256 `eb6541c87c6be8000c654ede7b084b298fa2a00e65d7d46ef2179baaed9a16f5` |
+| 本地 `dist/index.js` / `dist/index.css` | 770,571 B raw / 254,048 B gzip；570,603 B raw |
+| 本地 `dist/kernel.js` / `dist/plugin.json` | 33,165 B；3,539 B（version 2026.12.61） |
+| 分包/CSS 文件 + 全局 CSS | 33 文件 raw 3,639,868 B / gzip 935,352 B，全部 only-decrease PASS |
+| 主包预算 | 254,048 B ≤ 277,868 B（ratchet 余 23,820 B；hard 320,000 B 余 65,952 B） |
+| 全量测试 | `pnpm test` 2279 tests / 2278 pass / 0 fail / 1 skipped；`pnpm test:ecosystem:reliability` 81/81 |
+| 门禁 | `pnpm check`（0 errors / 0 warnings）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0（`!important 1455/1459`，position:fixed 17/17）、`bazaar-release-preflight --tag v2026.12.61` BAZAAR_PREFLIGHT_OK（listed=2026.12.60，zip=2229137B）、devkit `bazaar-check --version 2026.12.61` BAZAAR_GATE_OK（issues=0，entries=55） |
+| 说明 | tracked `package.zip.sha256` 保持官方 v2026.12.60 sidecar，Release 实际资产以 tag CI 为准并回写 |
 
 ## v2026.12.60 已发布资产与门禁（Release 回写）
 
