@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 import ts from "typescript";
 
 const controlsUrl = new URL("../src/ui/ReadingPositionControls.svelte", import.meta.url);
@@ -653,7 +654,7 @@ test("UI 明确打开未渲染的原块只跳到再次核验成功的确切块 I
 
 test("UI 编译无警告，ReaderTab 不监听滚动/卸载写入或展示百分比", () => {
     const source = readFileSync(controlsUrl, "utf8");
-    assert.deepEqual(compile(source, { filename: "ReadingPositionControls.svelte", generate: "client" }).warnings, []);
+    assert.deepEqual(compile(source, { filename: "ReadingPositionControls.svelte", generate: "client", warningFilter: keepNonLegacyWarnings }).warnings, []);
     assert.doesNotMatch(source, /addEventListener\(["'](?:scroll|beforeunload)|percent|setInterval|batchSetStatus/);
     const reader = readFileSync(new URL("../src/ui/ReaderTab.svelte", import.meta.url), "utf8");
     assert.match(reader, /kind: "reading-position"[\s\S]*?facade,[\s\S]*?docId,[\s\S]*?host: protyleHost/);

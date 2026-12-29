@@ -1,11 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildVisualCases, VISUAL_STATES, VISUAL_VIEWPORTS, visualCaseId } from "../scripts/visual/visual-matrix.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(resolve(root, "docs/visual-regression/baseline.json"), "utf8"));
+const VISUAL_CASE_STATUSES = new Set(["pending-host", "captured"]);
+
+function readPngSize(filePath: string): { width: number; height: number } {
+    const header = readFileSync(filePath);
+    assert.ok(header.length >= 24, `PNG 文件过短：${filePath}`);
+    assert.deepEqual([...header.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `无效的 PNG 文件：${filePath}`);
+    return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
+}
 
 test("视觉矩阵保留三种规定视口", () => {
     assert.deepEqual(manifest.viewports.map((viewport: { id: string; width: number; height: number }) => `${viewport.id}:${viewport.width}x${viewport.height}`), [
@@ -33,9 +41,31 @@ test("视觉矩阵恰好覆盖 3×8 个唯一案例", () => {
     }
 });
 
-test("视觉案例未取得真实宿主截图时明确保持待验收", () => {
-    assert.equal(manifest.cases.every((item: { status: string }) => item.status === "pending-host"), true);
+test("视觉案例状态合法，captured 案例具备尺寸匹配的真实截图", () => {
     assert.equal(manifest.source, "design/prototype-v2.html");
+    const expectedById = new Map(buildVisualCases().map((item) => [item.id, item]));
+    const viewports = new Map(manifest.viewports.map((viewport: { id: string; width: number; height: number }) => [viewport.id, viewport]));
+    let captured = 0;
+    let pending = 0;
+    for (const item of manifest.cases as Array<{ id: string; viewport: string; status: string; screenshot: string; recording: string }>) {
+        assert.ok(VISUAL_CASE_STATUSES.has(item.status), `${item.id} 状态无效：${item.status}`);
+        const expected = expectedById.get(item.id);
+        assert.ok(expected, `${item.id} 不在视觉矩阵定义中`);
+        assert.equal(item.screenshot, expected.screenshot, `${item.id} 截图路径与矩阵不一致`);
+        assert.equal(item.recording, expected.recording, `${item.id} 录屏路径与矩阵不一致`);
+        if (item.status === "pending-host") {
+            pending += 1;
+            continue;
+        }
+        captured += 1;
+        const screenshotPath = resolve(root, item.screenshot);
+        assert.ok(existsSync(screenshotPath), `${item.id} 标记 captured 但缺少截图：${item.screenshot}`);
+        const size = readPngSize(screenshotPath);
+        const viewport = viewports.get(item.viewport) as { width: number; height: number } | undefined;
+        assert.ok(viewport, `${item.id} 视口未登记：${item.viewport}`);
+        assert.deepEqual(size, { width: viewport!.width, height: viewport!.height }, `${item.id} 截图尺寸与登记视口不一致`);
+    }
+    assert.equal(captured + pending, manifest.cases.length);
 });
 
 test("视觉回归协议声明真实宿主边界和严格检查命令", () => {
@@ -43,6 +73,7 @@ test("视觉回归协议声明真实宿主边界和严格检查命令", () => {
     assert.match(guide, /pnpm visual:check/);
     assert.match(guide, /--strict/);
     assert.match(guide, /pending-host/);
+    assert.match(guide, /captured/);
     assert.match(guide, /B-0009/);
     assert.match(guide, /不能冒充实际 Svelte 组件截图/);
 });

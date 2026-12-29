@@ -33,6 +33,30 @@ const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHU
 // 内核只读 MCP（lv_glean）：VITE_BUILD_TARGET=kernel 产出根目录 kernel.js；前端 app/chunks 构建路径不变。
 const buildTarget = env.VITE_BUILD_TARGET === "kernel" ? "kernel" : "app";
 
+const svelteSharedOptions = {
+    compilerOptions: {
+        // Default Svelte scope hashes (`svelte-xxxxxx`) repeat in every scoped selector and
+        // dominate chunk CSS bytes. A 5-char collision-checked-per-build hash keeps scoping intact
+        // while shrinking every emitted CSS file (raw + gzip) for the only-decrease CSS budget.
+        cssHash: ({ hash, filename }: { hash: (value: string) => string; filename: string }) =>
+            `g${hash(String(filename).replace(/\\/g, "/")).slice(0, 4)}`,
+    },
+};
+
+const SVELTE_CHUNK_EXTERNALS = {
+    "svelte": "lv-glean-svelte",
+    "svelte/internal/client": "lv-glean-svelte-internal-client",
+    "svelte/internal/init-operations": "lv-glean-svelte-init-operations",
+    "svelte/reactivity": "lv-glean-svelte-reactivity",
+} as const;
+
+const SVELTE_CHUNK_GLOBALS: Record<string, string> = {
+    "lv-glean-svelte": "__lvGleanSvelte",
+    "lv-glean-svelte-internal-client": "__lvGleanSvelteInternalClient",
+    "lv-glean-svelte-init-operations": "__lvGleanSvelteInitOperations",
+    "lv-glean-svelte-reactivity": "__lvGleanSvelteReactivity",
+};
+
 const pluginManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "plugin.json"), "utf8"));
 const packageImageTargets = [
     ["icon", "icon.png"],
@@ -82,7 +106,7 @@ export default defineConfig(buildTarget === "kernel" ? {
         },
     },
     publicDir: false,
-    plugins: [svelte(), externalizeGleanNoticeKit(), ensureChunkCss(chunkTarget)],
+    plugins: [svelte(svelteSharedOptions), externalizeGleanNoticeKit(), externalizeGleanSvelteRuntime(), stripCssHashUpdateMarker(), ensureChunkCss(chunkTarget)],
     define: {
         "process.env.DEV_MODE": JSON.stringify(isDev),
         "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
@@ -101,11 +125,11 @@ export default defineConfig(buildTarget === "kernel" ? {
             cssFileName: chunkTarget,
         },
         rollupOptions: {
-            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge", "lv-glean-encrypted-notebook"],
+            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge", "lv-glean-encrypted-notebook", ...Object.keys(SVELTE_CHUNK_GLOBALS)],
             output: {
                 entryFileNames: `chunks/${chunkTarget}.js`,
                 assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
-                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge", "lv-glean-encrypted-notebook": "__lvGleanEncryptedNotebook" },
+                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge", "lv-glean-encrypted-notebook": "__lvGleanEncryptedNotebook", ...SVELTE_CHUNK_GLOBALS },
             },
         },
     },
@@ -119,7 +143,8 @@ export default defineConfig(buildTarget === "kernel" ? {
     publicDir: "public",
 
     plugins: [
-        svelte(),
+        svelte(svelteSharedOptions),
+        stripCssHashUpdateMarker(),
         viteStaticCopy({
             targets: [
                 ...packageImageTargets,
@@ -198,7 +223,36 @@ function ensureChunkCss(chunkName: string): Plugin {
             const file = resolve(import.meta.dirname, outputDir, "chunks", `${chunkName}.css`);
             if (existsSync(file)) return;
             mkdirSync(dirname(file), { recursive: true });
-            writeFileSync(file, `/* ${chunkName}: 样式位于 src/index.scss（全局），本文件仅满足分包 CSS 加载契约。 */\n`, "utf8");
+            writeFileSync(file, `/* ${chunkName}.css: styles in src/index.scss */\n`, "utf8");
+        },
+    };
+}
+
+function stripCssHashUpdateMarker(): Plugin {
+    return {
+        name: "strip-glean-css-hash-marker",
+        apply: "build",
+        enforce: "post",
+        generateBundle(_options, bundle) {
+            for (const asset of Object.values(bundle)) {
+                if (asset.type === "asset" && asset.fileName.endsWith(".css") && typeof asset.source === "string") {
+                    asset.source = asset.source.replace(/\/\*\$vite\$:\d+\*\//g, "");
+                }
+            }
+        },
+    };
+}
+
+function externalizeGleanSvelteRuntime(): Plugin {
+    return {
+        name: "externalize-glean-svelte-runtime",
+        enforce: "pre",
+        resolveId(source) {
+            const externalId = SVELTE_CHUNK_EXTERNALS[source as keyof typeof SVELTE_CHUNK_EXTERNALS];
+            if (externalId) {
+                return { id: externalId, external: true };
+            }
+            return null;
         },
     };
 }

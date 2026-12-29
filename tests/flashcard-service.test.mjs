@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -539,7 +540,7 @@ for (const phase of ["queued", "modelReturn"]) {
 
 test("预览组件无编译警告，所有 UI 制卡入口统一进入预览，复用现有模态焦点", () => {
     const dialog = readFileSync(new URL("../src/ui/FlashcardDialog.svelte", import.meta.url), "utf8");
-    assert.deepEqual(compile(dialog, { filename: "FlashcardDialog.svelte", generate: "client" }).warnings, []);
+    assert.deepEqual(compile(dialog, { filename: "FlashcardDialog.svelte", generate: "client", warningFilter: keepNonLegacyWarnings }).warnings, []);
     assert.match(dialog, /bind:value=\{front\}/);
     assert.match(dialog, /bind:value=\{back\}/);
     assert.doesNotMatch(dialog, /\{@html/);

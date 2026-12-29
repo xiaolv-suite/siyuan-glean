@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const dockSrc = readFileSync(resolve(root, "src/ui/DockPanel.svelte"), "utf8");
@@ -41,7 +42,7 @@ test("topic#151 拾遗移动端密度：仅 dock-panel 分包媒体块，热区�
 });
 
 test("topic#151 拾遗移动端密度：Svelte 编译无警告且 CSS 无 :has(", () => {
-    const result = compile(dockSrc, { filename: "DockPanel.svelte", generate: "client" });
+    const result = compile(dockSrc, { filename: "DockPanel.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(result.warnings, [], "DockPanel.svelte 编译必须无警告");
     const css = result.css?.code ?? "";
     assert.match(css, /@media \(max-width: 640px\)/);

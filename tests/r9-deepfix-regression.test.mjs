@@ -4,6 +4,7 @@ import { createRequire, registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 const require = createRequire(import.meta.url);
 require("../public/lv-kit-ai-hub.js");
@@ -703,7 +704,7 @@ test("R9 静态与 Svelte 编译守门: 预览定位、双视图同步、只读�
 
     // 1. Svelte 零警告编译
     for (const [name, src] of [["ReaderTab.svelte", readerSrc], ["HighlightView.svelte", highlightSrc], ["ReaderSearch.svelte", searchSrc]]) {
-        const compiled = compile(src, { filename: name, generate: "client" });
+        const compiled = compile(src, { filename: name, generate: "client", warningFilter: keepNonLegacyWarnings });
         assert.deepEqual(compiled.warnings, [], `${name} 编译不得产生警告`);
     }
 

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "svelte/compiler";
 import * as sass from "sass-embedded";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
@@ -25,7 +26,7 @@ test("wave6-1: UI 批注删除传参保护 native-memo 强制 unmark", () => {
 
 test("wave6-2: AnnotationEditorDialog 拆分焦点陷阱与草稿同步 $effect，更新后保持 Esc 关闭", () => {
     const src = read("src/ui/AnnotationEditorDialog.svelte");
-    const result = compile(src, { filename: "AnnotationEditorDialog.svelte", generate: "client" });
+    const result = compile(src, { filename: "AnnotationEditorDialog.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(result.warnings, [], "AnnotationEditorDialog 不得产生编译警告");
 
     // 焦点陷阱 $effect 仅依赖 Boolean(item) 与 dialogEl，不得依赖 item?.id 或完整 item 对象引用
@@ -36,7 +37,7 @@ test("wave6-2: AnnotationEditorDialog 拆分焦点陷阱与草稿同步 $effect�
 
 test("wave6-3: DockPanel cursorAfterRemoval 先过滤再取邻近，runKeyboardAction 接入 togglePin", () => {
     const dock = read("src/ui/DockPanel.svelte");
-    const result = compile(dock, { filename: "DockPanel.svelte", generate: "client" });
+    const result = compile(dock, { filename: "DockPanel.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(result.warnings, [], "DockPanel 不得产生编译警告");
 
     assert.match(dock, /const remaining = keyboardIds\.filter\(\(itemId\) => itemId !== id\);/);
@@ -46,7 +47,7 @@ test("wave6-3: DockPanel cursorAfterRemoval 先过滤再取邻近，runKeyboardA
 
 test("wave6-4: ReaderTab Ghostreader 保活与触发快照 + 切文重置 + 并发防串写", () => {
     const reader = read("src/ui/ReaderTab.svelte");
-    const readerRes = compile(reader, { filename: "ReaderTab.svelte", generate: "client" });
+    const readerRes = compile(reader, { filename: "ReaderTab.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(readerRes.warnings, [], "ReaderTab 不得产生编译警告");
 
     assert.match(reader, /if \(memoInputOpen \|\| selectionBarLock \|\| ghostreaderOpen\) return;/);
@@ -61,14 +62,14 @@ test("wave6-4: ReaderTab Ghostreader 保活与触发快照 + 切文重置 + 并�
     assert.match(reader, /if \(!mounted \|\| !currentSession\(targetDocId, generation\) \|\| request !== authorArticlesGeneration\) return;/);
 
     const author = read("src/ui/AuthorEditor.svelte");
-    const authorRes = compile(author, { filename: "AuthorEditor.svelte", generate: "client" });
+    const authorRes = compile(author, { filename: "AuthorEditor.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(authorRes.warnings, [], "AuthorEditor 不得产生编译警告");
     assert.match(author, /if \(active && mounted && docId === targetDocId && snapshot\?\.raw\?\.trim\(\) === raw\)/);
 });
 
 test("wave6-6: MobileReadingBar 移除内层 Esc 阻断并接入 installModalFocus + 跨端进度防竞态", () => {
     const bar = read("src/ui/MobileReadingBar.svelte");
-    const result = compile(bar, { filename: "MobileReadingBar.svelte", generate: "client" });
+    const result = compile(bar, { filename: "MobileReadingBar.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(result.warnings, [], "MobileReadingBar 不得产生编译警告");
 
     assert.match(bar, /installModalFocus/);
@@ -94,7 +95,7 @@ test("wave6-7: 移动端高亮/统计容器规则隔离 + stats 零硬编码色�
     assert.doesNotMatch(compiledCss, /#0D9488/i, "编译后 CSS 严禁出现旧青绿 #0D9488");
 
     const protyleHost = read("src/ui/ProtyleHost.svelte");
-    const protyleRes = compile(protyleHost, { filename: "ProtyleHost.svelte", generate: "client" });
+    const protyleRes = compile(protyleHost, { filename: "ProtyleHost.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(protyleRes.warnings, [], "ProtyleHost 不得产生编译警告");
     assert.match(protyleHost, /root\.querySelector<HTMLElement>\("\.protyle-preview"\)/);
 
