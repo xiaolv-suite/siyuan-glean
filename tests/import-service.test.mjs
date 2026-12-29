@@ -29,6 +29,9 @@ registerHooks({
 const { previewImport, runImport, summarizeImportStatuses, ImportExecutionError } = await import("../src/services/import-service.ts");
 const { discardImportProgress, fingerprintImportSource, loadImportProgress, readImportProgress, saveImportProgress } = await import("../src/services/import-progress.ts");
 const { IMPORT_PROGRESS_FILE, ImportProgressError, summarizeImportProgress } = await import("../src/domain/import-progress.ts");
+const { readSmallState, writeSmallState, setBrowserCacheFaultsForTests } = await import("../src/services/browser-cache.ts");
+const progressOf = (context) => readSmallState(context.plugin, IMPORT_PROGRESS_FILE);
+const setProgress = (context, value) => { writeSmallState(context.plugin, IMPORT_PROGRESS_FILE, value); };
 const notebookId = "20261004110000-nnnnnnn";
 const documentId = (index) => `20261004120000-${String(index).padStart(7, "0")}`;
 const importOptions = { fingerprint: "a".repeat(64), notebookId, folder: "导入", format: "pocket-csv" };
@@ -76,13 +79,23 @@ function harness({ createEmpty = false, cacheFallback = false } = {}) {
             return { code: 0 };
         },
     };
+    let progressWriteAttempts = 0;
+    setBrowserCacheFaultsForTests(plugin, {
+        read: () => Boolean(failures.loadProgress),
+        write: (key) => {
+            if (key !== IMPORT_PROGRESS_FILE) return false;
+            progressWriteAttempts += 1;
+            const failAt = failures.saveProgressAt || failures.saveProgressCodeAt || failures.dropProgressAt;
+            return Boolean(failAt && progressWriteAttempts === failAt);
+        },
+    });
     globalThis.fetch = async (route, options) => {
         assert.equal(route, "/api/file/getFile");
         const filePath = JSON.parse(options.body).path;
         assert.equal(filePath, `/data/storage/petal/${plugin.name}/${IMPORT_PROGRESS_FILE}`);
         if (failures.loadProgress) throw new Error("progress read failed");
         return files.has(IMPORT_PROGRESS_FILE)
-            ? new Response(JSON.stringify(files.get(IMPORT_PROGRESS_FILE)), { status: 200 })
+            ? new Response(JSON.stringify(readSmallState(plugin, IMPORT_PROGRESS_FILE)), { status: 200 })
             : new Response(JSON.stringify({ code: 404, data: null }), { status: 202 });
     };
     globalThis.__gleanImportFetchPost = (route, body, callback) => {
@@ -90,7 +103,7 @@ function harness({ createEmpty = false, cacheFallback = false } = {}) {
         let data;
         switch (route) {
             case "/api/filetree/createDocWithMd": {
-                assert.equal(files.get(IMPORT_PROGRESS_FILE).rows.find((row) => row.hpath === body.path && row.state === "creating")?.docId, "");
+                assert.equal(readSmallState(plugin, IMPORT_PROGRESS_FILE).rows.find((row) => row.hpath === body.path && row.state === "creating")?.docId, "");
                 createCount += 1;
                 const id = documentId(createCount);
                 attrs.set(id, body.tags ? { tags: body.tags } : {});
@@ -320,7 +333,7 @@ test("建文档返回空 ID 时保留真实创建为未知并推进进度", asyn
     assert.equal(summary.failed, 0);
     assert.equal(summary.unknown, 1);
     assert.equal(h.attrs.size, 1);
-    assert.equal(h.files.get(IMPORT_PROGRESS_FILE).rows[0].state, "unknown");
+    assert.equal(progressOf(h).rows[0].state, "unknown");
     assert.deepEqual(progress, [[1, 1]]);
 });
 
@@ -347,7 +360,7 @@ test("新建确切ID先落检查点，SQL延迟可见时有限等候后仅收录
     const context = harness();
     let reads = 0;
     context.failures.readMeta = (id) => {
-        assert.equal(context.files.get(IMPORT_PROGRESS_FILE).rows[0].docId, id);
+        assert.equal(progressOf(context).rows[0].docId, id);
         if (++reads <= 2) return { code: 0, data: [] };
     };
     const result = await runImport(context.plugin, [importRow("delayed")], importOptions);
@@ -370,7 +383,7 @@ test("新建SQL始终不可见在有限等候后保留ID；恢复缺失不再等
     assert.equal(reads, 7);
     assert.equal(delays.length, 6);
     assert.equal(delays.reduce((sum, value) => sum + value, 0), 5000);
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).rows[0].reason, "missing");
+    assert.equal(progressOf(context).rows[0].reason, "missing");
     assert.deepEqual(first.failedItems, [{ url: row.url, docId: documentId(1) }]);
     const second = await runImport(context.plugin, [row], { ...importOptions, resumeTaskId: first.taskId, retryFailures: first.failedItems });
     assert.equal(second.failed, 1);
@@ -404,7 +417,7 @@ test("新建等候期间读取失败或可见后的资格变化立即停止，�
         assert.equal(result.failed, 1, change);
         assert.equal(reads, 2, change);
         assert.equal(delays.length - waitsBefore, 1, change);
-        assert.equal(context.files.get(IMPORT_PROGRESS_FILE).rows[0].reason, change === "read" ? "read" : change === "internal" ? "internal" : "changed", change);
+        assert.equal(progressOf(context).rows[0].reason, change === "read" ? "read" : change === "internal" ? "internal" : "changed", change);
         assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1, change);
         assert.equal(context.calls.some((call) => call.route === "/api/attr/setBlockAttrs"), false, change);
     }
@@ -433,7 +446,7 @@ test("新建等候后已存在有效状态只修索引，保留等待期间用�
     assert.equal(context.attrs.get(documentId(1)).tags, "用户标签");
     assert.equal(context.calls.some((call) => call.route === "/api/attr/setBlockAttrs"), false);
     assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1);
-    assert.deepEqual(context.files.get(IMPORT_PROGRESS_FILE).rows.map((entry) => entry.state), ["applied", "pending"]);
+    assert.deepEqual(progressOf(context).rows.map((entry) => entry.state), ["applied", "pending"]);
 });
 
 test("新建属性写后文档不可见保留失败与已写事实，不套用首建等候或重发写入", async (testContext) => {
@@ -449,7 +462,7 @@ test("新建属性写后文档不可见保留失败与已写事实，不套用�
     assert.equal(context.attrs.get(documentId(1))["custom-clip-status"], "done");
     assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1);
     assert.equal(context.calls.filter((call) => call.route === "/api/attr/setBlockAttrs").length, 1);
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).rows[0].reason, "missing");
+    assert.equal(progressOf(context).rows[0].reason, "missing");
 });
 
 test("收录属性失败后只重试失败行并复用已建文档", async () => {
@@ -572,7 +585,7 @@ test("源文件指纹使用原始字节SHA256，合法百分号标题原样传�
     const result = await runImport(context.plugin, [{ ...importRow("percent"), title: "100%正确" }], { ...importOptions, folder: "/导入/100%目录" });
     assert.equal(result.imported, 1);
     assert.equal(context.calls.find((call) => call.route === "/api/filetree/createDocWithMd").body.path, "/导入/100%目录/100%正确");
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).rows[0].hpath, "/导入/100%目录/100%正确");
+    assert.equal(progressOf(context).rows[0].hpath, "/导入/100%目录/100%正确");
 });
 
 test("创建响应丢失、非法ID及重载creating意图均unknown，恢复绝不另建或按标题认领", async () => {
@@ -583,9 +596,10 @@ test("创建响应丢失、非法ID及重载creating意图均unknown，恢复绝
         if (mode === "invalid") context.failures.createReply = { id: documentId(1) };
         const first = await runImport(context.plugin, [row], importOptions);
         if (mode === "creating") {
-            const record = context.files.get(IMPORT_PROGRESS_FILE);
+            const record = progressOf(context);
             record.state = "running";
             Object.assign(record.rows[0], { state: "creating", docId: "", reason: "" });
+            setProgress(context, record);
         }
         const before = context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length;
         const resumed = await runImport(context.plugin, [row], { ...importOptions, resumeTaskId: first.taskId });
@@ -650,11 +664,14 @@ test("日志读取失败、缓存回退空串及未知版本都拒绝继续，�
         const context = harness({ cacheFallback: mode === "cache" });
         const signal = { aborted: true };
         await runImport(context.plugin, [importRow("read")], { ...importOptions, signal });
-        if (mode === "version") context.files.get(IMPORT_PROGRESS_FILE).version = 999;
-        else context.failures.loadProgress = true;
-        const before = structuredClone(context.files.get(IMPORT_PROGRESS_FILE));
+        if (mode === "version") {
+            const record = progressOf(context);
+            record.version = 999;
+            setProgress(context, record);
+        } else context.failures.loadProgress = true;
+        const before = structuredClone(progressOf(context));
         await assert.rejects(runImport(context.plugin, [importRow("read")], importOptions), { reason: mode === "version" ? "invalid" : "read" });
-        assert.deepEqual(context.files.get(IMPORT_PROGRESS_FILE), before);
+        assert.deepEqual(progressOf(context), before);
         assert.equal(context.attrs.size, 0);
     }
 });
@@ -677,28 +694,28 @@ test("首次缺失检查点通过原始响应确认为空，SDK空串缓存不�
 
 test("存在但内容为空串的JSON检查点仍是损坏记录，不能当首次缺失覆盖", async () => {
     const context = harness();
-    context.files.set(IMPORT_PROGRESS_FILE, "");
+    setProgress(context, "");
     await assert.rejects(readImportProgress(context.plugin), { reason: "invalid" });
     await assert.rejects(runImport(context.plugin, [importRow("invalid-string")], importOptions), { reason: "invalid" });
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE), "");
+    assert.equal(progressOf(context), "");
     assert.equal(context.attrs.size, 0);
 });
 
 test("实际读取到JSON null沿用无任务语义，允许新导入且不预写空检查点", async () => {
     const context = harness();
-    context.files.set(IMPORT_PROGRESS_FILE, null);
+    setProgress(context, null);
     assert.equal(await readImportProgress(context.plugin), null);
     const result = await runImport(context.plugin, [importRow("cleared-task")], importOptions);
     assert.equal(result.imported, 1);
     assert.equal((await readImportProgress(context.plugin)).taskId, result.taskId);
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).version, 1);
+    assert.equal(progressOf(context).version, 1);
 });
 
 test("替换源文件、格式、行内容、目标或截断预览均拒绝恢复；只有明确放弃才能新建", async () => {
     const context = harness();
     const rows = [importRow("first"), importRow("second")];
     const initial = await runImport(context.plugin, rows, { ...importOptions, signal: { aborted: true } });
-    const before = structuredClone(context.files.get(IMPORT_PROGRESS_FILE));
+    const before = structuredClone(progressOf(context));
     const source = "title,url,status\nfirst,https://example.com/first,read\n";
     const replacement = await fingerprintImportSource(new TextEncoder().encode(source + "\n"));
     for (const options of [
@@ -708,7 +725,7 @@ test("替换源文件、格式、行内容、目标或截断预览均拒绝恢�
     await assert.rejects(runImport(context.plugin, [{ ...rows[0], title: "替换行" }, rows[1]], { ...importOptions, resumeTaskId: initial.taskId }), { reason: "file" });
     await assert.rejects(runImport(context.plugin, rows, importOptions), { reason: "unfinished" });
     await assert.rejects(discardImportProgress(context.plugin, initial.taskId, false), { reason: "confirmation" });
-    assert.deepEqual(context.files.get(IMPORT_PROGRESS_FILE), before);
+    assert.deepEqual(progressOf(context), before);
     await discardImportProgress(context.plugin, initial.taskId, true);
     assert.equal(await readImportProgress(context.plugin), null);
     const next = await runImport(context.plugin, rows, importOptions);
@@ -726,13 +743,13 @@ test("单插件多窗口锁阻止第二次创建及放弃，关闭只停止下�
     const running = runImport(context.plugin, rows, { ...importOptions, signal: controller.signal });
     await started.promise;
     await assert.rejects(runImport(context.plugin, rows, importOptions), { reason: "busy" });
-    await assert.rejects(discardImportProgress(context.plugin, context.files.get(IMPORT_PROGRESS_FILE).taskId, true), { reason: "busy" });
+    await assert.rejects(discardImportProgress(context.plugin, progressOf(context).taskId, true), { reason: "busy" });
     controller.abort();
     complete();
     const result = await running;
     assert.equal(result.imported, 1);
     assert.equal(result.stopped, true);
-    assert.deepEqual(context.files.get(IMPORT_PROGRESS_FILE).rows.map((row) => row.state), ["applied", "pending"]);
+    assert.deepEqual(progressOf(context).rows.map((row) => row.state), ["applied", "pending"]);
     context.failures.holdCreate = null;
     const resumed = await runImport(context.plugin, rows, { ...importOptions, resumeTaskId: result.taskId });
     assert.equal(resumed.imported, 1);
@@ -749,10 +766,14 @@ test("同任务文件被另一客户端替换时，精确版本比较阻止写�
     // hard-coded historical date; the parser must reach the version mismatch
     // guard rather than reject the record as chronologically invalid.
     const replacementUpdatedAt = new Date(Date.parse(expected.createdAt) + 1000).toISOString();
-    context.files.get(IMPORT_PROGRESS_FILE).updatedAt = replacementUpdatedAt;
+    {
+        const updated = progressOf(context);
+        updated.updatedAt = replacementUpdatedAt;
+        setProgress(context, updated);
+    }
     await assert.rejects(saveImportProgress(context.plugin, next, expected), { reason: "changed" });
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).taskId, initial.taskId);
-    assert.equal(context.files.get(IMPORT_PROGRESS_FILE).updatedAt, replacementUpdatedAt);
+    assert.equal(progressOf(context).taskId, initial.taskId);
+    assert.equal(progressOf(context).updatedAt, replacementUpdatedAt);
 });
 
 test("半成品检查后、写入前的用户status/url/internal/excluded更改受写入点守门保护", async () => {
@@ -780,8 +801,9 @@ test("有效状态文章即使与内部宿主同名，精确ID恢复仍仅修索
     const row = importRow("same-name");
     const initial = await runImport(context.plugin, [row], importOptions);
     context.failures.saveIndex = false;
-    const record = context.files.get(IMPORT_PROGRESS_FILE);
+    const record = progressOf(context);
     record.rows[0].hpath = "/导入/拾遗卡片";
+    setProgress(context, record);
     Object.assign(context.documents.get(documentId(1)), { content: "拾遗卡片", hpath: record.rows[0].hpath });
     const before = structuredClone(context.attrs.get(documentId(1)));
     const resumed = await runImport(context.plugin, [row], { ...importOptions, resumeTaskId: initial.taskId });
@@ -879,7 +901,7 @@ test("导入弹窗恢复先核对原文件，不能用空文件提示覆盖任�
     const h = harness();
     const rows = [importRow("pending-original")];
     await runImport(h.plugin, rows, { ...importOptions, signal: { aborted: true } });
-    const previous = structuredClone(h.files.get(IMPORT_PROGRESS_FILE));
+    const previous = structuredClone(progressOf(h));
     const dialog = await dialogHarness(h, rows);
     await dialog.state.onFileChosen(chosenFileEvent(""));
     assert.equal(dialog.state.phase, "pick");
@@ -887,7 +909,7 @@ test("导入弹窗恢复先核对原文件，不能用空文件提示覆盖任�
     assert.equal(dialog.state.progressReadFailed, false);
     assert.equal(dialog.state.preview, null);
     assert.equal(dialog.state.progressRecord.taskId, previous.taskId);
-    assert.deepEqual(h.files.get(IMPORT_PROGRESS_FILE), previous);
+    assert.deepEqual(progressOf(h), previous);
 });
 
 test("导入弹窗首次完成后先读回检查点，再显示本任务真实回执", async () => {
@@ -983,13 +1005,13 @@ test("导入弹窗检查点被另一任务替换时不混入其结果，也不�
     context.failures.writeIds.add(documentId(2));
     const dialog = await dialogHarness(context, [importRow("changed-a"), importRow("changed-b")], {
         afterRun: () => {
-            const replacement = structuredClone(context.files.get(IMPORT_PROGRESS_FILE));
+            const replacement = structuredClone(progressOf(context));
             replacement.taskId = "20261016120000-zzzzzzz";
             replacement.fingerprint = "b".repeat(64);
             replacement.rows = replacement.rows.slice(0, 1);
             replacement.rows[0].hpath = "/导入/另一文件";
             replacement.state = "finished";
-            context.files.set(IMPORT_PROGRESS_FILE, replacement);
+            setProgress(context, replacement);
         },
     });
     await dialog.state.startImport();
@@ -1046,7 +1068,7 @@ test("GL-03 runImport：循环中途 isLoaded=false 安全停在上个检查点�
     assert.equal(first.imported, 1, "卸载前只完成第一行");
     assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 1, "卸载后不得为第二行建文");
 
-    const checkpoint = context.files.get(IMPORT_PROGRESS_FILE);
+    const checkpoint = progressOf(context);
     assert.equal(checkpoint.rows[0].state, "applied", "已写条目保留 append 检查点");
     assert.equal(checkpoint.rows[1].state, "pending", "未处理行保持 pending 可续跑");
     assert.equal(checkpoint.rows[1].docId, "");
@@ -1062,7 +1084,7 @@ test("GL-03 runImport：循环中途 isLoaded=false 安全停在上个检查点�
     assert.deepEqual(resumed.docIds, [documentId(2)]);
     assert.equal(resumed.skippedDuplicate, 0);
     assert.equal(context.calls.filter((call) => call.route === "/api/filetree/createDocWithMd").length, 2, "首行不重复建文，续跑仅新建第二行");
-    const done = context.files.get(IMPORT_PROGRESS_FILE);
+    const done = progressOf(context);
     assert.equal(done.state, "finished");
     assert.deepEqual(done.rows.map((row) => row.state), ["applied", "applied"]);
     assert.equal(done.fingerprint, importOptions.fingerprint);

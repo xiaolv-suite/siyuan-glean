@@ -27,6 +27,7 @@ registerHooks({
     },
 });
 
+const { writeSmallState } = await import("../src/services/browser-cache.ts");
 const root = resolve(import.meta.dirname, "..");
 const readSrc = (rel) => readFileSync(resolve(root, "src", rel), "utf8");
 
@@ -327,7 +328,7 @@ test("R5-1..7: 离线队列读失败防覆盖、灾备不改写 AI custom、导�
     const impTaskId = "20261202000020-imp0001";
     const rowKey = "a".repeat(64);
     const pastIso = new Date(Date.now() - 60_000).toISOString();
-    files.set("import-progress.json", {
+    const progressRecord = {
         version: 1,
         taskId: impTaskId,
         fingerprint: "b".repeat(64),
@@ -338,7 +339,8 @@ test("R5-1..7: 离线队列读失败防覆盖、灾备不改写 AI custom、导�
         createdAt: pastIso,
         updatedAt: pastIso,
         rows: [{ key: rowKey, hpath: "/导入/卡住的文章", state: "unknown", docId: "", reason: "unknown" }],
-    });
+    };
+    writeSmallState(plugin, "import-progress.json", progressRecord);
     const origFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
         if (String(url) === "/api/file/getFile") {

@@ -1,10 +1,23 @@
 import type { Plugin } from "siyuan";
-import { readPluginJsonFile } from "../api/plugin-storage";
 import { IMPORT_PROGRESS_FILE, ImportProgressError, parseImportProgress, recoverImportProgress, type ImportProgress } from "../domain/import-progress";
+import {
+    SMALL_STATE_BUDGET_BYTES,
+    readLargeCache,
+    readSmallState,
+    writeLargeCache,
+    writeSmallState,
+    deleteSmallState,
+    deleteLargeCache,
+    consumeBrowserCacheFault,
+} from "./browser-cache.ts";
 
 const activeImports = new WeakSet<object>();
 const storageOperations = new WeakSet<object>();
 const STORAGE_TIMEOUT_MS = 10000;
+// 临时进度优先小状态 localStorage（总预算 ≤50KB）；超过上限或配额失败时落 IndexedDB LRU。
+const SMALL_PROGRESS_MAX_BYTES = SMALL_STATE_BUDGET_BYTES - 1024;
+// 记录曾写入大缓存的插件：仅在其首次迁回 localStorage 小状态时清理旧大缓存，避免每次小写都打开 IndexedDB。
+const largeBackedPlugins = new WeakSet<object>();
 
 export function importRunning(plugin: Plugin): boolean { return activeImports.has(plugin); }
 
@@ -14,11 +27,57 @@ export async function withImportLock<Result>(plugin: Plugin, operation: () => Pr
     try { return await operation(); } finally { activeImports.delete(plugin); }
 }
 
+function byteSize(text: string): number {
+    try { return new TextEncoder().encode(text).length; } catch { return text.length * 2; }
+}
+
+async function readProgressCache(plugin: Plugin): Promise<unknown | null> {
+    if (consumeBrowserCacheFault(plugin, "read", IMPORT_PROGRESS_FILE)) throw new Error("progress cache read failed");
+    let small: unknown = null;
+    try {
+        small = readSmallState(plugin, IMPORT_PROGRESS_FILE);
+    } catch (err) {
+        if (err instanceof SyntaxError) throw new ImportProgressError("invalid");
+        throw err;
+    }
+    if (small !== null && small !== undefined) return small;
+    return await readLargeCache(plugin, IMPORT_PROGRESS_FILE);
+}
+
+async function writeProgressCache(plugin: Plugin, value: ImportProgress): Promise<void> {
+    if (consumeBrowserCacheFault(plugin, "write", IMPORT_PROGRESS_FILE)) throw new ImportProgressError("save");
+    let serialized = "";
+    try { serialized = JSON.stringify(value); } catch { throw new ImportProgressError("save"); }
+    const bytes = byteSize(serialized);
+    if (bytes <= SMALL_PROGRESS_MAX_BYTES && writeSmallState(plugin, IMPORT_PROGRESS_FILE, value)) {
+        const key = plugin as unknown as object;
+        if (largeBackedPlugins.has(key)) {
+            await deleteLargeCache(plugin, IMPORT_PROGRESS_FILE);
+            largeBackedPlugins.delete(key);
+        }
+        return;
+    }
+    const written = await writeLargeCache(plugin, IMPORT_PROGRESS_FILE, value);
+    if (!written) throw new ImportProgressError("save");
+    largeBackedPlugins.add(plugin as unknown as object);
+    deleteSmallState(plugin, IMPORT_PROGRESS_FILE);
+}
+
+async function deleteProgressCache(plugin: Plugin): Promise<void> {
+    deleteSmallState(plugin, IMPORT_PROGRESS_FILE);
+    largeBackedPlugins.delete(plugin as unknown as object);
+    await deleteLargeCache(plugin, IMPORT_PROGRESS_FILE);
+}
+
 export async function readImportProgress(plugin: Plugin): Promise<ImportProgress | null> {
-    const raw = await storageOperation(plugin, "read", () => {
-        return readPluginJsonFile(plugin.name, IMPORT_PROGRESS_FILE);
-    });
-    return raw === null ? null : parseImportProgress(raw);
+    const raw = await storageOperation(plugin, "read", () => readProgressCache(plugin));
+    if (raw === null || raw === undefined) return null;
+    if (typeof raw === "string") {
+        let parsed: unknown;
+        try { parsed = JSON.parse(raw); } catch { throw new ImportProgressError("invalid"); }
+        return parseImportProgress(parsed);
+    }
+    return parseImportProgress(raw);
 }
 
 async function storageOperation<Result>(plugin: Plugin, reason: "read" | "save", operation: () => Promise<Result>): Promise<Result> {
@@ -30,12 +89,11 @@ async function storageOperation<Result>(plugin: Plugin, reason: "read" | "save",
         return await Promise.race([request, new Promise<never>((_resolve, reject) => {
             timer = setTimeout(() => reject(new ImportProgressError(reason)), STORAGE_TIMEOUT_MS);
         })]);
-    } catch { throw new ImportProgressError(reason); }
+    } catch (err) {
+        if (err instanceof ImportProgressError) throw err;
+        throw new ImportProgressError(reason);
+    }
     finally { clearTimeout(timer); }
-}
-
-function checkStorageResponse(response: unknown): void {
-    if (response && typeof response === "object" && "code" in response && response.code !== 0) throw new ImportProgressError("save");
 }
 
 export async function loadImportProgress(plugin: Plugin): Promise<ImportProgress | null> {
@@ -47,7 +105,7 @@ export async function saveImportProgress(plugin: Plugin, next: ImportProgress, e
     const copy = parseImportProgress(next);
     const current = await readImportProgress(plugin);
     if (JSON.stringify(current) !== JSON.stringify(expected)) throw new ImportProgressError("changed");
-    checkStorageResponse(await storageOperation(plugin, "save", () => plugin.saveData(IMPORT_PROGRESS_FILE, copy)));
+    await storageOperation(plugin, "save", () => writeProgressCache(plugin, copy));
     if (JSON.stringify(await readImportProgress(plugin)) !== JSON.stringify(copy)) throw new ImportProgressError("save");
     return copy;
 }
@@ -72,14 +130,14 @@ export async function discardImportProgress(plugin: Plugin, taskId: string, conf
                     stillBroken = true;
                 }
                 if (!stillBroken) throw new ImportProgressError("busy");
-                checkStorageResponse(await storageOperation(plugin, "save", () => plugin.removeData(IMPORT_PROGRESS_FILE)));
+                await storageOperation(plugin, "save", () => deleteProgressCache(plugin));
                 if (await readImportProgress(plugin)) throw new ImportProgressError("save");
                 return;
             }
             throw error;
         }
         if (!current || current.taskId !== taskId) throw new ImportProgressError("changed");
-        checkStorageResponse(await storageOperation(plugin, "save", () => plugin.removeData(IMPORT_PROGRESS_FILE)));
+        await storageOperation(plugin, "save", () => deleteProgressCache(plugin));
         if (await readImportProgress(plugin)) throw new ImportProgressError("save");
     });
 }

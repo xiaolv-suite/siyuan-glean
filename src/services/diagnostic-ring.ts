@@ -1,5 +1,6 @@
 /**
- * 崩溃面包屑/诊断环服务：有界 ring 落插件 storage（diagnostic-ring.json）。
+ * 崩溃面包屑/诊断环服务：有界 ring 落插件独立 IndexedDB LRU（diagnostic-ring.json 键），
+ * 不再写思源 petal/ 同步目录；无 IndexedDB 时退化到插件级内存缓存（测试/极端环境）。
  *
  * 跨 chunk 单例：主包（index.ts）/ reader-dialogs / settings 三个 IIFE 都会静态打包本模块；
  * 状态与定时器（WeakMap per plugin、snapshot、events、flush 链、timer）必须挂在 globalThis
@@ -8,6 +9,7 @@
  * 所有记录异步串行、短延迟合并写盘；错误立即进入同一写串行链；导出/清空由设置页显式触发。
  */
 import type { Plugin } from "siyuan";
+import { readLargeCache, writeLargeCache } from "./browser-cache.ts";
 import {
     appendDiagnosticEntry,
     buildDiagnosticExport,
@@ -78,7 +80,7 @@ function createController(): DiagnosticRingController {
         };
         state.ready = (async () => {
             try {
-                const raw = await (plugin as unknown as { loadData?: (name: string) => Promise<unknown> }).loadData?.(DIAGNOSTIC_RING_FILE);
+                const raw = await readLargeCache<unknown>(plugin, DIAGNOSTIC_RING_FILE);
                 state.snapshot = normalizeDiagnosticRing(raw);
             } catch {
                 state.snapshot = createDiagnosticRing();
@@ -147,9 +149,8 @@ function createController(): DiagnosticRingController {
             const snapshot = cloneSnapshot(state.snapshot);
             state.dirty = false;
             try {
-                const saveData = (plugin as unknown as { saveData?: (name: string, value: unknown) => Promise<void> }).saveData;
-                if (typeof saveData !== "function") return true;
-                await saveData.call(plugin, DIAGNOSTIC_RING_FILE, snapshot);
+                const written = await writeLargeCache(plugin, DIAGNOSTIC_RING_FILE, snapshot);
+                if (!written) throw new Error("diagnostic-ring cache write failed");
                 return true;
             } catch (error) {
                 state.dirty = true;
