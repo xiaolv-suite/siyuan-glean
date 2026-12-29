@@ -13,17 +13,10 @@ export interface UrlCandidate {
     reason: string;
 }
 
-import { normalizeUrl as canonicalUrl } from "./url.ts";
-
-const MARKDOWN_LINK = /\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+import { comparableUrl, findMarkdownLinks, normalizeUrl as canonicalUrl, trimUrlPunctuation } from "./url.ts";
 
 function isHttpUrl(value: string): boolean {
     return /^https?:\/\//i.test(value);
-}
-
-function normalizeExtractedUrl(value: string): string {
-    // 用户可见/待回填 URL 保留原始大小写和路径，仅清理 Markdown 行尾标点。
-    return value.replace(/[),.;!?\'"\]]+$/, "");
 }
 
 /**
@@ -39,14 +32,15 @@ export function extractUrlCandidates(markdown: string): UrlCandidate[] {
         // 策略一：裸 URL 行（collect 收集箱/部分工具直接贴 URL）
         const bare = line.trim();
         if (isHttpUrl(bare) && !bare.includes(" ")) {
-            push({ url: normalizeExtractedUrl(bare), score: 80 - lineIndex, reason: "bare-url-line" });
+            push({ url: trimUrlPunctuation(bare), score: 80 - lineIndex, reason: "bare-url-line" });
         }
         // 策略二：markdown 链接，链接文本本身也是 URL 或与 href 同源（官方剪藏模板形态）
-        for (const match of line.matchAll(MARKDOWN_LINK)) {
-            const text = match[1].trim();
-            const href = normalizeExtractedUrl(match[2].trim());
+        for (const match of findMarkdownLinks(line)) {
+            const text = trimUrlPunctuation(match.text);
+            const href = trimUrlPunctuation(match.href);
             if (!isHttpUrl(href)) continue;
-            const looksLikeClipper = isHttpUrl(text) || text === href || text.replace(/\/$/, "") === href.replace(/\/$/, "");
+            const textKey = comparableUrl(text);
+            const looksLikeClipper = isHttpUrl(text) || (textKey !== "" && textKey === comparableUrl(href));
             push({
                 url: href,
                 score: (looksLikeClipper ? 90 : 50) - lineIndex,
@@ -70,16 +64,63 @@ export function bestUrlCandidate(markdown: string): UrlCandidate | null {
     return extractUrlCandidates(markdown)[0] ?? null;
 }
 
-/** 粗略剥 markdown 标记，供字数统计用（不追求渲染级精度）。 */
+const HTML_ENTITY: Record<string, string> = {
+    amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©",
+    hellip: "…", mdash: "—", ndash: "–", ouml: "ö", auml: "ä", uuml: "ü",
+};
+
+function decodeEntities(text: string): string {
+    return text.replace(/&(?:#(\d+)|#[xX]([\da-f]+)|([a-z][\da-z]+));/gi, (all, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
+        if (dec !== undefined || hex !== undefined) {
+            const codePoint = dec !== undefined ? Number(dec) : parseInt(hex ?? "", 16);
+            if (!codePoint || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return "";
+            try { return String.fromCodePoint(codePoint); } catch { return all; }
+        }
+        return HTML_ENTITY[String(name ?? "").toLowerCase()] ?? all;
+    });
+}
+
+/**
+ * 粗略剥 markdown 标记，供字数统计用（不追求渲染级精度）。
+ * 代码块/行内代码保留语义文本（只剥围栏与反引号），HTML 标签与属性剥离后
+ * 只留下可见文本；避免代码密集页面字数被清零或属性词虚高。
+ */
 export function stripMarkdown(markdown: string): string {
-    return markdown
-        .replace(/```[\s\S]*?```/g, " ")
-        .replace(/`[^`]*`/g, " ")
-        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-        .replace(/^#{1,6}\s+/gm, "")
-        .replace(/[*_~>]+/g, "")
-        .replace(/^\s*[-+]\s+/gm, "")
-        .replace(/\{[^}]*\}/g, " ")
-        ;
+    const codeSegments: string[] = [];
+    const stash = (content: string): string => `\u0000${codeSegments.push(content) - 1}\u0000`;
+    let text = String(markdown ?? "").replace(/\r\n?/g, "\n");
+    text = text.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^ {0,3}\1[`~]*[ \t]*$/gm, (_m, _fence, body: string) => stash(body.replace(/\n$/, "")));
+    text = text.replace(/(`+)([\s\S]*?)\1/g, (_m, _fence, content: string) => {
+        let code = content.replace(/\n/g, " ");
+        if (code.length > 1 && code[0] === " " && code.endsWith(" ") && /[^ ]/.test(code)) code = code.slice(1, -1);
+        return stash(code);
+    });
+    // 图片整体不作为正文；链接保留可见文字。
+    text = text.replace(/!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)/g, " ");
+    text = text.replace(/^ {0,3}\[[^\]\n]+\]:[ \t]*\S+.*$/gm, " ");
+    text = text.replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, "$1");
+    text = text.split("\n").map((line) => {
+        const links = findMarkdownLinks(line);
+        if (!links.length) return line;
+        let out = "";
+        let cursor = 0;
+        for (const link of links) {
+            out += line.slice(cursor, link.start) + link.text;
+            cursor = link.end;
+        }
+        return out + line.slice(cursor);
+    }).join("\n");
+    // 自动链接与 HTML/实体：剥离标签和属性，保留可见文本与实体语义。
+    text = text.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, "$1");
+    text = text.replace(/<!--[\s\S]*?-->/g, " ");
+    text = text.replace(/<![^>\n]*>/g, " ");
+    text = text.replace(/<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*?)?\/?>/g, " ");
+    text = decodeEntities(text);
+    // Markdown 块标记。
+    text = text.replace(/^#{1,6}[ \t]+/gm, "");
+    text = text.replace(/^ {0,3}>+[ \t]?/gm, "");
+    text = text.replace(/^[ \t]*[-+*][ \t]+/gm, "");
+    text = text.replace(/[*_~]+/g, "");
+    text = text.replace(/\{[^}]*\}/g, " ");
+    return text.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => codeSegments[Number(index)] ?? "");
 }

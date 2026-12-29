@@ -5,7 +5,7 @@
  */
 import { stripMarkdown } from "./migrate.ts";
 import { inspectCandidate } from "./candidate-policy.ts";
-import { normalizeUrl } from "./url.ts";
+import { comparableUrl, normalizeUrl, parseStandaloneMarkdownLink, stripFrontmatter, trimUrlPunctuation } from "./url.ts";
 import { countWords, estimateMinutes, siteFromUrl, type ClipContentType, type ClipTimeSource } from "./schema.ts";
 import { isWechatUrl, extractWechatAuthor, extractWechatTime, extractWechatSeries, extractWechatCover, extractWechatDescription } from "./wechat.ts";
 
@@ -31,23 +31,71 @@ export interface InspectMarkdownOptions {
     contentType?: ClipContentType;
 }
 
+function parseListLink(trimmed: string) {
+    const marker = /^[-*+]\s+/.exec(trimmed);
+    return marker ? parseStandaloneMarkdownLink(trimmed.slice(marker[0].length)) : null;
+}
+
+function isStandaloneSourceLinkLine(trimmed: string): boolean {
+    const link = parseStandaloneMarkdownLink(trimmed.replace(/^[-*+]\s+/, ""));
+    return Boolean(link && /^https?:\/\//i.test(trimUrlPunctuation(link.href)));
+}
+
+/** 官方默认剪藏模板的链接行：列表项里的独立 `[url](url)`，支持括号与百分号编码差异。 */
+function isTemplateLink(trimmed: string): boolean {
+    const link = parseListLink(trimmed);
+    if (!link) return false;
+    const text = trimUrlPunctuation(link.text);
+    const href = trimUrlPunctuation(link.href);
+    return /^https?:\/\//i.test(text) && /^https?:\/\//i.test(href) && comparableUrl(text) === comparableUrl(href);
+}
+
+/** 只在文档开头元数据区跳过官方模板头（含来源链接行 + 日期行或 `---` 收尾），不吞正文普通列表。 */
+function templateHeaderLength(lines: string[], start: number): number {
+    let end = start;
+    let hasLink = false;
+    let hasDate = false;
+    while (end < lines.length && end - start < 6) {
+        const trimmed = lines[end].trim();
+        if (!/^[-*+]\s+/.test(trimmed) && trimmed !== "-") break;
+        hasLink ||= isTemplateLink(trimmed);
+        hasDate ||= /^[-*+]\s+\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?\s*$/.test(trimmed);
+        end += 1;
+    }
+    const count = end - start;
+    if (!count || !hasLink) return 0;
+    let next = end;
+    while (next < lines.length && !lines[next].trim()) next += 1;
+    const closed = next < lines.length && /^(?:-{3,}|\*{3,}|_{3,})$/.test(lines[next].trim());
+    return hasDate || closed ? count : 0;
+}
+
 /**
  * 去掉剪藏模板的标题、来源链接和元信息后再计数。
- * 这样 `- [URL](URL)`、来源站点和导入提示不会被误报为可读正文。
+ * 这样 `- [URL](URL)`、官方模板头（标题/站点、摘要、日期）、来源站点和
+ * 导入提示不会被误报为可读正文；正文里的普通 `- ` 列表保持不动。
  */
 function articleBody(markdown: string): string {
-    const withoutFrontmatter = String(markdown ?? "").replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
-    const lines = withoutFrontmatter.split(/\r?\n/);
+    const lines = stripFrontmatter(String(markdown ?? "")).split(/\r?\n/);
     let titleRemoved = false;
+    let headerOpen = true;
     const body: string[] = [];
-    for (const line of lines) {
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
         const trimmed = line.trim();
+        if (headerOpen) {
+            const templateCount = templateHeaderLength(lines, i);
+            if (templateCount > 0) { i += templateCount - 1; continue; }
+            if (!trimmed || /^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) continue;
+            if (/^#{1,6}\s+/.test(trimmed) && !titleRemoved) { titleRemoved = true; continue; }
+            headerOpen = false;
+        }
         if (/^#{1,6}\s+/.test(trimmed) && (!titleRemoved || body.every((item) => !item.trim()))) {
             titleRemoved = true;
             continue;
         }
         // Official clipper/source line and a plain URL line.
-        if (/^(?:[-*+]\s*)?\[[^\]]*\]\(https?:\/\/[^)\s]+(?:\s+"[^"]*")?\)\s*$/i.test(trimmed)) continue;
+        if (isStandaloneSourceLinkLine(trimmed)) continue;
         if (/^https?:\/\/\S+$/i.test(trimmed)) continue;
         // Common generated metadata lines; they are not article content.
         if (/^(?:[-*+]\s*)?(?:来源|收藏于|已读于|标签|由迁移导入器带入)\s*[：:]/.test(trimmed)) continue;

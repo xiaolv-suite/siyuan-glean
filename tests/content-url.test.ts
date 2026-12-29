@@ -33,6 +33,70 @@ test("中文路径来源 URL 可从模板识别；无效入口 URL 不会遮蔽�
     assert.equal(inspectClipMarkdown(markdown, { url: "not-a-url" }).url, url);
 });
 
+test("官方默认剪藏模板头不计正文：空正文回归 link/零字，10 字正文不再虚高为 46 字（P0-3）", () => {
+    const templateHead = [
+        "- This API is so Fetching! - Mozilla Hacks – the Web developer blog",
+        "- [https://hacks.mozilla.org/2015/03/this-api-is-so-fetching/](https://hacks.mozilla.org/2015/03/this-api-is-so-fetching/)",
+        "- For more than a decade the Web has used XMLHttpRequest (XHR) to achieve asynchronous requests in JavaScript.",
+        "- 2026-12-29 07:40:00",
+    ];
+    const exported = (content: string) => [
+        "---", "title: Demo", "date: 2026-12-29T07:40:00+08:00", "lastmod: 2026-12-29T07:40:00+08:00", "---", "",
+        "# Demo", "", "---", "", ...templateHead, "", "---", "", ...(content ? ["## 正文", "", content] : []),
+    ].join("\n");
+    const empty = inspectClipMarkdown(exported(""));
+    assert.deepEqual(empty, {
+        url: "https://hacks.mozilla.org/2015/03/this-api-is-so-fetching/",
+        site: "hacks.mozilla.org", words: 0, minutes: 0, contentType: "link",
+    });
+    assert.equal(fulltextBodyState("link", empty.words), "na");
+    const forcedFulltext = inspectClipMarkdown(exported(""), { contentType: "fulltext" });
+    assert.equal(forcedFulltext.words, 0);
+    assert.equal(fulltextBodyState(forcedFulltext.contentType, forcedFulltext.words), "missing");
+
+    const short = inspectClipMarkdown(exported("第一段正文只有十个字。"));
+    assert.equal(short.words, 10);
+    assert.equal(short.minutes, 1);
+    assert.equal(short.contentType, "fulltext");
+    assert.equal(fulltextBodyState(short.contentType, short.words), "ok");
+});
+
+test("开头普通列表与正文中的模板样式行不被误删（P0-3）", () => {
+    const listOnly = inspectClipMarkdown("# 待办清单\n\n- 第一项买牛奶\n- 第二项写周报");
+    assert.equal(listOnly.contentType, "local");
+    assert.equal(listOnly.words, 12);
+    const laterMeta = inspectClipMarkdown("# 笔记\n\n这是正文。\n\n- 摘要：正文里的普通列表项\n- 2026-12-29 07:40:00");
+    assert.equal(laterMeta.contentType, "local");
+    assert.ok(laterMeta.words >= 12);
+});
+
+test("来源 URL 支持成对括号与百分号编码差异（pixnet / Wikipedia，P0-3）", () => {
+    const wikiUrl = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    const wiki = inspectClipMarkdown([
+        "---", "", "# Mercury (planet)", "",
+        `- [${wikiUrl}](${wikiUrl})`, "- 2026-12-29 07:40:00", "", "---", "", "水星是太阳系最小的行星。",
+    ].join("\n"));
+    assert.equal(wiki.url, wikiUrl);
+    assert.equal(wiki.site, "en.wikipedia.org");
+    assert.equal(wiki.words, 11);
+    assert.equal(wiki.contentType, "fulltext");
+
+    const href = "http://stevenhgm.pixnet.net/blog/post/39926056-%e6%96%b0%e7%ab%b9%e5%b0%96%e7%9f%b3_%e7%be%8e%e6%a8%b9%e7%87%9f%e5%9c%b0%e8%b3%9e%e6%a5%93-%282%29";
+    const text = "http://stevenhgm.pixnet.net/blog/post/39926056-新竹尖石_美樹營地賞楓-(2)";
+    const pixnet = inspectClipMarkdown([
+        "---", "title: pixnet-url", "date: 2026-12-29T07:43:14+08:00", "---", "",
+        "# pixnet-url", "", "---", "",
+        "- 新竹尖石_美樹營地賞楓 (2) @ 史蒂文的家_藍天 :: 痞客邦 PIXNET :: - 史蒂文的家_藍天",
+        `- [${text}](${href})`,
+        "- 一波波接續性低溫寒流報到 已將新竹尖石鄉後山一帶層層山巒披上嫣紅的彩衣",
+        "- 2026-12-29 07:40:00", "", "---", "", "正文第一段。",
+    ].join("\n"));
+    assert.equal(pixnet.url, href);
+    assert.equal(pixnet.site, "stevenhgm.pixnet.net");
+    assert.equal(pixnet.contentType, "fulltext");
+    assert.ok(pixnet.words > 0);
+});
+
 test("旧时间来源呈 legacy，新时间来源与内容类型可序列化；文档 ID 时间须有效", () => {
     assert.equal(parseClipAttrs({ [ATTR.time]: "20240102030405" }).timeSource, "legacy");
     assert.deepEqual(serializePatch({ timeSource: "document", contentType: "fulltext", excluded: true }), {

@@ -80,6 +80,23 @@ test("思源导出的 YAML 前言不挤掉剪藏模板链接", () => {
     assert.equal(result.url, "https://example.com/post");
 });
 
+test("剪藏模板来源证据兼容 URL 成对括号与百分号编码（P0-3）", () => {
+    const wikiUrl = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    const wiki = inspectCandidate({ markdown: `---\n\n# Mercury (planet)\n\n- [${wikiUrl}](${wikiUrl}) \n- 2026-12-29 07:40:00\n\n---\n\n正文` });
+    assert.equal(wiki.eligible, true);
+    assert.equal(wiki.url, wikiUrl);
+    assert.equal(wiki.site, "en.wikipedia.org");
+    assert.deepEqual(wiki.evidence, ["clipper-template"]);
+
+    const href = "http://stevenhgm.pixnet.net/blog/post/39926056-%e6%96%b0%e7%ab%b9%e5%b0%96%e7%9f%b3_%e7%be%8e%e6%a8%b9%e7%87%9f%e5%9c%b0%e8%b3%9e%e6%a5%93-%282%29";
+    const text = "http://stevenhgm.pixnet.net/blog/post/39926056-新竹尖石_美樹營地賞楓-(2)";
+    const pixnet = inspectCandidate({ markdown: `- 新竹尖石_美樹營地賞楓 (2) - 史蒂文的家_藍天\n- [${text}](${href})\n- 2026-12-29 07:40:00` });
+    assert.equal(pixnet.eligible, true);
+    assert.equal(pixnet.url, href);
+    assert.equal(pixnet.site, "stevenhgm.pixnet.net");
+    assert.deepEqual(pixnet.evidence, ["clipper-template"]);
+});
+
 test("D-0032：归档/回收宿主路径段豁免候选扫描（宿主与其子文档均不误收）", () => {
     const markdown = "# 收藏\n\nhttps://example.com/article\n\n正文";
     const archived = inspectCandidate({ markdown, hpath: "/收集/【归档】/深度文章" });

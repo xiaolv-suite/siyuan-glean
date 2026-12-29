@@ -27,6 +27,77 @@ export function normalizeUrl(raw: string): string {
     }
 }
 
+/** 剥离思源导出的 YAML frontmatter；仅匹配真正的 key: value 元数据，不误吞 `---` 包裹的正文或模板头。 */
+export function stripFrontmatter(markdown: string): string {
+    return markdown.replace(/^\uFEFF?---[ \t]*\r?\n(?:[A-Za-z0-9_-]+:[^\r\n]*(?:\r?\n|$))+(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, "");
+}
+
+/** 来源证据比较键：在 normalizeUrl 基础上解码 `%28/%29` 等百分号编码差异（仅比较，不改用户 URL）。 */
+export function comparableUrl(raw: string): string {
+    const normal = normalizeUrl(raw);
+    if (!normal) return "";
+    try { return decodeURI(normal); } catch { return normal; }
+}
+
+export interface MarkdownLinkMatch {
+    text: string;
+    href: string;
+    start: number;
+    end: number;
+}
+
+/** 找出一行内所有 `[text](href)` 链接；目标地址支持成对括号与 `"title"`。 */
+export function findMarkdownLinks(line: string): MarkdownLinkMatch[] {
+    const links: MarkdownLinkMatch[] = [];
+    for (let i = 0; i < line.length; i += 1) {
+        if (line[i] !== "[") continue;
+        const close = line.indexOf("]", i + 1);
+        if (close < 0 || line[close + 1] !== "(") continue;
+        let j = close + 2;
+        let depth = 1;
+        let href = "";
+        let end = -1;
+        while (j < line.length) {
+            const ch = line[j];
+            if (ch === "\\" && j + 1 < line.length) { href += line[j + 1]; j += 2; continue; }
+            if (ch === "(") depth += 1;
+            else if (ch === ")") { if (--depth === 0) { end = j + 1; break; } }
+            else if (depth === 1 && /\s/.test(ch)) {
+                const title = /^\s+(?:"[^"]*")?\s*\)/.exec(line.slice(j));
+                if (title) end = j + title[0].length;
+                break;
+            }
+            href += ch;
+            j += 1;
+        }
+        if (end < 0) { i = close; continue; }
+        links.push({ text: line.slice(i + 1, close), href, start: i, end });
+        i = end - 1;
+    }
+    return links;
+}
+
+/** 仅当整段文本恰好是一个 `[text](href)`（允许首尾空白）时返回解析结果。 */
+export function parseStandaloneMarkdownLink(value: string): MarkdownLinkMatch | null {
+    const content = value.trim();
+    const links = findMarkdownLinks(content);
+    return links.length === 1 && links[0].start === 0 && links[0].end === content.length ? links[0] : null;
+}
+
+/** 去掉 URL 尾部标点，但保留 URL 自身成对的右括号（如 `Mercury_(planet)`）。 */
+export function trimUrlPunctuation(value: string): string {
+    let url = String(value ?? "").trim();
+    while (url && /[),.;!?'"\]]/.test(url[url.length - 1])) {
+        if (url.endsWith(")")) {
+            let balance = 0;
+            for (const ch of url) balance += ch === "(" ? 1 : ch === ")" ? -1 : 0;
+            if (balance >= 0) break;
+        }
+        url = url.slice(0, -1);
+    }
+    return url;
+}
+
 const TRACKING_QUERY_PARAMS = new Set([
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
     "fbclid", "gclid", "dclid", "msclkid", "_hsenc", "_hsmi", "mkt_tok",
