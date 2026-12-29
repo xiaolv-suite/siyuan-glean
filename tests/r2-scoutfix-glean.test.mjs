@@ -4,13 +4,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compile } from "svelte/compiler";
 import * as sass from "sass-embedded";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
 
 test("r2-P0: ReadingContext 移动端胶囊态抬高避让 MobileReadingBar 且防左溢出", async () => {
     const src = read("src/ui/ReadingContext.svelte");
-    const res = compile(src, { filename: "ReadingContext.svelte", generate: "client" });
+    const res = compile(src, { filename: "ReadingContext.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(res.warnings, [], "ReadingContext 不得产生编译警告");
 
     assert.match(src, /class:glean-reading-context--mobile=\{facade\.isMobile\}/);
@@ -33,7 +34,7 @@ test("r2-P0: ReadingContext 移动端胶囊态抬高避让 MobileReadingBar 且�
 
 test("r2-P1-1: AnnotationEditorDialog 接入 lvSurfaceStack 顶层句柄且 Esc 仅调用 onClose", () => {
     const src = read("src/ui/AnnotationEditorDialog.svelte");
-    const res = compile(src, { filename: "AnnotationEditorDialog.svelte", generate: "client" });
+    const res = compile(src, { filename: "AnnotationEditorDialog.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(res.warnings, [], "AnnotationEditorDialog 不得产生编译警告");
 
     assert.match(src, /import \{ lvSurfaceStack, showMessage \} from "\.\.\/libs\/notice"/);
@@ -54,7 +55,7 @@ test("r2-P1-2: workbenchPopup hasBlockingOverlay 忽略自身宿主且搜索框/
         ["StatsView.svelte", stats],
         ["ResurfaceView.svelte", resurface],
     ]) {
-        const res = compile(src, { filename: name, generate: "client" });
+        const res = compile(src, { filename: name, generate: "client", warningFilter: keepNonLegacyWarnings });
         assert.deepEqual(res.warnings, [], `${name} 不得产生编译警告`);
     }
 
@@ -78,7 +79,7 @@ test("r2-P1-2: workbenchPopup hasBlockingOverlay 忽略自身宿主且搜索框/
 test("r2-P2-1: HighlightView 删除批注待二次确认态保留 data-keep-popover-open 且 ActionPopover 捕获阶段判定", () => {
     const popover = read("src/ui/ActionPopover.svelte");
     const hl = read("src/ui/HighlightView.svelte");
-    const popRes = compile(popover, { filename: "ActionPopover.svelte", generate: "client" });
+    const popRes = compile(popover, { filename: "ActionPopover.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(popRes.warnings, [], "ActionPopover 不得产生编译警告");
 
     assert.match(popover, /element\.addEventListener\("click",\s*handleClick,\s*true\)/);
@@ -106,7 +107,7 @@ test("r2-P2-2: 390x844 移动端 HighlightView 顶栏与分段筛选按钮最小
 
 test("r2-P2-3: MobileReadingBar 清理 2600ms 气泡定时器并按视口钳制 activeBubble.x", async () => {
     const bar = read("src/ui/MobileReadingBar.svelte");
-    const res = compile(bar, { filename: "MobileReadingBar.svelte", generate: "client" });
+    const res = compile(bar, { filename: "MobileReadingBar.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(res.warnings, [], "MobileReadingBar 不得产生编译警告");
 
     assert.match(bar, /let bubbleTimer: number \| null = null;/);

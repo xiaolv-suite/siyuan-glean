@@ -6,6 +6,9 @@ import * as siyuanNamespace from "siyuan";
 const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
 type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
+import * as svelteNamespace from "svelte";
+import * as svelteInternalClientNamespace from "svelte/internal/client";
+import * as svelteReactivityNamespace from "svelte/reactivity";
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
 import * as lvEncryptedNotebookNamespace from "./libs/lv-encrypted-notebook";
 import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
@@ -48,6 +51,10 @@ const lvEcosystemBridgeNamespace = {
 };
 const gleanSharedGlobals = {
     __lvSiyuan: siyuanNamespace,
+    __lvGleanSvelte: svelteNamespace,
+    __lvGleanSvelteInternalClient: svelteInternalClientNamespace,
+    __lvGleanSvelteInitOperations: {},
+    __lvGleanSvelteReactivity: svelteReactivityNamespace,
     __lvGleanNoticeKit: lvNoticeKitNamespace,
     __lvGleanSecretHost: lvSecretHostNamespace,
     __lvGleanAiRouter: lvAiRouterNamespace,

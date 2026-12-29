@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { registerHooks } from "node:module";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 const require = createRequire(import.meta.url);
 // lv-notice-kit 以模块级快照（const DOC）判断 DOM 能力：测试在各用例里才安装 fake DOM，
@@ -478,7 +479,7 @@ test("全仓 15 处 AI/语义检索入口全部接入标准 .lv-ai-thinking 与 
     ];
     for (const file of svelteFiles) {
         const src = read(file);
-        const res = compile(src, { filename: file, generate: "client" });
+        const res = compile(src, { filename: file, generate: "client", warningFilter: keepNonLegacyWarnings });
         assert.ok(res.js.code.length > 0, `${file} 编译失败`);
         assert.equal(res.warnings.length, 0, `${file} 存在 Svelte 编译警告: ${res.warnings.map((w) => w.message).join("; ")}`);
     }

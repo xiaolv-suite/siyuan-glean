@@ -46,6 +46,10 @@ declare global {
     interface Window {
         __lvChunks?: Record<string, any>;
         __lvSiyuan?: unknown;
+        __lvGleanSvelte?: unknown;
+        __lvGleanSvelteInternalClient?: unknown;
+        __lvGleanSvelteInitOperations?: unknown;
+        __lvGleanSvelteReactivity?: unknown;
         __lvGleanNoticeKit?: unknown;
         __lvGleanSecretHost?: unknown;
         __lvGleanAiRouter?: unknown;

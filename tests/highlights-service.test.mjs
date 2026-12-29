@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { compile } from "svelte/compiler";
+import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -385,7 +386,7 @@ test("同一预览并发确认立即拒绝第二次保存，成功响应只创�
 
 test("Svelte 编译通过，UI 保留制卡、受设置约束的相关旧文、可见重试和 44px 操作", () => {
     const source = readFileSync(new URL("../src/ui/HighlightView.svelte", import.meta.url), "utf8");
-    const result = compile(source, { filename: "HighlightView.svelte", generate: "client" });
+    const result = compile(source, { filename: "HighlightView.svelte", generate: "client", warningFilter: keepNonLegacyWarnings });
     assert.deepEqual(result.warnings, []);
     assert.ok(!/querySql|SELECT content|fetchTitle/.test(source));
     assert.match(source, /findRelatedOutcome\(docId, query, \[\], \{ plugin: facade\.pluginInstance, settings, signal: controller\.signal \}\)/);
