@@ -312,11 +312,15 @@ export async function readLargeCache<T = unknown>(plugin: CachePlugin, key: stri
                     const tx = db.transaction(IDB_STORE, "readwrite");
                     tx.objectStore(IDB_STORE).put({ ...rec, updatedAt: Date.now() });
                     await txDone(tx);
-                } catch { /* ignore touch failure */ }
+                } catch (touchErr) {
+                    console.debug("[glean-cache] IndexedDB LRU touch failed", touchErr);
+                }
                 return rec.value as T;
             }
         }
-    } catch { /* fall back to memory */ }
+    } catch (readErr) {
+        console.debug("[glean-cache] IndexedDB read failed; fallback to memory", readErr);
+    }
     const mem = memReadLarge(plugin, key);
     return mem === null || mem === undefined ? null : (mem as T);
 }
@@ -361,7 +365,9 @@ export async function writeLargeCache(
             memWriteLarge(plugin, key, value, size, maxEntries, maxBytes);
             return true;
         }
-    } catch { /* fall back to memory */ }
+    } catch (writeErr) {
+        console.debug("[glean-cache] IndexedDB write failed; fallback to memory", writeErr);
+    }
     memWriteLarge(plugin, key, value, size, maxEntries, maxBytes);
     return true;
 }
@@ -375,7 +381,9 @@ export async function deleteLargeCache(plugin: CachePlugin, key: string): Promis
         const tx = db.transaction(IDB_STORE, "readwrite");
         tx.objectStore(IDB_STORE).delete(key);
         await txDone(tx);
-    } catch { /* best effort */ }
+    } catch (deleteErr) {
+        console.debug("[glean-cache] IndexedDB delete failed", deleteErr);
+    }
 }
 
 /** 仅测试用：重置内存降级缓存与 IndexedDB 打开缓存。 */
