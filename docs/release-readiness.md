@@ -1,16 +1,24 @@
-当前发布状态：`v2026.12.60` 为本地发版准备候选（2026-12-29，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.57` 已发布 GitHub Release（2026-12-29，release id 502143962，published 2026-12-29T09:24:45Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.60` 已发布 GitHub Release（2026-12-29，release id 502703339，published 2026-12-29T16:45:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-29，v2026.12.60）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
 
-## v2026.12.60 本地候选快照（2026-12-29，未发布）
+## v2026.12.60 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 本地 Windows 候选 `package.zip` | 2,196,910 B / SHA-256 `7a3e4d2e99e0888c6f90c5da6094d7d72cfb4a643841608fbfd4efe862fa2c5f` |
-| 本地 `dist/index.js` / `dist/index.css` | 769,601 B raw / 253,689 B gzip；570,886 B raw |
-| 分包/CSS 文件 + 全局 CSS | raw 3,550,500 B / gzip 903,615 B，全部 only-decrease PASS |
-| 主包预算 | 253,689 B ≤ 277,868 B（ratchet 余 24,179 B） |
-| 全量测试 | `pnpm test` 2279 tests / 2278 pass / 0 fail / 1 skipped |
-| 门禁 | `pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 |
-| 说明 | tracked `package.zip.sha256` 保持官方 v2026.12.57 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,196,910 B / SHA-256 `242a6f93bbf7114c25a1a16b0a1ac4ba45c746e465470979d3bc45914f26f197` |
+| 本地 Windows 快照 `package.zip` | 2,196,910 B / SHA-256 `7a3e4d2e99e0888c6f90c5da6094d7d72cfb4a643841608fbfd4efe862fa2c5f`（平台构建差异，大小相同、哈希不同，以 Release 为准） |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `26bc9e7c9771e30302d7ee3a68caf259fb2b26ad9e3fc44639c9725c6540dfbe`；内容已按 Release 实际资产回写（`242a6f93bbf7114c25a1a16b0a1ac4ba45c746e465470979d3bc45914f26f197  package.zip\n`） |
+| Release `release-provenance.json` | 13,780 B / SHA-256 `b284cb153532a534e51fdc5419776ee3e99dc0f039b23583456af3886b356951` |
+| Release 独立资产 | `index.css` 570,886 B / `64fb748605314e52a31688e7c3cedfe5e2f05389fe0752c1049d6fe8cb75b35d`；`index.js` 769,601 B / `dcd515b77d84b59ab5f4925da4223945f3907d17f735a7155b64e8a998f73325`；`plugin.json` 3,478 B / `a7ac9c2a001d6a1969615fd62a822936feab462b9754a60c169669285793622e` |
+| 本地快照包内元数据 | 已回填（`plugin.json.version = 2026.12.60`，`dist/plugin.json` 含 2026.12.60） |
+| 本地快照 `dist/index.js` | 769601 B raw / 253689 B gzip（node:zlib level 6） |
+| 本地快照 `dist/index.css` | 570886 B raw |
+| 本地快照 31 个分包/CSS 文件 + 全局 CSS | raw 3550500 B / gzip 903615 B，全部 within only-decrease ratchet |
+| 主包预算 | 253689 B ≤ 277,868 B（ratchet 余 24,179 B） |
+| 全量测试 | `pnpm test` 2279 tests / 2278 pass / 0 fail / 1 skipped；`pnpm test:ecosystem:reliability` 81/81 |
+| 门禁 | `pnpm check`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、bazaar preflight BAZAAR_PREFLIGHT_OK、devkit bazaar-check BAZAAR_GATE_OK |
+| 预算配置 | `chunk-budget.json` / `bundle-budget.json` 未改动 |
 
 ## v2026.12.57 已发布资产与门禁（Release 回写）
 
