@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.57** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.60** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,20 +26,22 @@
 
 ---
 
-## 📝 最近更新｜2026.12.57 同步盘写入迁出、懒分包运行时桥与共享底座对齐
+## 📝 最近更新｜2026.12.60 Wave 2 URL 查重 SQL 联查、文案清理与共享底座
 
-**v2026.12.57（2026-12-29）**
+**v2026.12.60（2026-12-29）**
 
-> 本版为 2026.12.57 统一发版之拾遗仓：诊断环与导入临时进度迁出 `petal/` 同步盘——小状态 localStorage 总上限 50KB、日志环/大进度走独立 IndexedDB LRU，静置 60s/连续错误/进度读写同步盘 `saveData`/`loadData` 归零；拆出共享 Svelte 运行时桥懒分包并升级 Svelte 5.63，解除 CSS 预算死锁并改为测试动态发现；同步 Wave 1b 共享 lv-kit（vault 60min/内容哈希、compass 迁出 petal、encrypted-notebook fail-closed、`lv-ui` 修复）、`check-redlines.mjs` 与 CI Node 24/eco 对齐。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
+> 本版为 2026.12.60 统一发版之拾遗仓：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 并按规范化/规范/微信键建倒排索引（O(1) 查重，告别全库分页扫与逐篇回读属性）；迁移文案清理裸 “dry-run”，DockPanel 清除 3 处残中；同步 Wave 2 Stage B 共享 lv-kit（36 项 lock，含 6 个新 core 原语）与新版 `check-redlines.mjs`；补齐 CI/元数据切片（`readme.default=README.md`、MCP 关键词、`upload-artifact` 40 位 SHA、`run-provenance: true` + 附加发布资产、`release-provenance.mjs`）。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
 
-- **同步盘降频（T-W1-12）**：新增 `src/services/browser-cache.ts`（localStorage 小状态按插件前缀管理、总上限 50KB、LRU 淘汰与异常降级；独立 IndexedDB `siyuan-glean-cache` LRU，失败退化插件级内存）；`diagnostic-ring` 改走大缓存 LRU，不再 `loadData`/`saveData`；`import-progress` ≤49KB 走小状态、超限/配额失败走大缓存，`discard` 双清，乐观锁/busy/超时/损坏 fail-closed 语义保留。
-- **懒分包与运行时（T-W1-02）**：共享 Svelte 运行时桥懒分包、Svelte 5.63 升级、CSS 预算解死锁、测试动态发现；主包/分包守只降棘轮。
-- **共享底座与卫生（Wave 1b）**：lv-kit vault 60min+真变更哈希、compass 迁内存/localStorage ≤50KB、encrypted-notebook fail-closed、`lv-ui` strict:false 修复；原样同步 `scripts/check-redlines.mjs`（未抬基线；4 处 empty-catch-risky 改为具名 catch + debug）；CI 统一 Node `"24"` 并显式执行 eco/redlines/bazaar preflight。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.57` tag CI Release 为准。
+- **URL 查重单次 SQL 联查（T-W2-08）**：`findClipUrlConflict` 主路径改为单次 SQL 联查 `blocks`+`attributes` 并按普通/规范/微信键建倒排索引，冲突候选 O(1) 查找；移除全库 500/页分页扫描与逐篇 `fetchDocMeta` 往返，保留未注册无状态跳过、`exceptDocId` 排除与 SQL 空结果保守补查。
+- **i18n 与文案清理**：`migrate-service.ts` 清理裸 “dry-run” 术语，`DockPanel.svelte` 清除 3 处英文界面残中并同步 `public/i18n/en_US.json`；不改用户原始 Markdown。
+- **Stage B 共享底座（generated=36）**：同步 lv-kit 投影与发布分包，新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语，ABI 210、kit 1.0.0；原样同步新版 `check-redlines.mjs`（不抬基线）。
+- **CI/元数据切片**：`upload-artifact` 锁 40 位 SHA、`setup-node` 注释修正 v7.2.0；`release.yml` 启用 `run-provenance: true` 与附加发布资产；原样同步 `release-provenance.mjs`；保持 `readme.default=README.md`、`disabledInPublish=true` 并补 MCP 等关键词。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.57（2026-12-29）**：诊断环/导入临时进度迁出 `petal/` 同步盘（localStorage ≤50KB + 独立 IndexedDB LRU，同步盘写入归零）；共享 Svelte 运行时桥懒分包与 Svelte 5.63、CSS 预算解死锁；Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56（2026-12-29）**：P0-3 剪藏模板元数据头不误计正文、URL 成对括号/`%28/%29` 百分号编码来源证据、`stripMarkdown` 保留代码并剥离 HTML 标签/属性文本。
 - **v2026.12.54（2026-12-28）**：设置页全局搜索、SiYuan 1.3.0 适配与依赖维护——设置页头部搜索支持 `/` 或 `Ctrl/Cmd+K` 聚焦、8 分类 43 个主设置项键盘导航与约 1.8s 高亮（只读、不写设置）；`openTab()` 可空返回守卫（阅读页签失败回退原文档、工作台返回 null 并提示）；升级 5 项 minor/patch devDependencies，Svelte 升级暂缓留 OPEN；修正过期状态指针；不改用户原始 Markdown、预算 JSON 与测试基线。
 - **v2026.12.53（2026-12-28）**：阅读器正文两端对齐与阅读列宽自由拉伸（热修）——仅阅读模式正文段落启用两端对齐，标题/引用/列表/代码块/表格与编辑模式不受影响；纸面左右拖拽手柄与外观面板自由宽度滑块（640–1600px）、px 读数、恢复默认并持久化，移动端保持全宽隐藏手柄与滑块；不改用户原始 Markdown、预算 JSON 与测试基线。
