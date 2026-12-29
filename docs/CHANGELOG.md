@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.60 - 2026-12-29
+
+### URL 查重 SQL 联查、错误文案清理与共享底座
+
+> 承接 `v2026.12.57`。本版为 v2026.12.60 统一发版之拾遗仓：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 并按规范化/规范/微信键建倒排索引（O(1) 查重，告别全库分页扫与逐篇回读属性）；迁移文案清理裸 “dry-run”，DockPanel 清除 3 处残中；同步 Wave 2 Stage B 共享 lv-kit（`.lv-kit.lock.json generated=36`，含 6 个新 core 原语）与新版 `check-redlines.mjs`；补齐 CI/元数据切片（`readme.default=README.md`、MCP 关键词、`upload-artifact` 40 位 SHA、`run-provenance: true` + 附加发布资产、`release-provenance.mjs`）。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
+
+- **URL 查重单次 SQL 联查（T-W2-08）**：`findClipUrlConflict` 主路径改为单次 SQL 联查 `blocks` + `attributes`（`custom-clip-url`/`status`/`unregistered`，上限 100,000 行），按普通/规范/微信规范化键建立倒排索引，冲突候选只做 O(1) 桶查找并按更新时间稳定取首条；仅在 SQL 未返回任何 URL 行且调用方提供插件实例时，保守回退派生索引已知 ID 的真实属性补查；移除全库 500/页分页扫描与每篇 `fetchDocMeta` 往返，保留未注册无状态跳过、`exceptDocId` 排除与回归测试。
+- **i18n 与文案清理**：`migrate-service.ts` 清理裸 “dry-run” 术语，`DockPanel.svelte` 清除 3 处英文界面残中（`public/i18n/en_US.json` 同步对齐）；不改用户原始 Markdown。
+- **Stage B 共享底座（generated=36）**：同步 `lv-notice-kit`、`lv-encrypted-notebook`、共享校验回归、9 个发布分包/UI 投影与 `.lv-kit.lock.json`；新增 `lv-concurrency`、`lv-ime`、`lv-kernel-readonly`、`lv-lunar`、`lv-storage-layers`、`lv-sync-safe-persist` 6 个 core 原语，ABI 210、kit 1.0.0；原样同步根仓新版 `scripts/check-redlines.mjs`（不抬基线）。
+- **CI/元数据切片**：`linux-zip-preflight.yml` `upload-artifact` 锁 40 位 SHA、`setup-node` 注释修正 v7.2.0；`release.yml` 启用 `run-provenance: true` 与 `extra-release-assets: dist/index.js,dist/index.css,plugin.json`；原样同步 `scripts/release-provenance.mjs`；`plugin.json` 保持 `readme.default=README.md`、`disabledInPublish=true` 并补 MCP 等关键词。
+- **验证口径**：`pnpm check`、全量 `pnpm test`（含 `tests/release-candidate.test.ts` 与 ecosystem-reliability 81/81）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`bazaar-release-preflight --tag v2026.12.60` 与 devkit `bazaar-check --version 2026.12.60` 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.60` tag CI Release 为准。
+
+- **本地构建（2026-12-29，Windows，v2026.12.60 发版准备）**：`dist/index.js` 769601 B（gzip 253689 B，ratchet 上限 277868 B 余 24179 B，hard 320000 B 余 66311 B）、`dist/index.css` 570886 B、`dist/kernel.js` 33165 B、`dist/plugin.json` 3478 B（version 2026.12.60）、`package.zip` 2196910 B / SHA-256 `7a3e4d2e99e0888c6f90c5da6094d7d72cfb4a643841608fbfd4efe862fa2c5f`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持官方 v2026.12.57 sidecar，Release 实际资产以 tag CI 为准并回写）；`pnpm check` PASS（0 errors / 0 warnings）、`pnpm test` 2279 tests / 2278 pass / 0 fail / 1 skipped、`pnpm build` PASS、`pnpm check:bundle` PASS（主包 253689 B ≤ 277868 B；31 文件 raw 3550500 B / gzip 903615 B 全 PASS）、`pnpm check:release` PASS、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.60`（BAZAAR_PREFLIGHT_OK，listed=2026.12.39，zip=2196910B）与 devkit `release.py bazaar-check --repo siyuan-glean --version 2026.12.60`（BAZAAR_GATE_OK，issues=0，entries=53）通过。
 ## v2026.12.57 - 2026-12-29
 
 ### 同步盘写入迁出、懒分包 Svelte 运行时桥与共享底座对齐
