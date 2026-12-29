@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.57 - 2026-12-29
+
+### 同步盘写入迁出、懒分包 Svelte 运行时桥与共享底座对齐
+
+> 承接 `v2026.12.56`。本版为 v2026.12.57 统一发版之拾遗仓：诊断环与导入临时进度迁出 `petal/` 同步目录（localStorage 小状态 ≤50KB + 独立 IndexedDB LRU；同步盘 `saveData`/`loadData` 归零）；拆出共享 Svelte 运行时桥懒分包并升级 Svelte 5.63、解除 CSS 预算死锁与测试动态发现；同步 Wave 1b 共享 lv-kit（vault 60min/内容哈希、compass 迁出 petal、encrypted-notebook fail-closed、`lv-ui` 修复）、`check-redlines.mjs` 与 CI Node 24/eco 对齐。不改用户原始 Markdown、预算 JSON/门禁与测试基线。
+
+- **同步盘降频（T-W1-12）**：`src/services/browser-cache.ts` 提供 localStorage 小状态（总上限 50KB、LRU 淘汰、try/catch 降级）与独立 IndexedDB `siyuan-glean-cache` LRU（失败退化内存）；`src/services/diagnostic-ring.ts` 改走大缓存 LRU，不再 `loadData`/`saveData`；`src/services/import-progress.ts` ≤49KB 走小状态、超限/配额失败走大缓存，`discard` 双清；保留乐观锁/busy/超时/损坏 fail-closed；新增 `tests/wave1-glean-sync-writes.test.mjs` 验证静置 60s + 连续错误同步盘读写为 0。
+- **懒分包与运行时（T-W1-02）**：共享 Svelte 运行时桥懒分包、Svelte 5.63 升级、CSS 预算解死锁、测试动态发现；主包/分包预算保持只降棘轮。
+- **共享底座与卫生（Wave 1b）**：同步 lv-kit vault 60min/内容哈希、compass 迁内存/localStorage ≤50KB、encrypted-notebook fail-closed 投影、`lv-ui` strict:false 修复；原样同步 `scripts/check-redlines.mjs`（未抬基线；4 处 empty-catch-risky 改为具名 catch + console.debug）；CI 统一 Node `"24"` 并显式执行 eco/redlines/bazaar preflight。
+- **本地构建（2026-12-29，Windows，v2026.12.57 发版准备）**：`dist/index.js` 766498 B（gzip 252667 B）、`dist/index.css` 570886 B、`package.zip` 2197750 B / SHA-256 `933e1f53d61a5b5b8920fb9f1f3a5a85d8112830979bcfe0f25111bc13d9a3ed`；`check:bundle` PASS（主包 252667 B ≤ 277868 B；31 文件 raw 3543565 B / gzip 901426 B 全 PASS）；全量 `pnpm test` 2277 tests / 2276 pass / 0 fail / 1 skipped；`node scripts/check-redlines.mjs` exit 0；`pnpm test:ecosystem:reliability` 81/81。
+- **验证与门禁**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81、`bazaar-release-preflight --tag v2026.12.57` 与 `release.py bazaar-check --version 2026.12.57` 结果见 `docs/CURRENT-STATUS.md` / `docs/release-readiness.md`；本地构建实测在发版记录回填，发布资产以 `v2026.12.57` tag CI Release 为准。
+
+
 ## v2026.12.56 - 2026-12-29
 
 ### 剪藏模板头误计正文、URL 括号来源证据与 stripMarkdown 失真修复（P0-3）
