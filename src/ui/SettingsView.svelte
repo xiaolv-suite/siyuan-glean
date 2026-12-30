@@ -20,6 +20,7 @@ import type { GleanFacade } from "../types";
 import { collectGleanDoctorBundle, exportAnonymousDiagnostic, exportLibraryCsv, exportLibraryMarkdownArchive } from "../services/library-export-service";
 import { copyDiagnosticText, openApprovedGleanIssueUrl } from "../services/doctor-issue-service";
 import { installEscapeHandler } from "../libs/modal-focus";
+import type { DeadLinkReport } from "../domain/dead-link-audit";
 
 interface SharedDiagnosticRingController {
     load(plugin: GleanFacade["pluginInstance"]): Promise<{ entries: unknown[] }>;
@@ -29,6 +30,18 @@ interface SharedDiagnosticRingController {
 
 function diagnosticRingController(): SharedDiagnosticRingController | undefined {
     return (globalThis as unknown as { __gleanDiagRingControllerV1?: SharedDiagnosticRingController }).__gleanDiagRingControllerV1;
+}
+
+interface DeadLinkAuditController {
+    scanCurrentDocument(plugin: GleanFacade["pluginInstance"], settings: GleanFacade["settings"], docId: string, options?: { online?: boolean }): Promise<DeadLinkReport>;
+    scanLibrary(plugin: GleanFacade["pluginInstance"], settings: GleanFacade["settings"], options?: { online?: boolean }): Promise<DeadLinkReport>;
+    renderText(report: DeadLinkReport): string;
+    renderJson(report: DeadLinkReport): string;
+    renderCsv(report: DeadLinkReport): string;
+}
+
+function deadLinkAuditController(): DeadLinkAuditController | undefined {
+    return (globalThis as unknown as { __gleanDeadLinkAuditControllerV1?: DeadLinkAuditController }).__gleanDeadLinkAuditControllerV1;
 }
 import BackupPanel from "./BackupPanel.svelte";
 import FlashcardRecoveryPanel from "./FlashcardRecoveryPanel.svelte";
@@ -133,6 +146,10 @@ let exportError = $state("");
 let lastExport = $state<"csv" | "diagnostic" | "doctorCopy" | "doctorIssue" | "markdownArchive" | "">("");
 let crashBreadcrumbsBusy = $state<"export" | "clear" | "">("");
 let crashBreadcrumbCount = $state<number | null>(null);
+let deadLinkBusy = $state<"current" | "library" | "">("");
+let deadLinkOnline = $state(false);
+let deadLinkReport = $state<DeadLinkReport | null>(null);
+let deadLinkError = $state("");
 let ecosystemBadgeText = $state(typeof lvEcosystem !== "undefined" ? lvEcosystem.getStatusBadgeText() : "");
 let vaultBusy = $state(false);
 let ecosystemToggles = $state(getLvEcosystemToggles());
@@ -880,6 +897,51 @@ async function exportData(kind: "csv" | "diagnostic" | "doctorCopy" | "doctorIss
     } finally {
         exportBusy = "";
     }
+}
+
+async function scanDeadLinks(scope: "current" | "library"): Promise<void> {
+    if (deadLinkBusy) return;
+    deadLinkBusy = scope;
+    deadLinkError = "";
+    deadLinkReport = null;
+    try {
+        const controller = deadLinkAuditController();
+        if (!controller) throw new Error("dead link audit controller unavailable");
+        const options = { online: deadLinkOnline };
+        if (scope === "current") {
+            const docId = facade.currentDocId?.() || "";
+            if (!docId) {
+                deadLinkError = t(i18n, "settings.deadLinkNoDoc");
+                return;
+            }
+            deadLinkReport = await controller.scanCurrentDocument(facade.pluginInstance, facade.settings, docId, options);
+        } else {
+            deadLinkReport = await controller.scanLibrary(facade.pluginInstance, facade.settings, options);
+        }
+    } catch (error) {
+        console.warn("[glean] 只读死链体检失败:", error);
+        deadLinkError = t(i18n, "settings.deadLinkScanFailed");
+    } finally {
+        deadLinkBusy = "";
+    }
+}
+
+async function copyDeadLinkReport(): Promise<void> {
+    const controller = deadLinkAuditController();
+    if (!controller || !deadLinkReport) return;
+    const copied = await copyDiagnosticText(controller.renderText(deadLinkReport));
+    showMessage(t(i18n, copied ? "settings.deadLinkCopied" : "msg.actionFailed"), 3000);
+}
+
+function downloadDeadLinkReport(format: "json" | "csv"): void {
+    const controller = deadLinkAuditController();
+    if (!controller || !deadLinkReport) return;
+    if (format === "json") downloadText("siyuan-glean-dead-links.json", controller.renderJson(deadLinkReport), "application/json;charset=utf-8");
+    else downloadText("siyuan-glean-dead-links.csv", controller.renderCsv(deadLinkReport), "text/csv;charset=utf-8");
+}
+
+function deadLinkVerdictLabel(verdict: DeadLinkReport["items"][number]["verdict"]): string {
+    return t(i18n, verdict === "dead" ? "settings.deadLinkVerdictDead" : verdict === "alive" ? "settings.deadLinkVerdictAlive" : "settings.deadLinkVerdictUnverified");
 }
 
 function refreshCrashBreadcrumbCount(): void {
@@ -1714,6 +1776,51 @@ async function openVaultRestoreWizard() {
             {:else if aiLog !== null && !aiLogError}
                 <div class="glean-set-row glean-settings__log-empty">
                     {t(i18n, "settings.aiLogEmpty")}
+                </div>
+            {/if}
+            <div class="glean-set-row">
+                <div class="glean-set-row__lb">
+                    {t(i18n, "settings.deadLinkAudit")}
+                    <div class="glean-set-row__desc">{t(i18n, "settings.deadLinkAuditDesc")}</div>
+                </div>
+                <div class="glean-set-row__actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                    <label style="display:inline-flex;align-items:center;gap:4px;">
+                        <input type="checkbox" bind:checked={deadLinkOnline} disabled={Boolean(deadLinkBusy)} />
+                        {t(i18n, "settings.deadLinkOnline")}
+                    </label>
+                    <button type="button" class="glean-btn glean-action-btn" aria-busy={deadLinkBusy === "current"} disabled={Boolean(deadLinkBusy)} onclick={() => void scanDeadLinks("current")}>
+                        {deadLinkBusy === "current" ? t(i18n, "panel.loading") : t(i18n, "settings.deadLinkScanCurrent")}
+                    </button>
+                    <button type="button" class="glean-btn glean-action-btn" aria-busy={deadLinkBusy === "library"} disabled={Boolean(deadLinkBusy)} onclick={() => void scanDeadLinks("library")}>
+                        {deadLinkBusy === "library" ? t(i18n, "panel.loading") : t(i18n, "settings.deadLinkScanLibrary")}
+                    </button>
+                </div>
+            </div>
+            {#if deadLinkError}
+                <div class="glean-set-row" role="alert"><span class="glean-settings__error">{deadLinkError}</span></div>
+            {/if}
+            {#if deadLinkReport}
+                <div class="glean-set-row" style="display:block;">
+                    <div class="glean-set-row__lb" style="width:100%;">
+                        {t(i18n, "settings.deadLinkSummary", {...deadLinkReport.summary})}
+                        <div class="glean-set-row__actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+                            <button type="button" class="glean-btn glean-action-btn" disabled={deadLinkReport.items.length === 0} onclick={() => void copyDeadLinkReport()}>{t(i18n, "settings.deadLinkCopy")}</button>
+                            <button type="button" class="glean-btn glean-action-btn" disabled={deadLinkReport.items.length === 0} onclick={() => downloadDeadLinkReport("json")}>{t(i18n, "settings.deadLinkExportJson")}</button>
+                            <button type="button" class="glean-btn glean-action-btn" disabled={deadLinkReport.items.length === 0} onclick={() => downloadDeadLinkReport("csv")}>{t(i18n, "settings.deadLinkExportCsv")}</button>
+                        </div>
+                    </div>
+                    {#if deadLinkReport.items.length === 0}
+                        <div class="glean-set-row__desc">{t(i18n, "settings.deadLinkEmpty")}</div>
+                    {:else}
+                        <div class="glean-settings__log-list">
+                            {#each deadLinkReport.items as item}
+                                <div class="glean-logrow" style="align-items:flex-start;">
+                                    <span class="glean-logrow__stage">{deadLinkVerdictLabel(item.verdict)}</span>
+                                    <span class="glean-logrow__msg" style="white-space:normal;overflow-wrap:anywhere;">{item.sourceTitle}{item.line > 0 ? ` · L${item.line}` : ""} · {item.target} — {item.reason}</span>
+                                </div>
+                            {/each}
+                        </div>
+                    {/if}
                 </div>
             {/if}
         </div>

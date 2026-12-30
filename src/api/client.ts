@@ -853,6 +853,32 @@ export interface ExportMarkdownOptions {
     refMode?: 2;
 }
 
+/** 只读检查思源 /data/<target> 资源是否存在；缺失/存在/网络未知不抛错（供只读死链体检）。 */
+export async function checkSiyuanAssetExists(target: string): Promise<boolean | null> {
+    if (typeof fetch !== "function") return null;
+    try {
+        const res = await fetch("/api/file/getFile", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: `/data/${String(target ?? "").replace(/^\/+/, "")}` }),
+        });
+        if (res.status === 404) return false;
+        if (!res.ok) return null;
+        const contentType = res.headers?.get?.("content-type") || "";
+        if (contentType.includes("application/json")) {
+            const payload = await res.json().catch(() => null) as { code?: unknown } | null;
+            if (payload && typeof payload.code === "number") return payload.code === 0;
+            return Boolean(payload);
+        }
+        try { void res.body?.cancel?.(); } catch { /* ignore body cancel */ }
+        return true;
+    } catch {
+        return null;
+    }
+}
+
 export async function exportMdContent(id: string, options: ExportMarkdownOptions = {}): Promise<{ hPath: string; content: string }> {
     // 大文档导出可能超过默认 60s，走长超时（迁移器/收录主链路）
     const key = `markdown:${id}:${JSON.stringify(options)}`;
