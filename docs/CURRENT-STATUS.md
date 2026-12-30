@@ -1,9 +1,10 @@
 # 小驴拾遗当前状态
 
-## v2026.12.68 发版准备记录（2026-12-31，未发布）
+## v2026.12.68 发布记录（2026-12-31，已发布，live 待同步）
 
-- 源码版本：`2026.12.68`（发版准备，未发布）。
-- 变更范围：W5-B3 P0 分包导出去全局泄漏（8 个 lv-kit 分包外层 IIFE，root #54）；Doctor 结果卡片浅色对比度修复（root #53）；`lv-notice-kit` 顶栏哨兵改名；基于根仓 `526bf5dc` 同步 Stage B lv-kit 与 lock；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar。
+- 源码版本：`2026.12.68`（已发布；live 待同步）。
+- 变更范围：W5-B3 P0 分包导出去全局泄漏（8 个 lv-kit 分包外层 IIFE，root #54）；Doctor 结果卡片浅色对比度修复（root #53）；`lv-notice-kit` 顶栏哨兵改名；基于根仓 `526bf5dc` 同步 Stage B lv-kit 与 lock；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2026-12-31，v2026.12.68 tag CI Linux，release id 504529757，published 2026-12-30T21:17:18Z）：`package.zip` 2180645 B / SHA-256 `e64cf7bd8b2c0419f8b7448b6a3b07e38c4e6f16de1ef6110d4952b85275f0e5`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `b959676f81d97c3c85f6068b6579dbee242d19da6893734bf97d16009eb852d3`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14573 B / SHA-256 `465906edcf424b8193a78a6c2a60729f60daf16fcc59dc4f0ee943d24e0cf949`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 781532 B / digest `832e9df500828d68b9fbd471b1f427b2c8d26072833e369135fa1e8f6011a1bb`、`plugin.json` 3566 B / digest `d60a6f12df765c70da7e4e4ecd967f5bc6ce7203862d8cde0a58c174b9bc16ee`。
 - 本地验证（2026-12-31）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
 
 ## v2026.12.67 发布记录（2026-12-31，已发布，live 待同步）
