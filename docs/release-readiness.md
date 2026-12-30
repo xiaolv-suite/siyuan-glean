@@ -1,5 +1,14 @@
-当前发布状态：`v2026.12.67` 已发布 GitHub Release（2026-12-31，release id 504386604，published 2026-12-30T18:59:49Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.68` 为本地发版准备候选（2026-12-31，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.67` 已发布 GitHub Release（2026-12-31，release id 504386604，published 2026-12-30T18:59:49Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本机 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
 
+
+## v2026.12.68 本地候选快照（2026-12-31，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2026.12.68`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | W5-B3 P0 分包导出去全局泄漏（root #54）；Doctor 结果卡片浅色对比度（root #53）；`lv-notice-kit` 哨兵改名；Stage B 526bf5dc lv-kit 同步 |
+| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
 
 ## v2026.12.67 已发布资产与门禁（Release 回写）
 
