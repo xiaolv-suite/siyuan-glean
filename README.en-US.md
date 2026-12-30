@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.62**
+**Current version: v2026.12.64**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.62 Wave 4 lv-doctor Diagnostics, Stage B Base & Dependency Convergence
+## 📝 Recent Updates · 2026.12.64 Mobile 44px Audit Tuning, Wave 4 Chunk Namespace & Stage B Base Sync
 
-**v2026.12.62 (2026-12-30)**
+**v2026.12.64 (2026-12-30)**
 
-> This 2026.12.62 unified release for Lv Glean connects T-W4-08 lv-doctor in the Settings diagnostics row: one-click copy of a sanitized diagnostics summary and a pre-filled `bug_report.yml` Bug report template (0 keys / 0 body text, redaction self-check fail-closed); syncs the Wave 4 Stage B lv-kit base (42 lock entries including the compass main-area display-mode setting); switches `npm-run-all` to `npm-run-all2@^9.1.0` and aligns the A0 projection. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.64 unified release for Lv Glean completes mobile 44px audit tuning for secondary capsules (30px visual + transparent 44px hit area, net-zero within chunk-budget), isolates all 16 `__lvChunks` bare keys with plugin namespace and DOM id helpers, and syncs the root 30d1624d Stage B lv-kit base (including 44px polish). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **T-W4-08 lv-doctor loop**: adds `src/services/doctor-issue-service.ts` (whitelisted snapshot, redacted projection, `assertDoctorExportSafe` fail-closed, `bug_report.yml` parameter mapping and URL length control, clipboard/WebView fallback, allow-listed opening); `library-export-service.ts` adds read-only `collectGleanDoctorBundle` (never exposes custom endpoints/models/secret-slot names/clip titles or bodies); Settings adds Copy sanitized summary and Report issue buttons; 5 leak/collector/fail-closed/UI contract tests.
-- **Wave 4 Stage B shared base**: `sync-kit --emit-lock` from root `440b5494` for 42 entries; `public/lv-kit-compass.js` 300,102 B, `public/lv-kit-compass-settings.js` 121,535 B (includes the compass main-area Both/Tabs display mode setting), `public/lv-kit-capture.js` 57,473 B; `schema`/`settings`/`index-store`/`prefs` share host globals to avoid chunk duplication after adding the collector.
-- **Dependency & projection**: single-variable `npm-run-all → npm-run-all2@^9.1.0`; A0 sync-kit projection and lock aligned.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability` and bazaar preflight/check results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.62` tag CI Release.
-
+- **Mobile 44px audit tuning (topic#203 / Sun Kun msg#23143)**: mobile filter chips, reading context/mobile reading bar capsules, folded-reader level pills, slicing duration pills, appearance segmented buttons and AI tag merge secondary buttons are compacted to 30px visual height with transparent `::after` 44px touch targets; `ReaderSearch` pure-display count drops the 44px width constraint; to keep chunk-budget decrease-only, component chunks add no rules, global `index.scss` overrides with higher specificity and equivalent cleanup removes overridden dead declarations (index.css raw −1146 B / gzip −11 B, reader-tab gzip −1 B, settings ±0); desktop and existing behavior unchanged.
+- **Wave 4 P1 chunk namespace isolation**: prefixes all 16 chunk registry keys as `siyuan-glean:<name>`; loader uses `gleanChunkRegistryKey` for read/invalidate/unverified-prefill cleanup and routes DOM node ids through `gleanChunkDomId` (`lv-glean-chunk-js/css-<name>`), avoiding collisions with cards/exam/contacts bare keys and nodes; `annotation-editor` drops the unused default export to offset prefix key bytes within chunk-budget; adds cross-plugin regression tests.
+- **Wave 4 Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@30d1624d` (lv-kit 44px PR #40), syncing `public/lv-kit-compass*.js`, `src/libs/ui/lv-ui.css/ts` and 42 lock/preflight entries.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.64` tag CI Release.
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.62 (2026-12-30)**: Wave 4 lv-doctor diagnostics, Stage B base and dependency convergence.
 - **v2026.12.61 (2026-12-30)**: Wave 3 shared-base sync, deterministic packaging and monolith refactor.
 - **v2026.12.60 (2026-12-29)**: URL conflict lookup moved to a single SQL join over `blocks`+`attributes` with normalized/WeChat inverted index O(1) lookup; bare "dry-run" migration copy and 3 residual Chinese strings in DockPanel cleared; Wave 2 Stage B shared lv-kit (36 lock entries, 6 new core primitives) plus CI/metadata slice.
 - **v2026.12.57 (2026-12-29)**: diagnostic ring and temporary import progress moved out of the `petal/` sync directory (localStorage ≤50KB + independent IndexedDB LRU, zero sync-disk writes); shared Svelte runtime bridge lazy chunk and Svelte 5.63 with CSS budget unlock; Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.
