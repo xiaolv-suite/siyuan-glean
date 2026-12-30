@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.65** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.66** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,20 +28,20 @@
 
 ---
 
-## 📝 最近更新｜2026.12.65 README MCP 指南互链、只读死链体检、Playwright UI Regression 与 Stage B 同步
+## 📝 最近更新｜2026.12.66 无障碍门禁、微核接入与 Stage B 同步
 
-**v2026.12.65（2026-12-30）**
+**v2026.12.66（2026-12-30）**
 
-> 本版为 2026.12.65 统一发版之拾遗仓：中英文 README 增加根仓 MCP 统一指南互链；设置页新增只读死链体检；接入 Playwright 浏览器 UI Regression；同步根仓 11d555b8 Stage B lv-kit（罗盘动作坞恢复到插件磁贴上方）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
+> 本版为 2026.12.66 统一发版之拾遗仓：接入真实组件 axe-core 无障碍门禁（W5-A2，6 视图 × 桌面/移动 × 浅/深共 24 场景 critical/serious=0）并修复真实对比度问题；接入微核 `lv-kit-runtime.js` 与 shim 金丝雀（W5-B1）；同步根仓 88387c20 Stage B lv-kit（罗盘设置 Doctor 8 仓 SLA 反馈闭环与移动端适配）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **README 文档互链（T-W4-04）**：中英文 README 增加小驴生态 MCP 接入与统一规范指南链接。
-- **T-W4-06② 设置页只读死链体检**：只读扫描当前文档 Markdown 链接与拾遗库 `custom-clip-url`；块引用/assets 本地判定；外链默认 `offline=unverified`，仅用户显式联网探测时 HEAD/必要时 GET（8s/并发≤4），未知状态不判死；结果清单支持复制 Markdown/JSON 与导出 JSON/CSV；无任何写 API/改原文/自动修链。
-- **W5-A1 Playwright UI Regression**：启用 Playwright 浏览器 UI Regression（onboarding 触控回归 + strict 守卫）。
-- **Wave 4 Stage B 同步底座**：基于根仓 `origin/master@11d555b8` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js` 与 `.lv-kit.lock.json`（罗盘快捷动作坞恢复到插件磁贴上方）。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
+- **W5-A2 axe-core 无障碍门禁**：新增 tests/w5-axe-a11y.test.ts，复用隔离预览环境（真实 Svelte 组件 + 合成 fixture + 生产样式）覆盖 resurface/library/highlights/stats/settings/context 六视图，critical/serious 必须为 0；修复 surf-foot/stat-strip/milestone-chip/funnel 透明度、streak 计数、.glean-nb 颜色与设置激活页签对比度；CSS 预算严格只降不升；仅新增 devDependency `axe-core@^4.14.1`。
+- **W5-B1 微核 shim 金丝雀**：接入 `lv-kit-runtime.js` 外置静态资产与共享写/只读旧全局桥，保留轻壳降级。
+- **Wave 5 Stage B 同步底座**：基于根仓 `origin/master@88387c20` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass-settings.js` 与 `.lv-kit.lock.json`（T-W4-08 罗盘设置 Doctor 闭环）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.66` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.65（2026-12-30）**：README MCP 指南互链、只读死链体检、Playwright UI Regression 与 Stage B 同步。
 - **v2026.12.64（2026-12-30）**：Wave 4 移动端 44px 精调、分包命名空间与 Stage B 同步。
 - **v2026.12.62（2026-12-30）**：Wave 4 lv-doctor 脱敏诊断闭环、Stage B 新底座与依赖收敛。
 - **v2026.12.61（2026-12-30）**：Wave 3 共享底座同步、确定性打包与拾遗拆巨石。
