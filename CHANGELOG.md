@@ -22,6 +22,8 @@
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
 - **发布回执**：v2026.12.62 已发布 GitHub Release（release id 503382722，published 2026-12-30T03:38:57Z；tag CI Linux 实测 `package.zip` 2163992 B / SHA-256 `4346e038d0a1d30abfce6363a01e5e92a94c80079236f74cd6668e057cb0c082`；本地 Windows 快照 2163992 B / SHA-256 `4346e038d0a1d30abfce6363a01e5e92a94c80079236f74cd6668e057cb0c082` 跨平台逐字节一致，以 Release 为准；`package.zip.sha256` 78 B / asset digest `adedc6b61b42f01485cc62955d9b4d6cb821a5b15da683cd9984dd4156477ab8`，已按 Release 实际资产回写；`release-provenance.json` 14314 B / SHA-256 `7bc2655b67d80c7b26297cfa0b9934f210c0ef9105f15c65ffb193e682d13327`）。
 
+- **发布回执**：v2026.12.64 已发布 GitHub Release（release id 503612966，published 2026-12-30T08:08:53Z；tag CI Linux 实测 `package.zip` 2165210 B / SHA-256 `75f40c909cb8335b1a6d82ef618df3ada41aed4925a670ad5150893e80e0f6db`；`package.zip.sha256` 78 B / asset digest `ca8dbe7a2248452c2ecacb69627a1994a5756c0934f5d7e65a80e2d1775963a3`，已按 Release 实际资产回写；`release-provenance.json` 14314 B / SHA-256 `1b159af486afbd107a37ec7d801eccc0e292444a235c9814c569f138c1aea25d`；Release 另附 `index.css` 569457 B / digest `d5c2498df7dd910ee7954f221d57a2f658d4894f4b4412080f9e3866b7451fd5`、`index.js` 765930 B / digest `05d10d08453ec6b503ccc291c591013cfcb72c1080bc5f994f873569df75cf74`、`plugin.json` 3539 B / digest `3bd99fc3694c4a923412d695a0004f10fe86d498a82dce59acc079d95e903a1d`）。
+
 ## v2026.12.61 - 2026-12-30
 
 ### Wave 3 共享底座同步、确定性打包与拾遗拆巨石
