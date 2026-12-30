@@ -676,11 +676,9 @@
 }
 
 .glean-panel__head {
-    padding: var(--glean-space-3) var(--glean-space-3) var(--glean-space-2-5);
     display: flex;
     flex-direction: column;
     gap: var(--glean-space-2-5);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--glean-accent-a) 7%, transparent), transparent);
 }
 
 .glean-brand {
@@ -897,7 +895,6 @@
     min-height: 52px;
     padding: var(--glean-space-1) var(--glean-space-1) var(--glean-space-2);
     border-bottom: 1px solid var(--glean-border-soft);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--glean-card-surface) 92%, transparent), transparent);
 }
 
 .glean-mobile-topbar__back,
@@ -1180,7 +1177,6 @@
     border-radius: var(--glean-radius-pill);
     cursor: pointer;
     touch-action: manipulation;
-    transition: transform var(--glean-duration-normal) var(--glean-ease-out), background var(--glean-duration-normal) var(--glean-ease-out), border-color var(--glean-duration-normal) var(--glean-ease-out), box-shadow var(--glean-duration-normal) var(--glean-ease-out), color var(--glean-duration-normal) var(--glean-ease-out), opacity var(--glean-duration-normal) var(--glean-ease-out);
 
     @media (max-width: 640px) {
         min-height: 38px;
@@ -2317,7 +2313,6 @@ mark.glean-search-highlight {
     color: var(--glean-ink-2);
     font-size: var(--glean-text-meta);
     cursor: pointer;
-    transition: background-color var(--glean-motion-fast) var(--glean-ease-out), color var(--glean-motion-fast) var(--glean-ease-out), box-shadow var(--glean-motion-fast) var(--glean-ease-out);
 
     &:hover {
         color: var(--glean-ink);
@@ -5001,7 +4996,6 @@ mark.glean-search-highlight {
     place-items: center;
     cursor: pointer;
     box-shadow: var(--glean-shadow-control);
-    transition: transform var(--glean-duration-press), background var(--glean-duration-press), border-color var(--glean-duration-press), box-shadow var(--glean-duration-press), color var(--glean-duration-press), opacity var(--glean-duration-press);
 
     &:hover {
         color: var(--glean-on-action);
@@ -5440,7 +5434,6 @@ svg.glean-empty__mascot,
     cursor: pointer;
     background: color-mix(in srgb, var(--glean-ink-2) 10%, transparent);
     color: var(--glean-ink);
-    transition: transform var(--glean-duration-fast) var(--glean-ease-enter), background-color var(--glean-duration-fast) var(--glean-ease-enter), color var(--glean-duration-fast) var(--glean-ease-enter);
 
     &:hover:not(:disabled) {
         transform: translateY(-1px);
@@ -6688,7 +6681,6 @@ svg.glean-empty__mascot,
 }
 
 .glean-kcol {
-    background: color-mix(in srgb, var(--glean-app-background) 65%, var(--glean-card-surface));
     border-radius: var(--glean-radius-lg);
     padding: var(--glean-space-2);
     border: none;
@@ -7061,7 +7053,7 @@ svg.glean-empty__mascot,
         margin-left: auto;
     }
 }
-.glean-action-popover__body { display: none; position: fixed; inset: auto; margin: 0; width: min(288px, calc(100vw - 16px)); max-height: min(480px, calc(100dvh - 16px)); overflow-y: auto; box-sizing: border-box; padding: 10px; border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 16px); background: var(--glean-card-surface); color: var(--glean-ink); box-shadow: var(--glean-shadow-floating, var(--glean-shadow-float)); font-size: var(--glean-text-sm, 13px); overscroll-behavior: contain; scrollbar-gutter: stable; }
+.glean-action-popover__body { display: none; position: fixed; inset: auto; margin: 0; width: min(288px, calc(100vw - 16px)); max-height: min(480px, calc(100dvh - 16px)); overflow-y: auto; box-sizing: border-box; padding: 10px; border: 1px solid var(--glean-border-soft); border-radius: var(--glean-radius-lg, 16px); background: var(--glean-card-surface); color: var(--glean-ink); font-size: var(--glean-text-sm, 13px); overscroll-behavior: contain; scrollbar-gutter: stable; }
 .glean-action-popover__body:popover-open { display: flex; flex-direction: column; gap: 2px; }
 .glean-action-popover__body .glean-btn { justify-content: flex-start; text-align: left; width: 100%; min-height: 36px; height: auto; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--glean-ink); font-size: 13px; font-weight: 500; line-height: 1.35; gap: 10px; box-shadow: none; white-space: normal; overflow: visible; text-overflow: clip; }
 .glean-action-popover__body .glean-btn:hover:not(:disabled), .glean-action-popover__body .glean-btn:focus-visible { background: var(--glean-primary-soft); color: var(--glean-ink); box-shadow: inset 2px 0 0 var(--glean-color-action); }
@@ -7073,7 +7065,9 @@ svg.glean-empty__mascot,
 .glean-filter-chips { display: flex; flex-wrap: wrap; gap: var(--glean-space-1-25); padding: var(--glean-space-1-5) var(--glean-space-3); }
 .glean-filter-chip { display: inline-flex; align-items: center; gap: var(--glean-space-1-25); border: 1px solid var(--glean-line); border-radius: var(--glean-radius-pill); background: var(--glean-card-surface); color: var(--glean-ink); cursor: pointer; padding: var(--glean-space-1) var(--glean-space-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glean-filter-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.glean-panel--mobile .glean-filter-chip { min-height: 44px; }
+.glean-panel--mobile .glean-filter-chips { row-gap: 14px; }
+.glean-panel--mobile .glean-filter-chip { position: relative; min-height: 30px; }
+.glean-panel--mobile .glean-filter-chip::after { content: ""; position: absolute; inset: -7px 0; }
 
 .glean-rail {
     width: var(--glean-rail-w, 216px);
@@ -8489,7 +8483,6 @@ svg.glean-empty__mascot,
     gap: var(--glean-space-2-5);
     padding: var(--glean-space-1-75) var(--glean-space-3);
     border-bottom: 1px solid var(--glean-border-soft);
-    background: color-mix(in srgb, var(--glean-app-background) 70%, var(--glean-card-surface));
     color: var(--glean-ink);
     min-width: 0;
     font-size: var(--glean-text-xs);
@@ -9444,7 +9437,6 @@ svg.glean-empty__mascot,
     padding: var(--glean-space-2);
     border: 1px solid var(--glean-border-soft);
     border-radius: var(--glean-radius-md);
-    background: color-mix(in srgb, var(--glean-inset-surface) 66%, transparent);
 }
 
 .glean-settings__extension-card--recovery {
@@ -16209,7 +16201,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     min-height: 42px !important;
     box-sizing: border-box !important;
     border-bottom: 1px solid var(--glean-border-soft);
-    background: color-mix(in srgb, var(--glean-card-surface) 95%, var(--glean-app-background));
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
@@ -16927,7 +16918,6 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         padding: 14px 16px;
         border-radius: var(--glean-radius-md, 12px);
         border: 1px solid color-mix(in srgb, var(--glean-line) 65%, transparent);
-        background: color-mix(in srgb, var(--glean-app-background) 60%, var(--glean-card-surface));
         position: relative;
         overflow: hidden;
 
@@ -18991,13 +18981,18 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         min-height: 44px;
     }
 
+    // 孙堃 msg#23143 44px 审计（topic#203）：阅读状态胶囊视觉 30px + 透明 ::after 44px 热区。
     .glean-mobile-reading-bar-capsule,
     .glean-reading-context--pill {
-        min-height: 44px !important;
+        min-height: 30px !important;
+        height: 30px !important;
     }
 
-    .glean-reading-context--pill {
-        height: 44px !important;
+    .glean-mobile-reading-bar-capsule::after,
+    .glean-reading-context--pill::after {
+        content: "";
+        position: absolute;
+        inset: -7px 0;
     }
 
     .glean-panel .glean-card__site-btn {
@@ -19006,6 +19001,36 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         padding-block: 13px;
         margin-block: -13px;
         justify-content: center;
+    }
+}
+
+/* 孙堃 msg#23143 44px 审计（topic#203）：外观分段按钮 / AI 标签合并次级动作按钮视觉 30px + 透明 ::after 44px 热区（高优先级覆盖组件规则）。 */
+@media (max-width: 640px), (pointer: coarse) {
+    body .glean-reader__appearance-popover .glean-reader__appearance-seg-btn {
+        position: relative;
+        min-width: 36px;
+        min-height: 30px;
+        height: 30px;
+    }
+
+    body .glean-reader__appearance-popover .glean-reader__appearance-seg-btn::after {
+        content: "";
+        position: absolute;
+        inset: -7px 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .glean-ai-tag-merge button.glean-btn.glean-btn {
+        position: relative;
+        min-height: 30px;
+        height: 30px;
+    }
+
+    .glean-ai-tag-merge button.glean-btn.glean-btn::after {
+        content: "";
+        position: absolute;
+        inset: -7px 0;
     }
 }
 

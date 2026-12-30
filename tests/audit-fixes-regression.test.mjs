@@ -493,8 +493,8 @@ test("G-03/G-12 390 粗指针下阅读条胶囊、上下文胶囊与站点链接
     const touchStart = scss.lastIndexOf("@media (max-width: 680px), (pointer: coarse)");
     assert.ok(touchStart >= 0);
     const touchRules = scss.slice(touchStart, scss.indexOf("\n}", touchStart));
-    assert.match(touchRules, /\.glean-mobile-reading-bar-capsule,[^{]*\.glean-reading-context--pill\s*\{[^}]*min-height:\s*44px/);
-    assert.match(touchRules, /\.glean-reading-context--pill\s*\{[^}]*height:\s*44px/);
+    assert.match(touchRules, /\.glean-mobile-reading-bar-capsule,[^{]*\.glean-reading-context--pill\s*\{[^}]*min-height:\s*30px/);
+    assert.match(touchRules, /\.glean-reading-context--pill\s*\{[^}]*height:\s*30px/);
     assert.match(touchRules, /\.glean-panel \.glean-card__site-btn\s*\{[^}]*min-height:\s*44px/);
 
     // 桌面基线仍保持原尺寸（不在手机媒体块里直接膨胀）。

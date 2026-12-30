@@ -250,8 +250,9 @@
         border-color: var(--glean-color-action);
     }
 
+    /* 孙堃 msg#23143 44px 审计（topic#203）：纯展示计数不再强制 44px 宽。 */
     .glean-reader-search__count {
-        min-width: 44px;
+        min-width: 26px;
         text-align: center;
         font-size: 12px;
         color: var(--glean-ink-2);

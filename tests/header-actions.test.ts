@@ -909,7 +909,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
     assert.match(freshQuoteCard, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-quote-card-wm-btn[\s\S]*min-height:\s*44px;/);
 
     assert.match(freshSlicingScss, /\.glean-slicing-pill\s*\{[\s\S]*font-variant-numeric:\s*tabular-nums;/);
-    assert.match(freshSlicingScss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-slicing-pill\s*\{[\s\S]*min-height:\s*44px;/);
+    assert.match(freshSlicingScss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-slicing-pill\s*\{[\s\S]*min-height:\s*30px;/);
     assert.match(freshSlicingScss, /@media\s*\(max-width:\s*360px\)[\s\S]*\.glean-slicing-card__head\s*\{[\s\S]*flex-wrap:\s*wrap;/);
     assert.match(freshSlicingScss, /@media\s*\(forced-colors:\s*active\)[\s\S]*border:\s*1px solid CanvasText;/);
 
@@ -934,7 +934,7 @@ test("列表行尾操作与看板选择框平滑微交互契约：默认低透�
 
     assert.match(freshFoldedScss, /\.glean-fold-reader\s*\{/);
     assert.match(freshFoldedScss, /\.glean-fold-card\s*\{[\s\S]*border-radius:\s*var\(--glean-radius-lg,\s*16px\);/);
-    assert.match(freshFoldedScss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-fold-reader__pill\s*\{[\s\S]*min-height:\s*44px;/);
+    assert.match(freshFoldedScss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-fold-reader__pill\s*\{[\s\S]*min-height:\s*30px;/);
     assert.match(freshFoldedScss, /@media\s*\(forced-colors:\s*active\)[\s\S]*\.glean-fold-card\s*\{[\s\S]*border:\s*1px solid CanvasText;/);
 
     // 61. 入库自动分拣规则引擎、词表防膨胀、快照健康度盾牌徽标与 j/k/e/l Inbox Zero 极速流守门

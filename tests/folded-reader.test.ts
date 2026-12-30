@@ -168,7 +168,7 @@ test("folded-reader.scss 样式规范符合 UI-UX-PRO-MAX 触控、高对比度�
     assert.match(scss, /\.glean-fold-card\s*\{[\s\S]*border-radius:\s*var\(--glean-radius-lg,\s*16px\);/);
     assert.match(scss, /\.glean-fold-reader__pill\s*\{[\s\S]*font-variant-numeric:\s*tabular-nums;/);
     assert.match(scss, /@media\s*\(forced-colors:\s*active\)[\s\S]*\.glean-fold-card\s*\{[\s\S]*border:\s*1px solid CanvasText;/);
-    assert.match(scss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-fold-reader__pill\s*\{[\s\S]*min-height:\s*44px;/);
+    assert.match(scss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-fold-reader__pill\s*\{[\s\S]*min-height:\s*30px;/);
     assert.match(scss, /@media\s*\(max-width:\s*560px\)[\s\S]*\.glean-fold-card__btn\s*\{[\s\S]*min-height:\s*44px;/);
     assert.match(scss, /@media\s*\(max-width:\s*360px\)[\s\S]*\.glean-fold-reader__levels\s*\{[\s\S]*grid-template-columns:\s*repeat\(3,\s*1fr\);/);
     assert.match(scss, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*var\(--glean-motion-none\)\s*!important;/);

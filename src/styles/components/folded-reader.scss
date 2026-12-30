@@ -357,10 +357,18 @@
         justify-content: space-between;
     }
 
+    // 孙堃 msg#23143 44px 审计（topic#203）：折叠阅读档位胶囊视觉 30px + 透明 ::after 44px 热区。
     .glean-fold-reader__pill {
+        position: relative;
         flex: 1 1 0;
-        min-height: 44px;
+        min-height: 30px;
         justify-content: center;
+    }
+
+    .glean-fold-reader__pill::after {
+        content: "";
+        position: absolute;
+        inset: -7px 0;
     }
 
     .glean-fold-card__btn {
