@@ -11,7 +11,7 @@
 - **Stage B 同步底座**：基于根仓 `origin/master@794fb398` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js`、`public/lv-kit-compass-settings.js`、`tests/ecosystem-reliability.test.cjs`、`.lv-kit.lock.json` 与 12.67-A runtime/shim/canary 产物及测试基线。
 - **W5-A3 属性回归**：新增 tests/w5-a3-fast-check.test.ts，对拾遗 URL/剪藏属性做 fast-check 属性回归（仅 devDependency）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.67` tag CI Release 为准。
-
+- **发布回执**：v2026.12.67 已发布 GitHub Release（release id 504386604，published 2026-12-30T18:59:49Z；tag CI Linux 实测 `package.zip` 2180826 B / SHA-256 `ec81992b624a6201544a1124e4f651f8085613132b35932163de649c405ccbb6`；`package.zip.sha256` 78 B / asset digest `922345c6aa253ce1ba87f1411736708acc553f7db9abc3888f2e4d6c2f7e0058`，已按 Release 实际资产回写；`release-provenance.json` 14573 B / SHA-256 `86b301f69d08a8b94b22ce105352e5a40c3b488baa57cc497e860a5f88d81f67`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 781535 B / digest `665ab91149bcd83fdf2bec9a06e4190b8dc7b2317b0dd0215078f3c65f9d4b5e`、`plugin.json` 3566 B / digest `063479589bd978bbcba80d7e85e173e34191bc214aa483778e1384a554b07269`）。
 ## v2026.12.66 - 2026-12-30
 
 ### 无障碍门禁、微核接入与 Stage B 同步
