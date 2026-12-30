@@ -10,7 +10,7 @@
 - **Doctor 结果卡片对比度（root #53）**：浅色主题结果卡片状态 pill 改用语义 token（`--lv-lp-text-sub`/`--lv-lp-warn`/`--lv-b-danger`/`--lv-lp-success`），浅色对比度达标。
 - **Stage B 同步底座**：基于根仓 `origin/master@526bf5dc` 执行 `sync-kit --emit-lock`，同步 8 个 `public/lv-kit-*.js`、`src/libs/lv-notice-kit.ts`（顶栏哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`）与 `.lv-kit.lock.json`。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.68` tag CI Release 为准。
-
+- **发布回执**：v2026.12.68 已发布 GitHub Release（release id 504529757，published 2026-12-30T21:17:18Z；tag CI Linux 实测 `package.zip` 2180645 B / SHA-256 `e64cf7bd8b2c0419f8b7448b6a3b07e38c4e6f16de1ef6110d4952b85275f0e5`；`package.zip.sha256` 78 B / asset digest `b959676f81d97c3c85f6068b6579dbee242d19da6893734bf97d16009eb852d3`，已按 Release 实际资产回写；`release-provenance.json` 14573 B / SHA-256 `465906edcf424b8193a78a6c2a60729f60daf16fcc59dc4f0ee943d24e0cf949`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 781532 B / digest `832e9df500828d68b9fbd471b1f427b2c8d26072833e369135fa1e8f6011a1bb`、`plugin.json` 3566 B / digest `d60a6f12df765c70da7e4e4ecd967f5bc6ce7203862d8cde0a58c174b9bc16ee`）。
 ## v2026.12.67 - 2026-12-31
 
 ### 设置台无障碍、真实版本注入、微核注入去重与 Stage B 同步
