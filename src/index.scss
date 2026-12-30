@@ -7073,7 +7073,9 @@ svg.glean-empty__mascot,
 .glean-filter-chips { display: flex; flex-wrap: wrap; gap: var(--glean-space-1-25); padding: var(--glean-space-1-5) var(--glean-space-3); }
 .glean-filter-chip { display: inline-flex; align-items: center; gap: var(--glean-space-1-25); border: 1px solid var(--glean-line); border-radius: var(--glean-radius-pill); background: var(--glean-card-surface); color: var(--glean-ink); cursor: pointer; padding: var(--glean-space-1) var(--glean-space-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glean-filter-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.glean-panel--mobile .glean-filter-chip { min-height: 44px; }
+.glean-panel--mobile .glean-filter-chips { row-gap: 14px; }
+.glean-panel--mobile .glean-filter-chip { position: relative; min-height: 30px; height: 30px; }
+.glean-panel--mobile .glean-filter-chip::after { content: ""; position: absolute; top: 50%; height: 44px; left: 0; right: 0; transform: translateY(-50%); border-radius: inherit; }
 
 .glean-rail {
     width: var(--glean-rail-w, 216px);
@@ -18991,13 +18993,24 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
         min-height: 44px;
     }
 
+    // 孙堃 msg#23143 44px 审计（topic#203）：阅读状态胶囊视觉 30px + 透明 ::after 44px 热区。
     .glean-mobile-reading-bar-capsule,
     .glean-reading-context--pill {
-        min-height: 44px !important;
+        position: relative;
+        min-height: 30px !important;
+        height: 30px !important;
     }
 
-    .glean-reading-context--pill {
-        height: 44px !important;
+    .glean-mobile-reading-bar-capsule::after,
+    .glean-reading-context--pill::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        height: 44px;
+        left: 0;
+        right: 0;
+        transform: translateY(-50%);
+        border-radius: inherit;
     }
 
     .glean-panel .glean-card__site-btn {

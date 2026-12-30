@@ -188,13 +188,16 @@
         .glean-ai-tag-merge select { transition: var(--glean-motion-none) !important; transform: none !important; }
     }
     @media (max-width: 600px) {
+        /* 孙堃 msg#23143 44px 审计（topic#203）：次级动作按钮视觉 30px + 透明 ::after 44px 热区。 */
         .glean-ai-tag-merge__head { display: grid; }
-        .glean-ai-tag-merge__head button { justify-self: start; min-height: 44px; }
+        .glean-ai-tag-merge__head button { position: relative; justify-self: start; min-height: 30px; height: 30px; }
+        .glean-ai-tag-merge__head button::after { content: ""; position: absolute; top: 50%; height: 44px; left: 0; right: 0; transform: translateY(-50%); border-radius: inherit; }
         .glean-ai-tag-merge__row { grid-template-columns: minmax(0, 1fr); }
         .glean-ai-tag-merge__affected { white-space: normal; }
         .glean-ai-tag-merge__keep { grid-template-columns: minmax(0, 1fr); }
         .glean-ai-tag-merge__keep select { min-height: 44px; }
-        .glean-ai-tag-merge__row > button { min-height: 44px; width: 100%; }
+        .glean-ai-tag-merge__row > button { position: relative; min-height: 30px; height: 30px; width: 100%; }
+        .glean-ai-tag-merge__row > button::after { content: ""; position: absolute; top: 50%; height: 44px; left: 0; right: 0; transform: translateY(-50%); border-radius: inherit; }
     }
     @media (max-width: 360px) {
         .glean-ai-tag-merge__row { padding: var(--glean-space-2); }
