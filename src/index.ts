@@ -9,8 +9,29 @@ type TProtyleAction = siyuanNamespace.TProtyleAction;
 import * as svelteNamespace from "svelte";
 import * as svelteInternalClientNamespace from "svelte/internal/client";
 import * as svelteReactivityNamespace from "svelte/reactivity";
-import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
-import * as lvEncryptedNotebookNamespace from "./libs/lv-encrypted-notebook";
+import {
+    buildXiaolvLifeLogAttrs,
+    ensureXiaolvDiaryZone,
+    findOrCreateTodayDailyNoteDocId,
+    findTodayDailyNoteProbe,
+    installLvNoticeRuntime,
+    isNativeDockVisible,
+    lvSnapshotVault,
+    resolveDailyNotebookId,
+    safeDocTitleFromHPath,
+    showDocTreeNativeMenu,
+    toggleNativeDock,
+    withDailyNoteLock,
+} from "./libs/lv-notice-kit";
+import {
+    EncryptedNotebookError,
+    annotateNotebookOptions,
+    createBlockNotebookLookup,
+    createEncryptedNotebookGate,
+    getWorkspaceWriteBanner,
+    isEncryptedNotebook,
+    notebookIDOfAssetPath,
+} from "./libs/lv-encrypted-notebook";
 import {
     ATTR,
     CLIP_HIGHLIGHT_COLORS,
@@ -32,8 +53,30 @@ import {
 import * as gleanSettingsServiceNamespace from "./services/settings";
 import * as gleanIndexStoreNamespace from "./services/index-store";
 import * as gleanPrefsNamespace from "./services/prefs";
-import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
 import { disposeWave4CanaryShim, initWave4CanaryShim } from "./libs/wave4-canary-shim";
+const lvNoticeKitNamespace = {
+    buildXiaolvLifeLogAttrs,
+    ensureXiaolvDiaryZone,
+    findOrCreateTodayDailyNoteDocId,
+    findTodayDailyNoteProbe,
+    installLvNoticeRuntime,
+    isNativeDockVisible,
+    lvSnapshotVault,
+    resolveDailyNotebookId,
+    safeDocTitleFromHPath,
+    showDocTreeNativeMenu,
+    toggleNativeDock,
+    withDailyNoteLock,
+};
+const lvEncryptedNotebookNamespace = {
+    EncryptedNotebookError,
+    annotateNotebookOptions,
+    createBlockNotebookLookup,
+    createEncryptedNotebookGate,
+    getWorkspaceWriteBanner,
+    isEncryptedNotebook,
+    notebookIDOfAssetPath,
+};
 import { getSharedAiRouter } from "./libs/lv-ai-router";
 import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
 import { installLvAiRouterRuntime } from "./libs/lv-ai-router";
