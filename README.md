@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.66** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.67** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,19 +28,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.66 无障碍门禁、微核接入与 Stage B 同步
+## 📝 最近更新｜2026.12.67 设置台无障碍、真实版本注入与微核注入去重
 
-**v2026.12.66（2026-12-30）**
+**v2026.12.67（2026-12-31）**
 
-> 本版为 2026.12.66 统一发版之拾遗仓：接入真实组件 axe-core 无障碍门禁（W5-A2，6 视图 × 桌面/移动 × 浅/深共 24 场景 critical/serious=0）并修复真实对比度问题；接入微核 `lv-kit-runtime.js` 与 shim 金丝雀（W5-B1）；同步根仓 88387c20 Stage B lv-kit（罗盘设置 Doctor 8 仓 SLA 反馈闭环与移动端适配）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
+> 本版为 2026.12.67 统一发版之拾遗仓：修复罗盘设置台与 Doctor 区无障碍问题；补全 Doctor/关于页真实版本显示；微核 runtime 注入改为 DOM/全局 Promise 单例；含 W5-A3 fast-check 属性回归；同步根仓 794fb398 Stage B lv-kit 与 12.67-A 微核产物。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **W5-A2 axe-core 无障碍门禁**：新增 tests/w5-axe-a11y.test.ts，复用隔离预览环境（真实 Svelte 组件 + 合成 fixture + 生产样式）覆盖 resurface/library/highlights/stats/settings/context 六视图，critical/serious 必须为 0；修复 surf-foot/stat-strip/milestone-chip/funnel 透明度、streak 计数、.glean-nb 颜色与设置激活页签对比度；CSS 预算严格只降不升；仅新增 devDependency `axe-core@^4.14.1`。
-- **W5-B1 微核 shim 金丝雀**：接入 `lv-kit-runtime.js` 外置静态资产与共享写/只读旧全局桥，保留轻壳降级。
-- **Wave 5 Stage B 同步底座**：基于根仓 `origin/master@88387c20` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass-settings.js` 与 `.lv-kit.lock.json`（T-W4-08 罗盘设置 Doctor 闭环）。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.66` tag CI Release 为准。
+- **12.67-B 设置台 a11y（root #48）**：设置台对话框补无障碍名称；顶栏/工作台/块助手/Doctor 表单控件补可访问名称；明暗主题 accent/success/warn/danger/primary 按钮 token 调整到 WCAG AA；真实浏览器 axe 全设置 tab 36 场景 critical/serious=0。
+- **12.67-A 真实版本与微核去重（root #50）**：Doctor/关于页读取 runtime Leader rank 与 shim Symbol 版本，显示真实 CalVer；wave4-canary-shim 使用 DOM `script#lv-kit-runtime-script` + 宿主 Promise 单例，8 插件并发仅 1 个 script；runtime 新 11,839 B。
+- **Stage B 同步底座**：基于根仓 `origin/master@794fb398` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js`、`public/lv-kit-compass-settings.js`、`tests/ecosystem-reliability.test.cjs`、`.lv-kit.lock.json` 与 12.67-A runtime/shim/canary 产物及测试基线。
+- **W5-A3 属性回归**：新增 tests/w5-a3-fast-check.test.ts，对拾遗 URL/剪藏属性做 fast-check 属性回归（仅 devDependency）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.67` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.66（2026-12-30）**：无障碍门禁、微核接入与 Stage B 同步。
 - **v2026.12.65（2026-12-30）**：README MCP 指南互链、只读死链体检、Playwright UI Regression 与 Stage B 同步。
 - **v2026.12.64（2026-12-30）**：Wave 4 移动端 44px 精调、分包命名空间与 Stage B 同步。
 - **v2026.12.62（2026-12-30）**：Wave 4 lv-doctor 脱敏诊断闭环、Stage B 新底座与依赖收敛。

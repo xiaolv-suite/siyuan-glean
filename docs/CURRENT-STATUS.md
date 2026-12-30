@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2026.12.67 发版准备记录（2026-12-31，未发布）
+
+- 源码版本：`2026.12.67`（发版准备，未发布）。
+- 变更范围：12.67-B 罗盘设置台与 Doctor 区无障碍修复（root #48）；12.67-A Doctor/关于页真实版本注入 + 微核 runtime 注入去重（root #50）；W5-A3 fast-check 属性回归（PR #96）；基于根仓 `794fb398` 同步 Stage B lv-kit 与 12.67-A 微核产物/测试基线；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.66 官方 sidecar。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
+
 ## v2026.12.66 发布记录（2026-12-30，已发布，live 待同步）
 
 - 源码版本：`2026.12.66`（已发布；live 待同步）。
