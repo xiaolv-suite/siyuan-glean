@@ -24,5 +24,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["dock-panel"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:dock-panel"] = mod;
 export default mod;

@@ -142,7 +142,7 @@ test("v4 拾遗二级 IIFE 分包：全候选缺失显式报错、缺导出拒�
             scriptInjector: async (name, baseUrl) => {
                 calls++;
                 if (baseUrl.startsWith("/")) throw new Error("root blocked");
-                (globalThis.window.__lvChunks ??= {})[name] = fakeMount;
+                (globalThis.window.__lvChunks ??= {})["siyuan-glean:" + name] = fakeMount;
             },
             cssInjector: () => {},
         });

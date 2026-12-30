@@ -20,5 +20,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["annotation-editor"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:annotation-editor"] = mod;
 export default mod;

@@ -20,5 +20,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["highlight-view"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:highlight-view"] = mod;
 export default mod;
