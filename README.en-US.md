@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.67**
+**Current version: v2026.12.68**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,20 +28,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.67 Settings Accessibility, Real Version Injection & Runtime Injection Dedupe
+## 📝 Recent Updates · 2026.12.68 Chunk Export Isolation, Doctor Result Card Contrast & Stage B Base Sync
 
-**v2026.12.67 (2026-12-31)**
+**v2026.12.68 (2026-12-31)**
 
-> This 2026.12.67 unified release for Lv Glean fixes accessibility in the Compass settings/Doctor dialog, shows the real plugin CalVer in Doctor/About, and deduplicates microkernel runtime script injection (DOM script + shared Promise singleton). It includes W5-A3 fast-check property regression and syncs the root 794fb398 Stage B lv-kit and 12.67-A microkernel artifacts. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.68 unified release for Lv Glean wraps the 8 lv-kit chunks in an outer IIFE to remove the `__LV_KIT_CHUNK_EXPORT__` global leak, fixes Doctor result-card contrast in the light theme, renames `lv-notice-kit` top-bar sentinels, and syncs the root 526bf5dc Stage B lv-kit base. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **12.67-B settings a11y (root #48)**: accessible names for settings dialog and form controls; light/dark accent/success/warn/danger/primary tokens adjusted to WCAG AA; real-browser axe 36 setting-tab scenarios critical/serious=0.
-- **12.67-A real version & runtime dedupe (root #50)**: Doctor/About resolve real CalVer from runtime Leader rank / shim Symbol; wave4-canary-shim uses one DOM `script#lv-kit-runtime-script` plus a shared Promise singleton (1 script under 8 concurrent plugins); runtime 11,839 B.
-- **Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@794fb398`, syncing `public/lv-kit-compass.js`, `public/lv-kit-compass-settings.js`, `tests/ecosystem-reliability.test.cjs`, `.lv-kit.lock.json` and 12.67-A runtime/shim/canary artifacts and test baselines.
-- **W5-A3 property regression**: adds tests/w5-a3-fast-check.test.ts with fast-check property tests for Glean URL/clip behavior (devDependency only).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.67` tag CI Release.
+- **W5-B3 P0 chunk export isolation (root #54)**: the 8 `public/lv-kit-*.js` chunks now wrap local exports in an outer IIFE, removing the `__LV_KIT_CHUNK_EXPORT__` global leak while keeping `window.__LV_KIT_CHUNKS__` and Node `module.exports` contracts; compass 301,535 B / compass-settings 130,956 B.
+- **Doctor result card contrast (root #53)**: light-theme result-card status pills now use semantic tokens (`--lv-lp-text-sub`/`--lv-lp-warn`/`--lv-b-danger`/`--lv-lp-success`), meeting light-theme contrast requirements.
+- **Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@526bf5dc`, syncing the 8 `public/lv-kit-*.js` chunks, `src/libs/lv-notice-kit.ts` (top-bar sentinels `__LV_NONE__`→`lv-topbar-display-none`, `__LV_ABSENT__`→`lv-topbar-pinned-absent`) and `.lv-kit.lock.json`.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.68` tag CI Release.
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.67 (2026-12-31)**: Settings accessibility, real version injection and runtime injection dedupe.
 - **v2026.12.66 (2026-12-30)**: Accessibility gate, microkernel canary and Stage B base sync.
 - **v2026.12.65 (2026-12-30)**: README MCP guide interlink, read-only dead-link audit, Playwright UI Regression and Stage B base sync.
 - **v2026.12.64 (2026-12-30)**: Wave 4 mobile 44px audit tuning, chunk namespace and Stage B base sync.

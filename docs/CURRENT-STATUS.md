@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2026.12.68 发版准备记录（2026-12-31，未发布）
+
+- 源码版本：`2026.12.68`（发版准备，未发布）。
+- 变更范围：W5-B3 P0 分包导出去全局泄漏（8 个 lv-kit 分包外层 IIFE，root #54）；Doctor 结果卡片浅色对比度修复（root #53）；`lv-notice-kit` 顶栏哨兵改名；基于根仓 `526bf5dc` 同步 Stage B lv-kit 与 lock；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
+
 ## v2026.12.67 发布记录（2026-12-31，已发布，live 待同步）
 
 - 源码版本：`2026.12.67`（已发布；live 待同步）。
