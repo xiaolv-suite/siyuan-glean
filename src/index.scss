@@ -3211,7 +3211,7 @@ mark.glean-search-highlight {
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
     margin-top: var(--glean-space-1-5);
-    color: var(--glean-color-data);
+    color: var(--glean-text-dark-contrast);
 }
 
 .glean-surf-stepper {
@@ -3313,7 +3313,6 @@ mark.glean-search-highlight {
     border-radius: var(--glean-radius);
     background: var(--glean-card-surface);
     border: 1px solid var(--glean-line);
-    opacity: 0.55;
     transition: opacity var(--glean-duration-fast) ease, transform var(--glean-duration-fast) ease;
 
     &--unlocked {
@@ -3352,7 +3351,6 @@ mark.glean-search-highlight {
 .glean-milestone-chip__desc {
     font-size: var(--glean-text-caption);
     color: var(--glean-ink-2);
-    opacity: 0.7;
     line-height: 1.25;
     text-wrap: balance;
     white-space: normal;
@@ -3812,7 +3810,6 @@ mark.glean-search-highlight {
 .glean-stat-strip__lbl {
     font-size: 12px;
     color: var(--glean-ink-2);
-    opacity: 0.75;
     margin-top: 2px;
     font-weight: var(--glean-weight-medium);
 }
@@ -6157,6 +6154,7 @@ svg.glean-empty__mascot,
     border-radius: var(--glean-radius-pill);
     background: var(--glean-app-background);
     border: 1px solid var(--glean-border-soft);
+    color: var(--glean-ink);
     cursor: pointer;
     transition: transform var(--glean-duration-base), background var(--glean-duration-base), border-color var(--glean-duration-base), box-shadow var(--glean-duration-base), color var(--glean-duration-base), opacity var(--glean-duration-base);
     flex-shrink: 0;
@@ -7971,7 +7969,6 @@ svg.glean-empty__mascot,
     text-align: center;
     font-size: var(--glean-text-caption-plus);
     color: var(--glean-ink-2);
-    opacity: 0.6;
     padding: var(--glean-space-micro) var(--glean-space-0) var(--glean-space-1-5);
 }
 
@@ -13561,7 +13558,6 @@ body.b3-theme-dark .glean-panel--mobile,
 .glean-stats__funnel-desc {
     font-size: var(--glean-text-caption);
     color: var(--glean-ink-2);
-    opacity: 0.72;
 }
 
 .glean-stats__funnel-stages {
@@ -13583,7 +13579,6 @@ body.b3-theme-dark .glean-panel--mobile,
 
 .glean-stats__funnel-label {
     color: var(--glean-ink-2);
-    opacity: 0.8;
 }
 
 .glean-stats__funnel-count {

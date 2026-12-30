@@ -2001,7 +2001,7 @@ async function openVaultRestoreWizard() {
     }
 
     .glean-settings__tab--on {
-        background: color-mix(in srgb, var(--glean-color-action) 12%, var(--glean-card-surface));
+        background: color-mix(in srgb, var(--glean-color-action) 8%, var(--glean-card-surface));
         color: var(--glean-color-action);
         font-weight: 650;
     }
