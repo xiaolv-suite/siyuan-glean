@@ -453,7 +453,7 @@ test("12.40 外观面板：原生 select 改分段 pill，可键盘操作且 390
     assert.match(popover, /aria-pressed=\{readerAppearance\.fontSize === tier\.value\}/);
     assert.match(popover, /onclick=\{\(\) => void updateAppearance\("lineHeight", tier\.value\)\}/);
     assert.match(scss, /\.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*28px;/);
-    assert.match(scss, /@media \(max-width: 640px\), \(pointer: coarse\)\s*\{[\s\S]*?\.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*30px;/);
+    assert.match(scss, /@media \(max-width: 640px\), \(pointer: coarse\)\s*\{[\s\S]*?\.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn\s*\{[\s\S]*?min-height:\s*44px;/);
 });
 
 test("12.52 阅读器：正文两端对齐 + 自由栏宽（滑块/拖拽手柄，移动隐藏，不改编辑与原网页）", () => {

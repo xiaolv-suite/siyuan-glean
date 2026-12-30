@@ -43,7 +43,6 @@
     border-radius: var(--glean-radius-pill);
     background: var(--glean-app-background);
     color: var(--glean-ink);
-    transition: transform var(--glean-duration-fast) ease, background var(--glean-duration-fast) ease, border-color var(--glean-duration-fast) ease, box-shadow var(--glean-duration-fast) ease, color var(--glean-duration-fast) ease, opacity var(--glean-duration-fast) ease;
 
     &:focus-visible {
         outline: 2px solid var(--glean-color-action);

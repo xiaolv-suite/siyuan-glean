@@ -367,12 +367,7 @@
     .glean-slicing-pill::after {
         content: "";
         position: absolute;
-        top: 50%;
-        height: 44px;
-        left: 0;
-        right: 0;
-        transform: translateY(-50%);
-        border-radius: inherit;
+        inset: -7px 0;
     }
 
     .glean-slicing-card__ops .glean-btn {
