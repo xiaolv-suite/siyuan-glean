@@ -11,6 +11,7 @@
 - **W5-A1 Playwright UI Regression**：启用 Playwright 浏览器 UI Regression（onboarding 触控回归 + strict 守卫）。
 - **Wave 4 Stage B 同步底座**：基于根仓 `origin/master@11d555b8` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js` 与 `.lv-kit.lock.json`（罗盘快捷动作坞恢复到插件磁贴上方）。
 - **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
+- **发布回执**：v2026.12.65 已发布 GitHub Release（release id 503817506，published 2026-12-30T11:17:03Z；tag CI Linux 实测 `package.zip` 2170475 B / SHA-256 `68fd1557d125ceb37802ecdfacc163bccffa1b8dfe2050b6e616f1c41022ae6e`；`package.zip.sha256` 78 B / asset digest `ae1b0b10db605000a63921c200dcbd551674dda33597466b053530cf26544ccd`，已按 Release 实际资产回写；`release-provenance.json` 14314 B / SHA-256 `6186355277005ae8d1c6654e08b57244bdb37f8b5c4ffaa6eb3ea3678c38c063`；Release 另附 `index.css` 569457 B / digest `d5c2498df7dd910ee7954f221d57a2f658d4894f4b4412080f9e3866b7451fd5`、`index.js` 772567 B / digest `48decff77caea1e4ff0a72cf58216ac2f9700ab14b9eafe02f7bacdfa765176a`、`plugin.json` 3539 B / digest `7a8c63797b5bf1aacd04347837296dca4a4644de4abc9bcfea747000dd697d73`）。
 
 ## v2026.12.64 - 2026-12-30
 

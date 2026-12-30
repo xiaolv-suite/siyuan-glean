@@ -1,9 +1,10 @@
 # 小驴拾遗当前状态
 
-## v2026.12.65 发版准备记录（2026-12-30，未发布）
+## v2026.12.65 发布记录（2026-12-30，已发布，live 待同步）
 
-- 源码版本：`2026.12.65`（发版准备，未发布）。
-- 变更范围：README MCP 统一指南互链；设置页只读死链体检（T-W4-06②）；Playwright UI Regression（W5-A1）；基于根仓 `11d555b8` 同步 lv-kit 托管文件与 lock（罗盘动作坞恢复到插件磁贴上方）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar。
+- 源码版本：`2026.12.65`（已发布；live 待同步）。
+- 变更范围：README MCP 统一指南互链；设置页只读死链体检（T-W4-06②）；Playwright UI Regression（W5-A1）；基于根仓 `11d555b8` 同步 lv-kit 托管文件与 lock（罗盘动作坞恢复到插件磁贴上方）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2026-12-30，v2026.12.65 tag CI Linux，release id 503817506，published 2026-12-30T11:17:03Z）：`package.zip` 2170475 B / SHA-256 `68fd1557d125ceb37802ecdfacc163bccffa1b8dfe2050b6e616f1c41022ae6e`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `ae1b0b10db605000a63921c200dcbd551674dda33597466b053530cf26544ccd`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14314 B / SHA-256 `6186355277005ae8d1c6654e08b57244bdb37f8b5c4ffaa6eb3ea3678c38c063`；Release 另附 `index.css` 569457 B / digest `d5c2498df7dd910ee7954f221d57a2f658d4894f4b4412080f9e3866b7451fd5`、`index.js` 772567 B / digest `48decff77caea1e4ff0a72cf58216ac2f9700ab14b9eafe02f7bacdfa765176a`、`plugin.json` 3539 B / digest `7a8c63797b5bf1aacd04347837296dca4a4644de4abc9bcfea747000dd697d73`。
 - 本地验证（2026-12-30）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
 
 ## v2026.12.64 发布记录（2026-12-30，已发布，live 待同步）
