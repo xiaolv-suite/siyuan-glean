@@ -25,7 +25,8 @@ jobs:
       node-version: "24"
       install-args: --frozen-lockfile
       tz: Asia/Shanghai
-      browser-mode: none
+      browser-mode: playwright
+      install-cjk-fonts: true
       pre-check-command: git diff --check
       check-command: pnpm check
       extra-fast-commands: if [ -f docs/HANDOFF.md ]; then pnpm task:ledger -- --check; fi
@@ -38,3 +39,5 @@ jobs:
         pnpm visual:check
         pnpm check:release
       run-provenance-check: true
+      ui-regression-commands: |-
+        GLEAN_UI_REGRESSION_STRICT=1 pnpm run test:ui
