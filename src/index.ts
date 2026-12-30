@@ -132,6 +132,7 @@ import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
 import { installDiagnosticErrorCapture, traceDiagnostic } from "./services/diagnostic-ring.ts";
+import { deadLinkAuditController } from "./services/dead-link-audit-service.ts";
 const DOCK_TYPE = "glean-dock"; const TAB_TYPE = "glean-library"; const READER_TAB_TYPE = "glean-reader";
 function safePerfMark(name: string): void { if (typeof performance !== "undefined" && typeof performance.mark === "function") { try { performance.mark(name); } catch {} } }
 function safePerfMeasure(name: string, startMark: string, endMark: string): void { if (typeof performance !== "undefined" && typeof performance.measure === "function") { try { performance.measure(name, startMark, endMark); } catch {} } }
@@ -274,6 +275,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.disposer.add(installLvUiPrefsRuntime("siyuan-glean"));
         this.disposer.add(installLvNoticeRuntime("siyuan-glean"));
         this.disposer.add(installDiagnosticErrorCapture(this));
+        deadLinkAuditController();
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();

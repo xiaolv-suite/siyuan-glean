@@ -2185,5 +2185,21 @@
   "msg.previewEnabled": "已开启双栏阅读预览",
   "msg.previewDisabled": "已恢复单栏纯净列表",
   "brand.mark": "拾",
-  "inbox.duplicateCount": "这条来源已在读库中（${n} 篇）"
+  "inbox.duplicateCount": "这条来源已在读库中（${n} 篇）",
+  "settings.deadLinkAudit": "只读死链体检",
+  "settings.deadLinkAuditDesc": "只读扫描当前文档或拾遗库来源链接；本地判定块引用/assets，外部链接默认离线不探测（未确认），不写回、不自动修链",
+  "settings.deadLinkOnline": "联网探测外部链接（HEAD/必要时 GET；未知状态不判死）",
+  "settings.deadLinkScanCurrent": "扫描当前文档",
+  "settings.deadLinkScanLibrary": "扫描拾遗库",
+  "settings.deadLinkNoDoc": "当前未打开思源文档，请先打开文档再扫描",
+  "settings.deadLinkScanFailed": "死链体检失败，请稍后重试",
+  "settings.deadLinkSummary": "共 {total} 条｜死链 {dead}｜存活 {alive}｜未确认 {unverified}",
+  "settings.deadLinkEmpty": "未发现可扫描的链接",
+  "settings.deadLinkCopy": "复制清单",
+  "settings.deadLinkCopied": "死链体检清单已复制",
+  "settings.deadLinkExportJson": "导出 JSON",
+  "settings.deadLinkExportCsv": "导出 CSV",
+  "settings.deadLinkVerdictDead": "死链",
+  "settings.deadLinkVerdictAlive": "存活",
+  "settings.deadLinkVerdictUnverified": "未确认"
 }

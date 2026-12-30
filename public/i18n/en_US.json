@@ -2185,5 +2185,21 @@
   "msg.previewEnabled": "Two-pane reading preview enabled.",
   "msg.previewDisabled": "Restored the single-pane clean list.",
   "brand.mark": "G",
-  "inbox.duplicateCount": "This source is already in the library (${n} article(s))."
+  "inbox.duplicateCount": "This source is already in the library (${n} article(s)).",
+  "settings.deadLinkAudit": "Read-only dead link audit",
+  "settings.deadLinkAuditDesc": "Read-only scan of the current document or Glean library source links; checks block refs/assets locally, external links stay offline/unverified unless online probing is enabled; never writes back or auto-fixes links",
+  "settings.deadLinkOnline": "Probe external links online (HEAD / GET if needed; unknown is never marked dead)",
+  "settings.deadLinkScanCurrent": "Scan current document",
+  "settings.deadLinkScanLibrary": "Scan Glean library",
+  "settings.deadLinkNoDoc": "No active SiYuan document — open a document before scanning",
+  "settings.deadLinkScanFailed": "Dead link audit failed; please retry later",
+  "settings.deadLinkSummary": "Total {total} · dead {dead} · alive {alive} · unverified {unverified}",
+  "settings.deadLinkEmpty": "No scan-able links found",
+  "settings.deadLinkCopy": "Copy report",
+  "settings.deadLinkCopied": "Dead link report copied",
+  "settings.deadLinkExportJson": "Export JSON",
+  "settings.deadLinkExportCsv": "Export CSV",
+  "settings.deadLinkVerdictDead": "Dead",
+  "settings.deadLinkVerdictAlive": "Alive",
+  "settings.deadLinkVerdictUnverified": "Unverified"
 }
