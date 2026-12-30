@@ -56,6 +56,10 @@ declare global {
         __lvGleanAiRouter?: unknown;
         __lvGleanEcosystemBridge?: unknown;
         __lvGleanEncryptedNotebook?: unknown;
+        __lvGleanSchema?: unknown;
+        __lvGleanSettingsService?: unknown;
+        __lvGleanIndexStore?: unknown;
+        __lvGleanPrefs?: unknown;
     }
 }
 

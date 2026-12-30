@@ -3,6 +3,7 @@ import type { GleanSettings } from "./settings";
 import { batchReadClipAttrs, readClipDocument, reconcileIndex } from "./clip-store";
 import { renderLibraryCsv, type LibraryExportRow } from "../domain/library-export";
 import { renderDiagnosticJson, type AnonymousDiagnostic } from "../domain/diagnostics";
+import { createGleanDoctorBundle, type GleanDoctorBundle } from "./doctor-issue-service";
 import { ATTR, parseClipAttrs } from "../domain/schema";
 import { articleMarkdownFilename, ARCHIVE_PART_MAX_BYTES, archiveArticlePath, buildStoredZip, estimateZipEntryBytes, renderArchiveIndex, renderArticleMarkdown, type ArchiveFile, type MarkdownArticleMeta } from "../domain/markdown-export";
 
@@ -11,13 +12,15 @@ function pluginVersion(plugin: Plugin): string {
     return typeof manifest?.version === "string" ? manifest.version : "unknown";
 }
 
-export async function exportLibraryCsv(plugin: Plugin, settings: GleanSettings): Promise<string> {
+async function buildLibraryExportRows(plugin: Plugin, settings: GleanSettings, filterIds?: ReadonlySet<string>): Promise<LibraryExportRow[]> {
     const index = await reconcileIndex(plugin, settings);
-    const ids = Object.keys(index.clips);
+    const ids = filterIds ? Object.keys(index.clips).filter((id) => filterIds.has(id)) : Object.keys(index.clips);
     const pairs = await batchReadClipAttrs(ids);
     const attrs = new Map(pairs.map((pair) => [pair.id, pair.attrs]));
     const rows: LibraryExportRow[] = [];
-    for (const entry of Object.values(index.clips).sort((left, right) => left.id.localeCompare(right.id))) {
+    for (const entry of Object.values(index.clips)
+        .filter((e) => !filterIds || filterIds.has(e.id))
+        .sort((left, right) => left.id.localeCompare(right.id))) {
         const value = attrs.get(entry.id);
         if (!value || value[ATTR.internal] === "true") continue;
         const parsed = parseClipAttrs(value);
@@ -50,50 +53,15 @@ export async function exportLibraryCsv(plugin: Plugin, settings: GleanSettings):
             readingPosition: parsed.readingPosition ? JSON.stringify(parsed.readingPosition) : "",
         });
     }
-    return renderLibraryCsv(rows);
+    return rows;
+}
+
+export async function exportLibraryCsv(plugin: Plugin, settings: GleanSettings): Promise<string> {
+    return renderLibraryCsv(await buildLibraryExportRows(plugin, settings));
 }
 
 export async function exportSelectedClipsCsv(plugin: Plugin, settings: GleanSettings, clipIds: string[]): Promise<string> {
-    const targetSet = new Set(clipIds);
-    const index = await reconcileIndex(plugin, settings);
-    const ids = Object.keys(index.clips).filter((id) => targetSet.has(id));
-    const pairs = await batchReadClipAttrs(ids);
-    const attrs = new Map(pairs.map((pair) => [pair.id, pair.attrs]));
-    const rows: LibraryExportRow[] = [];
-    for (const entry of Object.values(index.clips).filter((e) => targetSet.has(e.id)).sort((left, right) => left.id.localeCompare(right.id))) {
-        const value = attrs.get(entry.id);
-        if (!value || value[ATTR.internal] === "true") continue;
-        const parsed = parseClipAttrs(value);
-        if (!parsed.status) continue;
-        rows.push({
-            id: entry.id,
-            title: entry.title,
-            path: entry.hpath,
-            notebook: entry.box,
-            status: parsed.status,
-            url: parsed.url ?? "",
-            site: parsed.site ?? "",
-            author: parsed.author ?? "",
-            time: parsed.time ?? "",
-            doneTime: parsed.doneTime ?? "",
-            words: parsed.words ?? "",
-            minutes: parsed.minutes ?? "",
-            readMinutes: parsed.readMinutes ?? "",
-            priority: parsed.priority ?? "",
-            rating: parsed.rating ?? "",
-            source: parsed.src ?? "",
-            contentType: parsed.contentType ?? "",
-            timeSource: parsed.timeSource ?? "",
-            lastSurfaced: parsed.lastSurfaced ?? "",
-            pinned: parsed.pinned ?? "",
-            userTags: [...entry.tags],
-            aiTags: [...parsed.aiTags],
-            summary: parsed.summary ?? "",
-            snapshot: parsed.snapshot ?? "",
-            readingPosition: parsed.readingPosition ? JSON.stringify(parsed.readingPosition) : "",
-        });
-    }
-    return renderLibraryCsv(rows);
+    return renderLibraryCsv(await buildLibraryExportRows(plugin, settings, new Set(clipIds)));
 }
 
 export interface MarkdownExport {
@@ -191,11 +159,29 @@ export async function exportLibraryMarkdownArchive(plugin: Plugin, settings: Gle
     return parts;
 }
 
+function buildFeatureSwitches(settings: GleanSettings) {
+    return {
+        ai: settings.ai.enrichMode !== "off",
+        aiDedup: settings.ai.dedupOnEnrich,
+        relatedReading: settings.ai.relatedWhileReading,
+        formatting: settings.ai.formattingEnabled,
+        bridgeWrite: settings.integration.bridgeWriteEnabled,
+        checkin: settings.integration.checkinEnabled,
+    };
+}
+
+function readSiYuanKernelVersion(): string {
+    const version = (globalThis as unknown as { siyuan?: { config?: { system?: { kernelVersion?: unknown } } } })
+        .siyuan?.config?.system?.kernelVersion;
+    return typeof version === "string" && version.trim() ? version.trim() : "unknown";
+}
+
 export async function exportAnonymousDiagnostic(
     plugin: Plugin,
     settings: GleanSettings,
     frontend: string,
 ): Promise<string> {
+    const featureSwitches = buildFeatureSwitches(settings);
     let diagnostic: AnonymousDiagnostic;
     try {
         const index = await reconcileIndex(plugin, settings);
@@ -204,14 +190,7 @@ export async function exportAnonymousDiagnostic(
             pluginVersion: pluginVersion(plugin),
             apiVersion: "siyuan-kernel-http-v1",
             index: { updatedAt: index.updatedAt, fresh: true, clipCount: Object.keys(index.clips).length, candidateCount: Object.keys(index.candidates).length },
-            featureSwitches: {
-                ai: settings.ai.enrichMode !== "off",
-                aiDedup: settings.ai.dedupOnEnrich,
-                relatedReading: settings.ai.relatedWhileReading,
-                formatting: settings.ai.formattingEnabled,
-                bridgeWrite: settings.integration.bridgeWriteEnabled,
-                checkin: settings.integration.checkinEnabled,
-            },
+            featureSwitches,
             frontend,
         };
     } catch (error) {
@@ -220,17 +199,65 @@ export async function exportAnonymousDiagnostic(
             pluginVersion: pluginVersion(plugin),
             apiVersion: "siyuan-kernel-http-v1",
             index: { updatedAt: "", fresh: false, clipCount: 0, candidateCount: 0 },
-            featureSwitches: {
-                ai: settings.ai.enrichMode !== "off",
-                aiDedup: settings.ai.dedupOnEnrich,
-                relatedReading: settings.ai.relatedWhileReading,
-                formatting: settings.ai.formattingEnabled,
-                bridgeWrite: settings.integration.bridgeWriteEnabled,
-                checkin: settings.integration.checkinEnabled,
-            },
+            featureSwitches,
             frontend,
             failure: { phase: error instanceof Error ? "reconcile" : "unknown" },
         };
     }
     return renderDiagnosticJson(diagnostic);
+}
+
+/** 采集脱敏 lv-doctor 诊断摘要与预填 Issue 模板链接（0-Key / 0-正文 / 白名单字段）。 */
+export async function collectGleanDoctorBundle(
+    plugin: Plugin,
+    settings: GleanSettings,
+    frontend: string,
+    options: {
+        notebooks?: ReadonlyArray<{ id?: string; encrypted?: boolean; unlocked?: boolean; state?: string }>;
+        breadcrumbCount?: number | null;
+        siyuanVersion?: string;
+        userAgent?: string;
+    } = {},
+): Promise<GleanDoctorBundle> {
+    let indexInfo: { fresh: boolean; clipCount: number; candidateCount: number; failurePhase?: string };
+    try {
+        const index = await reconcileIndex(plugin, settings);
+        indexInfo = {
+            fresh: true,
+            clipCount: Object.keys(index.clips).length,
+            candidateCount: Object.keys(index.candidates).length,
+        };
+    } catch (error) {
+        indexInfo = {
+            fresh: false,
+            clipCount: 0,
+            candidateCount: 0,
+            failurePhase: error instanceof Error ? "reconcile" : "unknown",
+        };
+    }
+    const secretReader = (plugin as Plugin & { getSecret?: (name: string) => unknown }).getSecret;
+    const hasCustomKey = settings.ai.channel === "custom"
+        && Boolean(settings.ai.customSecretName)
+        && Boolean(secretReader?.(settings.ai.customSecretName));
+    const stats = typeof window !== "undefined"
+        ? (window as unknown as { __LV_GLEAN_DOCTOR_STATS__?: { avItems?: number; pageSize?: number; boundRows?: number; knownTruncated?: boolean } }).__LV_GLEAN_DOCTOR_STATS__
+        : undefined;
+    return createGleanDoctorBundle({
+        pluginVersion: pluginVersion(plugin),
+        siyuanVersion: options.siyuanVersion ?? readSiYuanKernelVersion(),
+        frontend,
+        userAgent: options.userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : ""),
+        index: indexInfo,
+        featureSwitches: buildFeatureSwitches(settings),
+        ai: {
+            channel: settings.ai.channel,
+            enrichMode: settings.ai.enrichMode,
+            hasCustomKey,
+        },
+        notebooks: options.notebooks
+            ? { selectedIDs: settings.anchorNotebooks, list: options.notebooks }
+            : undefined,
+        runtimeStats: stats,
+        breadcrumbCount: options.breadcrumbCount ?? null,
+    });
 }

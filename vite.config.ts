@@ -184,11 +184,37 @@ export default defineConfig(buildTarget === "kernel" ? {
             cssFileName: chunkTarget,
         },
         rollupOptions: {
-            external: ["siyuan", "process", "lv-glean-notice-kit", "lv-glean-secret-host", "lv-glean-ai-router", "lv-glean-ecosystem-bridge", "lv-glean-encrypted-notebook", ...Object.keys(SVELTE_CHUNK_GLOBALS)],
+            external: [
+                "siyuan",
+                "process",
+                "lv-glean-notice-kit",
+                "lv-glean-secret-host",
+                "lv-glean-ai-router",
+                "lv-glean-ecosystem-bridge",
+                "lv-glean-encrypted-notebook",
+                "lv-glean-schema",
+                "lv-glean-settings-service",
+                "lv-glean-index-store",
+                "lv-glean-prefs",
+                ...Object.keys(SVELTE_CHUNK_GLOBALS),
+            ],
             output: {
                 entryFileNames: `chunks/${chunkTarget}.js`,
                 assetFileNames: (assetInfo) => assetInfo.name?.endsWith(".css") ? `chunks/${chunkTarget}[extname]` : (assetInfo.name ?? "asset"),
-                globals: { siyuan: "__lvSiyuan", process: "process", "lv-glean-notice-kit": "__lvGleanNoticeKit", "lv-glean-secret-host": "__lvGleanSecretHost", "lv-glean-ai-router": "__lvGleanAiRouter", "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge", "lv-glean-encrypted-notebook": "__lvGleanEncryptedNotebook", ...SVELTE_CHUNK_GLOBALS },
+                globals: {
+                    siyuan: "__lvSiyuan",
+                    process: "process",
+                    "lv-glean-notice-kit": "__lvGleanNoticeKit",
+                    "lv-glean-secret-host": "__lvGleanSecretHost",
+                    "lv-glean-ai-router": "__lvGleanAiRouter",
+                    "lv-glean-ecosystem-bridge": "__lvGleanEcosystemBridge",
+                    "lv-glean-encrypted-notebook": "__lvGleanEncryptedNotebook",
+                    "lv-glean-schema": "__lvGleanSchema",
+                    "lv-glean-settings-service": "__lvGleanSettingsService",
+                    "lv-glean-index-store": "__lvGleanIndexStore",
+                    "lv-glean-prefs": "__lvGleanPrefs",
+                    ...SVELTE_CHUNK_GLOBALS,
+                },
             },
         },
     },
@@ -318,12 +344,16 @@ function externalizeGleanSvelteRuntime(): Plugin {
 
 function externalizeGleanNoticeKit(): Plugin {
     const externalTargets = [
-        { file: "lv-notice-kit", module: "@/libs/lv-notice-kit", globalId: "lv-glean-notice-kit" },
-        { file: "lv-secret-host", module: "@/libs/lv-secret-host", globalId: "lv-glean-secret-host" },
-        { file: "lv-ai-router", module: "@/libs/lv-ai-router", globalId: "lv-glean-ai-router" },
-        { file: "ecosystem-bridge-kit", module: "@/libs/ecosystem-bridge-kit", globalId: "lv-glean-ecosystem-bridge" },
-        { file: "lv-encrypted-notebook", module: "@/libs/lv-encrypted-notebook", globalId: "lv-glean-encrypted-notebook" },
-    ].map((t) => ({ ...t, abs: resolve(import.meta.dirname, `src/libs/${t.file}.ts`).replace(/\\/g, "/") }));
+        { file: "lv-notice-kit", dir: "libs", module: "@/libs/lv-notice-kit", globalId: "lv-glean-notice-kit" },
+        { file: "lv-secret-host", dir: "libs", module: "@/libs/lv-secret-host", globalId: "lv-glean-secret-host" },
+        { file: "lv-ai-router", dir: "libs", module: "@/libs/lv-ai-router", globalId: "lv-glean-ai-router" },
+        { file: "ecosystem-bridge-kit", dir: "libs", module: "@/libs/ecosystem-bridge-kit", globalId: "lv-glean-ecosystem-bridge" },
+        { file: "lv-encrypted-notebook", dir: "libs", module: "@/libs/lv-encrypted-notebook", globalId: "lv-glean-encrypted-notebook" },
+        { file: "schema", dir: "domain", module: "@/domain/schema", globalId: "lv-glean-schema" },
+        { file: "settings", dir: "services", module: "@/services/settings", globalId: "lv-glean-settings-service" },
+        { file: "index-store", dir: "services", module: "@/services/index-store", globalId: "lv-glean-index-store" },
+        { file: "prefs", dir: "services", module: "@/services/prefs", globalId: "lv-glean-prefs" },
+    ].map((t) => ({ ...t, abs: resolve(import.meta.dirname, `src/${t.dir}/${t.file}.ts`).replace(/\\/g, "/") }));
     return {
         name: "externalize-glean-shared-kits",
         enforce: "pre",

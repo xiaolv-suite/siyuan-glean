@@ -11,6 +11,26 @@ import * as svelteInternalClientNamespace from "svelte/internal/client";
 import * as svelteReactivityNamespace from "svelte/reactivity";
 import * as lvNoticeKitNamespace from "./libs/lv-notice-kit";
 import * as lvEncryptedNotebookNamespace from "./libs/lv-encrypted-notebook";
+import {
+    ATTR,
+    CLIP_HIGHLIGHT_COLORS,
+    CLIP_REQUEST_ID_ATTR,
+    CLIP_STATUSES,
+    captureDefaults,
+    countWords,
+    displaySiteName,
+    documentTimeFromId,
+    estimateMinutes,
+    parseClipAttrs,
+    parseUserTags,
+    serializePatch,
+    siteFromUrl,
+    siyuanDate,
+    siyuanTimestamp,
+} from "./domain/schema";
+import * as gleanSettingsServiceNamespace from "./services/settings";
+import * as gleanIndexStoreNamespace from "./services/index-store";
+import * as gleanPrefsNamespace from "./services/prefs";
 import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
 import { getSharedAiRouter } from "./libs/lv-ai-router";
 import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
@@ -49,6 +69,12 @@ const lvEcosystemBridgeNamespace = {
     searchPersonSafely,
     sendExtractToCardsSafely,
 };
+const gleanSchemaNamespace = {
+    ATTR, CLIP_HIGHLIGHT_COLORS, CLIP_REQUEST_ID_ATTR, CLIP_STATUSES,
+    captureDefaults, countWords, displaySiteName, documentTimeFromId,
+    estimateMinutes, parseClipAttrs, parseUserTags, serializePatch,
+    siteFromUrl, siyuanDate, siyuanTimestamp,
+};
 const gleanSharedGlobals = {
     __lvSiyuan: siyuanNamespace,
     __lvGleanSvelte: svelteNamespace,
@@ -60,6 +86,10 @@ const gleanSharedGlobals = {
     __lvGleanAiRouter: lvAiRouterNamespace,
     __lvGleanEcosystemBridge: lvEcosystemBridgeNamespace,
     __lvGleanEncryptedNotebook: lvEncryptedNotebookNamespace,
+    __lvGleanSchema: gleanSchemaNamespace,
+    __lvGleanSettingsService: gleanSettingsServiceNamespace,
+    __lvGleanIndexStore: gleanIndexStoreNamespace,
+    __lvGleanPrefs: gleanPrefsNamespace,
 };
 if (typeof window !== "undefined") {
     Object.assign(window, gleanSharedGlobals);
@@ -76,7 +106,8 @@ import { clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
-import { registerAutoSnapshotHook } from "./services/clip-store.ts";
+import { batchSetStatusDetailed, reconcileIndex, registerAutoSnapshotHook } from "./services/clip-store.ts";
+import { buildReadingReview } from "./services/stats-service.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GleanSettings } from "./services/settings";
 import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds } from "./services/index-store.ts";
@@ -710,7 +741,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.addAgentCapability({
             name: "list_unread", description: "列出小驴拾遗读库中未读完的文章", inputSchema: schema,
             handler: async () => {
-                const index = await (await import("./services/clip-store.ts")).reconcileIndex(this, this.settings);
+                const index = await reconcileIndex(this, this.settings);
                 const unread = Object.values(index.clips).filter((c) => c.status === "inbox" || c.status === "later" || c.status === "reading");
                 return { structuredContent: { count: unread.length, items: unread.slice(0, 50) }, result: `读库中有 ${unread.length} 篇未读文章` };
             },
@@ -718,7 +749,6 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.addAgentCapability({
             name: "archive_stale", description: "把小驴拾遗读库中超过保留期未读的文章归档", inputSchema: schema,
             handler: async () => {
-                const { reconcileIndex, batchSetStatusDetailed } = await import("./services/clip-store.ts");
                 const index = await reconcileIndex(this, this.settings);
                 const cutoff = Date.now() - this.settings.staleDays * 86_400_000;
                 const stale = Object.values(index.clips).filter((c) => (c.status === "inbox" || c.status === "later") && /^\d{14}$/.test(c.time) && new Date(Number(c.time.slice(0, 4)), Number(c.time.slice(4, 6)) - 1, Number(c.time.slice(6, 8))).getTime() < cutoff);
@@ -730,10 +760,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.addAgentCapability({
             name: "weekly_digest", description: "生成小驴拾遗读库本周摘要", inputSchema: schema,
             handler: async () => {
-                const { reconcileIndex } = await import("./services/clip-store.ts");
                 const index = await reconcileIndex(this, this.settings);
                 const now = new Date();
-                const review = (await import("./services/stats-service.ts")).buildReadingReview(index, { period: "week", now, reference: now });
+                const review = buildReadingReview(index, { period: "week", now, reference: now });
                 const completedArticles = review.completedItems.map((item) => ({ id: item.id, title: item.title || "无标题", site: item.site, doneTime: item.doneTime }));
                 return { structuredContent: { stats: review.stats, period: review.stats.period, completedArticles }, result: `本周读完文章：\n${completedArticles.length} 篇` };
             },
