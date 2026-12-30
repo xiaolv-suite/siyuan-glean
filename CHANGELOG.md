@@ -1,5 +1,15 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.62 - 2026-12-30
+
+### Wave 4 lv-doctor 脱敏诊断闭环、Stage B 新底座与依赖收敛
+
+> 承接 `v2026.12.61`。本版为 2026.12.62 统一发版之拾遗仓：接通 T-W4-08 lv-doctor（一键复制脱敏诊断摘要 + 预填 `bug_report.yml` Bug 反馈模板，0 Key / 0 正文，fail-closed）；同步 Wave 4 Stage B lv-kit 新底座（42 项 lock，含罗盘主区显示方式设置）；`npm-run-all → npm-run-all2@^9.1.0` 单变量切换并同步 A0 投影。不改用户原始 Markdown、预算 JSON 门禁与测试基线。
+
+- **T-W4-08 lv-doctor 闭环**：新增 `src/services/doctor-issue-service.ts`（白名单快照、0-Key/0-正文、`assertDoctorExportSafe` fail-closed、`bug_report.yml` 预填与 URL 控长、复制降级、白名单打开）与 `library-export-service.ts` 只读采集 `collectGleanDoctorBundle`（不泄露自定义端点/模型/密钥槽名/剪藏标题正文）；`SettingsView.svelte` 诊断导出行新增双按钮并复用原匿名导出；新增 `tests/wave4-glean-lv-doctor.test.ts` 5 组契约测试。
+- **Wave 4 Stage B 与依赖收敛**：根仓 `440b5494` 执行 `sync-kit --emit-lock` 刷新 42 项 lock；`public/lv-kit-compass.js` 300,102 B、`public/lv-kit-compass-settings.js` 121,535 B、`public/lv-kit-capture.js` 57,473 B；`schema`/`settings`/`index-store`/`prefs` 共享全局外置；`npm-run-all2@^9.1.0` 单变量切换；A0 投影与 lock 对齐。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
+
 ## v2026.12.61 - 2026-12-30
 
 ### Wave 3 共享底座同步、确定性打包与拾遗拆巨石

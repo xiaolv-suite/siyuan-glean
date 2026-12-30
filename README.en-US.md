@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.61**
+**Current version: v2026.12.62**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -26,20 +26,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.61 Wave 3 Shared-Base Sync, Deterministic Packaging & Monolith Refactor
+## 📝 Recent Updates · 2026.12.62 Wave 4 lv-doctor Diagnostics, Stage B Base & Dependency Convergence
 
-**v2026.12.61 (2026-12-30)**
+**v2026.12.62 (2026-12-30)**
 
-> This 2026.12.61 unified release for Lv Glean syncs the Wave 3 Stage B shared lv-kit baseline (six new core primitives: async-scope, batch-write, boundary-schema, bounded-log, host-readonly and window-bus, plus the notice base and lock file) and switches to deterministic `package.zip` packaging (fixed `SOURCE_DATE_EPOCH` / CalVer month-anchored mtime that no longer overflows across months); completes T-W3-08 monolith work by splitting `reader-dialogs.js` into a standalone `reader-tab.js` (reader-dialogs 654,682 B → 192,596 B, dialogs chunk -71%; reader-tab 519,924 B), extracting keyboard/speech/batch-copy modules from ReaderTab/DockPanel, trimming layered `!important` overrides in `index.scss` (1455/1459, decrease-only) and keeping the paginated library windows in DockPanel. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.62 unified release for Lv Glean connects T-W4-08 lv-doctor in the Settings diagnostics row: one-click copy of a sanitized diagnostics summary and a pre-filled `bug_report.yml` Bug report template (0 keys / 0 body text, redaction self-check fail-closed); syncs the Wave 4 Stage B lv-kit base (42 lock entries including the compass main-area display-mode setting); switches `npm-run-all` to `npm-run-all2@^9.1.0` and aligns the A0 projection. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **Wave 3 Stage B shared base**: syncs the lv-kit baseline (`lv-async-scope`, `lv-batch-write`, `lv-boundary-schema`, `lv-bounded-log`, `lv-host-readonly`, `lv-window-bus` new core primitives) and updated `check-redlines.mjs`; read-only baselines stay unraised.
-- **Deterministic packaging (T-W3-03)**: `package.zip` entries use fixed dates/order and a month-anchored CalVer mtime (`2026.12.61` no longer overflows); two consecutive builds of the same source produce the same SHA-256.
-- **T-W3-08 monolith refactor**: splits a standalone `reader-tab` lazy chunk (reader-dialogs 654,682 B/200,484 B gzip → 192,596 B/58,851 B gzip; reader-tab 519,924 B/143,454 B gzip), adds `reader-keyboard.ts`, `reader-speech.ts` and `dock-batch-copy.ts` submodules; trims tail layered `!important` in `index.scss` (1455/1459, decrease-only); DockPanel paginated library windows remain active.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs` exit 0, `pnpm test:ecosystem:reliability` 81/81 and bazaar preflight/bazaar-check results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.61` tag CI Release.
+- **T-W4-08 lv-doctor loop**: adds `src/services/doctor-issue-service.ts` (whitelisted snapshot, redacted projection, `assertDoctorExportSafe` fail-closed, `bug_report.yml` parameter mapping and URL length control, clipboard/WebView fallback, allow-listed opening); `library-export-service.ts` adds read-only `collectGleanDoctorBundle` (never exposes custom endpoints/models/secret-slot names/clip titles or bodies); Settings adds Copy sanitized summary and Report issue buttons; 5 leak/collector/fail-closed/UI contract tests.
+- **Wave 4 Stage B shared base**: `sync-kit --emit-lock` from root `440b5494` for 42 entries; `public/lv-kit-compass.js` 300,102 B, `public/lv-kit-compass-settings.js` 121,535 B (includes the compass main-area Both/Tabs display mode setting), `public/lv-kit-capture.js` 57,473 B; `schema`/`settings`/`index-store`/`prefs` share host globals to avoid chunk duplication after adding the collector.
+- **Dependency & projection**: single-variable `npm-run-all → npm-run-all2@^9.1.0`; A0 sync-kit projection and lock aligned.
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability` and bazaar preflight/check results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.62` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.61 (2026-12-30)**: Wave 3 shared-base sync, deterministic packaging and monolith refactor.
 - **v2026.12.60 (2026-12-29)**: URL conflict lookup moved to a single SQL join over `blocks`+`attributes` with normalized/WeChat inverted index O(1) lookup; bare "dry-run" migration copy and 3 residual Chinese strings in DockPanel cleared; Wave 2 Stage B shared lv-kit (36 lock entries, 6 new core primitives) plus CI/metadata slice.
 - **v2026.12.57 (2026-12-29)**: diagnostic ring and temporary import progress moved out of the `petal/` sync directory (localStorage ≤50KB + independent IndexedDB LRU, zero sync-disk writes); shared Svelte runtime bridge lazy chunk and Svelte 5.63 with CSS budget unlock; Wave 1b shared lv-kit/`check-redlines.mjs`/CI alignment.
 - **v2026.12.56 (2026-12-29)**: P0-3 fixes — official clip template header no longer counted as body, paired-bracket/`%28/%29` encoded URL source evidence, and `stripMarkdown` preserving code while stripping HTML tags/attributes.
