@@ -23,6 +23,7 @@ import {
     estimateMinutes,
     parseClipAttrs,
     parseUserTags,
+    PLUGIN_VERSION,
     serializePatch,
     siteFromUrl,
     siyuanDate,
@@ -32,6 +33,7 @@ import * as gleanSettingsServiceNamespace from "./services/settings";
 import * as gleanIndexStoreNamespace from "./services/index-store";
 import * as gleanPrefsNamespace from "./services/prefs";
 import { installLvNoticeRuntime } from "./libs/lv-notice-kit";
+import { disposeWave4CanaryShim, initWave4CanaryShim } from "./libs/wave4-canary-shim";
 import { getSharedAiRouter } from "./libs/lv-ai-router";
 import { installLvAiGateRuntime } from "./libs/lv-ai-gate";
 import { installLvAiRouterRuntime } from "./libs/lv-ai-router";
@@ -275,6 +277,13 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.disposer.add(installLvUiPrefsRuntime("siyuan-glean"));
         this.disposer.add(installLvNoticeRuntime("siyuan-glean"));
         this.disposer.add(installDiagnosticErrorCapture(this));
+        // 启动接入不阻塞 onload：有 runtime 共享、缺失/异常静默降级。
+        void initWave4CanaryShim({
+            pluginId: this.name || "siyuan-glean",
+            pluginVersion: PLUGIN_VERSION,
+            kitVersion: PLUGIN_VERSION,
+        }).catch(() => undefined);
+        this.disposer.add(() => disposeWave4CanaryShim());
         deadLinkAuditController();
         this.loaded = true;
         registerAutoSnapshotHook(snapshotClip);
@@ -426,6 +435,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     }
 
     async onunload() {
+        try { disposeWave4CanaryShim(); } catch { /* ignore */ }
         this.loaded = false;
         clearGleanBridgeCallerProof(this);
         this.disposer?.dispose?.();

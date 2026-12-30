@@ -41,6 +41,8 @@ const stubNamedExport = (name) => {
     if (name === "createDisposer") return `export const createDisposer = () => { const make = () => { let disposed = false; const items = []; const run = (fn) => { try { if (typeof fn === "function") fn(); else if (fn && typeof fn.dispose === "function") fn.dispose(); else if (fn && typeof fn.destroy === "function") fn.destroy(); } catch {} }; return { get isDisposed() { return disposed; }, add(fn) { if (!fn) return () => {}; if (disposed) { run(fn); return () => {}; } items.push(fn); return () => { const index = items.indexOf(fn); if (index >= 0) items.splice(index, 1); }; }, addTimeout() {}, addInterval() {}, addEventListener() {}, createChild() { return make(); }, dispose() { if (disposed) return; disposed = true; for (const fn of items.splice(0).reverse()) run(fn); } }; }; return make(); };`;
     /* KIT 运行时接线会把这批 installer 返回值交给 disposer.add，必须是返回清理函数的函数。 */
     if (name.startsWith("installLv")) return `export const ${name} = () => () => undefined;`;
+    /* W5-B1：微核金丝雀 init 是 async Promise 接口，onload 会链 .catch()；通用 stub 需返回 Promise 而非 undefined。 */
+    if (name === "initWave4CanaryShim") return `export const ${name} = async () => null;`;
     return `export const ${name} = () => undefined;`;
 };
 const indexDependencies = new Map();
