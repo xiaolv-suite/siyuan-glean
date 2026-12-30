@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.65**
+**Current version: v2026.12.66**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,20 +28,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.65 README MCP Guide Interlink, Read-Only Dead-Link Audit, Playwright UI Regression & Stage B Base Sync
+## 📝 Recent Updates · 2026.12.66 Accessibility Gate, Microkernel Canary & Stage B Base Sync
 
-**v2026.12.65 (2026-12-30)**
+**v2026.12.66 (2026-12-30)**
 
-> This 2026.12.65 unified release for Lv Glean adds the root MCP unified guide link to both READMEs, introduces the settings read-only dead-link audit, enables Playwright browser UI Regression (onboarding touch + strict guard), and syncs the root 11d555b8 Stage B lv-kit base (compass quick-action dock restored above plugin tiles). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.66 unified release for Lv Glean adds the real-component axe-core accessibility gate (W5-A2, 6 views × desktop/mobile × light/dark, 24 scenarios, critical/serious=0) with real contrast fixes, integrates the root microkernel `lv-kit-runtime.js` and shim canary (W5-B1), and syncs the root 88387c20 Stage B lv-kit base (compass settings Doctor 8-repo SLA feedback loop and mobile adaptation). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **README MCP guide interlink (T-W4-04)**: adds the Xiaolv ecosystem MCP integration and unified spec guide link to the Chinese and English READMEs.
-- **T-W4-06② read-only dead-link audit**: read-only scans current document Markdown links and library `custom-clip-url`; validates block refs/assets locally; external links default to `offline=unverified` and only explicit user probing performs HEAD/GET as needed (8s / concurrency ≤4), with unknown never marked dead; results support copying Markdown/JSON and exporting JSON/CSV; no write API, original-text edits or automatic link fixes.
-- **W5-A1 Playwright UI Regression**: enables Playwright browser UI Regression (onboarding touch regression + strict guard).
-- **Wave 4 Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@11d555b8`, syncing `public/lv-kit-compass.js` and `.lv-kit.lock.json` (compass quick-action dock restored above plugin tiles).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.65` tag CI Release.
+- **W5-A2 axe-core accessibility gate**: adds tests/w5-axe-a11y.test.ts reusing the isolated preview environment (real Svelte components + synthetic fixtures + production styles) across resurface/library/highlights/stats/settings/context; critical/serious must be 0; fixes contrast in surf-foot/stat-strip/milestone-chip/funnel opacity, streak count, .glean-nb color and active settings tab; CSS budgets strictly only-decrease; only adds devDependency `axe-core@^4.14.1`.
+- **W5-B1 microkernel shim canary**: integrates the external `lv-kit-runtime.js` asset with fenced shared writes and a read-only legacy bridge while keeping light-shell fallback.
+- **Wave 5 Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@88387c20`, syncing `public/lv-kit-compass-settings.js` and `.lv-kit.lock.json` (T-W4-08 compass settings Doctor loop).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.66` tag CI Release.
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.65 (2026-12-30)**: README MCP guide interlink, read-only dead-link audit, Playwright UI Regression and Stage B base sync.
 - **v2026.12.64 (2026-12-30)**: Wave 4 mobile 44px audit tuning, chunk namespace and Stage B base sync.
 - **v2026.12.62 (2026-12-30)**: Wave 4 lv-doctor diagnostics, Stage B base and dependency convergence.
 - **v2026.12.61 (2026-12-30)**: Wave 3 shared-base sync, deterministic packaging and monolith refactor.

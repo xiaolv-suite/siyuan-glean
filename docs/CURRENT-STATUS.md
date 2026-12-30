@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2026.12.66 发版准备记录（2026-12-30，未发布）
+
+- 源码版本：`2026.12.66`（发版准备，未发布）。
+- 变更范围：W5-A2 真实组件 axe-core 无障碍门禁（24 场景 critical/serious=0）与对比度修复（CSS 只降不升）；W5-B1 微核 `lv-kit-runtime.js` + shim 金丝雀；基于根仓 `88387c20` 同步 lv-kit 托管文件与 lock（T-W4-08 罗盘设置 Doctor 闭环）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.65 官方 sidecar。
+- 本地验证（2026-12-30）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
+
 ## v2026.12.65 发布记录（2026-12-30，已发布，live 待同步）
 
 - 源码版本：`2026.12.65`（已发布；live 待同步）。
