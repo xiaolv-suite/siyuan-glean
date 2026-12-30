@@ -1,4 +1,14 @@
-当前发布状态：`v2026.12.61` 已发布 GitHub Release（2026-12-29，release id 503122075，published 2026-12-29T22:36:35Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-30，v2026.12.61）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.62` 为本地发版准备候选（2026-12-30，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.61` 已发布 GitHub Release（2026-12-29，release id 503122075，published 2026-12-29T22:36:35Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
+
+## v2026.12.62 本地候选快照（2026-12-30，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2026.12.62`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | T-W4-08 lv-doctor；Wave 4 Stage B 42 项 lock（根仓 440b5494）；npm-run-all2@^9.1.0；A0 投影 |
+| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+
 
 ## v2026.12.61 已发布资产与门禁（Release 回写）
 

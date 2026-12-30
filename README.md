@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.62** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -26,20 +26,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.61 Wave 3 共享底座同步、确定性打包与拾遗拆巨石
+## 📝 最近更新｜2026.12.62 Wave 4 lv-doctor 脱敏诊断闭环、Stage B 新底座与依赖收敛
 
-**v2026.12.61（2026-12-30）**
+**v2026.12.62（2026-12-30）**
 
-> 本版为 2026.12.61 统一发版之拾遗仓：同步 Wave 3 Stage B 共享 lv-kit 基线（async-scope、batch-write、boundary-schema、bounded-log、host-readonly、window-bus 6 个新 core 原语，并同步通知基座与锁文件）并切换确定性 `package.zip` 打包（固定 `SOURCE_DATE_EPOCH` / CalVer 月内锚定 mtime，跨月不再溢出）；完成 T-W3-08 巨石治理：拆 `reader-dialogs.js` 为独立 `reader-tab.js`（reader-dialogs 654,682 B → 192,596 B，弹窗包 -71%；reader-tab 519,924 B），ReaderTab/DockPanel 抽出 keyboard/speech/batch-copy 三个子模块，清理 `index.scss` 尾部叠层 `!important`（1455/1459，只降不升），DockPanel 读库列表保留分页窗口。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
+> 本版为 2026.12.62 统一发版之拾遗仓：接通 T-W4-08 lv-doctor，设置页诊断导出行可一键复制脱敏诊断摘要并打开预填 `bug_report.yml` 的 Bug 反馈模板（0 Key / 0 正文，导出前脱敏自检 fail-closed）；同步 Wave 4 Stage B lv-kit 新底座（42 项 lock，含罗盘主区显示方式设置）；将 `npm-run-all` 切换为 `npm-run-all2@^9.1.0` 并同步 A0 投影。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **Wave 3 Stage B 共享底座**：同步 lv-kit 基线（`lv-async-scope`、`lv-batch-write`、`lv-boundary-schema`、`lv-bounded-log`、`lv-host-readonly`、`lv-window-bus` 6 个新 core 原语）与新版 `check-redlines.mjs`；原样保持只读基线，不抬高预算。
-- **确定性打包（T-W3-03）**：`package.zip` 条目固定日期与顺序，`SOURCE_DATE_EPOCH` 或 CalVer 版本驱动的月内锚定 mtime（`2026.12.61` 不再跨月溢出），同一源码连续构建 SHA-256 一致。
-- **T-W3-08 拾遗拆巨石**：拆出独立 `reader-tab` 懒分包（reader-dialogs 654,682 B/200,484 B gzip → 192,596 B/58,851 B gzip；reader-tab 519,924 B/143,454 B gzip），新增 `reader-keyboard.ts`、`reader-speech.ts`、`dock-batch-copy.ts` 子模块；`index.scss` 清理尾部叠层 `!important`（1455/1459，只降不升）；DockPanel 大读库列表分页窗口保持生效。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0、`pnpm test:ecosystem:reliability` 81/81 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.61` tag CI Release 为准。
+- **T-W4-08 lv-doctor 闭环**：新增 `src/services/doctor-issue-service.ts`（白名单快照、脱敏投影、`assertDoctorExportSafe` fail-closed、`bug_report.yml` 参数映射与 URL 控长、剪贴板/WebView 降级、白名单打开）；`library-export-service.ts` 新增 `collectGleanDoctorBundle` 只读采集（不泄露自定义端点/模型/密钥槽名/剪藏标题正文）；设置页接入「复制脱敏诊断摘要」「反馈问题（预填摘要）」双按钮；新增 5 组 0-泄漏/采集/fail-closed/UI 契约测试。
+- **Wave 4 Stage B 共享底座**：根仓 `440b5494` 执行 `sync-kit --emit-lock` 42 项；`public/lv-kit-compass.js` 300,102 B、`public/lv-kit-compass-settings.js` 121,535 B（含罗盘主区「都显示/分标签」显示方式设置）、`public/lv-kit-capture.js` 57,473 B；`schema`/`settings`/`index-store`/`prefs` 外置共享全局避免新增采集使分包重复膨胀。
+- **依赖与投影**：`npm-run-all → npm-run-all2@^9.1.0` 单变量切换；A0 sync-kit 投影与 lock 对齐。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability` 与 bazaar preflight/bazaar-check 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.62` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.61（2026-12-30）**：Wave 3 共享底座同步、确定性打包与拾遗拆巨石。
 - **v2026.12.60（2026-12-29）**：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 与规范/微信倒排索引 O(1) 查重；迁移文案去裸 “dry-run”、DockPanel 英文界面残中清零；同步 Wave 2 Stage B 共享 lv-kit（36 项 lock、6 个新 core 原语）与 CI/元数据切片。
 - **v2026.12.57（2026-12-29）**：诊断环/导入临时进度迁出 `petal/` 同步盘（localStorage ≤50KB + 独立 IndexedDB LRU，同步盘写入归零）；共享 Svelte 运行时桥懒分包与 Svelte 5.63、CSS 预算解死锁；Wave 1b 共享 lv-kit/`check-redlines.mjs`/CI 对齐。
 - **v2026.12.56（2026-12-29）**：P0-3 剪藏模板元数据头不误计正文、URL 成对括号/`%28/%29` 百分号编码来源证据、`stripMarkdown` 保留代码并剥离 HTML 标签/属性文本。
