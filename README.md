@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.64** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.65** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,19 +28,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.64 topic#203 移动端 44px 精调、Wave 4 分包命名空间与 Stage B 同步
+## 📝 最近更新｜2026.12.65 README MCP 指南互链、只读死链体检、Playwright UI Regression 与 Stage B 同步
 
-**v2026.12.64（2026-12-30）**
+**v2026.12.65（2026-12-30）**
 
-> 本版为 2026.12.64 统一发版之拾遗仓：完成移动端 44px 审计次级胶囊精调（30px 视觉 + 透明 44px 热区，并净零通过 chunk-budget）；完成 Wave 4 P1 分包 `__lvChunks` 16 个裸键前缀化与 DOM id 收口；同步根仓 30d1624d Stage B lv-kit（含 44px 精调）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
+> 本版为 2026.12.65 统一发版之拾遗仓：中英文 README 增加根仓 MCP 统一指南互链；设置页新增只读死链体检；接入 Playwright 浏览器 UI Regression；同步根仓 11d555b8 Stage B lv-kit（罗盘动作坞恢复到插件磁贴上方）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **移动端 44px 审计调优（topic#203 / 孙堃 msg#23143）**：移动端筛选 chip、阅读上下文/移动阅读条胶囊、折叠阅读档位与切片时长胶囊、外观分段按钮、AI 标签合并次级按钮收紧为 30px 视觉 + 透明 `::after` 44px 触控热区；`ReaderSearch` 纯展示计数移除 44px 宽约束；为满足 chunk-budget 只降不升，组件 chunk 不新增规则、全局 `index.scss` 高优先级承接并等价清理被覆盖的无效声明（index.css raw −1146 B / gzip −11 B，reader-tab gzip −1 B，settings ±0）；桌面与既有行为不变。
-- **Wave 4 P1 分包命名空间隔离**：16 个分包注册键前缀化为 `siyuan-glean:<name>`，loader 统一 `gleanChunkRegistryKey` 读写/失效/未验证预置清理，DOM 节点 id 收口到 `gleanChunkDomId`（`lv-glean-chunk-js/css-<name>`），避免与闪卡/考试/人脉裸键及节点冲突；`annotation-editor` 移除未使用默认导出以抵消前缀键字节保持 chunk-budget；新增跨插件回归测试。
-- **Wave 4 Stage B 同步底座**：基于根仓 `origin/master@30d1624d`（lv-kit 44px PR #40）执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass*.js`、`src/libs/ui/lv-ui.css/ts` 与 42 项 lock/preflight 一致。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.64` tag CI Release 为准。
+- **README 文档互链（T-W4-04）**：中英文 README 增加小驴生态 MCP 接入与统一规范指南链接。
+- **T-W4-06② 设置页只读死链体检**：只读扫描当前文档 Markdown 链接与拾遗库 `custom-clip-url`；块引用/assets 本地判定；外链默认 `offline=unverified`，仅用户显式联网探测时 HEAD/必要时 GET（8s/并发≤4），未知状态不判死；结果清单支持复制 Markdown/JSON 与导出 JSON/CSV；无任何写 API/改原文/自动修链。
+- **W5-A1 Playwright UI Regression**：启用 Playwright 浏览器 UI Regression（onboarding 触控回归 + strict 守卫）。
+- **Wave 4 Stage B 同步底座**：基于根仓 `origin/master@11d555b8` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js` 与 `.lv-kit.lock.json`（罗盘快捷动作坞恢复到插件磁贴上方）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.64（2026-12-30）**：Wave 4 移动端 44px 精调、分包命名空间与 Stage B 同步。
 - **v2026.12.62（2026-12-30）**：Wave 4 lv-doctor 脱敏诊断闭环、Stage B 新底座与依赖收敛。
 - **v2026.12.61（2026-12-30）**：Wave 3 共享底座同步、确定性打包与拾遗拆巨石。
 - **v2026.12.60（2026-12-29）**：剪藏 URL 查重改为单次 SQL 联查 `blocks`+`attributes` 与规范/微信倒排索引 O(1) 查重；迁移文案去裸 “dry-run”、DockPanel 英文界面残中清零；同步 Wave 2 Stage B 共享 lv-kit（36 项 lock、6 个新 core 原语）与 CI/元数据切片。

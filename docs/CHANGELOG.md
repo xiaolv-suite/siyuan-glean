@@ -1,5 +1,17 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.65 - 2026-12-30
+
+### README MCP 指南互链、只读死链体检、Playwright UI Regression 与 Stage B 同步
+
+> 承接 `v2026.12.64`。本版为 2026.12.65 统一发版之拾遗仓：中英文 README 增加根仓 MCP 统一指南互链；设置页新增只读死链体检（当前文档 / 拾遗库来源链接离线判定与清单复制导出）；接入 Playwright 浏览器 UI Regression（onboarding 触控 + strict 守卫）；同步根仓 11d555b8 Stage B lv-kit（罗盘动作坞恢复到插件磁贴上方）。不改用户原始 Markdown、预算 JSON 门禁与测试基线。
+
+- **README 文档互链（T-W4-04）**：中英文 README 增加小驴生态 MCP 接入与统一规范指南链接。
+- **T-W4-06② 设置页只读死链体检**：只读扫描当前文档 Markdown 链接与拾遗库 `custom-clip-url`；块引用/assets 本地判定；外链默认 `offline=unverified`，仅用户显式联网探测时 HEAD/必要时 GET（8s/并发≤4），未知状态不判死；结果清单支持复制 Markdown/JSON 与导出 JSON/CSV；无任何写 API/改原文/自动修链。
+- **W5-A1 Playwright UI Regression**：启用 Playwright 浏览器 UI Regression（onboarding 触控回归 + strict 守卫）。
+- **Wave 4 Stage B 同步底座**：基于根仓 `origin/master@11d555b8` 执行 `sync-kit --emit-lock`，同步 `public/lv-kit-compass.js` 与 `.lv-kit.lock.json`（罗盘快捷动作坞恢复到插件磁贴上方）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
+
 ## v2026.12.64 - 2026-12-30
 
 ### topic#203 移动端 44px 精调、Wave 4 分包命名空间与 Stage B 同步

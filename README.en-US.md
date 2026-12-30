@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.64**
+**Current version: v2026.12.65**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,19 +28,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.64 Mobile 44px Audit Tuning, Wave 4 Chunk Namespace & Stage B Base Sync
+## 📝 Recent Updates · 2026.12.65 README MCP Guide Interlink, Read-Only Dead-Link Audit, Playwright UI Regression & Stage B Base Sync
 
-**v2026.12.64 (2026-12-30)**
+**v2026.12.65 (2026-12-30)**
 
-> This 2026.12.64 unified release for Lv Glean completes mobile 44px audit tuning for secondary capsules (30px visual + transparent 44px hit area, net-zero within chunk-budget), isolates all 16 `__lvChunks` bare keys with plugin namespace and DOM id helpers, and syncs the root 30d1624d Stage B lv-kit base (including 44px polish). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.65 unified release for Lv Glean adds the root MCP unified guide link to both READMEs, introduces the settings read-only dead-link audit, enables Playwright browser UI Regression (onboarding touch + strict guard), and syncs the root 11d555b8 Stage B lv-kit base (compass quick-action dock restored above plugin tiles). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **Mobile 44px audit tuning (topic#203 / Sun Kun msg#23143)**: mobile filter chips, reading context/mobile reading bar capsules, folded-reader level pills, slicing duration pills, appearance segmented buttons and AI tag merge secondary buttons are compacted to 30px visual height with transparent `::after` 44px touch targets; `ReaderSearch` pure-display count drops the 44px width constraint; to keep chunk-budget decrease-only, component chunks add no rules, global `index.scss` overrides with higher specificity and equivalent cleanup removes overridden dead declarations (index.css raw −1146 B / gzip −11 B, reader-tab gzip −1 B, settings ±0); desktop and existing behavior unchanged.
-- **Wave 4 P1 chunk namespace isolation**: prefixes all 16 chunk registry keys as `siyuan-glean:<name>`; loader uses `gleanChunkRegistryKey` for read/invalidate/unverified-prefill cleanup and routes DOM node ids through `gleanChunkDomId` (`lv-glean-chunk-js/css-<name>`), avoiding collisions with cards/exam/contacts bare keys and nodes; `annotation-editor` drops the unused default export to offset prefix key bytes within chunk-budget; adds cross-plugin regression tests.
-- **Wave 4 Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@30d1624d` (lv-kit 44px PR #40), syncing `public/lv-kit-compass*.js`, `src/libs/ui/lv-ui.css/ts` and 42 lock/preflight entries.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.64` tag CI Release.
+- **README MCP guide interlink (T-W4-04)**: adds the Xiaolv ecosystem MCP integration and unified spec guide link to the Chinese and English READMEs.
+- **T-W4-06② read-only dead-link audit**: read-only scans current document Markdown links and library `custom-clip-url`; validates block refs/assets locally; external links default to `offline=unverified` and only explicit user probing performs HEAD/GET as needed (8s / concurrency ≤4), with unknown never marked dead; results support copying Markdown/JSON and exporting JSON/CSV; no write API, original-text edits or automatic link fixes.
+- **W5-A1 Playwright UI Regression**: enables Playwright browser UI Regression (onboarding touch regression + strict guard).
+- **Wave 4 Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@11d555b8`, syncing `public/lv-kit-compass.js` and `.lv-kit.lock.json` (compass quick-action dock restored above plugin tiles).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.65` tag CI Release.
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.64 (2026-12-30)**: Wave 4 mobile 44px audit tuning, chunk namespace and Stage B base sync.
 - **v2026.12.62 (2026-12-30)**: Wave 4 lv-doctor diagnostics, Stage B base and dependency convergence.
 - **v2026.12.61 (2026-12-30)**: Wave 3 shared-base sync, deterministic packaging and monolith refactor.
 - **v2026.12.60 (2026-12-29)**: URL conflict lookup moved to a single SQL join over `blocks`+`attributes` with normalized/WeChat inverted index O(1) lookup; bare "dry-run" migration copy and 3 residual Chinese strings in DockPanel cleared; Wave 2 Stage B shared lv-kit (36 lock entries, 6 new core primitives) plus CI/metadata slice.
