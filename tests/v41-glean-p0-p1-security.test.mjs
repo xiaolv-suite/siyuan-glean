@@ -676,6 +676,7 @@ test("Item 6 [P1]: chunk-loader 运行时白名单、同源 baseCandidates 约�
         },
         __lvChunks: {
             settings: { mount: () => ({ destroy: () => {} }) },
+            "siyuan-glean:settings": { mount: () => ({ destroy: () => {} }) },
         },
     };
     try {

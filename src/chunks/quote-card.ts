@@ -20,5 +20,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["quote-card"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:quote-card"] = mod;
 export default mod;

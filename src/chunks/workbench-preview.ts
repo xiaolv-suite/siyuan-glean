@@ -27,5 +27,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["workbench-preview"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:workbench-preview"] = mod;
 export default mod;

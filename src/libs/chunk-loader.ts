@@ -25,6 +25,17 @@ export type GleanChunkName =
     | "workbench-preview"
     | "dock-panel";
 
+/** 共享 window.__lvChunks 中的拾遗专属键前缀：避免与闪卡/考试/人脉/其他分包裸键冲突。 */
+export const GLEAN_CHUNK_REGISTRY_PREFIX = "siyuan-glean:";
+export function gleanChunkRegistryKey(name: GleanChunkName): string {
+    return `${GLEAN_CHUNK_REGISTRY_PREFIX}${name}`;
+}
+
+/** 共享 DOM 的脚本/样式节点 id 专属前缀（拾遗已使用 lv-glean-chunk，显式收口防跨插件互删）。 */
+export function gleanChunkDomId(kind: "js" | "css", name: GleanChunkName): string {
+    return `lv-glean-chunk-${kind}-${name}`;
+}
+
 export interface GleanChunkMount {
     mount(
         target: HTMLElement,
@@ -169,7 +180,7 @@ export function buildGleanChunkBaseCandidates(): string[] {
 export function isGleanChunkLoaded(name: GleanChunkName): boolean {
     if (typeof window === "undefined" || !isApprovedGleanChunkName(name)) return false;
     if (pending[name]) return false;
-    if (window.__lvChunks?.[name]) return true;
+    if (window.__lvChunks?.[gleanChunkRegistryKey(name)]) return true;
     return Boolean(verifiedLoadedMounts.get(window)?.has(name));
 }
 
@@ -179,12 +190,15 @@ export function invalidateGleanChunk(name: GleanChunkName): void {
         verifiedLoadedMounts.get(window)?.delete(name);
     }
     if (typeof document !== "undefined" && typeof document.getElementById === "function") {
-        document.getElementById(`lv-glean-chunk-js-${name}`)?.remove();
-        document.getElementById(`lv-glean-chunk-css-${name}`)?.remove();
+        document.getElementById(gleanChunkDomId("js", name))?.remove();
+        document.getElementById(gleanChunkDomId("css", name))?.remove();
     }
+    const registryKey = gleanChunkRegistryKey(name);
     if (typeof window !== "undefined" && window.__lvChunks) {
-        delete window.__lvChunks[name];
+        delete window.__lvChunks[registryKey];
     }
+    const globalRegistry = (globalThis as { __lvChunks?: Record<string, unknown> }).__lvChunks;
+    if (globalRegistry) delete globalRegistry[registryKey];
 }
 
 function injectChunkCss(name: GleanChunkName, baseUrl: string, version: string): void {
@@ -192,7 +206,7 @@ function injectChunkCss(name: GleanChunkName, baseUrl: string, version: string):
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
     const parent = document.head || document.body;
     if (!parent) return;
-    const id = `lv-glean-chunk-css-${name}`;
+    const id = gleanChunkDomId("css", name);
     const href = `${baseUrl}chunks/${name}.css?v=${encodeURIComponent(version)}`;
     const existing = document.getElementById(id) as HTMLLinkElement | null;
     if (existing) {
@@ -229,7 +243,8 @@ function injectChunkScript(
             reject(new Error(`页面容器不可用，无法挂载分包脚本：${name}`));
             return;
         }
-        const id = `lv-glean-chunk-js-${name}`;
+        const id = gleanChunkDomId("js", name);
+        const registryKey = gleanChunkRegistryKey(name);
         const src = `${baseUrl}chunks/${name}.js?v=${encodeURIComponent(version)}`;
         const existing = document.getElementById(id) as HTMLScriptElement | null;
         if (existing) {
@@ -240,13 +255,13 @@ function injectChunkScript(
                     sameSrc = new URL(currentSrc, document.baseURI).href === new URL(src, document.baseURI).href;
                 } catch {}
             }
-            if (sameSrc && window.__lvChunks?.[name]) {
+            if (sameSrc && window.__lvChunks?.[registryKey]) {
                 resolve();
                 return;
             }
             existing.remove();
             if (window.__lvChunks) {
-                delete window.__lvChunks[name];
+                delete window.__lvChunks[registryKey];
             }
         }
         const script = document.createElement("script");
@@ -277,11 +292,12 @@ export function loadGleanChunk(
     if (!isApprovedGleanChunkName(name)) {
         return Promise.reject(new Error(`[GleanChunk] rejected unapproved chunk: ${String(name ?? "")}`));
     }
+    const registryKey = gleanChunkRegistryKey(name);
     if (typeof window !== "undefined") {
         const verified = verifiedLoadedMounts.get(window)?.get(name);
         if (
             verified &&
-            window.__lvChunks?.[name] === verified &&
+            window.__lvChunks?.[registryKey] === verified &&
             typeof verified.mount === "function"
         ) {
             return Promise.resolve(verified);
@@ -304,11 +320,13 @@ export function loadGleanChunk(
             try {
                 // 清理未经过本 loader 校验的预置全局对象，防止未受信任预注冒充已加载分包
                 if (typeof window !== "undefined" && window.__lvChunks && !verifiedLoadedMounts.get(window)?.has(name)) {
-                    delete window.__lvChunks[name];
+                    delete window.__lvChunks[registryKey];
                 }
                 await runScript(name, baseUrl, version, timeoutMs);
-                const reg = typeof window !== "undefined" ? window.__lvChunks : undefined;
-                const mod = reg?.[name];
+                const reg = ((typeof window !== "undefined"
+                    ? (window as unknown as { __lvChunks?: Record<string, unknown> }).__lvChunks
+                    : undefined) ?? (globalThis as { __lvChunks?: Record<string, unknown> }).__lvChunks);
+                const mod = reg?.[registryKey] as { mount?: unknown } | undefined;
                 if (!mod || typeof mod !== "object" || typeof mod.mount !== "function") {
                     lastError = new Error(`拾遗分包缺少有效注册导出：${name}（${baseUrl}）`);
                     continue;

@@ -30,5 +30,5 @@ const mod: GleanChunkMount = {
 };
 
 const w = window as unknown as { __lvChunks?: Record<string, unknown> };
-(w.__lvChunks ??= {})["reader-dialogs"] = mod;
+(w.__lvChunks ??= {})["siyuan-glean:reader-dialogs"] = mod;
 export default mod;
