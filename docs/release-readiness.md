@@ -1,13 +1,22 @@
-当前发布状态：`v2026.12.62` 为本地发版准备候选（2026-12-30，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.61` 已发布 GitHub Release（2026-12-29，release id 503122075，published 2026-12-29T22:36:35Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.62` 已发布 GitHub Release（2026-12-30，release id 503382722，published 2026-12-30T03:38:57Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本地 Windows 候选构建（2026-12-30，v2026.12.62）快照留档如下，发行校验最终以 GitHub Release 实际资产为准。
 
-## v2026.12.62 本地候选快照（2026-12-30，未发布）
+## v2026.12.62 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.62`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | T-W4-08 lv-doctor；Wave 4 Stage B 42 项 lock（根仓 440b5494）；npm-run-all2@^9.1.0；A0 投影 |
-| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,163,992 B / SHA-256 `4346e038d0a1d30abfce6363a01e5e92a94c80079236f74cd6668e057cb0c082` |
+| 本地 Windows 快照 `package.zip` | 2,163,992 B / SHA-256 `4346e038d0a1d30abfce6363a01e5e92a94c80079236f74cd6668e057cb0c082`（与 Release 跨平台逐字节一致） |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `adedc6b61b42f01485cc62955d9b4d6cb821a5b15da683cd9984dd4156477ab8`；内容已按 Release 实际资产回写（`4346e038d0a1d30abfce6363a01e5e92a94c80079236f74cd6668e057cb0c082  package.zip`） |
+| Release `release-provenance.json` | 14,314 B / SHA-256 `7bc2655b67d80c7b26297cfa0b9934f210c0ef9105f15c65ffb193e682d13327` |
+| 本地 `dist/index.js` / `dist/index.css` | 765,777 B raw / 252,408 B gzip；570,603 B raw |
+| 本地 `dist/kernel.js` / `dist/plugin.json` | 33,165 B；3,539 B（version 2026.12.62） |
+| 分包/CSS 文件 + 全局 CSS | 33 文件 raw 3,428,057 B / gzip 870,863 B，全部 only-decrease PASS |
+| 主包预算 | 252,408 B ≤ 277,868 B（ratchet 余 25,460 B；hard 320,000 B 余 67,592 B） |
+| 全量测试 | `pnpm test` 2284 tests / 2283 pass / 0 fail / 1 skipped |
+| 门禁 | `pnpm check`（0 errors / 0 warnings）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs` exit 0（`!important 1455/1459`，position:fixed 17/17）、`bazaar-release-preflight --tag v2026.12.62` BAZAAR_PREFLIGHT_OK（listed=2026.12.61，zip=2163992B）、devkit `bazaar-check --version 2026.12.62` BAZAAR_GATE_OK（issues=0，entries=55） |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；预算配置未改动 |
 
 
 ## v2026.12.61 已发布资产与门禁（Release 回写）
