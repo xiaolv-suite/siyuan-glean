@@ -37,7 +37,9 @@ test("拾遗 P1 真实计算：390 引导/导入/迁移/设置按钮 ≥44px，1
         if (!candidate) continue;
         try { playwright = req(candidate); break; } catch { /* try next */ }
     }
+    const strict = process.env.GLEAN_UI_REGRESSION_STRICT === "1";
     if (!playwright) {
+        if (strict) assert.fail("GLEAN_UI_REGRESSION_STRICT=1 需要 Playwright；未找到 playwright，禁止静默跳过");
         t.skip("未找到 playwright（可设 GLEAN_PLAYWRIGHT 指向 playwright 包）");
         return;
     }
@@ -56,6 +58,7 @@ test("拾遗 P1 真实计算：390 引导/导入/迁移/设置按钮 ≥44px，1
     try {
         browser = await chromium.launch({ headless: true });
     } catch (error) {
+        if (strict) throw error;
         if (/Executable doesn't exist|browserType\.launch/.test(String(error && (error as Error).message))) return;
         throw error;
     }
