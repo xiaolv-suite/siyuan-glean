@@ -73,7 +73,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     { id: "checkinItem", section: "integration", titleKey: "settings.checkinItem", fallbackId: "checkinEnable", keywords: ["checkin", "item"] },
     { id: "mountBoard", section: "data", titleKey: "board.mountTitle", descKey: "board.mountDesc", keywords: ["board", "kanban", "database"] },
     { id: "exportLibraryCsv", section: "data", titleKey: "settings.exportLibraryCsv", descKey: "settings.exportLibraryCsvDesc", keywords: ["csv", "export"] },
-    { id: "exportDiagnostic", section: "data", titleKey: "settings.exportDiagnostic", descKey: "settings.exportDiagnosticDesc", keywords: ["diagnostic", "export"] },
+    { id: "exportDiagnostic", section: "data", titleKey: "settings.exportDiagnostic", descKey: "settings.exportDiagnosticDesc", extraKeys: ["settings.copyDoctorSummary", "settings.openBugIssue"], keywords: ["diagnostic", "export", "doctor", "issue", "bug", "copy"] },
     { id: "crashBreadcrumbs", section: "data", titleKey: "settings.crashBreadcrumbsTitle", descKey: "settings.crashBreadcrumbsDesc", keywords: ["crash", "breadcrumbs", "diagnostic"] },
     { id: "exportMarkdownArchive", section: "data", titleKey: "settings.exportMarkdownArchive", descKey: "settings.exportMarkdownArchiveDesc", keywords: ["markdown", "archive", "export"] },
     { id: "unregisterList", section: "data", titleKey: "unregister.listTitle", descKey: "unregister.entryDesc", keywords: ["unregister", "remove"] },

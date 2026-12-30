@@ -17,9 +17,19 @@ import { searchSettings, type SettingsSearchHit, type SettingsSearchSectionId as
 import { DEFAULT_SETTINGS, cloneSettings, loadSettings, mergeSettingsDraft, normalizeSettings, SettingsConflictError, settingsEqual, type GleanSettings } from "../services/settings";
 import { loadUiPrefs, saveUiPrefs } from "../services/prefs";
 import type { GleanFacade } from "../types";
-import { exportAnonymousDiagnostic, exportLibraryCsv, exportLibraryMarkdownArchive } from "../services/library-export-service";
-import { clearDiagnosticRing, exportDiagnosticRing, loadDiagnosticRing } from "../services/diagnostic-ring";
+import { collectGleanDoctorBundle, exportAnonymousDiagnostic, exportLibraryCsv, exportLibraryMarkdownArchive } from "../services/library-export-service";
+import { copyDiagnosticText, openApprovedGleanIssueUrl } from "../services/doctor-issue-service";
 import { installEscapeHandler } from "../libs/modal-focus";
+
+interface SharedDiagnosticRingController {
+    load(plugin: GleanFacade["pluginInstance"]): Promise<{ entries: unknown[] }>;
+    export(plugin: GleanFacade["pluginInstance"]): Promise<string>;
+    clear(plugin: GleanFacade["pluginInstance"]): Promise<{ entries: unknown[] }>;
+}
+
+function diagnosticRingController(): SharedDiagnosticRingController | undefined {
+    return (globalThis as unknown as { __gleanDiagRingControllerV1?: SharedDiagnosticRingController }).__gleanDiagRingControllerV1;
+}
 import BackupPanel from "./BackupPanel.svelte";
 import FlashcardRecoveryPanel from "./FlashcardRecoveryPanel.svelte";
 import AiTagMergePanel from "./AiTagMergePanel.svelte";
@@ -118,9 +128,9 @@ let saveButton = $state<HTMLButtonElement>();
 let settingsRoot = $state<HTMLElement | null>(null);
 let showNewbieHint = $state(false);
 let dismissHintBusy = $state(false);
-let exportBusy = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
+let exportBusy = $state<"csv" | "diagnostic" | "doctorCopy" | "doctorIssue" | "markdownArchive" | "">("");
 let exportError = $state("");
-let lastExport = $state<"csv" | "diagnostic" | "markdownArchive" | "">("");
+let lastExport = $state<"csv" | "diagnostic" | "doctorCopy" | "doctorIssue" | "markdownArchive" | "">("");
 let crashBreadcrumbsBusy = $state<"export" | "clear" | "">("");
 let crashBreadcrumbCount = $state<number | null>(null);
 let ecosystemBadgeText = $state(typeof lvEcosystem !== "undefined" ? lvEcosystem.getStatusBadgeText() : "");
@@ -830,7 +840,7 @@ function downloadText(filename: string, content: string, mime: string): void {
     downloadBlob(filename, content, mime);
 }
 
-async function exportData(kind: "csv" | "diagnostic" | "markdownArchive"): Promise<void> {
+async function exportData(kind: "csv" | "diagnostic" | "doctorCopy" | "doctorIssue" | "markdownArchive"): Promise<void> {
     if (exportBusy) return;
     exportBusy = kind;
     lastExport = kind;
@@ -842,6 +852,20 @@ async function exportData(kind: "csv" | "diagnostic" | "markdownArchive"): Promi
         } else if (kind === "diagnostic") {
             const diagnostic = await exportAnonymousDiagnostic(facade.pluginInstance, facade.settings, getFrontend());
             downloadText("siyuan-glean-diagnostic.json", diagnostic, "application/json;charset=utf-8");
+        } else if (kind === "doctorCopy" || kind === "doctorIssue") {
+            const bundle = await collectGleanDoctorBundle(facade.pluginInstance, facade.settings, getFrontend(), {
+                notebooks,
+                breadcrumbCount: crashBreadcrumbCount,
+            });
+            const copied = await copyDiagnosticText(bundle.json);
+            if (kind === "doctorCopy") {
+                if (!copied) throw new Error("剪贴板写入失败");
+                showMessage(t(i18n, "settings.doctorCopied"), 4000);
+            } else {
+                const opened = openApprovedGleanIssueUrl(bundle.issueUrl);
+                if (!opened) throw new Error("无法打开 Issue 页面");
+                showMessage(t(i18n, copied ? "settings.doctorIssueOpened" : "settings.doctorIssueOpenedNoCopy"), 5000);
+            }
         } else {
             const parts = await exportLibraryMarkdownArchive(facade.pluginInstance, facade.settings);
             if (parts.length === 0) throw new Error("没有可导出的文章");
@@ -859,7 +883,9 @@ async function exportData(kind: "csv" | "diagnostic" | "markdownArchive"): Promi
 }
 
 function refreshCrashBreadcrumbCount(): void {
-    void loadDiagnosticRing(facade.pluginInstance).then((snapshot) => {
+    const controller = diagnosticRingController();
+    if (!controller) return;
+    void controller.load(facade.pluginInstance).then((snapshot) => {
         crashBreadcrumbCount = snapshot.entries.length;
     }).catch(() => undefined);
 }
@@ -868,7 +894,9 @@ async function exportCrashBreadcrumbs(): Promise<void> {
     if (crashBreadcrumbsBusy) return;
     crashBreadcrumbsBusy = "export";
     try {
-        const json = await exportDiagnosticRing(facade.pluginInstance);
+        const controller = diagnosticRingController();
+        if (!controller) throw new Error("诊断环未初始化");
+        const json = await controller.export(facade.pluginInstance);
         const parsed = JSON.parse(json) as { entries?: unknown[] };
         crashBreadcrumbCount = Array.isArray(parsed.entries) ? parsed.entries.length : crashBreadcrumbCount;
         downloadText("siyuan-glean-crash-breadcrumbs.json", json, "application/json;charset=utf-8");
@@ -885,7 +913,9 @@ async function clearCrashBreadcrumbs(): Promise<void> {
     if (crashBreadcrumbsBusy) return;
     crashBreadcrumbsBusy = "clear";
     try {
-        const next = await clearDiagnosticRing(facade.pluginInstance);
+        const controller = diagnosticRingController();
+        if (!controller) throw new Error("诊断环未初始化");
+        const next = await controller.clear(facade.pluginInstance);
         crashBreadcrumbCount = next.entries.length;
         showMessage(t(i18n, "settings.crashBreadcrumbsCleared"), 3000);
     } catch (error) {
@@ -1420,9 +1450,17 @@ async function openVaultRestoreWizard() {
                     {t(i18n, "settings.exportDiagnostic")}
                     <div class="glean-set-row__desc">{t(i18n, "settings.exportDiagnosticDesc")}</div>
                 </div>
-                <button class="glean-btn glean-action-btn" aria-busy={exportBusy === "diagnostic"} disabled={Boolean(exportBusy)} onclick={() => void exportData("diagnostic")}>
-                    {exportBusy === "diagnostic" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportDiagnostic")}
-                </button>
+                <div class="glean-set-row__actions" style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button type="button" class="glean-btn glean-btn--pri glean-action-btn" aria-busy={exportBusy === "doctorCopy"} disabled={Boolean(exportBusy)} onclick={() => void exportData("doctorCopy")}>
+                        {exportBusy === "doctorCopy" ? t(i18n, "settings.exporting") : t(i18n, "settings.copyDoctorSummary")}
+                    </button>
+                    <button type="button" class="glean-btn glean-action-btn" aria-busy={exportBusy === "doctorIssue"} disabled={Boolean(exportBusy)} onclick={() => void exportData("doctorIssue")}>
+                        {exportBusy === "doctorIssue" ? t(i18n, "settings.exporting") : t(i18n, "settings.openBugIssue")}
+                    </button>
+                    <button type="button" class="glean-btn glean-btn--ghost glean-action-btn" aria-busy={exportBusy === "diagnostic"} disabled={Boolean(exportBusy)} onclick={() => void exportData("diagnostic")}>
+                        {exportBusy === "diagnostic" ? t(i18n, "settings.exporting") : t(i18n, "settings.exportDiagnostic")}
+                    </button>
+                </div>
             </div>
             <div class="glean-set-row" data-settings-search-id="crashBreadcrumbs">
                 <div class="glean-set-row__lb">
