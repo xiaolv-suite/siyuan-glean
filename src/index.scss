@@ -18987,7 +18987,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     .glean-reading-context--pill::after {
         content: "";
         position: absolute;
-        inset: -7px 0;
+        inset: -8px 0;
     }
 
     .glean-panel .glean-card__site-btn {
@@ -19011,7 +19011,7 @@ body.glean-mobile-modal-open .glean-mobile-bar-portal {
     body .glean-reader__appearance-popover .glean-reader__appearance-seg-btn::after {
         content: "";
         position: absolute;
-        inset: -7px 0;
+        inset: -8px -4px;
     }
 }
 

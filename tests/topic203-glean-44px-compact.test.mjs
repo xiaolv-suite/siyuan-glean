@@ -13,7 +13,7 @@ test("topic#203 glean: 筛选/阅读状态/折叠/切片胶囊 30px 视觉 + 44p
     assert.match(indexScss, /\.glean-panel--mobile \.glean-filter-chip\s*\{[^}]*position:\s*relative;[^}]*min-height:\s*30px;/);
     assert.match(indexScss, /\.glean-panel--mobile \.glean-filter-chip::after\s*\{[^}]*content:\s*"";[^}]*position:\s*absolute;[^}]*inset:\s*-7px 0;/);
     assert.match(indexScss, /\.glean-mobile-reading-bar-capsule,\s*\.glean-reading-context--pill\s*\{[^}]*min-height:\s*30px !important;[^}]*height:\s*30px !important;/);
-    assert.match(indexScss, /\.glean-mobile-reading-bar-capsule::after,\s*\.glean-reading-context--pill::after\s*\{[^}]*content:\s*"";[^}]*position:\s*absolute;[^}]*inset:\s*-7px 0;/);
+    assert.match(indexScss, /\.glean-mobile-reading-bar-capsule::after,\s*\.glean-reading-context--pill::after\s*\{[^}]*content:\s*"";[^}]*position:\s*absolute;[^}]*inset:\s*-8px 0;/);
     assert.match(foldedScss, /\.glean-fold-reader__pill\s*\{[^}]*position:\s*relative;[^}]*min-height:\s*30px;/);
     assert.match(foldedScss, /\.glean-fold-reader__pill::after\s*\{[^}]*content:\s*"";[^}]*position:\s*absolute;[^}]*inset:\s*-7px 0;/);
     assert.match(slicingScss, /\.glean-slicing-pill\s*\{[^}]*position:\s*relative;[^}]*min-height:\s*30px;/);
@@ -22,7 +22,7 @@ test("topic#203 glean: 筛选/阅读状态/折叠/切片胶囊 30px 视觉 + 44p
 
 test("topic#203 glean: 外观分段 / AI 标签合并 / 纯展示计数 在全局 index.scss 覆盖并保留 44px 热区", () => {
     assert.match(indexScss, /@media \(max-width: 640px\), \(pointer: coarse\)\s*\{\s*body \.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn\s*\{[^}]*min-width:\s*36px;[^}]*min-height:\s*30px;[^}]*height:\s*30px;/);
-    assert.match(indexScss, /body \.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn::after\s*\{[^}]*inset:\s*-7px 0;/);
+    assert.match(indexScss, /body \.glean-reader__appearance-popover \.glean-reader__appearance-seg-btn::after\s*\{[^}]*inset:\s*-8px -4px;/);
     assert.match(indexScss, /@media \(max-width: 600px\)\s*\{\s*\.glean-ai-tag-merge button\.glean-btn\.glean-btn\s*\{[^}]*min-height:\s*30px;[^}]*height:\s*30px;/);
     assert.match(indexScss, /\.glean-ai-tag-merge button\.glean-btn\.glean-btn::after\s*\{[^}]*inset:\s*-7px 0;/);
     const readerSearch = readFileSync(new URL("../src/ui/ReaderSearch.svelte", import.meta.url), "utf8");
