@@ -419,7 +419,7 @@
             onClose?.();
             if (facade.isMobile && typeof window !== "undefined") {
                 const snap = currentPick.item.snapshot;
-                window.open(snap.startsWith("/") ? snap : `/${snap}`, "_blank");
+                window.open(snap.startsWith("/") ? snap : `/${snap}`, "_blank", "noopener,noreferrer");
             } else {
                 void openTab({ app: facade.pluginInstance.app, asset: { path: currentPick.item.snapshot } });
             }

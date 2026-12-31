@@ -1420,7 +1420,7 @@ function handleRailItemContextMenu(event: MouseEvent, group: RailGroupKey, value
                 label: t(i18n, "railMenu.openExternalSite"),
                 click: () => {
                     const url = value.startsWith("http") ? value : `https://${value}`;
-                    window.open(url, "_blank");
+                    window.open(url, "_blank", "noopener,noreferrer");
                 },
             });
         }
@@ -3758,7 +3758,7 @@ function primaryActionLabel(entry: ClipIndexEntry): string {
 
 function openAsset(path: string) {
     if (facade.isMobile && typeof window !== "undefined") {
-        window.open(path.startsWith("/") ? path : `/${path}`, "_blank");
+        window.open(path.startsWith("/") ? path : `/${path}`, "_blank", "noopener,noreferrer");
         return;
     }
     void openTab({ app: facade.pluginInstance.app, asset: { path } });
