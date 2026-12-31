@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.71**
+**Current version: v2026.12.72**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,20 +28,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.71 P3 Shared Base & 12.71 Stage B Sync
+## 📝 Recent Updates · 2026.12.72 Shared Primitives, Keyed Each, WP2 Touch & Deterministic Audit
 
-**v2026.12.71 (2026-12-31)**
+**v2026.12.72 (2027-01-01)**
 
-> This 2026.12.71 unified release for Lv Glean fills the 13 missing `__lvGleanNoticeKit` lazy-chunk namespace exports (PR #111), runs `sync-kit --emit-lock` from root `4dd62d07` (lock generated=45; updates `lv-notice-kit.ts`, `core/lv-doctor.ts`, `core/lv-shared-slots.ts` and 6 rebuilt chunks; no new public file names, `publish.resources` unchanged), and syncs the W5-B3 P3-2a–2g shared base (55 keys moved to canonical sharedSlots). With Sun Kun's approval only `chunks/settings.js` gets a recorded budget exception (raw 234,551 / gzip 64,680) with a follow-up settings slimming item. User Markdown and tracked `package.zip.sha256` (v2026.12.70 official sidecar) remain unchanged.
+> This 2026.12.72 unified release for Lv Glean clears all 39 unkeyed Svelte `{#each}` blocks with a guard test (PR #115); unifies `isImeComposing`, fetch timeout aborts, link safety and shared `lv-ial` / `lv-http` (PR #116/#118/#121); syncs the 5-shard `ecosystem-reliability` suite (PR #117, `generated=54`); expands two capsule `::after` hit areas to `-8px` to clear 2 WP2 whitelist entries (PR #119); adds `repro:audit` deterministic double-build checks (PR #120); and thins `kernel-readonly` / `isKernel38Host` adapters over shared lv-kit (PR #122). User Markdown, budget thresholds and tracked `package.zip.sha256` (previous official sidecar) remain unchanged.
 
-- **Namespace fill (PR #111)**: fills the 13 missing exports needed by the externalized `__lvGleanNoticeKit` lazy chunk and adds `tests/w5-a5-notice-kit-namespace.test.ts`.
-- **Stage B synced base (PR #112)**: runs `sync-kit --emit-lock` from root `origin/master@4dd62d07`, `generated=45` (updates `src/libs/lv-notice-kit.ts`, `src/libs/core/lv-doctor.ts`, `src/libs/core/lv-shared-slots.ts`, 6 rebuilt chunks and `.lv-kit.lock.json`; no new public file names; `publish.resources` unchanged).
-- **Chunk budget exception (approved)**: only `chunks/settings.js` is refreshed to measured raw 234,551 / gzip 64,680 (from 229,134 / 62,353); `budgetExceptions` in `chunk-budget.json` records the reason (12.71 Stage B shared base increment after the P3-2a–2g sharedSlots migration); all other thresholds unchanged; follow-up glean settings slimming item.
-- **Measured sizes (full build)**: `dist/index.js` 777,158 B raw / 257,587 B gzip (within 277,868 B ratchet); `package.zip` 2,219,051 B; chunk-budget 33 files PASS (raw 3,486,237 / gzip 890,931).
-- **Verification**: `pnpm check`, full `pnpm test` (2309 tests), `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability`, `pnpm perf:check`, `pnpm visual:check`, `pnpm test:ui` (axe critical/serious=0) and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.71` tag CI Release.
+- **Keyed each & sharded reliability suite (PR #115/#117)**: `src/**/*.svelte` 39→0 with guard test; syncs 5-shard reliability suite + thin shim (81/81).
+- **IME, fetch timeout, link safety & HTTP/IAL (PR #116/#118/#121)**: unifies keydown IME guards on `isImeComposing`; adds timeout abort on asset check fetch and `noopener,noreferrer` on external links; adopts shared `lv-ial` / `lv-http`.
+- **WP2 hit-targets, deterministic audit & thin adapters (PR #119/#120/#122)**: expands capsule hit areas to `-8px`; wires `repro:audit` in CI post-test; thins `kernel-readonly` and `isKernel38Host` over shared lv-kit (`generated=54`).
+- **Measured sizes & verification**: `dist/index.js` 780,680 raw / 258,730 gzip; final `package.zip` size and SHA-256 follow the actual `v2026.12.72` tag CI Release (tracked sidecar stays at the previous official release); chunk-budget 33 files PASS (raw 3,505,330 / gzip 897,616); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.72` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.71 (2026-12-31)**: P3 shared base and 12.71 Stage B sync.
 
 - **v2026.12.70 (2026-12-31)**: Daily chunk, sharedSlots round-3 dedupe and 12.70 Stage B base sync.
 

@@ -1,5 +1,8 @@
 # 发布候选复核
 
+> **v2026.12.72 发布候选（2027-01-01）**：v2026.12.72 统一发版之拾遗仓——清零 39 处无 key Svelte `{#each}`（PR #115）、统一 `isImeComposing`/fetch 超时/外链安全及 `lv-ial`/`lv-http`（PR #116/#118/#121）、同步 `ecosystem-reliability` 5 分片 + 薄 shim（PR #117，lock generated=54）、WP2 胶囊热区 `-8px`（PR #119）、补 `repro:audit` 确定性双构建审计（PR #120）、收敛 `kernel-readonly`/`isKernel38Host` 薄壳（PR #122）。不改用户原始 Markdown 与预算阈值；tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.72`；正式产物与集市授权口径保持不变。
+>
+
 > **v2026.12.71 发布候选（2026-12-31）**：v2026.12.71 统一发版之拾遗仓——补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` Stage B lv-kit 同步与 lock 同步（generated=45，PR #112，更新 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g sharedSlots 公共底座；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown；tracked `package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `9b3fe06cf68b07e1dfd6ccb6c6ef0aba1f7af244bc0c90963c99e3d89efd0dc2`；内容 `6c21d3f69909c926d0e773fa96a838112c8873e0ec3126634d1d24a45d841318  package.zip`）。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.71`；`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui` 为发版前校验命令；本地构建与门禁实测见 `docs/CURRENT-STATUS.md` / `docs/release-readiness.md`。正式产物、真实宿主证据与集市授权口径仍按能力矩阵保守表述（默认手动、不写“全平台已验证”，集市/发布需作者单独授权）。
 >
 

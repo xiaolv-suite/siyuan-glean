@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.72 - 2027-01-01
+
+### 共享原语全收口：无 key 列表、IME/超时/HTTP/IAL、WP2 热区、确定性审计与测试分片
+
+> 承接 `v2026.12.71`。本版为 2026.12.72 统一发版之拾遗仓：清零 39 处无 key Svelte `{#each}` 并补守门测试（PR #115）；统一 `isImeComposing`、资产检查 fetch 超时与外链安全、接入 `lv-ial` / `lv-http`（PR #116/#118/#121）；同步 `ecosystem-reliability` 5 分片 + 薄 shim（PR #117，lock generated=54）；将 2 个胶囊 `::after` 热区扩至 `-8px` 清掉 2 条 WP2 白名单（PR #119）；补 `repro:audit` 双构建确定性审计与回归守卫（PR #120）；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳（PR #122）。不改用户原始 Markdown，不改预算阈值，tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar。
+
+- **无 key `{#each}` 清零（PR #115 / T-W2-13）**：`src/**/*.svelte` 39→0（16 文件），新增 `tests/t-w2-13-keyed-each.test.ts` 守门。
+- **IME / fetch 超时 / 外链安全 / 共享 HTTP/IAL（PR #116/#118/#121 / T-W2-16）**：keydown IME 守卫统一走 `isImeComposing`；`checkSiyuanAssetExists` 加超时 abort，外链补 `noopener,noreferrer`；`doc-slicing` / 传输路径接入共享 `lv-ial` / `lv-http`。
+- **可靠性测试分片同步（PR #117 / T-W4-02 Stage B）**：同步 `tests/ecosystem-reliability.test.cjs` 薄 shim + 6 分片文件（81/81）。
+- **WP2 热区清理与确定性审计（PR #119/#120 / T-W3-11 / T-W3-03）**：2 个胶囊 `::after` 热区扩至 `-8px` 清掉 2 条 WP2 白名单；新增 `repro:audit` 双构建审计（接 CI post-test）与 `tests/wave5-deterministic-zip.test.mjs`。
+- **只读与 3.8 适配器归位（PR #122 / T-W2-17）**：`kernel-readonly`（复用 `childBlocks`）与 `isKernel38Host` 收敛为共享 lv-kit 薄壳，lock generated=54。
+- **实测体积（本地 TZ=UTC 全量 build）**：`dist/index.js` 780,680 raw / 258,730 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`package.zip` 2,228,169 B / SHA-256 `b7433477e7010ca450562ee0f6f12b505f99e3028c747afeee0e48702a7941fe`；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.72` tag CI Release 为准。
 ## v2026.12.71 - 2026-12-31
 
 ### P3 公共底座同步与 12.71 Stage B 同步
