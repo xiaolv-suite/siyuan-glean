@@ -13,18 +13,30 @@ import * as svelteNamespace from "svelte";
 import * as svelteInternalClientNamespace from "svelte/internal/client";
 import * as svelteReactivityNamespace from "svelte/reactivity";
 import {
+    LvAiPolicyBlockedError,
+    assertLvAiChannelAllowed,
     buildXiaolvLifeLogAttrs,
     ensureXiaolvDiaryZone,
     findOrCreateTodayDailyNoteDocId,
     findTodayDailyNoteProbe,
+    getLvEcosystemToggles,
     installLvNoticeRuntime,
     isNativeDockVisible,
+    lvActivity,
+    lvAi,
+    lvEcosystem,
+    lvNotify,
     lvSnapshotVault,
+    lvSurfaceStack,
+    mountLvAiThinkingCard,
     resolveDailyNotebookId,
+    resolveLvAiDestinationLabel,
     safeDocTitleFromHPath,
     showDocTreeNativeMenu,
     toggleNativeDock,
     withDailyNoteLock,
+    withDocLock,
+    withLvAiWait,
 } from "./libs/lv-notice-kit";
 import {
     EncryptedNotebookError,
@@ -57,19 +69,34 @@ import * as gleanSettingsServiceNamespace from "./services/settings";
 import * as gleanIndexStoreNamespace from "./services/index-store";
 import * as gleanPrefsNamespace from "./services/prefs";
 import { disposeWave4CanaryShim, initWave4CanaryShim } from "./libs/wave4-canary-shim";
+// 懒分包通过 vite externalize 映射读取本对象；主包具名导出只减重，
+// 但必须覆盖 chunks 实际用到的所有 lv-notice-kit 导出（如 lvNotify / withDocLock / lvAi）。
 const lvNoticeKitNamespace = {
+    LvAiPolicyBlockedError,
+    assertLvAiChannelAllowed,
     buildXiaolvLifeLogAttrs,
     ensureXiaolvDiaryZone,
     findOrCreateTodayDailyNoteDocId,
     findTodayDailyNoteProbe,
+    getLvEcosystemToggles,
     installLvNoticeRuntime,
     isNativeDockVisible,
+    lvActivity,
+    lvAi,
+    lvEcosystem,
+    lvLaunchpad,
+    lvNotify,
     lvSnapshotVault,
+    lvSurfaceStack,
+    mountLvAiThinkingCard,
     resolveDailyNotebookId,
+    resolveLvAiDestinationLabel,
     safeDocTitleFromHPath,
     showDocTreeNativeMenu,
     toggleNativeDock,
     withDailyNoteLock,
+    withDocLock,
+    withLvAiWait,
 };
 const lvEncryptedNotebookNamespace = {
     EncryptedNotebookError,
