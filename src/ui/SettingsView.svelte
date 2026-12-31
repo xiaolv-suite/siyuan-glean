@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 设置视图：分类导航与连续配置分组，保留草稿、保存回执及维护任务入口。 */
 import { onMount, tick } from "svelte";
 import { getFrontend } from "siyuan";
@@ -226,7 +227,7 @@ function clearSearch(refocus = true): void {
 }
 
 function handleSearchKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -261,7 +262,7 @@ function focusSearchResult(index: number): void {
 }
 
 function handleSearchResultKeydown(event: KeyboardEvent, index: number): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "ArrowDown") {
         event.preventDefault();
         focusSearchResult((index + 1) % Math.max(1, searchResults.length));
@@ -359,7 +360,7 @@ function discardAndClose(): void {
 }
 
 function handleConfirmKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.defaultPrevented || isImeComposing(event)) return;
     if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -378,7 +379,7 @@ function handleConfirmKeydown(event: KeyboardEvent): void {
 }
 
 function handleResetConfirmKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.defaultPrevented || isImeComposing(event)) return;
     if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -387,7 +388,7 @@ function handleResetConfirmKeydown(event: KeyboardEvent): void {
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.repeat) return;
 
     if (confirmResetOpen) {
         if (event.key === "Escape") {

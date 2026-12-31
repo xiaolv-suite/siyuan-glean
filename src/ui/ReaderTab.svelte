@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
     import { createReaderSpeechController } from "./reader/reader-speech";
@@ -2082,7 +2083,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     };
 
     function onReaderKey(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.altKey && (event.key === "z" || event.key === "Z")) {
             event.preventDefault();
             event.stopPropagation();
@@ -2830,7 +2831,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     }
 
     function handleMemoKeyDown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
@@ -4364,7 +4365,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             bind:value={ghostreaderCustomQuery}
                             placeholder={t(i18n, "ghost.customPlaceholder")}
                             onkeydown={(e) => {
-                                if (e.isComposing || e.keyCode === 229) return;
+                                if (isImeComposing(e)) return;
                                 if (e.key === "Enter" && ghostreaderCustomQuery.trim()) {
                                     void handleGhostreader("custom", ghostreaderCustomQuery);
                                 }
@@ -5423,7 +5424,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                 bind:value={editingMemoDraft}
                                                 placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                                 onkeydown={(e) => {
-                                                    if (e.isComposing || e.keyCode === 229) return;
+                                                    if (isImeComposing(e)) return;
                                                     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(hl); }
                                                     if (e.key === "Escape") { e.preventDefault(); editingMemoId = ""; }
                                                 }}
@@ -5473,7 +5474,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                                 bind:value={replyDraft}
                                                 placeholder={t(i18n, "highlight.replyPlaceholder")}
                                                 onkeydown={(e) => {
-                                                    if (e.isComposing || e.keyCode === 229) return;
+                                                    if (isImeComposing(e)) return;
                                                     if (e.key === "Enter") { e.preventDefault(); void submitHighlightReply(hl); }
                                                     if (e.key === "Escape") { e.preventDefault(); replyingId = ""; }
                                                 }}
@@ -5767,7 +5768,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {/if}
                             {#if articleQuestionOn}
                                 <div class="glean-reader__question">
-                                    <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
+                                    <input class="glean-mini-input" disabled={!aiReady} maxlength="1000" placeholder={t(i18n, "reader.articleQuestion.placeholder")} aria-label={t(i18n, "reader.articleQuestion.action")} bind:value={question} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") void runArticleQuestion(); else if (event.key === "Escape" && question) { event.stopPropagation(); question = ""; } }} />
                                     <div class="glean-reader__preset-prompts" role="group" aria-label={t(i18n, "reader.articleQuestion.action")}>
                                         <button type="button" class="glean-reader__preset-chip" disabled={!aiReady || Boolean(aiBusy)} onclick={() => triggerQuickQuestion(t(i18n, "reader.quickPromptPoints"))}>
                                             <svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanSpark" /></svg>

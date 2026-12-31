@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount } from "svelte";
     import { showMessage } from "../libs/notice";
     import { t } from "../libs/i18n";
@@ -355,7 +356,7 @@
         if (e.repeat) return;
         const target = e.target instanceof Element ? e.target : null;
         if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.key === "1") {
             e.preventDefault();
             activeThemeKey = "teal";

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 读库 Dock 面板 v2（T-1104/T-1201/T-1202/T-1300/T-1400c）：库 / 统计 / 高亮 三视图；tab 画布 rail+行表/看板。 */
 import { onMount, tick, untrack } from "svelte";
 import { openTab, Menu } from "siyuan";
@@ -606,7 +607,7 @@ function openMobileMore() {
 
 /** 轻量菜单也遵循菜单键盘模型，避免窄屏用户只能靠触摸逐项寻找入口。 */
 function mobileMoreKeydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.ctrlKey || event.altKey || event.metaKey) return;
     const items = mobileMoreMenu ? Array.from(mobileMoreMenu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
     const current = document.activeElement instanceof HTMLElement ? items.indexOf(document.activeElement) : -1;
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
@@ -2121,7 +2122,7 @@ function beginTagAliasEdit(alias?: TagAlias): void {
 }
 
 function handleTagAliasInputKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape" && tagAliasDraftId) {
         event.preventDefault();
         event.stopPropagation();
@@ -2135,7 +2136,7 @@ function handleTagAliasInputKeyDown(event: KeyboardEvent): void {
 }
 
 function handleTagAliasSelectKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if ((event.key === "Enter" || ((event.ctrlKey || event.metaKey) && event.key === "Enter")) && tagAliasDraftName.trim() && tagAliasDraftTag && !tagAliasBusy) {
         event.preventDefault();
         void saveTagAlias();
@@ -2329,7 +2330,7 @@ function finishRailResize(event: PointerEvent, cancel = false): void {
 }
 
 function railResizeKey(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.ctrlKey || event.altKey || event.metaKey) return;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -3086,7 +3087,7 @@ $effect(() => {
         closeMobileMore();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+        if (event.key !== "Escape" || event.defaultPrevented || isImeComposing(event) || event.repeat) return;
         closeMobileMore(true);
         event.preventDefault();
         event.stopPropagation();
@@ -3555,7 +3556,7 @@ $effect(() => {
     const root = rootEl;
     if (!root || facade.isMobile || view !== "library") return;
     const onKeyDown = (event: KeyboardEvent) => {
-        if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+        if (event.defaultPrevented || isImeComposing(event)) return;
         const ctx = keyboardContext(event);
         if (ctx.overlay) return;
         if (event.altKey && (event.key === "f" || event.key === "F")) {
@@ -3912,7 +3913,7 @@ $effect(() => {
 });
 </script>
 
-<svelte:window ondragend={() => { if (dragId || dragOverCol) { dragId = ""; dragOverCol = null; } }} onkeydown={(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Escape" && tagAliasManagerOpen) { e.preventDefault(); closeTagAliasManager(); } }} />
+<svelte:window ondragend={() => { if (dragId || dragOverCol) { dragId = ""; dragOverCol = null; } }} onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Escape" && tagAliasManagerOpen) { e.preventDefault(); closeTagAliasManager(); } }} />
 
 <div class="glean-panel-host" bind:this={hostEl}>
     {#if isExternalDragActive}
@@ -4226,7 +4227,7 @@ $effect(() => {
                         aria-label={t(i18n, "panel.searchPlaceholder")}
                         placeholder={t(i18n, "panel.searchPlaceholder")}
                         bind:value={keyword}
-                        onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Escape") closeSearch(); }}
+                        onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Escape") closeSearch(); }}
                     />
                     {#if keyword}
                         <button
@@ -4402,7 +4403,7 @@ $effect(() => {
                         placeholder={t(i18n, "panel.searchPlaceholder")}
                         bind:value={keyword}
                         onkeydown={(event) => {
-                            if (event.isComposing || event.keyCode === 229) return;
+                            if (isImeComposing(event)) return;
                             if (event.key === "Escape") {
                                 event.preventDefault();
                                 event.stopPropagation();
@@ -4480,7 +4481,7 @@ $effect(() => {
                             <option value="">{t(i18n, "library.savedViews")}</option>
                             {#each savedViews as saved (saved.id)}<option value={saved.id}>{saved.name}</option>{/each}
                         </select>
-                        <input class="b3-text-field" maxlength="40" value={savedViewName} placeholder={t(i18n, "library.savedViewName")} aria-label={t(i18n, "library.savedViewName")} oninput={(event) => (savedViewName = (event.currentTarget as HTMLInputElement).value)} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); saveCurrentView(); } }} />
+                        <input class="b3-text-field" maxlength="40" value={savedViewName} placeholder={t(i18n, "library.savedViewName")} aria-label={t(i18n, "library.savedViewName")} oninput={(event) => (savedViewName = (event.currentTarget as HTMLInputElement).value)} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); saveCurrentView(); } }} />
                         <button class="glean-btn" disabled={!savedViewName.trim() || savedViews.length >= 20} onclick={saveCurrentView}>{t(i18n, "library.savedViewSave")}</button>
                         <button class="glean-btn glean-btn--ghost" disabled={!savedViewId} onclick={makeDefaultSavedView}>{t(i18n, "library.savedViewDefault")}</button>
                         <button class="glean-btn glean-btn--ghost" disabled={!savedViewId} onclick={removeSavedView}>{t(i18n, "library.savedViewDelete")}</button>
@@ -5610,7 +5611,7 @@ $effect(() => {
                         bind:value={captureUrlInput}
                         placeholder={t(i18n, "capture.urlPlaceholder")}
                         aria-label={t(i18n, "capture.urlPlaceholder")}
-                        onkeydown={(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
+                        onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
                     />
                     <input
                         class="b3-text-field"

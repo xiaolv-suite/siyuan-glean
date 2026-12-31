@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import type { Snippet } from "svelte";
     import { tick } from "svelte";
     import { lvSurfaceStack } from "../libs/notice";
@@ -181,13 +182,13 @@
         };
         const onKey = (event: KeyboardEvent) => {
             if (!open) return;
-            if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 && !event.repeat) {
+            if (event.key === "Escape" && !event.defaultPrevented && !isImeComposing(event) && !event.repeat) {
                 event.preventDefault();
                 event.stopPropagation();
                 close(true);
                 return;
             }
-            if (!isMenu || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+            if (!isMenu || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || isImeComposing(event)) return;
             const target = event.target instanceof Element ? event.target : null;
             if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
             if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

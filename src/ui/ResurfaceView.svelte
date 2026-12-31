@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 今日拾遗视图（T-1400/T-1402/T-1717）：确定性挑选，读了/改天/归档，平静原则文案。
  * 重浮是纯投影：输入是父级刚对账过的索引（T-1710），本组件不再另读缓存。 */
 import { openTab } from "siyuan";
@@ -611,7 +612,7 @@ $effect(() => {
 });
 
 function onWindowKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.repeat) return;
     if (hasBlockingOverlay()) return;
     if (!panelRoot || panelRoot.getClientRects().length === 0) return;
     const evtTarget = event.target instanceof Node ? event.target : null;

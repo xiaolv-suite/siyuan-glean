@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount } from "svelte";
     import { showMessage } from "../libs/notice";
     import type { GleanFacade } from "../types";
@@ -71,7 +72,7 @@
     }
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape" && (busy || loading)) {
             event.preventDefault();
             event.stopPropagation();

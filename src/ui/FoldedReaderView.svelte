@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { showMessage } from "../libs/notice";
     import { t, type I18nBundle } from "../libs/i18n.ts";
     import {
@@ -103,7 +104,7 @@
         if (e.repeat) return;
         const target = e.target instanceof Element ? e.target : null;
         if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
         if (typeof document !== "undefined") {
             const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="dialog"], [aria-modal="true"], .glean-dialog'))

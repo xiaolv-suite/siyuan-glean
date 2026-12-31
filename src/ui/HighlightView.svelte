@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 // 触控契约：摘录操作的 min-height: 44px 由 src/index.scss 统一提供。
 // 宽屏布局契约集中在 src/index.scss：@container glean-workbench (min-width: 760px)
 // 下 .glean-highlights__items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }，
@@ -962,7 +963,7 @@ $effect(() => {
 });
 
 function onWindowKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.repeat) return;
     if (hasBlockingOverlay()) return;
     if (!rootEl || rootEl.getClientRects().length === 0) return;
     const evtTarget = event.target instanceof Node ? event.target : null;
@@ -1146,7 +1147,7 @@ function focusHighlightRow(id: string): void {
                 bind:value={search}
                 oninput={() => page = 1}
                 onkeydown={(event) => {
-                    if (event.isComposing || event.keyCode === 229) return;
+                    if (isImeComposing(event)) return;
                     if (event.key === "Escape" && search) {
                         event.preventDefault();
                         event.stopPropagation();
@@ -1303,7 +1304,7 @@ function focusHighlightRow(id: string): void {
                                     bind:value={editingMemoDraft}
                                     placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                     onkeydown={(e) => {
-                                        if (e.isComposing || e.keyCode === 229) return;
+                                        if (isImeComposing(e)) return;
                                         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
                                         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editingMemoId = ""; }
                                     }}
@@ -1353,7 +1354,7 @@ function focusHighlightRow(id: string): void {
                                     bind:value={replyDraft}
                                     placeholder={t(i18n, "highlight.replyPlaceholder")}
                                     onkeydown={(e) => {
-                                        if (e.isComposing || e.keyCode === 229) return;
+                                        if (isImeComposing(e)) return;
                                         if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
                                         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); replyingId = ""; }
                                     }}
@@ -1514,7 +1515,7 @@ function focusHighlightRow(id: string): void {
                                                 bind:value={editingMemoDraft}
                                                 placeholder={t(i18n, "highlight.memoPlaceholderEdit")}
                                                 onkeydown={(e) => {
-                                                    if (e.isComposing || e.keyCode === 229) return;
+                                                    if (isImeComposing(e)) return;
                                                     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void submitEditMemo(item); }
                                                     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editingMemoId = ""; }
                                                 }}
@@ -1564,7 +1565,7 @@ function focusHighlightRow(id: string): void {
                                                 bind:value={replyDraft}
                                                 placeholder={t(i18n, "highlight.replyPlaceholder")}
                                                 onkeydown={(e) => {
-                                                    if (e.isComposing || e.keyCode === 229) return;
+                                                    if (isImeComposing(e)) return;
                                                     if (e.key === "Enter") { e.preventDefault(); void submitReply(item); }
                                                     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); replyingId = ""; }
                                                 }}

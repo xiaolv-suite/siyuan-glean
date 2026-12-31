@@ -728,9 +728,9 @@ test("R9 静态与 Svelte 编译守门: 预览定位、双视图同步、只读�
     assert.match(readerSrc, /contenteditable='false'/);
     assert.match(readerSrc, /ensureWritableDoc/);
 
-    const readerImeCount = (readerSrc.match(/isComposing \|\| (?:e|event)\.keyCode === 229/g) ?? []).length;
+    const readerImeCount = (readerSrc.match(/isImeComposing\((?:e|event)\)/g) ?? []).length;
     assert.ok(readerImeCount >= 5, `ReaderTab IME 守卫数量不足: ${readerImeCount}`);
-    const highlightImeCount = (highlightSrc.match(/isComposing \|\| (?:e|event)\.keyCode === 229/g) ?? []).length;
+    const highlightImeCount = (highlightSrc.match(/isImeComposing\((?:e|event)\)/g) ?? []).length;
     assert.ok(highlightImeCount >= 4, `HighlightView IME 守卫数量不足: ${highlightImeCount}`);
 
     assert.match(scssSrc, /@media print[\s\S]*?\.glean-reading-context-host[\s\S]*?display:\s*none\s*!important/);

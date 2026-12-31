@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount } from "svelte";
     import { t } from "../libs/i18n";
     import { installEscapeHandler } from "../libs/modal-focus";
@@ -70,7 +71,7 @@
     onMount(() => { void refresh(); });
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape" && panelState === "busy") {
             event.preventDefault();
             event.stopPropagation();

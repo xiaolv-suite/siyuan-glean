@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onDestroy, onMount } from "svelte";
     import type { GleanFacade } from "../types";
     import type { GleanIndex } from "../services/index-store";
@@ -76,7 +77,7 @@
     $effect(() => {
         if (!rootEl || !onClose) return;
         return installEscapeHandler(rootEl, (event) => {
-            if (event.isComposing || event.keyCode === 229) return false;
+            if (isImeComposing(event)) return false;
             if (aiBusy) {
                 aiAbortController?.abort();
                 return true;

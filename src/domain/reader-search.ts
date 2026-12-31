@@ -1,3 +1,4 @@
+import { isImeComposing } from "../libs/core/lv-ime";
 export interface ReaderSearchQuery {
     keyword: string;
     caseSensitive?: boolean;
@@ -65,7 +66,7 @@ export function isFindShortcut(event: {
     shiftKey?: boolean;
     isComposing?: boolean;
 }): boolean {
-    if (event.isComposing) return false;
+    if (isImeComposing(event)) return false;
     if (event.altKey) return false;
     const isCtrlOrMeta = Boolean(event.ctrlKey || event.metaKey);
     return isCtrlOrMeta && (event.key === "f" || event.key === "F");

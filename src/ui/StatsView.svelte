@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 // 宽屏布局按 src/index.scss 的 glean-content 内容容器计算（扣除工作台导航）；
 // @container glean-content (min-width: 760px)
 // 下 .glean-stats__metrics 有四列基础网格；本页首屏覆盖为三张主卡和 30 天趋势，
@@ -117,7 +118,7 @@ function focusHeatmapIndex(index: number): void {
 }
 
 function onHeatmapKeyDown(event: KeyboardEvent, dayIndex: number): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.altKey || event.ctrlKey || event.metaKey) return;
     const days = stats.heatmap;
     const day = days[dayIndex];
     if (!day) return;
@@ -438,7 +439,7 @@ $effect(() => {
 });
 
 function onWindowKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+    if (event.defaultPrevented || isImeComposing(event) || event.repeat) return;
     if (hasBlockingOverlay()) return;
     if (!rootEl || rootEl.getClientRects().length === 0) return;
     const evtTarget = event.target instanceof Node ? event.target : null;
@@ -721,7 +722,7 @@ function onWindowKeyDown(event: KeyboardEvent): void {
                             placeholder={t(i18n, "stats.searchCompletedPlaceholder")}
                             aria-label={t(i18n, "action.search")}
                             onkeydown={(e) => {
-                                if (e.isComposing || e.keyCode === 229) return;
+                                if (isImeComposing(e)) return;
                                 if (e.key === "Escape") {
                                     e.preventDefault();
                                     e.stopPropagation();

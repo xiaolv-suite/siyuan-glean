@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { t } from "../libs/i18n";
     import { installEscapeHandler } from "../libs/modal-focus";
     import { applyAiTagMerge, suggestAiTagMerges, type AiTagMergePlan } from "../services/ai-tag-service";
@@ -89,7 +90,7 @@
     }
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape" && confirmKey && !busy) {
             event.preventDefault();
             event.stopPropagation();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     /**
      * 已移出拾遗库的原文档列表：
      * 让用户随时安心找回曾移出拾遗库的文档，支持一键「重新入库」无损恢复进度与摘录，或「打开原文档」。
@@ -71,7 +72,7 @@
     }
 
     function handleWindowKeydown(e: KeyboardEvent): void {
-        if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+        if (isImeComposing(e) || e.repeat) return;
         if (e.key === "Escape" && !busyId) {
             e.preventDefault();
             e.stopPropagation();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { tick, untrack } from "svelte";
     import type { App } from "siyuan";
     import { lvSurfaceStack, showMessage } from "../libs/notice";
@@ -57,6 +58,9 @@
 
     const instanceId = $props.id();
     const titleId = `glean-ann-editor-title-${instanceId}`;
+    function normalizeColor(color: string | undefined): "yellow" | "red" | "blue" | "green" {
+        return color === "red" || color === "blue" || color === "green" ? color : "yellow";
+    }
     const colors: Array<"yellow" | "red" | "blue" | "green"> = ["yellow", "red", "blue", "green"];
 
     let dialogEl = $state<HTMLElement | null>(null);
@@ -135,10 +139,7 @@
                 const current = item;
                 if (!current) return;
                 memoDraft = current.memo || "";
-                const normColor = (current.color === "red" || current.color === "blue" || current.color === "green")
-                    ? current.color
-                    : "yellow";
-                colorDraft = normColor;
+                colorDraft = normalizeColor(current.color);
                 tagDraft = current.annotationTag || "";
                 repliesDraft = current.replies ? [...current.replies] : [];
                 replyInput = "";
@@ -165,7 +166,7 @@
 
     const isDirty = $derived.by(() => {
         if (!item) return false;
-        const baseColor = (item.color === "red" || item.color === "blue" || item.color === "green") ? item.color : "yellow";
+        const baseColor = normalizeColor(item.color);
         return memoDraft.trim() !== (item.memo || "").trim()
             || colorDraft !== baseColor
             || tagDraft !== (item.annotationTag || "");
@@ -235,7 +236,7 @@
         saving = true;
         try {
             let nextItem: HighlightItem = { ...item, replies: [...repliesDraft] };
-            const baseColor = (item.color === "red" || item.color === "blue" || item.color === "green") ? item.color : "yellow";
+            const baseColor = normalizeColor(item.color);
 
             if (memoDraft.trim() !== (item.memo || "").trim()) {
                 const savedMemo = await updateHighlightMemo(nextItem, memoDraft);
@@ -256,7 +257,7 @@
             }
             return true;
         } catch (error) {
-            console.warn("[g] annotation save fail:", error);
+            console.warn(error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
             return false;
         } finally {
@@ -313,7 +314,7 @@
             onUpdated({ ...item, replies: nextReplies });
             showMessage(t(i18n, "highlight.replyAdded"), 1800);
         } catch (error) {
-            console.warn("[g] reply fail:", error);
+            console.warn(error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             replyBusy = false;
@@ -329,7 +330,7 @@
             onUpdated({ ...item, replies: nextReplies });
             showMessage(t(i18n, "annotationEditor.replyDeleted"), 1800);
         } catch (error) {
-            console.warn("[g] reply del fail:", error);
+            console.warn(error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             replyBusy = false;
@@ -350,7 +351,7 @@
             onDeleted(item.id);
             onClose();
         } catch (error) {
-            console.warn("[g] annotation del fail:", error);
+            console.warn(error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             deleting = false;
@@ -598,7 +599,7 @@
                             bind:value={replyInput}
                             placeholder={t(i18n, "highlight.replyPlaceholder")}
                             onkeydown={(e) => {
-                                if (e.key === "Enter" && !e.isComposing && replyInput.trim()) {
+                                if (e.key === "Enter" && !isImeComposing(e) && replyInput.trim()) {
                                     e.preventDefault();
                                     void submitReply();
                                 }

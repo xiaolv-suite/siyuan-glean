@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     /**
      * 恢复策略对话框（T-1872，D-0033 / DATA-CONTRACT §7.6）。
      * 仅宿主内的文章弹出（非宿主文章恢复走既有直接动作）：仅恢复 / 恢复并移出宿主。
@@ -76,7 +77,7 @@
     }
 
     function handleWindowKeydown(e: KeyboardEvent): void {
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.repeat) return;
         if (e.key === "Escape" && !pending) {
             e.preventDefault();
