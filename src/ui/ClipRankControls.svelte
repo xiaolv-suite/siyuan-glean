@@ -28,7 +28,7 @@
             onchange={(event) => { event.stopPropagation(); void onPriority(Number((event.currentTarget as HTMLSelectElement).value)); }}
         >
             <option value={0}>—</option>
-            {#each [1, 2, 3, 4, 5] as value}
+            {#each [1, 2, 3, 4, 5] as value (value)}
                 <option value={value}>P{value}</option>
             {/each}
         </select>
@@ -36,7 +36,7 @@
     <div class="glean-rank-controls__field glean-rank-stars-field">
         <span>{t(i18n, "action.rating")}</span>
         <div class="glean-stars-picker" role="radiogroup" aria-label={t(i18n, "action.rating")}>
-            {#each [1, 2, 3, 4, 5] as star}
+            {#each [1, 2, 3, 4, 5] as star (star)}
                 <button
                     type="button"
                     class="glean-star-btn"

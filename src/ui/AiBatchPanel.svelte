@@ -271,7 +271,7 @@
             />
         {/if}
         {#if task.journal}
-            <p class="glean-ai-batch__counts" role="status" aria-live="polite">{#each Object.entries(counts) as [stage, count]}<span class="glean-ai-batch__count glean-ai-batch__count--{stage}"><i aria-hidden="true"></i>{t(i18n, `aiBatch.stage.${stage}`)}: {count}</span>{/each}</p>
+            <p class="glean-ai-batch__counts" role="status" aria-live="polite">{#each Object.entries(counts) as [stage, count] (stage)}<span class="glean-ai-batch__count glean-ai-batch__count--{stage}"><i aria-hidden="true"></i>{t(i18n, `aiBatch.stage.${stage}`)}: {count}</span>{/each}</p>
             <p>{t(i18n, "aiBatch.resumeHint")}</p>
             {#if counts.unknown > 0}<p>{t(i18n, "aiBatch.unknownHint")}</p>{/if}
             <div class="glean-ai-batch__actions glean-ai-batch__resume-actions">

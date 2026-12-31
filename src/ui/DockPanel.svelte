@@ -5251,7 +5251,7 @@ $effect(() => {
                                         <div class="glean-gm-preview-box glean-gm-preview-box--white">
                                             {#if previewEntry.tags && previewEntry.tags.length > 0}
                                                 <div class="glean-gm-preview-tags">
-                                                    {#each previewEntry.tags.slice(0, 6) as tg}<span class="glean-gm-pill">#{aliasForTag(tg)}</span>{/each}
+                                                    {#each previewEntry.tags.slice(0, 6) as tg, tgIdx (`${tgIdx}:${tg}`)}<span class="glean-gm-pill">#{aliasForTag(tg)}</span>{/each}
                                                 </div>
                                             {/if}
                                             <div class="glean-gm-preview-meta">

@@ -570,10 +570,10 @@ $effect(() => {
                         {/if}
                         {#if row.evidence?.length || row.missing?.length || row.conflictDocId}
                             <span class="glean-mrow__why">
-                                {#each row.evidence ?? [] as evidence}
+                                {#each row.evidence ?? [] as evidence, evIdx (`${evIdx}:${evidence}`)}
                                     <span>{t(i18n, `candidate.evidence.${evidence}`)}</span>
                                 {/each}
-                                {#each row.missing ?? [] as missing}
+                                {#each row.missing ?? [] as missing, missIdx (`${missIdx}:${missing}`)}
                                     <span>{t(i18n, `candidate.missing.${missing}`)}</span>
                                 {/each}
                                 {#if row.conflictDocId}<span>{t(i18n, "migrate.conflict")}</span>{/if}
@@ -648,8 +648,8 @@ $effect(() => {
                         {#if row.evidence?.length || row.missing?.length || row.conflictDocId || row.state === "error" || row.detail === "reconfirm-decision" || row.detail === "planned-action-failed" || row.detail === "no-longer-eligible"}
                             <span class="glean-mrow__why">
                                 {#if rowDetail(row)}<span>{rowDetail(row)}</span>{/if}
-                                {#each row.evidence ?? [] as evidence}<span>{t(i18n, `candidate.evidence.${evidence}`)}</span>{/each}
-                                {#each row.missing ?? [] as missing}<span>{t(i18n, `candidate.missing.${missing}`)}</span>{/each}
+                                {#each row.evidence ?? [] as evidence, evIdx (`${evIdx}:${evidence}`)}<span>{t(i18n, `candidate.evidence.${evidence}`)}</span>{/each}
+                                {#each row.missing ?? [] as missing, missIdx (`${missIdx}:${missing}`)}<span>{t(i18n, `candidate.missing.${missing}`)}</span>{/each}
                                 {#if row.conflictDocId}<span>{t(i18n, "migrate.conflict")}</span>{/if}
                             </span>
                         {/if}
