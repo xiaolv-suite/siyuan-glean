@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.71 - 2026-12-31
+
+### P3 公共底座同步与 12.71 Stage B 同步
+
+> 承接 `v2026.12.70`。本版为 2026.12.71 统一发版之拾遗仓：补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 执行 Stage B lv-kit 同步（lock generated=45，更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g 公共底座（累计 55 键迁 canonical sharedSlots）；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown，tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
+
+- **命名空间补齐（PR #111）**：补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出并新增 `tests/w5-a5-notice-kit-namespace.test.ts`。
+- **Stage B 同步底座（PR #112）**：基于根仓 `origin/master@4dd62d07` 执行 `sync-kit --emit-lock`，`generated=45`（更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts`、6 个重建 chunk 与 `.lv-kit.lock.json`；无新增 public 文件名）。
+- **分包预算例外（经批准）**：仅 `chunks/settings.js` 按实测刷新为 raw 234,551 / gzip 64,680，`chunk-budget.json` 的 `budgetExceptions` 记录原因；其他阈值不动；后续 glean settings 瘦身待办。
+- **实测体积（全量 build）**：`dist/index.js` 777,158 raw / 257,587 gzip（ratchet 上限 277,868 B 内）；`package.zip` 2,219,051 B；chunk-budget 33 文件 PASS。
+- **验证口径**：`pnpm check`、全量 `pnpm test`（2309 tests）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.71` tag CI Release 为准。
 ## v2026.12.70 - 2026-12-31
 
 ### daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步

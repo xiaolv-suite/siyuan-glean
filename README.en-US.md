@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.70**
+**Current version: v2026.12.71**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,19 +28,22 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.70 Daily Chunk, sharedSlots Round-3 Dedupe & 12.70 Stage B Sync
+## 📝 Recent Updates · 2026.12.71 P3 Shared Base & 12.71 Stage B Sync
 
-**v2026.12.70 (2026-12-31)**
+**v2026.12.71 (2026-12-31)**
 
-> This 2026.12.70 unified release for Lv Glean adds the shared `public/lv-kit-compass-daily.js` chunk (lock generated=45), reuses the main bundle's canonical `lv-ui-prefs` in `dock-panel` via `core/lv-shared-slots.ts` in Path C round 3, and syncs the root `7bee932a` Stage B lv-kit (generated=45, including the notice-kit host bridge `extractAppendIds` fix, making R10-GLEAN-1 green). It also records the shared 12.70 baseline (daily chunk, P2 four waves/P3-0 contracts, A5 nightly audit). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the v2026.12.69 official sidecar.
+> This 2026.12.71 unified release for Lv Glean fills the 13 missing `__lvGleanNoticeKit` lazy-chunk namespace exports (PR #111), runs `sync-kit --emit-lock` from root `4dd62d07` (lock generated=45; updates `lv-notice-kit.ts`, `core/lv-doctor.ts`, `core/lv-shared-slots.ts` and 6 rebuilt chunks; no new public file names, `publish.resources` unchanged), and syncs the W5-B3 P3-2a–2g shared base (55 keys moved to canonical sharedSlots). With Sun Kun's approval only `chunks/settings.js` gets a recorded budget exception (raw 234,551 / gzip 64,680) with a follow-up settings slimming item. User Markdown and tracked `package.zip.sha256` (v2026.12.70 official sidecar) remain unchanged.
 
-- **W5-B2 Path C round-3 dedupe (PR #107)**: `dock-panel` reuses the main bundle's `lv-ui-prefs` through canonical `core/lv-shared-slots.ts`, removing the duplicate copy inside the chunk.
-- **Stage B synced base (PR #108)**: runs `sync-kit --emit-lock` from root `origin/master@7bee932a`, `generated=45` (adds `public/lv-kit-compass-daily.js`; updates `public/lv-kit-ai-hub.js`, `public/lv-kit-compass.js`, `public/lv-kit-compass-settings.js`, `core/lv-shared-slots.ts`, `lv-safe-mode.ts`, `lv-focus-trap.ts`, `lv-notice-kit.ts`, test harness and lock; `plugin.json publish.resources` 42→43); `scripts/check-release.mjs` allows/requires daily; new `tests/setup-kit-chunks.mjs` preloads daily via `scripts/run-tests.mjs`, and r9/v41 fixtures bridge a minimal `window.__LV_KIT_CHUNKS__`.
-- **Measured sizes (full build)**: dist gzip 1,488,992→1,497,446 (+7,454); `dist/index.js` 773,941 B raw / 256,213 B gzip; `package.zip` 2,181,711→2,189,649 (+7,938); new `public/lv-kit-compass-daily.js` 47,518 B raw / 17,056 B gzip; budget thresholds, pins, release manifest and sidecar unchanged.
-- **Verification**: `pnpm check`, full `pnpm test` (2308 tests, R10-GLEAN-1 green), `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, `pnpm perf:check`, `pnpm visual:check`, `pnpm test:ui` (axe critical/serious=0) and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.70` tag CI Release.
+- **Namespace fill (PR #111)**: fills the 13 missing exports needed by the externalized `__lvGleanNoticeKit` lazy chunk and adds `tests/w5-a5-notice-kit-namespace.test.ts`.
+- **Stage B synced base (PR #112)**: runs `sync-kit --emit-lock` from root `origin/master@4dd62d07`, `generated=45` (updates `src/libs/lv-notice-kit.ts`, `src/libs/core/lv-doctor.ts`, `src/libs/core/lv-shared-slots.ts`, 6 rebuilt chunks and `.lv-kit.lock.json`; no new public file names; `publish.resources` unchanged).
+- **Chunk budget exception (approved)**: only `chunks/settings.js` is refreshed to measured raw 234,551 / gzip 64,680 (from 229,134 / 62,353); `budgetExceptions` in `chunk-budget.json` records the reason (12.71 Stage B shared base increment after the P3-2a–2g sharedSlots migration); all other thresholds unchanged; follow-up glean settings slimming item.
+- **Measured sizes (full build)**: `dist/index.js` 777,158 B raw / 257,587 B gzip (within 277,868 B ratchet); `package.zip` 2,219,051 B; chunk-budget 33 files PASS (raw 3,486,237 / gzip 890,931).
+- **Verification**: `pnpm check`, full `pnpm test` (2309 tests), `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `pnpm test:ecosystem:reliability`, `pnpm perf:check`, `pnpm visual:check`, `pnpm test:ui` (axe critical/serious=0) and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.71` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.70 (2026-12-31)**: Daily chunk, sharedSlots round-3 dedupe and 12.70 Stage B base sync.
 
 - **v2026.12.69 (2026-12-31)**: Path C main-bundle slimming and 12.69 Stage B base sync.
 
