@@ -854,15 +854,30 @@ export interface ExportMarkdownOptions {
 }
 
 /** 只读检查思源 /data/<target> 资源是否存在；缺失/存在/网络未知不抛错（供只读死链体检）。 */
-export async function checkSiyuanAssetExists(target: string): Promise<boolean | null> {
-    if (typeof fetch !== "function") return null;
+export const GLEAN_ASSET_CHECK_TIMEOUT_MS = 15_000;
+
+export async function checkSiyuanAssetExists(
+    target: string,
+    options: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+): Promise<boolean | null> {
+    const fetchImpl = options.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
+    if (!fetchImpl) return null;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timeoutMs = Number.isFinite(options.timeoutMs) && (options.timeoutMs ?? 0) > 0
+        ? options.timeoutMs!
+        : GLEAN_ASSET_CHECK_TIMEOUT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (controller) {
+        timer = setTimeout(() => controller.abort(), timeoutMs);
+    }
     try {
-        const res = await fetch("/api/file/getFile", {
+        const res = await fetchImpl("/api/file/getFile", {
             method: "POST",
             credentials: "same-origin",
             cache: "no-store",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: `/data/${String(target ?? "").replace(/^\/+/, "")}` }),
+            ...(controller ? { signal: controller.signal } : {}),
         });
         if (res.status === 404) return false;
         if (!res.ok) return null;
@@ -876,6 +891,8 @@ export async function checkSiyuanAssetExists(target: string): Promise<boolean | 
         return true;
     } catch {
         return null;
+    } finally {
+        if (timer) clearTimeout(timer);
     }
 }
 

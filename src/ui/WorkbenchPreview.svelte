@@ -418,7 +418,7 @@
         if (snapPath) {
             if (facade.isMobile && typeof window !== "undefined") {
                 onClose();
-                window.open(snapPath.startsWith("/") ? snapPath : `/${snapPath}`, "_blank");
+                window.open(snapPath.startsWith("/") ? snapPath : `/${snapPath}`, "_blank", "noopener,noreferrer");
             } else {
                 void openTab({ app: facade.pluginInstance.app, asset: { path: snapPath } });
             }
