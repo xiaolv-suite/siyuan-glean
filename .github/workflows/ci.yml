@@ -35,6 +35,7 @@ jobs:
       test-command: GLEAN_REQUIRE_DIST=1 pnpm test
       post-test-commands: |-
         pnpm test:ecosystem:reliability
+        pnpm run repro:audit
         pnpm perf:check
         pnpm visual:check
         pnpm check:release
