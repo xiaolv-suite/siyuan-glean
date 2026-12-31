@@ -1,5 +1,10 @@
 # 小驴拾遗当前状态
 
+## v2026.12.71 发版准备记录（2026-12-31，未发布）
+
+- 源码版本：`2026.12.71`（发版准备，未发布）。
+- 变更范围：补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 同步 Stage B lv-kit 与 lock（generated=45，PR #112，更新 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g sharedSlots 公共底座；经批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办；不改用户原始 Markdown，tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm test`（2309）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`、bazaar preflight/bazaar-check 以实际执行日志为准。
 ## v2026.12.70 发布记录（2026-12-31，已发布，live 待同步）
 
 - 源码版本：`2026.12.70`（已发布；live 待同步）。

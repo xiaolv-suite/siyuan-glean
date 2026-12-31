@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.70** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.71** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,18 +28,22 @@
 
 ---
 
-## 📝 最近更新｜2026.12.70 daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步
+## 📝 最近更新｜2026.12.71 P3 公共底座同步与 12.71 Stage B 同步
 
-**v2026.12.70（2026-12-31）**
+**v2026.12.71（2026-12-31）**
 
-> 本版为 2026.12.70 统一发版之拾遗仓：新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用主包 canonical `lv-ui-prefs`（`core/lv-shared-slots.ts`）；基于根仓 `7bee932a` 执行 Stage B lv-kit 同步（generated=45，含 notice-kit host bridge `extractAppendIds` 修复，R10-GLEAN-1 转绿）；记录根仓 12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar。
+> 本版为 2026.12.71 统一发版之拾遗仓：补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 执行 Stage B lv-kit 同步（lock generated=45，更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g 公共底座（累计 55 键迁 canonical sharedSlots）；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown、tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
 
-- **W5-B2 路径 C 三轮去重（PR #107）**：`dock-panel` 通过 canonical `core/lv-shared-slots.ts` 复用主包 `lv-ui-prefs`，去掉 chunk 内重复副本；主包/分包实测见下。
-- **Stage B 同步底座（PR #108）**：基于根仓 `origin/master@7bee932a` 执行 `sync-kit --emit-lock`，`generated=45`（新增 `public/lv-kit-compass-daily.js`；同步 `public/lv-kit-ai-hub.js`、`public/lv-kit-compass.js`、`public/lv-kit-compass-settings.js`、`core/lv-shared-slots.ts`、`lv-safe-mode.ts`、`lv-focus-trap.ts`、`lv-notice-kit.ts`、测试夹具与 lock；`plugin.json publish.resources` 42→43）；`scripts/check-release.mjs` 白名单/必备资源补 daily；新增 `tests/setup-kit-chunks.mjs` 并在 `scripts/run-tests.mjs` 预加载 daily，r9/v41 夹具补最小 `window.__LV_KIT_CHUNKS__` 桥接。
-- **实测体积（全量 build）**：dist gzip 1,488,992→1,497,446（+7,454）；`dist/index.js` 773,941 raw / 256,213 gzip；`package.zip` 2,181,711→2,189,649（+7,938）；新增 `public/lv-kit-compass-daily.js` 47,518 raw / 17,056 gzip；未改预算阈值/pins/release-manifest/sidecar。
-- **验证口径**：`pnpm check`、全量 `pnpm test`（2308 tests，R10-GLEAN-1 通过）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.70` tag CI Release 为准。
+- **命名空间补齐（PR #111）**：补齐 `__lvGleanNoticeKit` 懒分包外部化所需的 13 个缺失导出并新增 `tests/w5-a5-notice-kit-namespace.test.ts`。
+- **Stage B 同步底座（PR #112）**：基于根仓 `origin/master@4dd62d07` 执行 `sync-kit --emit-lock`，`generated=45`（更新 `src/libs/lv-notice-kit.ts`、`src/libs/core/lv-doctor.ts`、`src/libs/core/lv-shared-slots.ts`、6 个重建 chunk 与 `.lv-kit.lock.json`；无新增 public 文件名，`publish.resources` 不变）。
+- **分包预算例外（经批准）**：仅 `chunks/settings.js` 按实测刷新为 raw 234,551 / gzip 64,680（原 229,134 / 62,353），`chunk-budget.json` 的 `budgetExceptions` 记录原因（12.71 Stage B 同步 P3-2a–2g sharedSlots 迁移后的共享底座增量）；其他阈值不动；后续 glean settings 瘦身待办。
+- **实测体积（全量 build）**：`dist/index.js` 777,158 raw / 257,587 gzip（ratchet 上限 277,868 B 内）；`package.zip` 2,219,051 B；chunk-budget 33 文件 PASS（raw 3,486,237 / gzip 890,931）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`（2309 tests）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.71` tag CI Release 为准。
+
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.70（2026-12-31）**：daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步。
 
 - **v2026.12.69（2026-12-31）**：主包路径 C 瘦身与 12.69 Stage B 同步。
 
