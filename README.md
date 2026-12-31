@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.68** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.69** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,18 +28,19 @@
 
 ---
 
-## 📝 最近更新｜2026.12.68 分包导出去全局泄漏、Doctor 结果卡片对比度与 Stage B 同步
+## 📝 最近更新｜2026.12.69 主包路径 C 瘦身与 12.69 Stage B 同步
 
-**v2026.12.68（2026-12-31）**
+**v2026.12.69（2026-12-31）**
 
-> 本版为 2026.12.68 统一发版之拾遗仓：8 个 lv-kit 分包外层 IIFE 去全局泄漏（消除 `__LV_KIT_CHUNK_EXPORT__` 全局污染）；修复 Doctor 结果卡片浅色主题对比度；同步 `lv-notice-kit` 顶栏哨兵改名；基于根仓 526bf5dc 执行 Stage B lv-kit 同步。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
+> 本版为 2026.12.69 统一发版之拾遗仓：W5-B2 路径 C 去掉 `lv-notice-kit` / `lv-encrypted-notebook` 的整模块命名空间重导出，按实际消费者具名导入并保持同名 `__lvGlean*` 全局注册表（index.js 781,532→768,266 B raw / 258,120→253,996 B gzip）；基于根仓 `d993d1eb` 执行 Stage B lv-kit 同步（generated=44，新增 `core/lv-shared-slots.ts` / `core/lv-runtime-v2.ts`）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持官方 sidecar。
 
-- **W5-B3 P0 分包导出去全局泄漏（root #54）**：8 个 `public/lv-kit-*.js` 分包外层 IIFE 包裹 local 导出，消除 `__LV_KIT_CHUNK_EXPORT__` 全局泄漏，保留 `window.__LV_KIT_CHUNKS__` 与 Node `module.exports` 契约；compass 301,535 B / compass-settings 130,956 B。
-- **Doctor 结果卡片对比度（root #53）**：浅色主题结果卡片状态 pill 改用语义 token（`--lv-lp-text-sub`/`--lv-lp-warn`/`--lv-b-danger`/`--lv-lp-success`），浅色对比度达标。
-- **Stage B 同步底座**：基于根仓 `origin/master@526bf5dc` 执行 `sync-kit --emit-lock`，同步 8 个 `public/lv-kit-*.js`、`src/libs/lv-notice-kit.ts`（顶栏哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`）与 `.lv-kit.lock.json`。
-- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.68` tag CI Release 为准。
+- **W5-B2 路径 C 主包精简（PR #103）**：`src/index.ts` 将 `import * as lvNoticeKitNamespace` / `import * as lvEncryptedNotebookNamespace` 改为实际使用的具名导入（notice-kit 12 项、encrypted-notebook 7 项），构造同名 `__lvGleanNoticeKit` / `__lvGleanEncryptedNotebook` 注册表对象，其余 `__lvGlean*` 全局不变；主包 raw 781,532→768,266 B、gzip 258,120→253,996 B。
+- **Stage B 同步底座**：基于根仓 `origin/master@d993d1eb` 执行 `sync-kit --emit-lock`，`generated=44`（13 个文件：`core/lv-shared-slots.ts`、`core/lv-runtime-v2.ts` 新增入投影；跨目录相对 import 按落点重写并统一无扩展名投影；同步 `public/lv-kit-ai-hub.js`、bridge/kit/gate/router/secret-host/theme/ui-prefs、测试夹具、lock 与 `.gitattributes`）。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.69` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.68（2026-12-31）**：分包导出去全局泄漏、Doctor 结果卡片对比度与 Stage B 同步。
 
 - **v2026.12.67（2026-12-31）**：设置台无障碍、真实版本注入与微核注入去重。
 - **v2026.12.66（2026-12-30）**：无障碍门禁、微核接入与 Stage B 同步。

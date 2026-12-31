@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.68**
+**Current version: v2026.12.69**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,18 +28,19 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.68 Chunk Export Isolation, Doctor Result Card Contrast & Stage B Base Sync
+## 📝 Recent Updates · 2026.12.69 Path C Main-Bundle Slimming & 12.69 Stage B Base Sync
 
-**v2026.12.68 (2026-12-31)**
+**v2026.12.69 (2026-12-31)**
 
-> This 2026.12.68 unified release for Lv Glean wraps the 8 lv-kit chunks in an outer IIFE to remove the `__LV_KIT_CHUNK_EXPORT__` global leak, fixes Doctor result-card contrast in the light theme, renames `lv-notice-kit` top-bar sentinels, and syncs the root 526bf5dc Stage B lv-kit base. User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.69 unified release for Lv Glean replaces whole-module namespace re-exports of `lv-notice-kit` / `lv-encrypted-notebook` with named imports for actual consumers while keeping the same-named `__lvGlean*` global registries (index.js 781,532→768,266 B raw / 258,120→253,996 B gzip), and syncs the root d993d1eb Stage B lv-kit (generated=44, adding `core/lv-shared-slots.ts` and `core/lv-runtime-v2.ts`). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
 
-- **W5-B3 P0 chunk export isolation (root #54)**: the 8 `public/lv-kit-*.js` chunks now wrap local exports in an outer IIFE, removing the `__LV_KIT_CHUNK_EXPORT__` global leak while keeping `window.__LV_KIT_CHUNKS__` and Node `module.exports` contracts; compass 301,535 B / compass-settings 130,956 B.
-- **Doctor result card contrast (root #53)**: light-theme result-card status pills now use semantic tokens (`--lv-lp-text-sub`/`--lv-lp-warn`/`--lv-b-danger`/`--lv-lp-success`), meeting light-theme contrast requirements.
-- **Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@526bf5dc`, syncing the 8 `public/lv-kit-*.js` chunks, `src/libs/lv-notice-kit.ts` (top-bar sentinels `__LV_NONE__`→`lv-topbar-display-none`, `__LV_ABSENT__`→`lv-topbar-pinned-absent`) and `.lv-kit.lock.json`.
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.68` tag CI Release.
+- **W5-B2 Path C main-bundle slimming (PR #103)**: `src/index.ts` replaces `import * as lvNoticeKitNamespace` / `import * as lvEncryptedNotebookNamespace` with named imports for actually used exports (12 notice-kit, 7 encrypted-notebook) and builds same-named `__lvGleanNoticeKit` / `__lvGleanEncryptedNotebook` registry objects; other `__lvGlean*` globals stay unchanged; main bundle raw 781,532→768,266 B, gzip 258,120→253,996 B.
+- **Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@d993d1eb`, `generated=44` (13 files: new `core/lv-shared-slots.ts` and `core/lv-runtime-v2.ts` projections; cross-directory relative imports rewritten per destination and emitted extensionless; syncs `public/lv-kit-ai-hub.js`, bridge/kit/gate/router/secret-host/theme/ui-prefs, test harness, lock and `.gitattributes`).
+- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.69` tag CI Release.
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.68 (2026-12-31)**: Chunk export isolation, Doctor result card contrast and Stage B base sync.
 
 - **v2026.12.67 (2026-12-31)**: Settings accessibility, real version injection and runtime injection dedupe.
 - **v2026.12.66 (2026-12-30)**: Accessibility gate, microkernel canary and Stage B base sync.
