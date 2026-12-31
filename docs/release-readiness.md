@@ -1,14 +1,18 @@
-当前发布状态：`v2026.12.70` 为本地发版准备候选（2026-12-31，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.69` 已发布 GitHub Release（2026-12-31，release id 504794598，published 2026-12-31T02:08:45Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.70` 已发布 GitHub Release（2026-12-31，release id 505189553，published 2026-12-31T10:01:41Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
-## v2026.12.70 本地候选快照（2026-12-31，未发布）
+## v2026.12.70 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.70`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | 新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用 canonical `lv-ui-prefs`（PR #107）；Stage B `7bee932a` lv-kit 同步与 lock（generated=45，PR #108，R10-GLEAN-1 转绿）；12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线） |
-| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,189,653 B / SHA-256 `6b6591070eed529ec1149bd638378b794c542071105acfd4a8d1451b8c6ad2c5` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `fcc8623fa52262a4e9da33a2e228fcf3fbc324308dd97b58e1815c30186e2032`；内容已按 Release 实际资产回写（`6b6591070eed529ec1149bd638378b794c542071105acfd4a8d1451b8c6ad2c5  package.zip`） |
+| Release `release-provenance.json` | 14,844 B / SHA-256 `eb179999762e06ef4f178598c986b3007f50aa604d8a9d017acf8b22e106e55b` |
+| Release `index.css` / `index.js` | 569,419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`；773,941 B / digest `138eb2c06dea9090a03344f63bc2ba9f7d3aaabff7b85ae7e8f75498f77bd76e` |
+| Release `plugin.json` | 3,599 B / digest `509fce361ef4db0ed86322be8838fcd5b5d52ce46822133abadac368f4885d57` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；预算配置未改动 |
 ## v2026.12.69 已发布资产与门禁（Release 回写）
 
 ## 产物快照
