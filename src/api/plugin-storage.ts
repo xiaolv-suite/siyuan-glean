@@ -1,5 +1,6 @@
 /** Raw private-file responses have no code=0 envelope; see DATA-CONTRACT §5.1. */
 import { KernelRequestError, kernelPost, type KernelErrorKind } from "./client";
+import { fetchWithTimeout, isLvFetchTimeoutError } from "../libs/core/lv-http";
 
 const GET_FILE_ROUTE = "/api/file/getFile";
 export const PLUGIN_JSON_READ_TIMEOUT_MS = 10_000;
@@ -17,41 +18,29 @@ function safeSegments(pluginName: string, filename: string): boolean {
 /** Read fresh JSON; only a confirmed missing-file response becomes null. No cache fallback. */
 export async function readPluginJsonFile(pluginName: string, filename: string): Promise<unknown | null> {
     if (!safeSegments(pluginName, filename)) throw failure("protocol");
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let timedOut = false;
-    const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-            timedOut = true;
-            controller.abort();
-            reject(failure("timeout"));
-        }, PLUGIN_JSON_READ_TIMEOUT_MS);
-    });
     try {
-        const request = (async () => {
-            const response = await fetch(GET_FILE_ROUTE, {
-                method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ path: `/data/storage/petal/${pluginName}/${filename}` }),
-                signal: controller.signal,
-            });
-            const text = await response.text();
-            let value: unknown;
-            try { value = JSON.parse(text); }
-            catch { throw failure(response.status === 401 || response.status === 403 ? "permission" : "protocol"); }
-            if (response.status === 200) return value;
-            const payload = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-            if (response.status === 202 && payload?.code === 404 && payload.data === null) return null;
-            const code = typeof payload?.code === "number" && Number.isFinite(payload.code) ? payload.code : undefined;
-            if (response.status === 401 || response.status === 403 || (code !== undefined && [401, 403, -401, -403].includes(code))) throw failure("permission", code);
-            throw failure(response.status === 202 ? "protocol" : "kernel", code);
-        })();
-        return await Promise.race([request, timeout]);
+        return await fetchWithTimeout(GET_FILE_ROUTE, {
+            method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: `/data/storage/petal/${pluginName}/${filename}` }),
+        }, {
+            timeoutMs: PLUGIN_JSON_READ_TIMEOUT_MS,
+            read: async (response) => {
+                const text = await response.text();
+                let value: unknown;
+                try { value = JSON.parse(text); }
+                catch { throw failure(response.status === 401 || response.status === 403 ? "permission" : "protocol"); }
+                if (response.status === 200) return value;
+                const payload = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+                if (response.status === 202 && payload?.code === 404 && payload.data === null) return null;
+                const code = typeof payload?.code === "number" && Number.isFinite(payload.code) ? payload.code : undefined;
+                if (response.status === 401 || response.status === 403 || (code !== undefined && [401, 403, -401, -403].includes(code))) throw failure("permission", code);
+                throw failure(response.status === 202 ? "protocol" : "kernel", code);
+            },
+        });
     } catch (error) {
         if (error instanceof KernelRequestError) throw error;
-        throw failure(timedOut ? "timeout" : "network");
-    } finally {
-        clearTimeout(timer);
+        throw failure(isLvFetchTimeoutError(error) ? "timeout" : "network");
     }
 }
 

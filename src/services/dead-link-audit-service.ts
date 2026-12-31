@@ -6,6 +6,7 @@ import type { Plugin } from "siyuan";
 import type { GleanSettings } from "./settings";
 import { batchReadClipAttrs, fetchDocMeta, reconcileIndex } from "./clip-store";
 import { checkSiyuanAssetExists, exportMdContent, querySql } from "../api/client";
+import { createLinkedTimeoutSignal } from "../libs/core/lv-http";
 import { ATTR, parseClipAttrs } from "../domain/schema";
 import {
     classifyDeadLinkTarget,
@@ -50,15 +51,14 @@ async function defaultQueryBlocks(ids: string[]): Promise<Set<string> | null> {
 async function defaultHttpProbe(url: string): Promise<DeadLinkProbeResult> {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return { verdict: "unverified", reason: "offline" };
     if (typeof fetch !== "function") return { verdict: "unverified", reason: "no-fetch" };
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 8000) : undefined;
+    const linked = createLinkedTimeoutSignal(null, 8000);
     try {
         const init: RequestInit = {
             method: "HEAD",
             redirect: "follow",
             credentials: "omit",
             cache: "no-store",
-            ...(controller ? { signal: controller.signal } : {}),
+            signal: linked.signal,
         };
         let res = await fetch(url, init);
         if (res.status === 405 || res.status === 501) {
@@ -69,9 +69,10 @@ async function defaultHttpProbe(url: string): Promise<DeadLinkProbeResult> {
         if (res.status === 404 || res.status === 410) return { verdict: "dead", reason: `http-${res.status}` };
         return { verdict: "unverified", reason: `http-${res.status}` };
     } catch (error) {
-        return { verdict: "unverified", reason: (error as { name?: string } | null)?.name === "AbortError" ? "timeout" : "network-or-cors" };
+        const timedOut = linked.timedOut() || (error as { name?: string } | null)?.name === "AbortError";
+        return { verdict: "unverified", reason: timedOut ? "timeout" : "network-or-cors" };
     } finally {
-        if (timer !== undefined) clearTimeout(timer);
+        linked.cleanup();
     }
 }
 

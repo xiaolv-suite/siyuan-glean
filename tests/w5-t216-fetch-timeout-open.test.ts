@@ -7,27 +7,52 @@ import ts from "typescript";
 const root = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
 
-function loadAssetCheck() {
+function transpileCjs(source: string): Record<string, any> {
+    const js = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const module = { exports: {} as Record<string, any> };
+    const run = new Function("module", "exports", js);
+    run(module, module.exports);
+    return module.exports;
+}
+
+function loadLvHttp() {
+    return transpileCjs(read("src/libs/core/lv-http.ts")) as {
+        fetchWithTimeout: (...args: any[]) => Promise<any>;
+        isLvFetchTimeoutError: (error: unknown) => boolean;
+    };
+}
+
+function loadClientTimeouts() {
     const source = read("src/api/client.ts");
     const sf = ts.createSourceFile("client.ts", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
     const picked = sf.statements.filter((statement) => {
         if (ts.isVariableStatement(statement)) {
             return statement.getText(sf).startsWith("export const GLEAN_ASSET_CHECK_TIMEOUT_MS");
         }
-        return ts.isFunctionDeclaration(statement) && statement.name?.text === "checkSiyuanAssetExists";
+        if (ts.isFunctionDeclaration(statement)) {
+            return statement.name?.text === "checkSiyuanAssetExists" || statement.name?.text === "readSiyuanCommentSettings";
+        }
+        return false;
     });
-    assert.equal(picked.length, 2, "应能定位超时常量与 checkSiyuanAssetExists 源码");
+    assert.equal(picked.length, 3, "应能定位超时常量、checkSiyuanAssetExists 与 readSiyuanCommentSettings 源码");
     const js = ts.transpileModule(picked.map((statement) => statement.getText(sf)).join("\n"), {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
+    const lvHttp = loadLvHttp();
     const module = { exports: {} as Record<string, any> };
-    const run = new Function("module", "exports", js);
-    run(module, module.exports);
-    return module.exports as { GLEAN_ASSET_CHECK_TIMEOUT_MS: number; checkSiyuanAssetExists: (target: string, options?: any) => Promise<boolean | null> };
+    const run = new Function("module", "exports", "fetchWithTimeout", "isLvFetchTimeoutError", js);
+    run(module, module.exports, lvHttp.fetchWithTimeout, lvHttp.isLvFetchTimeoutError);
+    return module.exports as {
+        GLEAN_ASSET_CHECK_TIMEOUT_MS: number;
+        checkSiyuanAssetExists: (target: string, options?: any) => Promise<boolean | null>;
+        readSiyuanCommentSettings: () => Promise<Record<string, unknown> | null>;
+    };
 }
 
 test("T-W2-16 glean: checkSiyuanAssetExists 默认有超时并 abort 底层 fetch", async () => {
-    const { checkSiyuanAssetExists, GLEAN_ASSET_CHECK_TIMEOUT_MS } = loadAssetCheck();
+    const { checkSiyuanAssetExists, GLEAN_ASSET_CHECK_TIMEOUT_MS } = loadClientTimeouts();
     assert.ok(GLEAN_ASSET_CHECK_TIMEOUT_MS > 0);
     let aborted = false;
     let capturedSignal: AbortSignal | null = null;
@@ -62,11 +87,39 @@ test("T-W2-16 glean: checkSiyuanAssetExists 默认有超时并 abort 底层 fetc
     assert.equal(missing, false);
 });
 
-test("T-W2-16 glean: 源码超时路径使用 signal 与 finally clearTimeout", () => {
-    const source = read("src/api/client.ts");
-    assert.match(source, /controller\.abort\(\)/);
-    assert.match(source, /signal: controller\.signal/);
-    assert.match(source, /finally\s*\{\s*if \(timer\) clearTimeout\(timer\);/);
+test("T-W2-16 glean: 可收口 fetch 超时复用 lv-http 共享原语", () => {
+    const client = read("src/api/client.ts");
+    assert.match(client, /import \{ fetchWithTimeout \} from "\.\.\/libs\/core\/lv-http"/);
+    assert.match(client, /fetchWithTimeout\("\/api\/file\/getFile"/);
+
+    const storage = read("src/api/plugin-storage.ts");
+    assert.match(storage, /fetchWithTimeout\(GET_FILE_ROUTE/);
+    assert.doesNotMatch(storage, /new AbortController\(\)/);
+
+    const deadLink = read("src/services/dead-link-audit-service.ts");
+    assert.match(deadLink, /createLinkedTimeoutSignal\(null, 8000\)/);
+    assert.match(deadLink, /linked\.cleanup\(\)/);
+    assert.doesNotMatch(deadLink, /new AbortController\(\)/);
+});
+test("T-W2-16 glean: readSiyuanCommentSettings 3s 超时返回 null 并 abort signal", async (context) => {
+    const { readSiyuanCommentSettings } = loadClientTimeouts();
+    const prevFetch = globalThis.fetch;
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    let capturedSignal: AbortSignal | null = null;
+    globalThis.fetch = ((_url: RequestInfo | URL, init?: RequestInit) => {
+        capturedSignal = init?.signal ?? null;
+        return new Promise<Response>(() => {});
+    }) as typeof fetch;
+    try {
+        const pending = readSiyuanCommentSettings();
+        await context.mock.timers.tick(3010);
+        assert.equal(await pending, null);
+        assert.ok(capturedSignal instanceof AbortSignal);
+        assert.equal(capturedSignal!.aborted, true);
+    } finally {
+        globalThis.fetch = prevFetch;
+        context.mock.timers.reset();
+    }
 });
 
 test("T-W2-16 glean: 所有 window.open(_blank) 都带 noopener,noreferrer", () => {
