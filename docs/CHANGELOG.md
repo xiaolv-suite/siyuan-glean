@@ -4,13 +4,14 @@
 
 ### P3 公共底座同步与 12.71 Stage B 同步
 
-> 承接 `v2026.12.70`。本版为 2026.12.71 统一发版之拾遗仓：补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 执行 Stage B lv-kit 同步（lock generated=45，更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g 公共底座（累计 55 键迁 canonical sharedSlots）；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown，tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
+> 承接 `v2026.12.70`。本版为 2026.12.71 统一发版之拾遗仓：补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 执行 Stage B lv-kit 同步（lock generated=45，更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g 公共底座（累计 55 键迁 canonical sharedSlots）；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown，tracked `package.zip.sha256` 已按 v2026.12.71 Release 实际资产回写。
 
 - **命名空间补齐（PR #111）**：补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出并新增 `tests/w5-a5-notice-kit-namespace.test.ts`。
 - **Stage B 同步底座（PR #112）**：基于根仓 `origin/master@4dd62d07` 执行 `sync-kit --emit-lock`，`generated=45`（更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts`、6 个重建 chunk 与 `.lv-kit.lock.json`；无新增 public 文件名）。
 - **分包预算例外（经批准）**：仅 `chunks/settings.js` 按实测刷新为 raw 234,551 / gzip 64,680，`chunk-budget.json` 的 `budgetExceptions` 记录原因；其他阈值不动；后续 glean settings 瘦身待办。
 - **实测体积（全量 build）**：`dist/index.js` 777,158 raw / 257,587 gzip（ratchet 上限 277,868 B 内）；`package.zip` 2,219,051 B；chunk-budget 33 文件 PASS。
 - **验证口径**：`pnpm check`、全量 `pnpm test`（2309 tests）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.71` tag CI Release 为准。
+- **发布回执**：v2026.12.71 已发布 GitHub Release（release id 505420664，published 2026-12-31T13:52:23Z；tag CI Linux 实测 `package.zip` 2219053 B / SHA-256 `6c21d3f69909c926d0e773fa96a838112c8873e0ec3126634d1d24a45d841318`；`package.zip.sha256` 78 B / asset digest `9b3fe06cf68b07e1dfd6ccb6c6ef0aba1f7af244bc0c90963c99e3d89efd0dc2`，已按 Release 实际资产回写；`release-provenance.json` 14846 B / SHA-256 `9d26f064d8fb710aa7ea2747bdfc81beea4db75110b57781b36fdece7f6335c8`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 777158 B / digest `2d5a2af9d8aa3ed391a594cb8eac7d82ea4958faa5f35434bcfd93208e509b69`、`plugin.json` 3599 B / digest `cc5fc586e6ca6fdec7eb93e6bd56b190c67dbba925fb893fcfa9f0226fd7a48f`）。
 ## v2026.12.70 - 2026-12-31
 
 ### daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步

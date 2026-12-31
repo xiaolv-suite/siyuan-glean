@@ -1,9 +1,10 @@
 # 小驴拾遗当前状态
 
-## v2026.12.71 发版准备记录（2026-12-31，未发布）
+## v2026.12.71 发布记录（2026-12-31，已发布，live 待同步）
 
-- 源码版本：`2026.12.71`（发版准备，未发布）。
-- 变更范围：补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 同步 Stage B lv-kit 与 lock（generated=45，PR #112，更新 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g sharedSlots 公共底座；经批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办；不改用户原始 Markdown，tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
+- 源码版本：`2026.12.71`（已发布；live 待同步）。
+- 变更范围：补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 同步 Stage B lv-kit 与 lock（generated=45，PR #112，更新 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g sharedSlots 公共底座；经批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办；不改用户原始 Markdown，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2026-12-31，v2026.12.71 tag CI Linux，release id 505420664，published 2026-12-31T13:52:23Z）：`package.zip` 2219053 B / SHA-256 `6c21d3f69909c926d0e773fa96a838112c8873e0ec3126634d1d24a45d841318`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `9b3fe06cf68b07e1dfd6ccb6c6ef0aba1f7af244bc0c90963c99e3d89efd0dc2`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14846 B / SHA-256 `9d26f064d8fb710aa7ea2747bdfc81beea4db75110b57781b36fdece7f6335c8`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 777158 B / digest `2d5a2af9d8aa3ed391a594cb8eac7d82ea4958faa5f35434bcfd93208e509b69`、`plugin.json` 3599 B / digest `cc5fc586e6ca6fdec7eb93e6bd56b190c67dbba925fb893fcfa9f0226fd7a48f`。
 - 本地验证（2026-12-31）：`pnpm check`、`pnpm test`（2309）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`、bazaar preflight/bazaar-check 以实际执行日志为准。
 ## v2026.12.70 发布记录（2026-12-31，已发布，live 待同步）
 
