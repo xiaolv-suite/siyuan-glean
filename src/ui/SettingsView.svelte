@@ -1813,7 +1813,7 @@ async function openVaultRestoreWizard() {
                         <div class="glean-set-row__desc">{t(i18n, "settings.deadLinkEmpty")}</div>
                     {:else}
                         <div class="glean-settings__log-list">
-                            {#each deadLinkReport.items as item}
+                            {#each deadLinkReport.items as item, i (i)}
                                 <div class="glean-logrow" style="align-items:flex-start;">
                                     <span class="glean-logrow__stage">{deadLinkVerdictLabel(item.verdict)}</span>
                                     <span class="glean-logrow__msg" style="white-space:normal;overflow-wrap:anywhere;">{item.sourceTitle}{item.line > 0 ? ` · L${item.line}` : ""} · {item.target} — {item.reason}</span>

@@ -450,7 +450,7 @@
 <div class="glean-quote-card-dialog">
     <div class="glean-quote-card-header-bar">
         <div class="glean-quote-card-themes" role="radiogroup" aria-label={t(i18n, "reader.appearanceTheme")}>
-            {#each QUOTE_CARD_THEMES as theme, idx}
+            {#each QUOTE_CARD_THEMES as theme, idx (theme.key)}
                 <button
                     type="button"
                     class="glean-quote-card-theme-btn"

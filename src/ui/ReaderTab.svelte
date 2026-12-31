@@ -4179,7 +4179,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         {t(i18n, "reader.excerptQuote")}
                     </button>
                     <div class="glean-reader__selection-colors" role="group" aria-label={t(i18n, "reader.filterByColor")}>
-                        {#each ["yellow", "red", "blue", "green"] as color}
+                        {#each ["yellow", "red", "blue", "green"] as color (color)}
                             <button
                                 type="button"
                                 class="glean-reader__selection-color-btn"
@@ -4842,10 +4842,10 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 </div>
                 {#if (context.tags && context.tags.length > 0) || (context.aiTags && context.aiTags.length > 0)}
                     <div class="glean-reader__tags-bar" role="group" aria-label={t(i18n, "library.filterTag")}>
-                        {#each context.tags ?? [] as tag}
+                        {#each context.tags ?? [] as tag, tagIdx (`${tagIdx}:${tag}`)}
                             <span class="glean-reader__tag" title={t(i18n, "reader.tagHint", {tag})}>#{tag}</span>
                         {/each}
-                        {#each context.aiTags ?? [] as aiTag}
+                        {#each context.aiTags ?? [] as aiTag, aiTagIdx (`${aiTagIdx}:${aiTag}`)}
                             <span class="glean-reader__tag glean-reader__tag--ai" title={t(i18n, "reader.aiTagHint", {tag: aiTag})}>✨{aiTag}</span>
                         {/each}
                     </div>
@@ -5185,7 +5185,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             <div class="glean-reader__hint">{t(i18n, "reader.highlightOutlineEmpty")}</div>
                         {:else}
                             <div class="glean-highlight-outline-list">
-                                {#each highlightOutlineTree.sections as section}
+                                {#each highlightOutlineTree.sections as section, secIdx (`${secIdx}:${section.heading ? `${section.heading.level}:${section.heading.text}` : 'intro'}`)}
                                     <div class="glean-highlight-outline-section">
                                         {#if section.heading}
                                             <div class="glean-highlight-outline-heading" style={`--heading-level: ${section.heading.level}`}>
@@ -5350,7 +5350,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                     onclick={() => { highlightColorFilter = ""; highlightKindFilter = ""; highlightTagFilter = ""; }}
                                 >{t(i18n, "action.filterAll")}</button>
                                 {#if highlightColorsPresent.length > 1}
-                                    {#each ["yellow", "red", "blue", "green"] as c}
+                                    {#each ["yellow", "red", "blue", "green"] as c (c)}
                                         {#if highlightColorsPresent.includes(c)}
                                             <button
                                                 type="button"
@@ -5373,7 +5373,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                                         onclick={() => highlightKindFilter = highlightKindFilter === "siyuan-comment" ? "" : "siyuan-comment"}
                                     >{t(i18n, "highlight.kindWhale")}</button>
                                 {/if}
-                                {#each highlightTagsPresent as tagVal}
+                                {#each highlightTagsPresent as tagVal (tagVal)}
                                     {@const tagInfo = resolveAnnotationTagDisplay(tagVal, whaleCustomTags)}
                                     {#if tagInfo}
                                         <button
@@ -5839,7 +5839,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                             {#if questionResult.truncated}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.truncated")}</div>{/if}
                             {#if questionResult.evidence.length > 0}
                                 <div class="glean-reader__ai-src">{t(i18n, "reader.articleQuestion.evidence")}</div>
-                                {#each questionResult.evidence as evidence}<blockquote>{evidence}</blockquote>{/each}
+                                {#each questionResult.evidence as evidence, evIdx (`${evIdx}:${evidence}`)}<blockquote>{evidence}</blockquote>{/each}
                             {:else}<div class="glean-reader__hint">{t(i18n, "reader.articleQuestion.insufficient")}</div>{/if}
                             <div class="glean-reader__ops">
                                 <button class="glean-btn glean-btn--ghost" onclick={() => void copyText(`${questionResult!.answer}\n\n${questionResult!.evidence.join("\n")}`)}>{t(i18n, "reader.copy")}</button>

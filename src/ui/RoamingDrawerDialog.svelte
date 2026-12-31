@@ -656,10 +656,10 @@
         {/if}
         {#if (currentPick.item.tags && currentPick.item.tags.length > 0) || (currentPick.item.aiTags && currentPick.item.aiTags.length > 0)}
             <div class="glean-roaming-tags">
-                {#each (currentPick.item.tags || []).slice(0, 3) as tag}
+                {#each (currentPick.item.tags || []).slice(0, 3) as tag, tagIdx (`${tagIdx}:${tag}`)}
                     <span class="glean-roaming-tag">#{tag}</span>
                 {/each}
-                {#each (currentPick.item.aiTags || []).slice(0, 2) as aiTag}
+                {#each (currentPick.item.aiTags || []).slice(0, 2) as aiTag, aiTagIdx (`${aiTagIdx}:${aiTag}`)}
                     <span class="glean-roaming-tag glean-roaming-tag--ai">✨{aiTag}</span>
                 {/each}
             </div>

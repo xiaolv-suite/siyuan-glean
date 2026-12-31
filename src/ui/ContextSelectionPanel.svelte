@@ -153,7 +153,7 @@
         <label class="glean-context-selection__field">
             <span>{t(i18n, "context.budget")}</span>
             <select aria-label={t(i18n, "context.budget")} value={budget} onchange={setBudget}>
-                {#each CONTEXT_BUDGETS as option}
+                {#each CONTEXT_BUDGETS as option (option)}
                     <option value={option}>{t(i18n, "context.budgetOption", { n: option })}</option>
                 {/each}
             </select>
@@ -162,7 +162,7 @@
             <span>{t(i18n, "context.tag")}</span>
             <select aria-label={t(i18n, "context.tag")} value={selectedTag} onchange={setTag} onkeydown={(event) => { if (event.key === "Escape" && selectedTag) { event.preventDefault(); event.stopPropagation(); selectedTag = ""; } }}>
                 <option value="">{t(i18n, "context.allTags")}</option>
-                {#each userTags as tag}
+                {#each userTags as tag (tag)}
                     <option value={tag}>{displayTagAlias(tagAliases, tag)}</option>
                 {/each}
                 {#if selectedTag && !userTags.includes(selectedTag)}
@@ -211,7 +211,7 @@
         <div id={resultId} class="glean-context-selection__empty" role="status" aria-live="polite">
             <strong>{t(i18n, "context.empty.title")}</strong>
             <ul>
-                {#each emptyDiagnostics as line}
+                {#each emptyDiagnostics as line, diagIdx (`${diagIdx}:${line}`)}
                     <li>{line}</li>
                 {/each}
             </ul>

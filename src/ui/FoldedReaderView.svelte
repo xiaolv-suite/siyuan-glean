@@ -144,7 +144,7 @@
                 role="radiogroup"
                 aria-label={t(i18n, "foldReader.title")}
             >
-                {#each FOLD_LEVEL_CONFIGS as cfg}
+                {#each FOLD_LEVEL_CONFIGS as cfg (cfg.level)}
                     <button
                         type="button"
                         class="glean-fold-reader__pill"
@@ -317,7 +317,7 @@
                             {/if}
                             {#if node.points && node.points.length > 0}
                                 <ul class="glean-fold-card__points">
-                                    {#each node.points as pt}
+                                    {#each node.points as pt, ptIdx (`${ptIdx}:${pt}`)}
                                         <li>{pt}</li>
                                     {/each}
                                 </ul>

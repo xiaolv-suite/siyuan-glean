@@ -229,7 +229,7 @@
             </form>
         {:else if inlineMode === "priority" || inlineMode === "rating"}
             <div class="glean-batchbar__inline" role="group" aria-label={t(i18n, inlineMode === "priority" ? "library.batchSetPriority" : "library.batchSetRating")}>
-                {#each [0, 1, 2, 3, 4, 5] as level}
+                {#each [0, 1, 2, 3, 4, 5] as level (level)}
                     <button
                         type="button"
                         class="glean-bb"

@@ -488,7 +488,7 @@
                     <div class="glean-ann-editor__field">
                         <span class="glean-ann-editor__section-label">{t(i18n, "annotationEditor.colorLabel")}</span>
                         <div class="glean-ann-editor__colors" role="radiogroup" aria-label={t(i18n, "annotationEditor.colorLabel")}>
-                            {#each colors as c}
+                            {#each colors as c (c)}
                                 <button
                                     type="button"
                                     role="radio"
@@ -535,7 +535,7 @@
                         </span>
                     </div>
                     <div class="glean-ann-editor__templates">
-                        {#each ["annotationEditor.tplInsight", "annotationEditor.tplAction", "annotationEditor.tplQuestion", "annotationEditor.tplQuote"] as tplKey}
+                        {#each ["annotationEditor.tplInsight", "annotationEditor.tplAction", "annotationEditor.tplQuestion", "annotationEditor.tplQuote"] as tplKey (tplKey)}
                             <button type="button" class="glean-ann-editor__tpl-chip" onclick={() => insertTemplate(tplKey)}>
                                 {t(i18n, tplKey).replace(/[：:]\s*$/, "")}
                             </button>

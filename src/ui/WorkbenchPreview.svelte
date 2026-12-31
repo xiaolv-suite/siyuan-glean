@@ -563,7 +563,7 @@
                 <div class="glean-preview__actions glean-preview__actions--compact" role="group" aria-label={t(i18n, "preview.title")} aria-busy={busy}>
                     {#if confirmed && attrs}
                         <div class="glean-preview__status-group" role="group" aria-label={t(i18n, "preview.statusGroupAria")}>
-                            {#each statuses as status}
+                            {#each statuses as status (status)}
                                 <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" class:glean-btn--active={attrs.status === status} aria-pressed={attrs.status === status} disabled={busy || attrs.status === status} onclick={() => statusAction(status)}>{t(i18n, `queue.${status}`)}</button>
                             {/each}
                         </div>
@@ -699,7 +699,7 @@
                     <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" disabled={busy} onclick={() => { const id = entry.id; void process(() => excludePreviewCandidate(facade.pluginInstance, id), "msg.candidateExcluded"); }}>{t(i18n, "candidate.exclude")}</button>
                 {:else if confirmed}
                     <div class="glean-preview__status-group" role="group" aria-label={t(i18n, "preview.statusGroupAria")}>
-                        {#each statuses as status}
+                        {#each statuses as status (status)}
                             <button type="button" class="glean-btn glean-btn--ghost glean-btn--sm" class:glean-btn--active={attrs.status === status} aria-pressed={attrs.status === status} disabled={busy || attrs.status === status} onclick={() => statusAction(status)}>{t(i18n, `queue.${status}`)}</button>
                         {/each}
                     </div>

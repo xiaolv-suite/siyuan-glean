@@ -110,7 +110,7 @@
         <div class="glean-slicing-durations">
             <span class="glean-slicing-label">{t(i18n, "docSlicing.targetMinutes")}</span>
             <div class="glean-slicing-pills" role="radiogroup" aria-label={t(i18n, "docSlicing.targetMinutes")}>
-                {#each [5, 8, 12, 15] as m}
+                {#each [5, 8, 12, 15] as m (m)}
                     <button
                         type="button"
                         class="glean-slicing-pill"
@@ -158,7 +158,7 @@
                 </div>
                 {#if slice.sectionTitles.length > 0}
                     <div class="glean-slicing-card__sections">
-                        {#each slice.sectionTitles.slice(0, 4) as sec}
+                        {#each slice.sectionTitles.slice(0, 4) as sec, secIdx (`${secIdx}:${sec}`)}
                             <span class="glean-slicing-card__sec-chip">{sec}</span>
                         {/each}
                         {#if slice.sectionTitles.length > 4}
