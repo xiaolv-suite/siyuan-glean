@@ -3,6 +3,9 @@
  * 业务编排在 services/ 与 coordinators/，内核交互在 api/，组件只依赖 types.ts 门面。
  */
 import * as siyuanNamespace from "siyuan";
+// W5-B2 路径 C 第三轮：主包启动时把内联 lv-ui-prefs 写入 canonical sharedSlots，供 dock-panel 懒分包代理读取
+// （side-effect 导入，早于插件实例化；不新增任何 window 字符串全局键）。
+import "./libs/shared-kit-shell-share";
 const { Plugin, getFrontend, openTab, openMobileFileById } = siyuanNamespace;
 type subMenu = siyuanNamespace.subMenu;
 type TProtyleAction = siyuanNamespace.TProtyleAction;
