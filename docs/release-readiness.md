@@ -1,14 +1,18 @@
-当前发布状态：`v2026.12.69` 为本地发版准备候选（2026-12-31，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.68` 已发布 GitHub Release（2026-12-31，release id 504529757，published 2026-12-30T21:17:18Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。本机 Windows 快照如下，发行校验最终以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.69` 已发布 GitHub Release（2026-12-31，release id 504794598，published 2026-12-31T02:08:45Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
-## v2026.12.69 本地候选快照（2026-12-31，未发布）
+## v2026.12.69 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.69`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | W5-B2 路径 C 主包精简（PR #103）；Stage B d993d1eb lv-kit 同步与 lock（generated=44，新增 `core/lv-shared-slots.ts` / `core/lv-runtime-v2.ts`） |
-| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,183,244 B / SHA-256 `0db46829727aa8206b1f9a09afb5810efa482d1e71da05ed21484fed16e4be86` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `ce008a5dc84d35e49b2603c8d2c43948648c7bdece45740444eab13db8045ddb`；内容已按 Release 实际资产回写（`0db46829727aa8206b1f9a09afb5810efa482d1e71da05ed21484fed16e4be86  package.zip`） |
+| Release `release-provenance.json` | 14,573 B / SHA-256 `34f6c0f767dc1c697b5097f6cf017e0a2990b04fbf5a25524dad9fb0c11ffb36` |
+| Release `index.css` / `index.js` | 569,419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`；775,732 B / digest `21f2f7a3cfc2e557e24d6188bfef524b6235ba062b5b235e4041fd6625cd8441` |
+| Release `plugin.json` | 3,566 B / digest `28c2ca7d5592ead824aac7b97fd9c33f8bfc33837f6b00f8d729bb3805c42703` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；预算配置未改动 |
 
 ## v2026.12.68 已发布资产与门禁（Release 回写）
 
