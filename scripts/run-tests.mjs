@@ -26,6 +26,8 @@ if (testFiles.length === 0) {
 const args = [
     "--import",
     "./tests/ts-extensionless-resolve.mjs",
+    "--import",
+    "./tests/setup-kit-chunks.mjs",
     "--test",
     ...process.argv.slice(2),
     ...testFiles,

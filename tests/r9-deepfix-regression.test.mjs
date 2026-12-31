@@ -9,6 +9,11 @@ import { keepNonLegacyWarnings } from "./helpers/svelte-legacy-warnings.mjs";
 const require = createRequire(import.meta.url);
 require("../public/lv-kit-ai-hub.js");
 require("../public/lv-kit-compass.js");
+// W5-B3 Stage B: compass 内部经 host.window.__LV_KIT_CHUNKS__ 查找 daily 子分包；
+// Node ESM 测试无 window，提供最小 window 桥接预注册的 sharedSlots/chunk 注册表。
+if (typeof globalThis.window === "undefined") {
+    globalThis.window = { __LV_KIT_CHUNKS__: globalThis.__LV_KIT_CHUNKS__ || {} };
+}
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
