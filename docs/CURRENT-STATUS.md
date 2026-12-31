@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2026.12.69 发版准备记录（2026-12-31，未发布）
+
+- 源码版本：`2026.12.69`（发版准备，未发布）。
+- 变更范围：W5-B2 路径 C 主包精简（`lv-notice-kit` / `lv-encrypted-notebook` 改具名导入并保留同名 `__lvGlean*` 注册表，PR #103）；基于根仓 `d993d1eb` 同步 Stage B lv-kit 与 lock（generated=44，新增 `core/lv-shared-slots.ts` / `core/lv-runtime-v2.ts` 投影）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、bazaar preflight/bazaar-check 以实际执行日志为准。
+
 ## v2026.12.68 发布记录（2026-12-31，已发布，live 待同步）
 
 - 源码版本：`2026.12.68`（已发布；live 待同步）。
