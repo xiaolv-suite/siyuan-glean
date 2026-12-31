@@ -32,6 +32,17 @@ const ALLOWED_CHUNKS = [
     "dock-panel",
 ];
 const chunkTarget = ALLOWED_CHUNKS.includes(env.VITE_CHUNK ?? "") ? env.VITE_CHUNK! : "";
+// W5-B2 路径 C 第三轮：dock-panel 经虚拟代理读取主包写入的 canonical sharedSlots（不新增任何 window 字符串全局键）。
+// 必须在 defineConfig 之前初始化（配置阶段即调用插件工厂）。
+const GLEAN_SHARED_KIT_SLOTS = [
+    {
+        name: "lv-ui-prefs",
+        target: "src/libs/lv-ui-prefs.ts",
+        slot: "plugin.siyuan-glean.lv-ui-prefs",
+        exports: ["resolveEffectiveMotion"],
+        chunks: ["dock-panel"],
+    },
+] as const;
 // 内核只读 MCP（lv_glean）：VITE_BUILD_TARGET=kernel 产出根目录 kernel.js；前端 app/chunks 构建路径不变。
 const buildTarget = env.VITE_BUILD_TARGET === "kernel" ? "kernel" : "app";
 
@@ -165,7 +176,7 @@ export default defineConfig(buildTarget === "kernel" ? {
         },
     },
     publicDir: false,
-    plugins: [svelte(svelteSharedOptions), externalizeGleanNoticeKit(), externalizeGleanSvelteRuntime(), stripCssHashUpdateMarker(), ensureChunkCss(chunkTarget)],
+    plugins: [svelte(svelteSharedOptions), externalizeGleanNoticeKit(), externalizeGleanSharedKitSlots(), externalizeGleanSvelteRuntime(), stripCssHashUpdateMarker(), ensureChunkCss(chunkTarget)],
     define: {
         "process.env.DEV_MODE": JSON.stringify(isDev),
         "process.env.NODE_ENV": JSON.stringify(env.NODE_ENV),
@@ -326,6 +337,49 @@ function stripCssHashUpdateMarker(): Plugin {
             }
         },
     };
+}
+
+/**
+ * W5-B2 路径 C 第三轮：活跃懒分包对共享 kit 库的导入重定向到虚拟代理模块，
+ * 运行时直接读取 canonical `Symbol.for("xiaolv.runtime.v2").sharedSlots` 中主包启动时写入的槽位
+ * （inline 读取避免分包额外打入 lv-shared-slots），不新增任何 window 字符串全局键。
+ */
+function externalizeGleanSharedKitSlots(): Plugin[] {
+    return GLEAN_SHARED_KIT_SLOTS.filter((entry) => (entry.chunks as readonly string[]).includes(chunkTarget)).map((entry) => {
+        const targetAbs = resolve(import.meta.dirname, entry.target).replace(/\\/g, "/");
+        const basename = entry.target.split("/").pop()!.replace(/\.ts$/, "");
+        const VIRTUAL_ID = `\0virtual:glean-shared-${entry.name}`;
+        const isTargetImport = (source: string, importer?: string): boolean => {
+            const normalized = String(source).replace(/\\/g, "/");
+            if (normalized === targetAbs || normalized === targetAbs.replace(/\.ts$/, "")) return true;
+            if (normalized === `@/libs/${basename}` || normalized === `@/libs/${basename}.ts`) return true;
+            if (importer && (source.startsWith("./") || source.startsWith("../"))) {
+                const cleanImporter = importer.split("?")[0];
+                const resolved = resolve(dirname(cleanImporter), source).replace(/\\/g, "/");
+                return resolved === targetAbs || `${resolved}.ts` === targetAbs;
+            }
+            return false;
+        };
+        return {
+            name: `externalize-glean-shared-slot-${entry.name}`,
+            enforce: "pre" as const,
+            resolveId(source: string, importer?: string) {
+                return isTargetImport(source, importer) ? VIRTUAL_ID : null;
+            },
+            load(id: string) {
+                if (id !== VIRTUAL_ID) return null;
+                this.addWatchFile(targetAbs);
+                const lines = [
+                    `const __state = (typeof globalThis !== "undefined" ? globalThis : window)[Symbol.for("xiaolv.runtime.v2")];`,
+                    `const __slots = __state && __state.sharedSlots;`,
+                    `const __rec = __slots && typeof __slots.get === "function" ? __slots.get(${JSON.stringify(entry.slot)}) : null;`,
+                    `const __kit = (__rec && __rec.value) || {};`,
+                    ...entry.exports.map((exp) => `export const ${exp} = __kit.${exp};`),
+                ];
+                return lines.join("\n");
+            },
+        };
+    });
 }
 
 function externalizeGleanSvelteRuntime(): Plugin {
