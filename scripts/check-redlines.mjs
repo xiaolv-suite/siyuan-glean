@@ -148,7 +148,6 @@ export const REDLINE_BASELINE = {
     "siyuan-glean": {
         "naked-sql-query": {
             "src/api/client.ts": 3,
-            "src/api/kernel-readonly.ts": 1
         },
         "naked-innerhtml": {
             "src/libs/dialog.ts": 2

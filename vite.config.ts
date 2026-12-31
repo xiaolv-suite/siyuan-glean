@@ -155,7 +155,7 @@ export default defineConfig(buildTarget === "kernel" ? {
         },
         rollupOptions: {
             plugins: isDev ? [
-                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts"]),
+                watchExternalFiles(["src/kernel.ts", "src/libs/lv-kernel-mcp.ts", "src/libs/core/lv-kernel-readonly.ts"]),
             ] : [
                 deterministicZipPack({
                     inDir: "./dist",
