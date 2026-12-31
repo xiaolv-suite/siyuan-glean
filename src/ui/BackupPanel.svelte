@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount } from "svelte";
     import { showMessage } from "../libs/notice";
     import { formatKernelErrorForUser } from "../api/client";
@@ -176,7 +177,7 @@
     }
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") {
             if (busy === "export" || busy === "restore" || busy === "file") {
                 event.preventDefault();

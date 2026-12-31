@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 迁移导入弹窗（T-1501）：Pocket HTML/CSV、Omnivore JSON、wallabag JSON → 思源读库。 */
 import { onMount } from "svelte";
 import { showMessage } from "../libs/notice";
@@ -356,7 +357,7 @@ function openProgressDocument(id: string): void {
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.isComposing || event.keyCode === 229) return;
+    if (event.repeat || isImeComposing(event)) return;
     if (event.key === "Escape") {
         if (phase === "importing" || busy || stopping || progressLoading) return;
         event.preventDefault();

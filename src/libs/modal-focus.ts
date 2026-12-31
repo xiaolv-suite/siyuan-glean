@@ -1,3 +1,4 @@
+import { isImeComposing } from "./core/lv-ime";
 type FocusTarget = HTMLElement | SVGElement;
 
 interface ModalScope {
@@ -22,7 +23,7 @@ interface EscapeScope { root: HTMLElement; handle: (event: KeyboardEvent) => boo
 const escapeHandlers: EscapeScope[] = ((globalThis as { __lvGleanEsc?: EscapeScope[] }).__lvGleanEsc ??= []);
 
 function dispatchEscape(event: KeyboardEvent, container?: HTMLElement): boolean {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return false;
+    if (event.key !== "Escape" || event.defaultPrevented || isImeComposing(event) || event.repeat) return false;
     for (const scope of [...escapeHandlers].reverse()) {
         if (container && !container.contains(scope.root)) continue;
         const target = event.target as Node | null;
@@ -143,7 +144,7 @@ export function installModalFocus(root: HTMLElement, options: ModalFocusOptions)
     };
     const isActive = () => !disposed && scopes[scopes.length - 1] === scope && root.isConnected && !externalOverlay(root);
     const onKeyDown = (event: KeyboardEvent) => {
-        if (!isActive() || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+        if (!isActive() || event.defaultPrevented || isImeComposing(event)) return;
         if (event.key === "Escape") {
             if (event.repeat) return;
             if (root.querySelector(":popover-open")) return;

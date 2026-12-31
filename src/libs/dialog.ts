@@ -1,6 +1,7 @@
 /*
  * Svelte 弹窗工具（模板 siyuan-note/plugin-sample-vite-svelte 移植, MIT, frostime）
  */
+import { isImeComposing } from "./core/lv-ime";
 import { Dialog, getFrontend } from "siyuan";
 import { mount, unmount } from "svelte";
 import type { Component } from "svelte";
@@ -197,7 +198,7 @@ export const simpleDialog = (args: {
             event.stopImmediatePropagation();
         }, true);
         closeIcon.addEventListener("keydown", (event) => {
-            if (!(event instanceof KeyboardEvent) || event.isComposing || !isActivationKey(event.key)) return;
+            if (!(event instanceof KeyboardEvent) || isImeComposing(event) || !isActivationKey(event.key)) return;
             event.preventDefault();
             event.stopPropagation();
             requestClose();

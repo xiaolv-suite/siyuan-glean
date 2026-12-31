@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     /**
      * 手机阅读五态快捷悬浮条（Mobile Spec v1）。
      * 单手流转状态（稍后/进行/读完/归档），触控目标 ≥44px，毛玻璃，safe-area 适配，
@@ -665,7 +666,7 @@
     $effect(() => {
         if (!expanded || typeof window === "undefined") return;
         const onKey = (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) return;
+            if (isImeComposing(event)) return;
             if (event.key !== "Escape" || typographyOpen || moreOpen) return;
             event.preventDefault();
             event.stopPropagation();
@@ -934,7 +935,7 @@
                 if (startedOnBackdrop && upOnBackdrop) typographyOpen = false;
             },
             keydown: (e: KeyboardEvent) => {
-                if (e.isComposing || e.keyCode === 229) return;
+                if (isImeComposing(e)) return;
                 if (e.key === "Escape") typographyOpen = false;
             },
         }}
@@ -1028,7 +1029,7 @@
                 if (startedOnBackdrop && upOnBackdrop) moreOpen = false;
             },
             keydown: (e: KeyboardEvent) => {
-                if (e.isComposing || e.keyCode === 229) return;
+                if (isImeComposing(e)) return;
                 if (e.key === "Escape") moreOpen = false;
             },
         }}

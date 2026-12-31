@@ -171,7 +171,7 @@ test("SettingsView 键盘流契约：Esc 触发草稿放弃/关闭、Ctrl+Enter 
     assert.match(source, /bind:this=\{discardButton\}/);
     assert.match(source, /installEscapeHandler\(root, onEscape\)/);
     // 单一 Escape owner：前置处理器已 preventDefault 时，window handler 不得再次分流
-    assert.match(source, /function handleWindowKeydown\(event: KeyboardEvent\): void \{\s*if \(event\.defaultPrevented \|\| event\.isComposing \|\| event\.keyCode === 229 \|\| event\.repeat\) return;/);
+    assert.match(source, /function handleWindowKeydown\(event: KeyboardEvent\): void \{\s*if \(event\.defaultPrevented \|\| isImeComposing\(event\) \|\| event\.repeat\) return;/);
 
     // 2. Ctrl/Cmd+Enter 快捷保存
     assert.match(source, /if \(\(event\.ctrlKey \|\| event\.metaKey\) && event\.key === "Enter"\) \{[\s\S]*?if \(!saveBusy && draftDirty\) \{[\s\S]*?void save\(\);/);

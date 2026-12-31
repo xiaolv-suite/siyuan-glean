@@ -1,5 +1,6 @@
 <svelte:options runes={true} />
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onDestroy, tick } from "svelte";
     import { t } from "../libs/i18n";
     import { ReaderDOMSearchController } from "../libs/reader-search-dom";
@@ -68,7 +69,7 @@
     }
 
     function onContainerKeyDown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();
@@ -77,7 +78,7 @@
     }
 
     function onKeyDown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();

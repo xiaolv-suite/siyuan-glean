@@ -512,9 +512,9 @@ test("Wave2-UX-Static: 容灾设置按钮 / Aa恢复默认 / 5s撤销 / >40篇�
 
     // 5. IME 组合态保护（ReaderTab / DockPanel / WorkbenchPreview / MigrateDialog）
     const onReaderKeyMatch = readerSrc.slice(readerSrc.indexOf("function onReaderKey"), readerSrc.indexOf("function onReaderKey") + 220);
-    assert.match(onReaderKeyMatch, /event\.isComposing \|\| event\.keyCode === 229/);
-    assert.match(workbenchPreviewSrc, /event\.isComposing \|\| event\.keyCode === 229/);
-    assert.match(migrateSrc, /event\.isComposing \|\| event\.keyCode === 229/);
+    assert.match(onReaderKeyMatch, /isImeComposing\(event\)/);
+    assert.match(workbenchPreviewSrc, /isImeComposing\(event\)/);
+    assert.match(migrateSrc, /isImeComposing\(event\)/);
 
     // 6. README 与容灾/AI 隐私实际行为对齐
     assert.match(readmeZh, /\/data\/storage\/petal\/xiaolv-suite\/vault\/devices\//);

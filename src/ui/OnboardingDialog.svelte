@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 首启引导向导（平静原则：三步走完，可随时跳过，不催促不羞辱）。
  * T-1719：第 3 步为只读扫描预览——只读属性并展示分类计数，逐篇确认才写入。 */
 import { onDestroy, onMount } from "svelte";
@@ -313,7 +314,7 @@ function continueLater(): void {
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.isComposing || event.keyCode === 229) return;
+    if (event.repeat || isImeComposing(event)) return;
     if (event.key === "Escape") {
         if (actionBusy || scanning) return;
         event.preventDefault();

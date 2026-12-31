@@ -18,14 +18,14 @@ test("20261126-03: ReaderSearch 将 Escape 关闭快捷键提升至 .glean-reade
     // 2. onContainerKeyDown 保留 IME 合成期守卫并在 Escape 时阻止冒泡、关闭搜索并触发 onClose
     const containerFn = readerSearchSrc.match(/function onContainerKeyDown\(event: KeyboardEvent\): void \{[\s\S]*?\n    \}/);
     assert.ok(containerFn, "onContainerKeyDown should exist in ReaderSearch.svelte");
-    assert.match(containerFn[0], /if \(event\.isComposing \|\| event\.keyCode === 229\) return;/);
+    assert.match(containerFn[0], /if \(isImeComposing\(event\)\) return;/);
     assert.match(containerFn[0], /if \(event\.key === "Escape"\)\s*\{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*closeSearch\(\);\s*\}/);
     assert.doesNotMatch(containerFn[0], /event\.key === "Enter"/, "容器级监听不应拦截工具条按钮的 Enter 激活");
 
     // 3. 输入框 onKeyDown 保留 Enter / Shift+Enter 上下翻页，不再独占 Escape
     const inputFn = readerSearchSrc.match(/function onKeyDown\(event: KeyboardEvent\): void \{[\s\S]*?\n    \}/);
     assert.ok(inputFn, "onKeyDown should exist for <input> Enter navigation");
-    assert.match(inputFn[0], /if \(event\.isComposing \|\| event\.keyCode === 229\) return;/);
+    assert.match(inputFn[0], /if \(isImeComposing\(event\)\) return;/);
     assert.match(inputFn[0], /if \(event\.key === "Enter"\)/);
     assert.doesNotMatch(inputFn[0], /event\.key === "Escape"/);
 

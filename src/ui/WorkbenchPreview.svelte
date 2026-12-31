@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount, untrack } from "svelte";
     import { openTab } from "siyuan";
     import { showMessage } from "../libs/notice";
@@ -453,7 +454,7 @@
         if (!rootEl.contains(evtTarget) && !rootEl.contains(document.activeElement)) return;
         const target = event.target instanceof Element ? event.target : null;
         const textEntry = Boolean(target?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
-        if (textEntry || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (textEntry || isImeComposing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
         if (Array.from(document.querySelectorAll<HTMLElement>('dialog[open], .b3-dialog, .b3-menu, [role="dialog"], [aria-modal="true"], .glean-dialog')).some((el) => el.getClientRects().length > 0)) return;
 
         const lower = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -712,7 +713,7 @@
     {/if}
     {#if editingUrl && candidate}
         <div class="glean-preview__url">
-            <input class="b3-text-field" type="url" bind:value={urlDraft} disabled={busy} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); saveUrl(); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingUrl = false; } }} />
+            <input class="b3-text-field" type="url" bind:value={urlDraft} disabled={busy} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); saveUrl(); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingUrl = false; } }} />
             <button type="button" class="glean-btn" disabled={busy} onclick={saveUrl}>{t(i18n, "action.save")}</button>
             <button type="button" class="glean-btn glean-btn--ghost" disabled={busy} onclick={() => editingUrl = false}>{t(i18n, "action.cancel")}</button>
         </div>

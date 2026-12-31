@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     /**
      * 安全移出拾遗库确认对话框：
      * 仅清除 custom-clip-status 并写入 custom-clip-unregistered（除非用户勾选允许再次作为候选），
@@ -106,7 +107,7 @@
     }
 
     function handleWindowKeydown(e: KeyboardEvent): void {
-        if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+        if (isImeComposing(e) || e.repeat) return;
         if (e.key === "Escape" && !pending) {
             e.preventDefault();
             e.stopPropagation();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { tick } from "svelte";
     import { showMessage } from "../libs/notice";
     import type { ClipStatus } from "../domain/schema";
@@ -70,7 +71,7 @@
     }
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape" && !busy && selectedCount > 0) {
             if (barEl && document.activeElement && barEl.contains(document.activeElement)) {
                 event.preventDefault();

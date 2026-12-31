@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
 /** 存量迁移器弹窗（T-1102）：步进器（扫描报告→分批回填→完成）+ 统计卡 + 可暂停续跑。 */
 import { onMount, tick } from "svelte";
 import { showMessage } from "../libs/notice";
@@ -418,7 +419,7 @@ function rowDetail(row: MigrateRow): string {
 }
 
 function handleWindowKeydown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     if (event.key === "Escape") {
         if (phase === "running" || discardBusy || Boolean(rowBusyId)) return;
         event.preventDefault();
@@ -582,7 +583,7 @@ $effect(() => {
                 </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>
@@ -656,7 +657,7 @@ $effect(() => {
                 </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>
@@ -702,7 +703,7 @@ $effect(() => {
                     </div>
                     {#if editingRowId === row.id}
                         <div class="glean-candidate-edit">
-                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (event.isComposing || event.keyCode === 229) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
+                            <input class="b3-text-field" type="url" bind:value={manualUrl} disabled={Boolean(rowBusyId)} placeholder={t(i18n, "candidate.urlPlaceholder")} aria-label={t(i18n, "candidate.urlPlaceholder")} onkeydown={(event) => { if (isImeComposing(event)) return; if (event.key === "Enter") { event.preventDefault(); void resolveManual(row, "url"); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); editingRowId = ""; } }} />
                             <button class="glean-btn" disabled={Boolean(rowBusyId)} onclick={() => void resolveManual(row, "url")}>{t(i18n, "action.save")}</button>
                             <button class="glean-btn glean-btn--ghost" disabled={Boolean(rowBusyId)} onclick={() => (editingRowId = "")}>{t(i18n, "action.cancel")}</button>
                         </div>

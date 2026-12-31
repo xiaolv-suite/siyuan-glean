@@ -1,3 +1,4 @@
+import { isImeComposing } from "../../libs/core/lv-ime";
 import { readerShortcut } from "../../domain/reader-shortcuts";
 import { isFindShortcut } from "../../domain/reader-search";
 import { excerptFromSelection } from "../../services/excerpt-service";
@@ -54,7 +55,7 @@ export interface ReaderKeyContext {
 
 /** ReaderTab 全局键盘分发（F11/Alt 组合键/阅读快捷键），状态读写全部经上下文代理。 */
 export function handleReaderKey(event: KeyboardEvent, ctx: ReaderKeyContext): void {
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isImeComposing(event)) return;
     const modalOpen = Array.from(document.querySelectorAll<HTMLElement>('.b3-dialog, .b3-menu, [role="menu"], [role="dialog"], [aria-modal="true"]'))
         .some((element) => element.getClientRects().length > 0);
     if (event.key === "F11") {

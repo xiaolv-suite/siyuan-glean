@@ -8,6 +8,7 @@
  *
  * 本层只做纯函数判定，不读 DOM、不依赖 Svelte；焦点与渲染由 DockPanel 负责。
  */
+import { isImeComposing } from "../libs/core/lv-ime";
 
 export type LibraryKeyboardAction =
     | { type: "move"; delta: 1 | -1 }
@@ -80,7 +81,7 @@ export function resolveLibraryShortcut(
     event: LibraryKeyboardEventLike,
     context: LibraryKeyboardContext = {},
 ): LibraryKeyboardAction | null {
-    if (event.isComposing || event.keyCode === 229) return null;
+    if (isImeComposing(event)) return null;
     if (event.ctrlKey || event.metaKey || event.altKey) return null;
     if (context.overlay || context.textEntry || context.previewPane) return null;
     // 大写字母通常是 Shift+字母，不作为命令；避免 Shift+E 被当成归档。

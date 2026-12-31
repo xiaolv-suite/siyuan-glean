@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     /**
      * 归档后处理三选对话框（T-1866，D-0032 / DATA-CONTRACT §7）。
      * 阅读页签、命令面板、Dock 行、工作台预览与看板的归档按钮都走本对话框；
@@ -112,7 +113,7 @@
     }
 
     function handleWindowKeydown(e: KeyboardEvent): void {
-        if (e.isComposing || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.repeat) return;
         if (e.key === "Escape") {
             if (pending) return;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isImeComposing } from "../libs/core/lv-ime";
     import { onMount, untrack, tick } from "svelte";
     import { showMessage } from "../libs/notice";
     import type { GleanFacade } from "../types";
@@ -111,7 +112,7 @@
     }
 
     function handleWindowKeydown(event: KeyboardEvent): void {
-        if (event.repeat || event.isComposing || event.keyCode === 229) return;
+        if (event.repeat || isImeComposing(event)) return;
         if (event.key === "Escape" && editing && !busy) {
             event.preventDefault();
             event.stopPropagation();
@@ -124,7 +125,7 @@
     }
 
     function handleInputKeydown(event: KeyboardEvent): void {
-        if (event.repeat || event.isComposing || event.keyCode === 229) return;
+        if (event.repeat || isImeComposing(event)) return;
         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
             event.preventDefault();
             void save();
