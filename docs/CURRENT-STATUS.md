@@ -1,9 +1,10 @@
 # 小驴拾遗当前状态
 
-## v2026.12.70 发版准备记录（2026-12-31，未发布）
+## v2026.12.70 发布记录（2026-12-31，已发布，live 待同步）
 
-- 源码版本：`2026.12.70`（发版准备，未发布）。
-- 变更范围：新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用主包 canonical `lv-ui-prefs`（PR #107）；基于根仓 `7bee932a` 同步 Stage B lv-kit 与 lock（generated=45，PR #108，含 notice-kit host bridge `extractAppendIds` 修复，R10-GLEAN-1 转绿）；记录 12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar。
+- 源码版本：`2026.12.70`（已发布；live 待同步）。
+- 变更范围：新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用主包 canonical `lv-ui-prefs`（PR #107）；基于根仓 `7bee932a` 同步 Stage B lv-kit 与 lock（generated=45，PR #108，含 notice-kit host bridge `extractAppendIds` 修复，R10-GLEAN-1 转绿）；记录 12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2026-12-31，v2026.12.70 tag CI Linux，release id 505189553，published 2026-12-31T10:01:41Z）：`package.zip` 2189653 B / SHA-256 `6b6591070eed529ec1149bd638378b794c542071105acfd4a8d1451b8c6ad2c5`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `fcc8623fa52262a4e9da33a2e228fcf3fbc324308dd97b58e1815c30186e2032`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14844 B / SHA-256 `eb179999762e06ef4f178598c986b3007f50aa604d8a9d017acf8b22e106e55b`；Release 另附 `index.css` 569419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`、`index.js` 773941 B / digest `138eb2c06dea9090a03344f63bc2ba9f7d3aaabff7b85ae7e8f75498f77bd76e`、`plugin.json` 3599 B / digest `509fce361ef4db0ed86322be8838fcd5b5d52ce46822133abadac368f4885d57`。
 - 本地验证（2026-12-31）：`pnpm check`、`pnpm test`（2308）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`、bazaar preflight/bazaar-check 以实际执行日志为准。
 ## v2026.12.69 发布记录（2026-12-31，已发布，live 待同步）
 
