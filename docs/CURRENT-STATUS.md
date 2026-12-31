@@ -1,5 +1,10 @@
 # 小驴拾遗当前状态
 
+## v2026.12.70 发版准备记录（2026-12-31，未发布）
+
+- 源码版本：`2026.12.70`（发版准备，未发布）。
+- 变更范围：新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用主包 canonical `lv-ui-prefs`（PR #107）；基于根仓 `7bee932a` 同步 Stage B lv-kit 与 lock（generated=45，PR #108，含 notice-kit host bridge `extractAppendIds` 修复，R10-GLEAN-1 转绿）；记录 12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线）；不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar。
+- 本地验证（2026-12-31）：`pnpm check`、`pnpm test`（2308）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`、bazaar preflight/bazaar-check 以实际执行日志为准。
 ## v2026.12.69 发布记录（2026-12-31，已发布，live 待同步）
 
 - 源码版本：`2026.12.69`（已发布；live 待同步）。

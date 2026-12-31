@@ -1,6 +1,14 @@
-当前发布状态：`v2026.12.69` 已发布 GitHub Release（2026-12-31，release id 504794598，published 2026-12-31T02:08:45Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.70` 为本地发版准备候选（2026-12-31，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.69` 已发布 GitHub Release（2026-12-31，release id 504794598，published 2026-12-31T02:08:45Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
+## v2026.12.70 本地候选快照（2026-12-31，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2026.12.70`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | 新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用 canonical `lv-ui-prefs`（PR #107）；Stage B `7bee932a` lv-kit 同步与 lock（generated=45，PR #108，R10-GLEAN-1 转绿）；12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线） |
+| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
 ## v2026.12.69 已发布资产与门禁（Release 回写）
 
 ## 产物快照

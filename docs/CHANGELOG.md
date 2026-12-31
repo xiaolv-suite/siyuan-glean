@@ -1,5 +1,15 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.70 - 2026-12-31
+
+### daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步
+
+> 承接 `v2026.12.69`。本版为 2026.12.70 统一发版之拾遗仓：新增 `public/lv-kit-compass-daily.js` 共享分包（lock generated=45）；W5-B2 路径 C 三轮 `dock-panel` 复用主包 canonical `lv-ui-prefs`；基于根仓 `7bee932a` 执行 Stage B lv-kit 同步（generated=45，含 notice-kit host bridge `extractAppendIds` 修复，R10-GLEAN-1 转绿）；记录 12.70 公共项（daily 分包、P2 四波/P3-0 契约、A5 夜间体检基线）。不改用户原始 Markdown、预算 JSON 门禁与测试基线，tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar。
+
+- **W5-B2 路径 C 三轮去重（PR #107）**：`dock-panel` 通过 canonical `core/lv-shared-slots.ts` 复用主包 `lv-ui-prefs`，去掉 chunk 内重复副本。
+- **Stage B 同步底座（PR #108）**：基于根仓 `origin/master@7bee932a` 执行 `sync-kit --emit-lock`，`generated=45`（新增 `public/lv-kit-compass-daily.js`；同步 `public/lv-kit-ai-hub.js`、`public/lv-kit-compass.js`、`public/lv-kit-compass-settings.js`、`core/lv-shared-slots.ts`、`lv-safe-mode.ts`、`lv-focus-trap.ts`、`lv-notice-kit.ts`、测试夹具与 lock；`plugin.json publish.resources` 42→43）；`scripts/check-release.mjs` 白名单/必备资源补 daily；新增 `tests/setup-kit-chunks.mjs` 并在 `scripts/run-tests.mjs` 预加载 daily，r9/v41 夹具补最小 `window.__LV_KIT_CHUNKS__` 桥接。
+- **实测体积（全量 build）**：dist gzip 1,488,992→1,497,446（+7,454）；`dist/index.js` 773,941 raw / 256,213 gzip；`package.zip` 2,181,711→2,189,649（+7,938）；新增 `public/lv-kit-compass-daily.js` 47,518 raw / 17,056 gzip；未改预算阈值/pins/release-manifest/sidecar。
+- **验证口径**：`pnpm check`、全量 `pnpm test`（2308 tests，R10-GLEAN-1 通过）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`node scripts/check-redlines.mjs`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.70` tag CI Release 为准。
 ## v2026.12.69 - 2026-12-31
 
 ### 主包路径 C 瘦身与 12.69 Stage B 同步
