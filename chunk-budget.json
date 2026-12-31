@@ -2,7 +2,18 @@
   "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/chunks/*.css + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。2026-12-20 经孙堃批准一次性上调 6 个条目（2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；policy 仍为只降不升。",
   "metric": "raw bytes + node:zlib gzipSync(bytes, { level: 6 }).length",
   "policy": "只降不升：任何分包或 index.css 的 raw/gzip 均不得超过本基线；--update-baseline 只允许下调已有条目、登记新分包或清理已删除分包，拒绝任何上调。新增能力一律进既有懒包/新分包，绝不进 index.ts 主入口。2026-12-20 经孙堃批准一次性上调 6 个条目（dock-panel/onboarding/settings/reader-dialogs/import-dialog/stats-view，用于 2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；一次性例外，policy 仍为只降不升。",
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-31",
+  "budgetExceptions": [
+    {
+      "file": "chunks/settings.js",
+      "raw": 234551,
+      "gzip": 64680,
+      "approvedBy": "孙堃",
+      "approvedAt": "2026-12-31",
+      "reason": "12.71 Stage B 同步 P3-2a–2g sharedSlots 迁移后的共享底座增量（仅此单项按实测刷新，其他阈值不动）",
+      "followUp": "后续 glean settings 瘦身待办"
+    }
+  ],
   "files": {
     "chunks/ai-batch.css": {
       "raw": 9138,
@@ -113,8 +124,8 @@
       "gzip": 5074
     },
     "chunks/settings.js": {
-      "raw": 229134,
-      "gzip": 62353
+      "raw": 234551,
+      "gzip": 64680
     },
     "chunks/stats-view.css": {
       "raw": 20986,
