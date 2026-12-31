@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.69**
+**Current version: v2026.12.70**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,17 +28,21 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.69 Path C Main-Bundle Slimming & 12.69 Stage B Base Sync
+## 📝 Recent Updates · 2026.12.70 Daily Chunk, sharedSlots Round-3 Dedupe & 12.70 Stage B Sync
 
-**v2026.12.69 (2026-12-31)**
+**v2026.12.70 (2026-12-31)**
 
-> This 2026.12.69 unified release for Lv Glean replaces whole-module namespace re-exports of `lv-notice-kit` / `lv-encrypted-notebook` with named imports for actual consumers while keeping the same-named `__lvGlean*` global registries (index.js 781,532→768,266 B raw / 258,120→253,996 B gzip), and syncs the root d993d1eb Stage B lv-kit (generated=44, adding `core/lv-shared-slots.ts` and `core/lv-runtime-v2.ts`). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the official sidecar.
+> This 2026.12.70 unified release for Lv Glean adds the shared `public/lv-kit-compass-daily.js` chunk (lock generated=45), reuses the main bundle's canonical `lv-ui-prefs` in `dock-panel` via `core/lv-shared-slots.ts` in Path C round 3, and syncs the root `7bee932a` Stage B lv-kit (generated=45, including the notice-kit host bridge `extractAppendIds` fix, making R10-GLEAN-1 green). It also records the shared 12.70 baseline (daily chunk, P2 four waves/P3-0 contracts, A5 nightly audit). User Markdown, budget JSON gates and test baselines are untouched; tracked `package.zip.sha256` keeps the v2026.12.69 official sidecar.
 
-- **W5-B2 Path C main-bundle slimming (PR #103)**: `src/index.ts` replaces `import * as lvNoticeKitNamespace` / `import * as lvEncryptedNotebookNamespace` with named imports for actually used exports (12 notice-kit, 7 encrypted-notebook) and builds same-named `__lvGleanNoticeKit` / `__lvGleanEncryptedNotebook` registry objects; other `__lvGlean*` globals stay unchanged; main bundle raw 781,532→768,266 B, gzip 258,120→253,996 B.
-- **Stage B synced base**: runs `sync-kit --emit-lock` from root `origin/master@d993d1eb`, `generated=44` (13 files: new `core/lv-shared-slots.ts` and `core/lv-runtime-v2.ts` projections; cross-directory relative imports rewritten per destination and emitted extensionless; syncs `public/lv-kit-ai-hub.js`, bridge/kit/gate/router/secret-host/theme/ui-prefs, test harness, lock and `.gitattributes`).
-- **Verification**: `pnpm check`, full `pnpm test`, `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, bazaar preflight/check and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.69` tag CI Release.
+- **W5-B2 Path C round-3 dedupe (PR #107)**: `dock-panel` reuses the main bundle's `lv-ui-prefs` through canonical `core/lv-shared-slots.ts`, removing the duplicate copy inside the chunk.
+- **Stage B synced base (PR #108)**: runs `sync-kit --emit-lock` from root `origin/master@7bee932a`, `generated=45` (adds `public/lv-kit-compass-daily.js`; updates `public/lv-kit-ai-hub.js`, `public/lv-kit-compass.js`, `public/lv-kit-compass-settings.js`, `core/lv-shared-slots.ts`, `lv-safe-mode.ts`, `lv-focus-trap.ts`, `lv-notice-kit.ts`, test harness and lock; `plugin.json publish.resources` 42→43); `scripts/check-release.mjs` allows/requires daily; new `tests/setup-kit-chunks.mjs` preloads daily via `scripts/run-tests.mjs`, and r9/v41 fixtures bridge a minimal `window.__LV_KIT_CHUNKS__`.
+- **Measured sizes (full build)**: dist gzip 1,488,992→1,497,446 (+7,454); `dist/index.js` 773,941 B raw / 256,213 B gzip; `package.zip` 2,181,711→2,189,649 (+7,938); new `public/lv-kit-compass-daily.js` 47,518 B raw / 17,056 B gzip; budget thresholds, pins, release manifest and sidecar unchanged.
+- **Verification**: `pnpm check`, full `pnpm test` (2308 tests, R10-GLEAN-1 green), `pnpm build`, `pnpm check:bundle`, `pnpm check:release`, `node scripts/check-redlines.mjs`, `pnpm test:ecosystem:reliability`, `pnpm perf:check`, `pnpm visual:check`, `pnpm test:ui` (axe critical/serious=0) and GH CI results are recorded in `docs/CURRENT-STATUS.md`, `docs/RELEASE-CANDIDATE.md` and `docs/release-readiness.md`; release artifacts follow the actual `v2026.12.70` tag CI Release.
+
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.69 (2026-12-31)**: Path C main-bundle slimming and 12.69 Stage B base sync.
 
 - **v2026.12.68 (2026-12-31)**: Chunk export isolation, Doctor result card contrast and Stage B base sync.
 
