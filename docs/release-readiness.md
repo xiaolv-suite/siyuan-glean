@@ -1,14 +1,18 @@
-当前发布状态：`v2026.12.71` 为本地发版准备候选（2026-12-31，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.70` 已发布 GitHub Release（2026-12-31，release id 505189553，published 2026-12-31T10:01:41Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.71` 已发布 GitHub Release（2026-12-31，release id 505420664，published 2026-12-31T13:52:23Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
-## v2026.12.71 本地候选快照（2026-12-31，未发布）
+## v2026.12.71 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.71`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | 补齐 `__lvGleanNoticeKit` 外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` Stage B lv-kit 同步（generated=45，PR #112，无新增 public 文件名）；P3-2a–2g sharedSlots 公共底座；经批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办 |
-| 验证 | 本地构建与门禁见 `docs/CURRENT-STATUS.md` |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,219,053 B / SHA-256 `6c21d3f69909c926d0e773fa96a838112c8873e0ec3126634d1d24a45d841318` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `9b3fe06cf68b07e1dfd6ccb6c6ef0aba1f7af244bc0c90963c99e3d89efd0dc2`；内容已按 Release 实际资产回写（`6c21d3f69909c926d0e773fa96a838112c8873e0ec3126634d1d24a45d841318  package.zip`） |
+| Release `release-provenance.json` | 14,846 B / SHA-256 `9d26f064d8fb710aa7ea2747bdfc81beea4db75110b57781b36fdece7f6335c8` |
+| Release `index.css` / `index.js` | 569,419 B / digest `fb2e83c95cbfd3edde579d9aa008ee1bd91e200f2c5280446609a782213b7a8d`；777,158 B / digest `2d5a2af9d8aa3ed391a594cb8eac7d82ea4958faa5f35434bcfd93208e509b69` |
+| Release `plugin.json` | 3,599 B / digest `cc5fc586e6ca6fdec7eb93e6bd56b190c67dbba925fb893fcfa9f0226fd7a48f` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；预算配置未改动（仅经批准的 `chunks/settings.js` 例外） |
 ## v2026.12.70 已发布资产与门禁（Release 回写）
 
 ## 产物快照
