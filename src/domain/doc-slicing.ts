@@ -1,5 +1,6 @@
 import type { OutlineItem } from "./outline.ts";
 import { sanitizeSafeHttpUrl } from "./path-sanitize.ts";
+import { formatIalLine } from "../libs/core/lv-ial.ts";
 
 function escapeSliceMarkdownText(text: string): string {
     return String(text ?? "")
@@ -244,7 +245,7 @@ export function buildOutlineMindmapMarkdown(
         lines.push(`> 📖 原文长文：${title}`);
     }
     lines.push("");
-    lines.push(`{: custom-sy-list-mindmap="true" }`);
+    lines.push(formatIalLine({ "custom-sy-list-mindmap": "true" }));
     lines.push(`- 🧠 ${title}`);
     for (const item of outline) {
         const indent = "  ".repeat(Math.max(1, item.level));

@@ -1,6 +1,7 @@
 import type { ReadingPosition } from "./reading-position.ts";
 import type { ClipStatus } from "./schema.ts";
 import { sanitizeSafeHttpUrl } from "./path-sanitize.ts";
+import { formatIalLine } from "../libs/core/lv-ial.ts";
 
 export const META_CALLOUT_SLOT_KEY = "custom-glean-slot" as const;
 export const META_CALLOUT_SLOT_VALUE = "meta-callout" as const;
@@ -157,7 +158,7 @@ export function buildMetaCalloutMarkdown(
     }
 
     // 挂载 IAL 自定义属性，实现幂等定位与原地刷新
-    lines.push(`{: ${META_CALLOUT_SLOT_KEY}="${META_CALLOUT_SLOT_VALUE}" }`);
+    lines.push(formatIalLine({ [META_CALLOUT_SLOT_KEY]: META_CALLOUT_SLOT_VALUE }));
 
     return lines.join("\n");
 }

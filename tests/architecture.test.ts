@@ -20,9 +20,9 @@ test("domain/ 是纯函数层：禁 import svelte/siyuan/api/services/ui", () =>
     for (const file of domainFiles) {
         const source = readFileSync(file, "utf8");
         assert.ok(!/from\s+["'](svelte|siyuan)["']/.test(source), `${file} 禁止 import svelte/siyuan`);
-        // libs/core/lv-ime 是 sync-kit 投影的无 DOM 纯函数共享守卫（T-W2-16），允许 domain 复用；其余 libs 仍禁止反向依赖。
-        const withoutSharedIme = source.replace(/from\s+["']\.\.\/libs\/core\/lv-ime["']/g, "");
-        assert.ok(!/from\s+["']\.\.\/(api|services|ui|libs)/.test(withoutSharedIme), `${file} 禁止反向依赖上层`);
+        // libs/core/lv-ime 与 lv-ial 是 sync-kit 投影的无 DOM 纯函数共享守卫（T-W2-16），允许 domain 复用；其余 libs 仍禁止反向依赖。
+        const withoutSharedCore = source.replace(/from\s+["']\.\.\/libs\/core\/(?:lv-ime|lv-ial)(?:\.ts)?["']/g, "");
+        assert.ok(!/from\s+["']\.\.\/(api|services|ui|libs)/.test(withoutSharedCore), `${file} 禁止反向依赖上层`);
     }
 });
 

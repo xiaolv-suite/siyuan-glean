@@ -1,4 +1,5 @@
 import type { ClipStatus } from "./schema.ts";
+import { formatIalLine } from "../libs/core/lv-ial.ts";
 
 export const DAILY_NOTE_SLOT_KEY = "custom-glean-reading-doc" as const;
 
@@ -56,7 +57,8 @@ export function formatDailyNoteReadingMarkdown(
 ): string {
     const effectiveLabels: DailyNoteLabels = { ...DEFAULT_DAILY_NOTE_LABELS, ...labels };
     const titleText = escapeDailyNoteText(entry.title || effectiveLabels.untitled);
-    const ref = `(( ${entry.docId} '《${titleText}》' ))`;
+    const docId = String(entry.docId ?? "").replace(/[\r\n\u0000-\u001f]+/g, " ").trim();
+    const ref = `(( ${docId} '《${titleText}》' ))`;
     const statusIcon = entry.status === "done" ? `✅ ${effectiveLabels.done}` : `📖 ${effectiveLabels.reading}`;
     const authorText = entry.author?.trim() ? ` · ✍️ ${escapeDailyNoteText(entry.author.trim())}` : "";
     const ratingNum = Math.max(0, Math.min(5, Math.round(entry.rating ?? 0)));
@@ -69,6 +71,6 @@ export function formatDailyNoteReadingMarkdown(
         const cleanSummary = entry.summary.trim().replace(/[\r\n]+/g, " ");
         content += `\n  > 💡 ${escapeDailyNoteText(cleanSummary)}`;
     }
-    content += `\n{: ${DAILY_NOTE_SLOT_KEY}="${entry.docId}" }`;
+    content += `\n${formatIalLine({ [DAILY_NOTE_SLOT_KEY]: docId })}`;
     return content;
 }

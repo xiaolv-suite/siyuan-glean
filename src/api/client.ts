@@ -4,6 +4,7 @@
  */
 import * as siyuan from "siyuan";
 import { CLIP_REQUEST_ID_ATTR } from "../domain/schema";
+import { fetchWithTimeout } from "../libs/core/lv-http";
 
 export { CLIP_REQUEST_ID_ATTR };
 
@@ -862,37 +863,34 @@ export async function checkSiyuanAssetExists(
 ): Promise<boolean | null> {
     const fetchImpl = options.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
     if (!fetchImpl) return null;
-    const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timeoutMs = Number.isFinite(options.timeoutMs) && (options.timeoutMs ?? 0) > 0
         ? options.timeoutMs!
         : GLEAN_ASSET_CHECK_TIMEOUT_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (controller) {
-        timer = setTimeout(() => controller.abort(), timeoutMs);
-    }
     try {
-        const res = await fetchImpl("/api/file/getFile", {
+        return await fetchWithTimeout("/api/file/getFile", {
             method: "POST",
             credentials: "same-origin",
             cache: "no-store",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: `/data/${String(target ?? "").replace(/^\/+/, "")}` }),
-            ...(controller ? { signal: controller.signal } : {}),
+        }, {
+            timeoutMs,
+            fetchFn: fetchImpl,
+            read: async (res) => {
+                if (res.status === 404) return false;
+                if (!res.ok) return null;
+                const contentType = res.headers?.get?.("content-type") || "";
+                if (contentType.includes("application/json")) {
+                    const payload = await res.json().catch(() => null) as { code?: unknown } | null;
+                    if (payload && typeof payload.code === "number") return payload.code === 0;
+                    return Boolean(payload);
+                }
+                try { void res.body?.cancel?.(); } catch { /* ignore body cancel */ }
+                return true;
+            },
         });
-        if (res.status === 404) return false;
-        if (!res.ok) return null;
-        const contentType = res.headers?.get?.("content-type") || "";
-        if (contentType.includes("application/json")) {
-            const payload = await res.json().catch(() => null) as { code?: unknown } | null;
-            if (payload && typeof payload.code === "number") return payload.code === 0;
-            return Boolean(payload);
-        }
-        try { void res.body?.cancel?.(); } catch { /* ignore body cancel */ }
-        return true;
     } catch {
         return null;
-    } finally {
-        if (timer) clearTimeout(timer);
     }
 }
 
@@ -1428,26 +1426,23 @@ export async function findBlockIdByTextInDoc(
 export async function readSiyuanCommentSettings(): Promise<Record<string, unknown> | null> {
     if (typeof fetch !== "function") return null;
     try {
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 3000) : undefined;
-        try {
-            const res = await fetch("/api/file/getFile", {
-                method: "POST",
-                credentials: "same-origin",
-                cache: "no-store",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ path: "/data/storage/petal/siyuan-comment/settings" }),
-                ...(controller ? { signal: controller.signal } : {}),
-            });
-            if (!res.ok) return null;
-            const json = await res.json().catch(() => null);
-            if (!json || typeof json !== "object" || Array.isArray(json)) return null;
-            const obj = json as Record<string, unknown>;
-            if (typeof obj.code === "number" && obj.code !== 0) return null;
-            return obj;
-        } finally {
-            if (timer !== undefined) clearTimeout(timer);
-        }
+        return await fetchWithTimeout<Record<string, unknown> | null>("/api/file/getFile", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: "/data/storage/petal/siyuan-comment/settings" }),
+        }, {
+            timeoutMs: 3000,
+            read: async (res) => {
+                if (!res.ok) return null;
+                const json = await res.json().catch(() => null);
+                if (!json || typeof json !== "object" || Array.isArray(json)) return null;
+                const obj = json as Record<string, unknown>;
+                if (typeof obj.code === "number" && obj.code !== 0) return null;
+                return obj;
+            },
+        });
     } catch {
         return null;
     }
