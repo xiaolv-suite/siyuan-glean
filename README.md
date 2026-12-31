@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.71** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.72** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,20 +28,21 @@
 
 ---
 
-## 📝 最近更新｜2026.12.71 P3 公共底座同步与 12.71 Stage B 同步
+## 📝 最近更新｜2026.12.72 共享原语全收口、无 key 清零、WP2 热区与确定性审计
 
-**v2026.12.71（2026-12-31）**
+**v2026.12.72（2027-01-01）**
 
-> 本版为 2026.12.71 统一发版之拾遗仓：补齐 `__lvGleanNoticeKit` 懒分包外部化命名空间 13 个缺失导出（PR #111）；基于根仓 `4dd62d07` 执行 Stage B lv-kit 同步（lock generated=45，更新 `lv-notice-kit.ts`、`core/lv-doctor.ts`、`core/lv-shared-slots.ts` 与 6 个重建 chunk；无新增 public 文件名，`publish.resources` 不变）；同步 W5-B3 P3-2a–2g 公共底座（累计 55 键迁 canonical sharedSlots）；经孙堃批准仅刷新 `chunks/settings.js` 预算例外（raw 234,551 / gzip 64,680）并记为后续 settings 瘦身待办。不改用户原始 Markdown、tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar。
+> 本版为 2026.12.72 统一发版之拾遗仓：清零 39 处无 key Svelte `{#each}` 并补守门（PR #115）；统一 `isImeComposing`、fetch 超时与外链安全并接入 `lv-ial`/`lv-http`（PR #116/#118/#121）；同步 `ecosystem-reliability` 5 分片 + 薄 shim（PR #117，lock generated=54）；2 个胶囊 `::after` 热区扩至 `-8px` 清掉 2 条 WP2 白名单（PR #119）；补 `repro:audit` 双构建审计与确定性回归（PR #120）；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳（PR #122）。不改用户原始 Markdown 与预算阈值，tracked `package.zip.sha256` 保持上一版官方 sidecar。
 
-- **命名空间补齐（PR #111）**：补齐 `__lvGleanNoticeKit` 懒分包外部化所需的 13 个缺失导出并新增 `tests/w5-a5-notice-kit-namespace.test.ts`。
-- **Stage B 同步底座（PR #112）**：基于根仓 `origin/master@4dd62d07` 执行 `sync-kit --emit-lock`，`generated=45`（更新 `src/libs/lv-notice-kit.ts`、`src/libs/core/lv-doctor.ts`、`src/libs/core/lv-shared-slots.ts`、6 个重建 chunk 与 `.lv-kit.lock.json`；无新增 public 文件名，`publish.resources` 不变）。
-- **分包预算例外（经批准）**：仅 `chunks/settings.js` 按实测刷新为 raw 234,551 / gzip 64,680（原 229,134 / 62,353），`chunk-budget.json` 的 `budgetExceptions` 记录原因（12.71 Stage B 同步 P3-2a–2g sharedSlots 迁移后的共享底座增量）；其他阈值不动；后续 glean settings 瘦身待办。
-- **实测体积（全量 build）**：`dist/index.js` 777,158 raw / 257,587 gzip（ratchet 上限 277,868 B 内）；`package.zip` 2,219,051 B；chunk-budget 33 文件 PASS（raw 3,486,237 / gzip 890,931）。
-- **验证口径**：`pnpm check`、全量 `pnpm test`（2309 tests）、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm perf:check`、`pnpm visual:check`、`pnpm test:ui`（axe critical/serious=0）与 GH CI 结果见 `docs/CURRENT-STATUS.md` / `docs/RELEASE-CANDIDATE.md` / `docs/release-readiness.md`；发布资产以 `v2026.12.71` tag CI Release 为准。
+- **无 key 列表与可靠性测试分片（PR #115/#117）**：`src/**/*.svelte` 39→0 并补守门测试；同步 5 分片可靠性测试与薄 shim（81/81）。
+- **IME / fetch 超时 / 外链安全 / 共享 HTTP/IAL（PR #116/#118/#121）**：keydown IME 守卫统一走 `isImeComposing`；资产检查 fetch 加超时 abort，外链补 `noopener,noreferrer`；接入共享 `lv-ial` / `lv-http`。
+- **WP2 热区、确定性审计与只读/3.8 薄壳（PR #119/#120/#122）**：胶囊热区扩至 `-8px`；新增 `repro:audit` 接 CI post-test；`kernel-readonly` 与 `isKernel38Host` 收敛为共享薄壳，lock generated=54。
+- **实测体积与验证**：`dist/index.js` 780,680 raw / 258,730 gzip；`package.zip` 最终大小与 SHA-256 以 `v2026.12.72` tag CI Release 实际资产为准（tracked sidecar 保持上一版官方值）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.72` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.71（2026-12-31）**：P3 公共底座同步与 12.71 Stage B 同步。
 
 - **v2026.12.70（2026-12-31）**：daily 分包、sharedSlots 三轮去重与 12.70 Stage B 同步。
 
