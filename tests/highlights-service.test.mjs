@@ -206,8 +206,53 @@ test("超过 200 根文档按小批查询，导出回读块也遵守 200 上限"
     assert.ok(queries.every((call) => (call.body.stmt.match(/root_id IN \(([^)]+)\)/)?.[1].match(/'[^']+'/g) ?? []).length <= 200));
     await revalidateHighlights(items);
     const blockReads = fixture.calls.filter((call) => /FROM blocks WHERE id IN/.test(call.body.stmt ?? ""));
-    assert.equal(blockReads.length, 2);
+    assert.equal(blockReads.length, 5);
+    for (const call of blockReads) {
+        const count = (call.body.stmt.match(/id IN \(([^)]+)\)/)?.[1].match(/'[^']+'/g) ?? []).length;
+        assert.ok(count <= 64, `blockReads 单批必须 ≤64: ${count}`);
+        assert.match(call.body.stmt, new RegExp(`ORDER BY id ASC LIMIT ${count}$`));
+    }
     assert.ok(fixture.calls.filter((call) => call.route === "/api/attr/batchGetBlockAttrs").every((call) => call.body.ids.length <= 200));
+});
+
+test("getHighlightBlocks/listHighlightDocuments/listQuoteRoots 大批量按 ≤64 分片并带显式 LIMIT（O6 2027.1.0）", async () => {
+    const fixture = harness();
+    const quoteIds = Array.from({ length: 120 }, (_, i) => quoteId(500 + i));
+    for (const id of quoteIds) fixture.addBlock(id);
+    const docIds = Array.from({ length: 120 }, (_, i) => rootId(500 + i));
+    for (const id of docIds) fixture.addDocument(id);
+    fixture.calls.length = 0;
+    const blocks = await getHighlightBlocks(quoteIds);
+    assert.equal(blocks.length, 120);
+    assert.deepEqual(blocks.map((row) => row.id), [...quoteIds].sort());
+    const blockSql = fixture.calls.filter((call) => call.route === "/api/query/sql" && /FROM blocks WHERE id IN/.test(call.body.stmt));
+    assert.equal(blockSql.length, 3);
+    for (const call of blockSql) {
+        const count = (call.body.stmt.match(/id IN \(([^)]+)\)/)?.[1].match(/'[^']+'/g) ?? []).length;
+        assert.ok(count <= 64);
+        assert.match(call.body.stmt, new RegExp(`ORDER BY id ASC LIMIT ${count}$`));
+    }
+    fixture.calls.length = 0;
+    const docs = await listHighlightDocuments(docIds);
+    assert.equal(docs.length, 120);
+    assert.deepEqual(docs.map((row) => row.id), [...docIds].sort());
+    const docSql = fixture.calls.filter((call) => call.route === "/api/query/sql" && /type = 'd' AND id IN/.test(call.body.stmt));
+    assert.equal(docSql.length, 3);
+    for (const call of docSql) {
+        const count = (call.body.stmt.match(/id IN \(([^)]+)\)/)?.[1].match(/'[^']+'/g) ?? []).length;
+        assert.ok(count <= 64);
+        assert.match(call.body.stmt, new RegExp(`ORDER BY id ASC LIMIT ${count}$`));
+    }
+    fixture.calls.length = 0;
+    const titles = await listQuoteRoots(docIds);
+    assert.equal(titles.size, 120);
+    const rootSql = fixture.calls.filter((call) => call.route === "/api/query/sql" && /type = 'd' AND id IN/.test(call.body.stmt));
+    assert.equal(rootSql.length, 3);
+    for (const call of rootSql) {
+        const count = (call.body.stmt.match(/id IN \(([^)]+)\)/)?.[1].match(/'[^']+'/g) ?? []).length;
+        assert.ok(count <= 64);
+        assert.match(call.body.stmt, new RegExp(`LIMIT ${count}$`));
+    }
 });
 
 test("查询分页失败、重复满页或非数组响应均拒绝，不返回成功的部分列表", async () => {

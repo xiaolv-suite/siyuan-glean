@@ -159,6 +159,7 @@ test("SY4 生产正：冷启动首屏只按页读第 1 页（200 条），下一
     assert.equal(first.hasMore, true);
     assert.deepEqual(fixture.renderPages(), [1], "首屏不得整库翻页");
     assert.equal(fixture.renderPages().length, 1);
+    assert.ok(fixture.calls.some((call) => call.route === "/api/query/sql" && /type='av'/.test(String(call.body?.stmt)) && /LIMIT 2$/.test(String(call.body?.stmt))), "读库 AV 宿主查询必须显式 LIMIT 2");
 
     let index = mergeLibraryPage(emptyIndex(), first.items);
     assert.equal(Object.keys(index.clips).length, 200);

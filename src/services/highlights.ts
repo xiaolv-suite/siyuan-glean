@@ -434,10 +434,11 @@ export async function listLibraryQuotesPage(limit = 500, offset = 0): Promise<Li
 export async function listQuoteRoots(rootIds: string[]): Promise<Map<string, string>> {
     const titles = new Map<string, string>();
     const unique = [...new Set(rootIds)].filter((id) => BLOCK_ID_PATTERN.test(id));
-    for (let offset = 0; offset < unique.length; offset += 200) {
-        const batch = unique.slice(offset, offset + 200);
+    // 单块 ≤64 且带显式 LIMIT，避免引用根文档标题被内核默认 64 行截断。
+    for (let offset = 0; offset < unique.length; offset += 50) {
+        const batch = unique.slice(offset, offset + 50);
         const rows = await querySql<{ id?: unknown; content?: unknown }>(
-            `SELECT id, content FROM blocks WHERE type = 'd' AND id IN (${batch.map((id) => `'${id}'`).join(",")})`,
+            `SELECT id, content FROM blocks WHERE type = 'd' AND id IN (${batch.map((id) => `'${id}'`).join(",")}) LIMIT ${batch.length}`,
         );
         for (const row of rows) {
             if (typeof row.id === "string" && BLOCK_ID_PATTERN.test(row.id)) {
