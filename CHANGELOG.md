@@ -1,5 +1,20 @@
 # 更新日志（CHANGELOG）
 
+## v2027.1.0 - 2027-01-01
+
+### 2027.1.0 · 统一大版本：O6 SQL 无 LIMIT 清零 + 宿主只读/有界日志四原语接入 + kit #99/#100/#102 同步
+
+> 承接 `v2026.12.75`。本版为 2027.1.0 统一发版之拾遗仓：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict；四原语首批接入（宿主只读判断统一 `isHostReadOnly(window)`，ai-log / 诊断环 / 备份轮转 / inbox 回收槽接 `trimBoundedLogEntries`）；同步根仓 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影；`!important` 基线同步 6,697/138。不改用户原始 Markdown、预算阈值与 tracked `package.zip.sha256`（保持 v2026.12.75 Release 值）。
+
+- **O6 SQL 无 LIMIT 清零（PR #132）**：`src/api/av.ts`、`src/api/client.ts`、`src/services/dead-link-audit-service.ts`、`enrich-service.ts`、`excerpt-service.ts`、`highlights.ts`、`library-paged-reader.ts`、`lifecycle-service.ts` 等 9 处改分片/分页 ≤64 或显式 `LIMIT`，新增 `tests/o6-sql-limit-202710.test.mjs`；根仓 O6 门禁默认 strict，8 仓实跑 0 命中。
+- **四原语首批接入（PR #134）**：`src/services/clip-store.ts` 与 `src/ui/ReaderTab.svelte` 宿主只读检查替换为 `isHostReadOnly(window)`（保留文档 IAL / Protyle disabled 只读语义）；`enrich-service.ts` ai-log（50 条）、`domain/diagnostic-ring.ts`（capacity 1..200）、`backup-service.ts`（每日备份 7 份轮转）、`inbox-recovery.ts`（50 槽淘汰最旧且保护当前保存项）接 `trimBoundedLogEntries`，新增 `tests/w3-primitives-glean.test.ts`。
+- **kit 投影同步（PR #132 / #133）**：同步根仓 kit #99/#100 四原语加固（`lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus` 与 B8 `ecosystem-bridge-kit` unknown fail-closed）及 kit #102 `lv-ai-router` / `lv-secret-host` host-readonly 收口投影；`.lv-kit.lock.json` 刷新（generated=54 不变）。
+- **红线基线（PR #131）**：`scripts/important-baseline.json` 同步根仓 PR #98 的 `!important` 基线 6,697/138。
+- **生态同发版（2027.1.0）**：八仓统一——SQL 无 LIMIT 清零 + O6 默认 strict、B8 unknown fail-closed、四原语加固与 8 仓只读/有界日志首批接入、雷切 JS→TS 70/70、T-W4-07 PR4 共享内核契约 fixture 与 speed 首仓接入、`!important` 6,697/138、lv-cards kernel timeout 清理。
+- **本地构建（2027-01-01，Windows TZ=UTC，v2027.1.0 发版准备）**：`dist/index.js` 784,913 B（gzip 260,064 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,597 B（version 2027.1.0）、`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.75 Release 值等 Linux Release 回写）；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）。
+- **版本与文档**：`package.json`、`plugin.json`、`src/domain/schema.ts`（`PLUGIN_VERSION`）、双语 README、根目录与 docs 下 CHANGELOG、`docs/CURRENT-STATUS.md`、`docs/RELEASE-CANDIDATE.md`、`docs/release-readiness.md`、`docs/releases/release-notes-2027.1.0.md` 与 `docs/v2027.1.0-change-log.md` 同步 `2027.1.0`；README 仅最新 `v2027.1.0` 直显，`v2026.12.75` 移入折叠区。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 以实际执行日志为准；发布资产以 `v2027.1.0` tag CI Release 为准。
+
 ## v2026.12.75 - 2027-01-01
 
 ### Stage B sync-kit（kit #94）：共享底座投影与 lock 同步（本仓无业务源码改动）

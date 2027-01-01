@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.75** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2027.1.0** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,18 +28,23 @@
 
 ---
 
-## 📝 最近更新｜2026.12.75 Stage B sync-kit（kit #94）：共享底座投影与 lock 同步
+## 📝 最近更新｜2027.1.0 统一大版本：O6 SQL 清零 + 宿主只读/有界日志四原语接入 + kit #99/#100/#102 同步
 
-**v2026.12.75（2027-01-01）**
+**v2027.1.0（2027-01-01）**
 
-> 本版为 2026.12.75 统一发版之拾遗仓：同步根仓 kit #94 投影（`lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts`）与 `.lv-kit.lock.json`（PR #128，generated=54 不变）；根仓 PR #95 O6 `sql-select-without-limit` 静态门禁（默认 warn + strict 开关）纳入 12.75 生态基线。本仓 12.75 无业务源码改动，不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 已按 Release 实际资产回写。
+> 本版为 2027.1.0 统一发版之拾遗仓：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict；四原语首批接入（宿主只读判断统一 `isHostReadOnly(window)`，ai-log / 诊断环 / 备份轮转 / inbox 回收槽接 `trimBoundedLogEntries`）；同步根仓 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影；同步 `!important` 基线 6,697/138。不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 保持 v2026.12.75 Release 值。
 
-- **Stage B sync-kit 投影同步（PR #128）**：同步根仓 kit #94 的 `lv-batch-write.ts`（默认/错误处理加固）、`lv-http.ts`（clone 超时竞争修复）、`lv-sync-safe-persist.ts`（B1 dispose/卸载前冲刷能力）与 `.lv-kit.lock.json` 3 个投影哈希（generated=54，sourceCommit 保持 `2397956b`）；不新增 public 文件名，`publish.resources` 不变。
-- **O6 SQL 无 LIMIT 静态门禁（根仓 PR #95）**：生态级 `sql-select-without-limit` 默认 warn + `--sql-limit-strict` / `XIAOLV_SQL_LIMIT_MODE=strict` 开关上线；本仓 12.75 无新增业务代码，复扫存量命中（含 highlightQuery IN≤200、listQuoteRoots batch 200 等）已在根仓复扫报告登记，留待后续清理/白名单。
-- **实测体积与验证**：`dist/index.js` 780,719 raw / 258,721 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`dist/plugin.json` 3,599 B（version 2026.12.75）；`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.75` tag CI Release 实际资产为准，tracked `package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
+- **O6 SQL 无 LIMIT 清零（PR #132）**：`av.ts`、`client.ts`、`dead-link-audit-service.ts`、`enrich-service.ts`、`excerpt-service.ts`、`highlights.ts`、`library-paged-reader.ts`、`lifecycle-service.ts` 等 9 处改分片/分页 ≤64 或显式 `LIMIT`，新增 `tests/o6-sql-limit-202710.test.mjs`；根仓 O6 门禁默认 strict，8 仓实跑 0 命中。
+- **四原语首批接入（PR #134）**：`clip-store.ts` 与 `ReaderTab.svelte` 宿主只读检查改 `isHostReadOnly(window)`（保留文档 IAL / Protyle disabled 语义）；`enrich-service.ts` ai-log（50 条）、`diagnostic-ring.ts`（capacity 1..200）、`backup-service.ts`（每日备份 7 份轮转）、`inbox-recovery.ts`（50 槽保护当前保存项）接 `trimBoundedLogEntries`。
+- **kit 投影同步（PR #132 / #133）**：同步 `lv-boundary-schema`/`lv-bounded-log`/`lv-host-readonly`/`lv-window-bus`、B8 `ecosystem-bridge-kit` unknown fail-closed 与 `lv-ai-router`/`lv-secret-host` host-readonly 收口投影；`.lv-kit.lock.json` 刷新（generated=54 不变）。
+- **红线基线（PR #131）**：`scripts/important-baseline.json` 同步 `!important` 6,697/138。
+- **生态同发版（2027.1.0）**：SQL 无 LIMIT 清零 + O6 默认 strict、B8 unknown fail-closed、四原语加固与 8 仓首批接入、雷切 JS→TS 70/70、T-W4-07 PR4 共享契约 fixture 与 speed 首仓接入、`!important` 6,697/138、lv-cards kernel timeout 清理。
+- **实测体积与验证**：`dist/index.js` 784,913 raw / 260,064 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`dist/plugin.json` 3,597 B（version 2027.1.0）；`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2027.1.0` tag CI Release 实际资产为准，tracked `package.zip.sha256` 保持 v2026.12.75 Release 值）；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.75（2027-01-01）**：Stage B sync-kit（kit #94）共享底座投影与 lock 同步（PR #128），无业务源码改动。
 
 - **v2026.12.74（2027-01-01）**：WP2 共享 kit 收尾——lv-ui 浅色 muted 对比度 `#26262ea3 → #26262eb0`、notice-kit 7 处小字号统一 12px 与 Stage B sync-kit（PR #125）。
 

@@ -1,4 +1,15 @@
-当前发布状态：`v2026.12.75` 已发布 GitHub Release（2027-01-01，release id 506316930，published 2027-01-01T09:31:34Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2027.1.0` 为本地发版准备候选（2027-01-01，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.75` 已发布 GitHub Release（2027-01-01，release id 506316930，published 2027-01-01T09:31:34Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+
+
+## v2027.1.0 本地候选快照（2027-01-01，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2027.1.0`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | O6 SQL 无 LIMIT 9 处清零 + 根仓 O6 默认 strict（PR #132）；四原语首批接入（PR #134：宿主只读 + ai-log / 诊断环 / 备份轮转 / inbox 回收槽有界日志）；同步 kit #99/#100/#102 投影与 lock（generated=54）；`!important` 基线 6,697/138（PR #131） |
+| 本地快照 | `dist/index.js` 784,913 B（gzip 260,064 B）、`dist/index.css` 569,422 B、`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（Windows TZ=UTC） |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.75 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+
 
 
 ## v2026.12.75 已发布资产与门禁（Release 回写）

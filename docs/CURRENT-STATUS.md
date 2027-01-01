@@ -1,5 +1,12 @@
 # 小驴拾遗当前状态
 
+## v2027.1.0 发版准备记录（2027-01-01，未发布）
+
+- 源码版本：`2027.1.0`（发版准备，未发布）。
+- 变更范围：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict（PR #132，8 仓实跑 0 命中）；四原语首批接入（PR #134）：`clip-store.ts` / `ReaderTab.svelte` 宿主只读统一 `isHostReadOnly(window)`，`enrich-service.ts` ai-log 50、`diagnostic-ring.ts` capacity 1..200、`backup-service.ts` 每日备份 7 份轮转、`inbox-recovery.ts` 50 槽接 `trimBoundedLogEntries`；同步 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影（PR #132/#133，generated=54 不变）；`!important` 基线同步 6,697/138（PR #131）。不改用户原始 Markdown/预算阈值，tracked `package.zip.sha256` 保持 v2026.12.75 Release 值。
+- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 784,913 B（gzip 260,064 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,597 B（version 2027.1.0）、`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）。
+- 验证口径：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 GH CI 以实际执行日志为准。
+
 ## v2026.12.75 发布记录（2027-01-01，已发布，live 待同步）
 
 - 源码版本：`2026.12.75`（已发布；live 待同步）。
