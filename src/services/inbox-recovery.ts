@@ -1,5 +1,6 @@
 import type { Plugin } from "siyuan";
 import { INBOX_RECOVERY_FILE, advanceInboxRecovery, parseInboxRecovery, type InboxRecovery } from "../domain/inbox-recovery";
+import { trimBoundedLogEntries } from "../libs/core/lv-bounded-log";
 
 export const INBOX_RECOVERY_STORE_FILE = "inbox-recovery-store.json";
 export const INBOX_RECOVERY_BROADCAST_CHANNEL = "siyuan-glean-inbox-recovery-v1";
@@ -202,10 +203,19 @@ export async function saveInboxRecovery(
             return {} as Record<string, InboxRecovery>;
         });
         map[copy.shorthandId] = copy;
-        const keys = Object.keys(map);
-        if (keys.length > MAX_RECOVERY_SLOTS) {
-            const oldest = Object.values(map).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
-            if (oldest && oldest.shorthandId !== copy.shorthandId) delete map[oldest.shorthandId];
+        const trimmed = trimBoundedLogEntries(Object.values(map), {
+            maxEntries: MAX_RECOVERY_SLOTS,
+            order: "oldest-first",
+            timestampKeys: ["updatedAt"],
+        });
+        const keptIds = new Set(trimmed.map((entry) => entry.shorthandId));
+        if (!keptIds.has(copy.shorthandId)) {
+            // 当前保存项即使 updatedAt 较旧也必须保留：挤掉最旧的非当前项，保持 50 槽上限。
+            if (trimmed.length >= MAX_RECOVERY_SLOTS) keptIds.delete(trimmed[0].shorthandId);
+            keptIds.add(copy.shorthandId);
+        }
+        for (const key of Object.keys(map)) {
+            if (!keptIds.has(key)) delete map[key];
         }
         checkStorageResponse(await plugin.saveData(INBOX_RECOVERY_STORE_FILE, map));
         await syncLegacyInboxRecoveryFile(plugin, map);

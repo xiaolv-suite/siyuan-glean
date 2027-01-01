@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isImeComposing } from "../libs/core/lv-ime";
+    import { isHostReadOnly } from "../libs/core/lv-host-readonly";
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
     import { createReaderSpeechController } from "./reader/reader-speech";
@@ -799,10 +800,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
     const toggleSpeechPause = speechController.toggleSpeechPause;
     const setSpeechRate = speechController.setSpeechRate;
     function isCurrentDocReadonly(): boolean {
-        if (typeof window !== "undefined") {
-            const sy = (window as unknown as { siyuan?: { isReadOnly?: boolean; isPublish?: boolean; config?: { readonly?: boolean } } }).siyuan;
-            if (sy?.isReadOnly === true || sy?.isPublish === true || sy?.config?.readonly === true) return true;
-        }
+        if (typeof window !== "undefined" && isHostReadOnly(window)) return true;
         if (docAttrReadonly || context?.readonly) return true;
         const inst = protyleInstance as { protyle?: { disabled?: boolean }; disabled?: boolean } | null;
         if (inst?.protyle?.disabled === true || inst?.disabled === true) return true;

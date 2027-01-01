@@ -7,6 +7,7 @@ import { batchReadClipAttrs, ClipRestoreError, readClipAttributeSnapshot, reconc
 import { loadSettings, normalizeSettings, saveSettings, settingsEqual, SettingsConflictError, type GleanSettings } from "./settings";
 import { loadUiPrefs, normalizeUiPrefs, saveUiPrefs, UiPrefsConflictError, type UiPrefs } from "./prefs";
 import { traceDiagnostic } from "./diagnostic-ring";
+import { trimBoundedLogEntries } from "../libs/core/lv-bounded-log";
 
 export type RestoreRowState = "ready" | "missing" | "internal" | "unavailable" | "applied" | "changed" | "unknown" | "skipped" | "conflict";
 
@@ -177,6 +178,16 @@ function sortDailyBackupFilenames(names: Iterable<string>): string[] {
         .map((entry) => entry.name);
 }
 
+/** 以文件日期为时间戳走统一有界裁剪，保留最新 maxEntries 份（同日期按原排序稳定保留）。 */
+function trimDailyBackupFilenames(names: Iterable<string>, maxEntries = DAILY_BACKUP_RETENTION): string[] {
+    const ranked = sortDailyBackupFilenames(names).map((name) => ({ name, at: dailyBackupDate(name) ?? "" }));
+    return trimBoundedLogEntries(ranked, {
+        maxEntries,
+        order: "newest-first",
+        timestampKeys: ["at"],
+    }).map((entry) => entry.name);
+}
+
 function pluginStorageDirectoryName(plugin: Plugin): string {
     const raw = typeof (plugin as { name?: unknown }).name === "string" ? (plugin as { name: string }).name : "";
     return /^[a-z0-9][a-z0-9_-]{0,127}$/i.test(raw) ? raw : "siyuan-glean";
@@ -217,7 +228,7 @@ export async function runDailyAutoBackup(
             ...directoryBackups,
             ...snapshots.map((snapshot) => snapshot.filename).filter((name): name is string => typeof name === "string"),
         ]);
-        const retained = candidateFiles.slice(0, DAILY_BACKUP_RETENTION);
+        const retained = trimDailyBackupFilenames(candidateFiles);
         if (!retained.includes(filename)) {
             if (retained.length >= DAILY_BACKUP_RETENTION) retained[retained.length - 1] = filename;
             else retained.push(filename);
