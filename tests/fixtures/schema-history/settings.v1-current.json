@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "anchorNotebooks": ["20261201000000-nb00001"],
+  "rootPath": "/04-小驴拾遗",
+  "snapshotOnCapture": true,
+  "ai": {
+    "enrichMode": "manual",
+    "enrichDailyCap": 20,
+    "dedupOnEnrich": false,
+    "relatedWhileReading": true,
+    "formattingEnabled": false,
+    "authorSuggestionEnabled": false,
+    "questionCardEnabled": false,
+    "articleQuestionEnabled": false,
+    "readerAiEnabled": true,
+    "presetActions": true,
+    "channel": "siyuan",
+    "customBaseUrl": "",
+    "customModel": "",
+    "customSecretName": "glean"
+  },
+  "resurface": {
+    "dailyCount": 3,
+    "includeDoneHighlights": false
+  },
+  "inboxQuota": 50,
+  "staleDays": 90,
+  "migrateBatchSize": 25,
+  "cloudInboxEnabled": false,
+  "autoTriageEnabled": true,
+  "integration": {
+    "checkinEnabled": false,
+    "checkinItemId": "",
+    "bridgeWriteEnabled": false,
+    "bridgeReadEnabled": true,
+    "dailyNoteEnabled": false,
+    "flashcardDeck": "拾遗卡片"
+  },
+  "reader": {
+    "nativeTab": false,
+    "defaultMode": "read"
+  }
+}

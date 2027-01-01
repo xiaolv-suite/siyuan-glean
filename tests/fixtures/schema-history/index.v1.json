@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "updatedAt": "2027-01-02T00:00:00.000Z",
+  "clips": {
+    "20261004120000-aaaaaaa": {
+      "id": "20261004120000-aaaaaaa",
+      "title": "备份文章",
+      "hpath": "/阅读/备份文章",
+      "box": "20261004110000-nnnnnnn",
+      "status": "done",
+      "url": "https://example.com/backup-article",
+      "site": "example.com",
+      "tags": ["阅读"],
+      "src": "web",
+      "time": "20261004120000",
+      "doneTime": "20261005120000",
+      "words": 1200,
+      "minutes": 4,
+      "priority": 3,
+      "rating": 0,
+      "favorite": true,
+      "surfaced": "20261006120000",
+      "summary": "备份文章摘要",
+      "snapshot": "",
+      "aiTags": ["信息"],
+      "contentType": "fulltext",
+      "timeSource": "source",
+      "updated": "2027-01-02T00:00:00.000Z"
+    }
+  },
+  "candidates": {
+    "20261004130000-bbbbbbb": {
+      "id": "20261004130000-bbbbbbb",
+      "title": "候选文章",
+      "hpath": "/阅读/候选文章",
+      "box": "20261004110000-nnnnnnn",
+      "updated": "2027-01-02T00:00:00.000Z",
+      "url": "https://example.com/candidate",
+      "site": "example.com",
+      "tags": [],
+      "evidence": ["source-line"],
+      "missing": ["status"]
+    }
+  }
+}

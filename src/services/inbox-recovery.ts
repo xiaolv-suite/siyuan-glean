@@ -1,6 +1,7 @@
 import type { Plugin } from "siyuan";
 import { INBOX_RECOVERY_FILE, advanceInboxRecovery, parseInboxRecovery, type InboxRecovery } from "../domain/inbox-recovery";
 import { trimBoundedLogEntries } from "../libs/core/lv-bounded-log";
+import { createWindowInvalidationBus, type LvWindowInvalidationBus } from "../libs/core/lv-window-bus";
 
 export const INBOX_RECOVERY_STORE_FILE = "inbox-recovery-store.json";
 export const INBOX_RECOVERY_BROADCAST_CHANNEL = "siyuan-glean-inbox-recovery-v1";
@@ -117,21 +118,26 @@ export function publishInboxRecoverySync(
     payload: Omit<InboxRecoverySyncMessage, "senderId" | "updatedAt">,
     options: { senderId?: string } = {},
 ): void {
-    if (typeof BroadcastChannel !== "function") return;
-    let channel: BroadcastChannel | null = null;
+    let bus: LvWindowInvalidationBus | null = null;
     try {
-        channel = new BroadcastChannel(INBOX_RECOVERY_BROADCAST_CHANNEL);
+        bus = createWindowInvalidationBus({
+            channel: INBOX_RECOVERY_BROADCAST_CHANNEL,
+            onInvalidate: () => {},
+        });
         const msg: InboxRecoverySyncMessage = {
             ...payload,
             map: sanitizeRecoveryMap(payload.map),
             senderId: options.senderId || "",
             updatedAt: new Date().toISOString(),
         };
-        channel.postMessage(msg);
+        // 失效信封（lv-window-bus）只携带 reason 字符串，这里以 JSON 载荷保留原有
+        // 「saved/cleared + map/recovery」完整同步语义；BroadcastChannel 不可用时
+        // 由 kit 自动降级 localStorage + storage 事件，两者都不可用时静默 no-op。
+        bus.notify(JSON.stringify(msg));
     } catch {
-        // BroadcastChannel 不可用时静默降级，依赖后续 loadAllInboxRecoveries 对账
+        // 广播不可用时静默降级，依赖后续 loadAllInboxRecoveries 对账
     } finally {
-        try { channel?.close?.(); } catch { /* ignore */ }
+        try { bus?.dispose(); } catch { /* ignore */ }
     }
 }
 
@@ -139,13 +145,6 @@ export function subscribeInboxRecoverySync(
     onSync: (message: InboxRecoverySyncMessage) => void,
     options: { senderId?: string } = {},
 ): () => void {
-    if (typeof BroadcastChannel !== "function") return () => {};
-    let channel: BroadcastChannel | null = null;
-    try {
-        channel = new BroadcastChannel(INBOX_RECOVERY_BROADCAST_CHANNEL);
-    } catch {
-        return () => {};
-    }
     const handleRaw = (raw: unknown) => {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
         const data = raw as Partial<InboxRecoverySyncMessage>;
@@ -170,23 +169,25 @@ export function subscribeInboxRecoverySync(
             updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "",
         });
     };
-    const onMessageEvent = (event: MessageEvent<unknown>) => handleRaw(event?.data);
-    if (typeof channel.addEventListener === "function") {
-        channel.addEventListener("message", onMessageEvent as EventListener);
-    } else {
-        channel.onmessage = onMessageEvent;
+    let bus: LvWindowInvalidationBus | null = null;
+    try {
+        bus = createWindowInvalidationBus({
+            channel: INBOX_RECOVERY_BROADCAST_CHANNEL,
+            onInvalidate: (message) => {
+                const reason = typeof message.reason === "string" ? message.reason : "";
+                if (!reason) return;
+                try {
+                    handleRaw(JSON.parse(reason));
+                } catch {
+                    // 非本协议载荷（旧版/外部广播）忽略
+                }
+            },
+        });
+    } catch {
+        return () => {};
     }
     return () => {
-        try {
-            if (typeof channel?.removeEventListener === "function") {
-                channel.removeEventListener("message", onMessageEvent as EventListener);
-            } else if (channel) {
-                channel.onmessage = null;
-            }
-            channel?.close?.();
-        } catch {
-            // ignore
-        }
+        try { bus?.dispose(); } catch { /* ignore */ }
     };
 }
 

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "taskId": "migrate-20261013000000-abc1234",
+  "rows": [
+    { "id": "20261013000000-aaaaaaa", "state": "ok" },
+    { "id": "20261013000001-ccccccc", "state": "manual", "conflictDocId": "20261013000002-ddddddd" }
+  ],
+  "cursor": 1,
+  "finished": false
+}
