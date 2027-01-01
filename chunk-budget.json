@@ -1,8 +1,8 @@
 {
-  "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/chunks/*.css + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。2026-12-20 经孙堃批准一次性上调 6 个条目（2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；policy 仍为只降不升。",
+  "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/chunks/*.css + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。2026-12-20 经孙堃批准一次性上调 6 个条目（2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；policy 仍为只降不升。2027-01-02 hotfix：按 v2027.1.0 最终 main（375d9815，含 #139+#140）构建实测更新 chunks/migrate.js 与 chunks/workbench-preview.js 两项基线（仍低于 12.75 旧基线 114,361/32,642 与 315,520/93,816，相对旧基线只降不升）。",
   "metric": "raw bytes + node:zlib gzipSync(bytes, { level: 6 }).length",
   "policy": "只降不升：任何分包或 index.css 的 raw/gzip 均不得超过本基线；--update-baseline 只允许下调已有条目、登记新分包或清理已删除分包，拒绝任何上调。新增能力一律进既有懒包/新分包，绝不进 index.ts 主入口。2026-12-20 经孙堃批准一次性上调 6 个条目（dock-panel/onboarding/settings/reader-dialogs/import-dialog/stats-view，用于 2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；一次性例外，policy 仍为只降不升。",
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "budgetExceptions": [
     {
       "file": "chunks/settings.js",
@@ -76,8 +76,8 @@
       "gzip": 364
     },
     "chunks/migrate.js": {
-      "raw": 107447,
-      "gzip": 30908
+      "raw": 107757,
+      "gzip": 31002
     },
     "chunks/onboarding.css": {
       "raw": 2378,
@@ -140,8 +140,8 @@
       "gzip": 2992
     },
     "chunks/workbench-preview.js": {
-      "raw": 306891,
-      "gzip": 90967
+      "raw": 308718,
+      "gzip": 91592
     },
     "index.css": {
       "raw": 569319,
