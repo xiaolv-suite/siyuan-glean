@@ -268,7 +268,7 @@ export async function loadSettings(plugin: Plugin, options: { strict?: boolean }
         if (!gate.ok) {
             if (gate.code === "empty") return { ...DEFAULT_SETTINGS };
             if (quarantineRaw !== null && typeof plugin.saveData === "function") {
-                try { await plugin.saveData(SETTINGS_QUARANTINE_FILE, quarantineRaw); } catch { /* isolation best-effort */ }
+                try { await plugin.saveData(SETTINGS_QUARANTINE_FILE, quarantineRaw); } catch (error) { console.warn("[g] quarantine save failed:", error); }
             }
             throw new Error(`settings boundary rejected: ${gate.code}${gate.error ? `: ${gate.error}` : ""}`);
         }

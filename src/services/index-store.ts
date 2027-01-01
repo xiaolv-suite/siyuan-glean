@@ -189,7 +189,7 @@ export async function loadIndex(plugin: Plugin, options: { strict?: boolean; sho
         });
         if (!gate.ok || !gate.value) {
             if (quarantineRaw !== null && typeof plugin.saveData === "function") {
-                try { await plugin.saveData(INDEX_QUARANTINE_FILE, quarantineRaw); } catch { /* isolation best-effort */ }
+                try { await plugin.saveData(INDEX_QUARANTINE_FILE, quarantineRaw); } catch (error) { console.warn("[g] quarantine save failed:", error); }
             }
             throw new Error(`index boundary rejected: ${gate.code}${gate.error ? `: ${gate.error}` : ""}`);
         }

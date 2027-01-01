@@ -234,7 +234,7 @@ async function loadMigrateProgressUnlocked(plugin: Plugin): Promise<MigrateProgr
                 try {
                     const rawText = typeof raw === "string" ? raw : JSON.stringify(raw);
                     if (typeof rawText === "string") await plugin.saveData(MIGRATE_PROGRESS_QUARANTINE_FILE, rawText);
-                } catch { /* isolation best-effort */ }
+                } catch (error) { console.warn("[g] quarantine save failed:", error); }
             }
             throw error;
         }
