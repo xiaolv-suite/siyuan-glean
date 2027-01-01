@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.75**
+**Current version: v2027.1.0**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,18 +28,23 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.75 Stage B sync-kit (kit #94): Shared Base Projections & Lock Sync
+## 📝 Recent Updates · 2027.1.0 Unified Release: O6 SQL Cleanup + Host Read-Only & Bounded-Log Primitives + Kit #99/#100/#102 Sync
 
-**v2026.12.75 (2027-01-01)**
+**v2027.1.0 (2027-01-01)**
 
-> This 2026.12.75 unified release for Lv Glean syncs root kit #94 projections (`lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts`) and `.lv-kit.lock.json` (PR #128, `generated=54` unchanged); the root PR #95 O6 `sql-select-without-limit` static gate (default warn plus strict switches) lands in the 12.75 ecosystem baseline. This repo has no business-source changes in 12.75; user Markdown and budget thresholds stay unchanged; tracked `package.zip.sha256` has been written back from the actual Release assets.
+> This 2027.1.0 unified release for Lv Glean clears 9 SQL-without-LIMIT queries and joins the root O6 default-strict gate; integrates the first four-primitives batch (host read-only via `isHostReadOnly(window)`, ai-log / diagnostic ring / backup rotation / inbox recovery via `trimBoundedLogEntries`); syncs root kit #99/#100 (four primitives hardening + B8 bridge unknown fail-closed) and kit #102 host-readonly projections; and syncs the `!important` baseline to 6,697/138. User Markdown and budget thresholds stay unchanged; tracked `package.zip.sha256` keeps the v2026.12.75 Release value.
 
-- **Stage B sync-kit projection sync (PR #128)**: syncs root kit #94 `lv-batch-write.ts` (default/error-handling hardening), `lv-http.ts` (clone timeout race fix), `lv-sync-safe-persist.ts` (B1 dispose/pre-unload flush capability) and 3 `.lv-kit.lock.json` projection hashes (`generated=54`, sourceCommit remains `2397956b`); no new public filenames and `publish.resources` unchanged.
-- **O6 SQL-without-LIMIT static gate (root PR #95)**: ecosystem-level `sql-select-without-limit` ships with default warn plus `--sql-limit-strict` / `XIAOLV_SQL_LIMIT_MODE=strict` switches; this repo adds no business code in 12.75 and its existing rescan hits (including highlightQuery IN≤200 and listQuoteRoots batch 200) are recorded in the root rescan report for later cleanup/allowlisting.
-- **Measured sizes & verification**: `dist/index.js` 780,719 raw / 258,721 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `dist/plugin.json` 3,599 B (version 2026.12.75); `package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2026.12.75` tag CI Release, tracked `package.zip.sha256` has been written back from the actual Release assets); chunk-budget 33 files PASS; `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
+- **O6 SQL-without-LIMIT cleanup (PR #132)**: 9 queries in `av.ts`, `client.ts`, `dead-link-audit-service.ts`, `enrich-service.ts`, `excerpt-service.ts`, `highlights.ts`, `library-paged-reader.ts` and `lifecycle-service.ts` now use ≤64 sharding / paging or explicit `LIMIT`, with a new `tests/o6-sql-limit-202710.test.mjs`; the root O6 gate defaults to strict and all 8 repos scan with 0 hits.
+- **Four primitives batch 1 (PR #134)**: `clip-store.ts` and `ReaderTab.svelte` host read-only checks now use `isHostReadOnly(window)` (preserving document IAL / Protyle disabled semantics); `enrich-service.ts` ai-log (50), `diagnostic-ring.ts` (capacity 1..200), `backup-service.ts` (daily backup 7-copy rotation) and `inbox-recovery.ts` (50 slots, current item protected) use `trimBoundedLogEntries`.
+- **Kit projection sync (PR #132 / #133)**: syncs `lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus`, B8 `ecosystem-bridge-kit` unknown fail-closed and `lv-ai-router` / `lv-secret-host` host-readonly projections; `.lv-kit.lock.json` refreshed (`generated=54` unchanged).
+- **Redlines baseline (PR #131)**: syncs `scripts/important-baseline.json` to `!important` 6,697/138.
+- **Ecosystem release (2027.1.0)**: SQL-without-LIMIT cleanup + O6 default strict, B8 unknown fail-closed, four-primitives hardening and 8-repo batch-1 integration, speed JS→TS 70/70, T-W4-07 PR4 shared kernel contract fixture and speed first integration, `!important` 6,697/138 and lv-cards kernel timeout cleanup.
+- **Measured sizes & verification**: `dist/index.js` 784,913 raw / 260,064 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `dist/plugin.json` 3,597 B (version 2027.1.0); `package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2027.1.0` tag CI Release, tracked `package.zip.sha256` keeps the v2026.12.75 Release value); chunk-budget 33 files PASS (raw 3,518,566 / gzip 901,602); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.75 (2027-01-01)**: Stage B sync-kit (kit #94) shared base projections and lock sync (PR #128), no business-source changes.
 
 - **v2026.12.74 (2027-01-01)**: WP2 shared-kit closeout — lv-ui light muted contrast `#26262ea3 → #26262eb0`, seven notice-kit sub-12px sizes unified to 12px and Stage B sync-kit (PR #125).
 
