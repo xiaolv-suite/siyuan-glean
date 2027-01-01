@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "id": "20261013000000-aaaaaaa",
+      "title": "旧版剪藏文章",
+      "hpath": "/阅读/旧版剪藏文章",
+      "box": "20261013000000-bbbbbbb",
+      "url": "https://example.com/legacy-1",
+      "site": "example.com",
+      "words": 1200,
+      "minutes": 4,
+      "state": "ok",
+      "contentType": "fulltext",
+      "time": "20261012120000",
+      "timeSource": "source",
+      "evidence": ["url-attribute", "source-line"],
+      "missing": []
+    },
+    {
+      "id": "20261013000001-ccccccc",
+      "title": "带人工决策的旧版剪藏",
+      "hpath": "/阅读/带人工决策的旧版剪藏",
+      "box": "20261013000000-bbbbbbb",
+      "url": "https://example.com/legacy-2",
+      "site": "example.com",
+      "words": 800,
+      "minutes": 3,
+      "state": "pending",
+      "resolution": "url",
+      "allowDuplicate": true,
+      "conflictDocId": "20261013000002-ddddddd",
+      "detail": "用户确认保留第二份"
+    }
+  ],
+  "cursor": 1,
+  "finished": false,
+  "startedAt": "2026-10-13T00:00:00.000Z",
+  "updatedAt": "2026-10-13T00:05:00.000Z"
+}

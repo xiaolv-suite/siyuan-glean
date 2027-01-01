@@ -5,6 +5,7 @@
 import type { Plugin } from "siyuan";
 import { DEFAULT_MIGRATE_BATCH_SIZE, MAX_MIGRATE_BATCH_SIZE } from "../domain/migrate-consts.ts";
 import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
+import { parseLvBoundaryJson, type LvSchema } from "../libs/core/lv-boundary-schema";
 
 export interface GleanSettings {
     version: 1;
@@ -104,6 +105,33 @@ export const DEFAULT_SETTINGS: GleanSettings = {
 };
 
 const SETTINGS_FILE = "settings.json";
+export const SETTINGS_QUARANTINE_FILE = "settings.quarantine.json";
+
+/**
+ * 设置兼容读边界（T-W3-13 第二批）：`version` 只支持 1（仓内历史设置始终为 version:1，
+ * 旧字段 `ai.enrichOnCapture` / `reader.openInTab` 由 normalizeSettings 归一）。
+ * 未知/未来版本 fail-closed，原文隔离到 settings.quarantine.json，绝不按当前 schema 静默改写。
+ */
+const SETTINGS_BOUNDARY_SCHEMA: LvSchema = {
+    type: "object",
+    required: ["version"],
+    properties: {
+        version: { type: "literal", value: 1 },
+        anchorNotebooks: { type: "array", items: { type: "string" }, optional: true },
+        rootPath: { type: "string", optional: true },
+        snapshotOnCapture: { type: "boolean", optional: true },
+        inboxQuota: { type: "number", optional: true },
+        staleDays: { type: "number", optional: true },
+        migrateBatchSize: { type: "number", optional: true },
+        cloudInboxEnabled: { type: "boolean", optional: true },
+        autoTriageEnabled: { type: "boolean", optional: true },
+        ai: { type: "object", additionalProperties: true, optional: true },
+        resurface: { type: "object", additionalProperties: true, optional: true },
+        integration: { type: "object", additionalProperties: true, optional: true },
+        reader: { type: "object", additionalProperties: true, optional: true },
+    },
+    additionalProperties: true,
+};
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
     const parsed = typeof value === "number" && Number.isFinite(value) ? Math.round(value) : Number(value);
@@ -220,7 +248,31 @@ export function settingsEqual(left: GleanSettings, right: GleanSettings): boolea
 export async function loadSettings(plugin: Plugin, options: { strict?: boolean } = {}): Promise<GleanSettings> {
     try {
         const raw = await plugin.loadData(SETTINGS_FILE);
-        return normalizeSettings(raw);
+        if (raw === null || raw === undefined || raw === "") return { ...DEFAULT_SETTINGS };
+        let quarantineRaw: string | null = null;
+        const rawText = typeof raw === "string" ? raw : (() => {
+            try { return JSON.stringify(raw); } catch { return undefined; }
+        })();
+        if (rawText === undefined) throw new Error("settings boundary rejected: invalid-json");
+        const gate = parseLvBoundaryJson<Record<string, unknown>>(rawText, {
+            boundary: "storage-load",
+            schema: SETTINGS_BOUNDARY_SCHEMA,
+            source: SETTINGS_FILE,
+            expectedSchemaVersion: 1,
+            schemaVersionField: "version",
+            quarantine: (input) => {
+                quarantineRaw = input.raw;
+                return SETTINGS_QUARANTINE_FILE;
+            },
+        });
+        if (!gate.ok) {
+            if (gate.code === "empty") return { ...DEFAULT_SETTINGS };
+            if (quarantineRaw !== null && typeof plugin.saveData === "function") {
+                try { await plugin.saveData(SETTINGS_QUARANTINE_FILE, quarantineRaw); } catch { /* isolation best-effort */ }
+            }
+            throw new Error(`settings boundary rejected: ${gate.code}${gate.error ? `: ${gate.error}` : ""}`);
+        }
+        return normalizeSettings(gate.value);
     } catch (error) {
         if (options.strict) throw error;
         return { ...DEFAULT_SETTINGS };

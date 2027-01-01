@@ -1,0 +1,31 @@
+{
+  "format": "siyuan-glean-backup",
+  "version": 1,
+  "createdAt": "2027-01-02T00:00:00.000Z",
+  "pluginVersion": "2027.1.0",
+  "documents": [
+    {
+      "id": "20261004120000-aaaaaaa",
+      "title": "备份文章",
+      "box": "20261004110000-nnnnnnn",
+      "hpath": "/阅读/备份文章",
+      "attrs": {
+        "custom-clip-status": "later",
+        "custom-clip-url": "https://example.com/backup-article",
+        "custom-clip-site": "example.com"
+      }
+    }
+  ],
+  "settings": {
+    "version": 1,
+    "anchorNotebooks": ["20261201000000-nb00001"]
+  },
+  "uiPrefs": {
+    "density": "comfortable"
+  },
+  "index": {
+    "version": 1,
+    "clips": {},
+    "candidates": {}
+  }
+}

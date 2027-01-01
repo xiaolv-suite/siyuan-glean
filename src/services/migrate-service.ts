@@ -59,6 +59,7 @@ export interface MigrateProgressRow {
 }
 
 const PROGRESS_FILE = "migrate-progress.json";
+export const MIGRATE_PROGRESS_QUARANTINE_FILE = "migrate-progress.quarantine.json";
 const progressLocks = new WeakMap<Plugin, Promise<void>>();
 const runtimePlans = new WeakMap<Plugin, Map<string, Map<string, MigrateRow>>>();
 const hydratedPlanDocs = new WeakMap<Plugin, Map<string, Set<string>>>();
@@ -218,14 +219,25 @@ export function parseMigrateProgress(value: unknown): MigrateProgress {
 }
 
 async function loadMigrateProgressUnlocked(plugin: Plugin): Promise<MigrateProgress | null> {
+    let raw: unknown = null;
     try {
-        const raw = await readPluginJsonFile(plugin.name, PROGRESS_FILE);
+        raw = await readPluginJsonFile(plugin.name, PROGRESS_FILE);
         if (raw === null) return null;
         const progress = parseMigrateProgress(raw);
         if (record(raw) && raw.version === 1) await saveProgress(plugin, progress);
         return progress;
     } catch (error) {
-        if (error instanceof MigrateProgressError) throw error;
+        if (error instanceof MigrateProgressError) {
+            // 未知/未来版本：原文隔离到独立文件（不改写/不覆盖原文件），fail-closed。
+            const rawVersion = record(raw) ? raw.version : undefined;
+            if (error.reason === "invalid" && raw !== null && rawVersion !== 1 && rawVersion !== 2 && typeof plugin.saveData === "function") {
+                try {
+                    const rawText = typeof raw === "string" ? raw : JSON.stringify(raw);
+                    if (typeof rawText === "string") await plugin.saveData(MIGRATE_PROGRESS_QUARANTINE_FILE, rawText);
+                } catch { /* isolation best-effort */ }
+            }
+            throw error;
+        }
         throw new MigrateProgressError("readFailed", "迁移进度读取失败");
     }
 }

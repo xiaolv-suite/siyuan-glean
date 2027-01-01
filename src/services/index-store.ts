@@ -9,9 +9,23 @@ import { inspectCandidate, type CandidateEvidence, type CandidateMissing, type C
 import type { ReadingPosition } from "../domain/reading-position.ts";
 import { parseClipAttrs, parseUserTags, type ClipStatus } from "../domain/schema.ts";
 import { scheduleVaultAutoBackup } from "./vault-schedule.ts";
+import { parseLvBoundaryJson, type LvSchema } from "../libs/core/lv-boundary-schema";
 
 const INDEX_FILE = "glean-index.json";
 const INDEX_VERSION = 1;
+export const INDEX_QUARANTINE_FILE = "glean-index.quarantine.json";
+export const INDEX_LEGACY_UNVERSIONED = 0;
+const INDEX_BOUNDARY_SCHEMA: LvSchema = {
+    type: "object",
+    required: ["version"],
+    properties: {
+        version: { type: "literal", value: 1 },
+        updatedAt: { type: "string", optional: true },
+        clips: { type: "object", additionalProperties: true, optional: true },
+        candidates: { type: "object", additionalProperties: true, optional: true },
+    },
+    additionalProperties: true,
+};
 
 export interface ClipIndexEntry {
     id: string;
@@ -154,7 +168,32 @@ export async function loadIndex(plugin: Plugin, options: { strict?: boolean; sho
             persistedContentFingerprints.delete(plugin);
             return emptyIndex();
         }
-        const index = raw as Partial<GleanIndex>;
+        // 兼容读门禁：历史无 version 字段的旧索引按 v0 迁移到 v1；未知/未来版本 fail-closed 并隔离原文。
+        const rawVersion = (raw as { version?: unknown }).version;
+        const gateInput = rawVersion === undefined
+            ? { ...(raw as Record<string, unknown>), version: INDEX_LEGACY_UNVERSIONED }
+            : raw;
+        let quarantineRaw: string | null = null;
+        const gate = parseLvBoundaryJson<Record<string, unknown>>(JSON.stringify(gateInput), {
+            boundary: "storage-load",
+            schema: INDEX_BOUNDARY_SCHEMA,
+            source: INDEX_FILE,
+            expectedSchemaVersion: INDEX_VERSION,
+            schemaVersionField: "version",
+            compatVersions: [INDEX_LEGACY_UNVERSIONED],
+            migrate: (_fromVersion, value) => ({ ...(value as Record<string, unknown>), version: INDEX_VERSION }),
+            quarantine: (input) => {
+                quarantineRaw = input.raw;
+                return INDEX_QUARANTINE_FILE;
+            },
+        });
+        if (!gate.ok || !gate.value) {
+            if (quarantineRaw !== null && typeof plugin.saveData === "function") {
+                try { await plugin.saveData(INDEX_QUARANTINE_FILE, quarantineRaw); } catch { /* isolation best-effort */ }
+            }
+            throw new Error(`index boundary rejected: ${gate.code}${gate.error ? `: ${gate.error}` : ""}`);
+        }
+        const index = gate.value as Partial<GleanIndex>;
         const rawCandidates = asRecord(index.candidates);
         const candidates: Record<string, CandidateEntry> = {};
         for (const [id, value] of Object.entries(rawCandidates as Record<string, Partial<CandidateEntry>>)) {

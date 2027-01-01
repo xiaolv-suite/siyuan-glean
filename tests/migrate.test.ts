@@ -860,3 +860,34 @@ test("执行期 URL 冲突保留 manual 任务，重开后仍可裁决", async (
     assert.equal(saved?.rows[0].conflictDocId, testDocId("exist01"));
     assert.equal(saved?.rows[0].state, "manual");
 });
+
+test("V1→V2 兼容读真实历史快照并写回，未知/未来版本隔离原文", async () => {
+    const service = loadMigrateService({ listAnchorDocs: async () => [], batchGetBlockAttrs: async () => [], exportMdContent: async () => ({ content: "" }), writeClip: async () => ({ attrs: {}, skippedKeys: [] }) });
+    const pluginV1 = memoryPlugin();
+    const v1 = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/schema-history/migrate-progress.v1.json"), "utf8"));
+    pluginV1.seed("migrate-progress.json", v1);
+    const migrated = await service.loadMigrateProgress(pluginV1 as never);
+    assert.equal(migrated?.version, 2);
+    assert.equal(migrated?.rows[0].state, "ok");
+    assert.equal(migrated?.rows[1].state, "manual");
+    assert.equal((pluginV1.saved("migrate-progress.json") as { version: number }).version, 2);
+
+    const pluginV2 = memoryPlugin();
+    const v2 = JSON.parse(readFileSync(resolve(import.meta.dirname, "fixtures/schema-history/migrate-progress.v2.json"), "utf8"));
+    pluginV2.seed("migrate-progress.json", v2);
+    const direct = await service.loadMigrateProgress(pluginV2 as never);
+    assert.equal(direct?.version, 2);
+    assert.equal(direct?.taskId, "migrate-20261013000000-abc1234");
+    assert.equal(pluginV2.saved("migrate-progress.json") && (pluginV2.saved("migrate-progress.json") as { version: number }).version, 2);
+
+    for (const version of [3, 0, "2"]) {
+        const future = { ...v2, version };
+        const pluginFuture = memoryPlugin();
+        pluginFuture.seed("migrate-progress.json", future);
+        await assert.rejects(service.loadMigrateProgress(pluginFuture as never), (error: { reason?: string }) => error.reason === "invalid");
+        const quarantined = pluginFuture.saved("migrate-progress.quarantine.json");
+        assert.equal(typeof quarantined, "string", "未知/未来版本必须隔离原文");
+        assert.deepEqual(JSON.parse(quarantined as string), future);
+        assert.deepEqual(pluginFuture.saved("migrate-progress.json"), future, "隔离不得覆盖原检查点文件");
+    }
+});
