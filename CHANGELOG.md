@@ -1,5 +1,16 @@
 # 更新日志（CHANGELOG）
 
+## v2026.12.75 - 2027-01-01
+
+### Stage B sync-kit（kit #94）：共享底座投影与 lock 同步（本仓无业务源码改动）
+
+> 承接 `v2026.12.74`。本版为 2026.12.75 统一发版之拾遗仓：同步根仓 kit #94 投影 `src/libs/core/lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts` 与 `.lv-kit.lock.json`（PR #128，generated=54 不变）；根仓 PR #95 O6 `sql-select-without-limit` 静态门禁（默认 warn + strict 开关）纳入 12.75 生态基线。本仓 12.75 无业务源码改动，不改用户原始 Markdown、预算阈值与 tracked `package.zip.sha256`（保持 v2026.12.74 Release 值）。
+
+- **Stage B sync-kit（PR #128）**：同步根仓 kit #94 投影 `lv-batch-write.ts`（默认/错误处理加固）、`lv-http.ts`（clone 超时竞争修复）、`lv-sync-safe-persist.ts`（B1 dispose/卸载前冲刷能力）与 lock 3 个哈希（generated=54，sourceCommit 保持 `2397956b`）；不新增 public 文件名，`publish.resources` 不变。
+- **O6 SQL 无 LIMIT 静态门禁（根仓 PR #95）**：生态级 `sql-select-without-limit` 默认 warn + `--sql-limit-strict` / `XIAOLV_SQL_LIMIT_MODE=strict` 开关上线；本仓 12.75 无新增业务代码，复扫存量命中（含 highlightQuery IN≤200、listQuoteRoots batch 200 等）已在根仓复扫报告登记，留待后续清理/白名单。
+- **本地构建（2027-01-01，Windows TZ=UTC，v2026.12.75 发版准备）**：`dist/index.js` 780,719 B（gzip 258,721 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,599 B（version 2026.12.75）、`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.74 Release 值等 Linux Release 回写）；chunk-budget 33 文件 PASS。
+- **验证口径**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 以实际执行日志为准；发布资产以 `v2026.12.75` tag CI Release 为准。
+
 ## v2026.12.74 - 2027-01-01
 
 ### WP2 共享 kit 收尾：lv-ui muted 对比度 + notice-kit 12px 与 Stage B sync-kit

@@ -1,5 +1,8 @@
 # 发布候选复核
 
+> **v2026.12.75 发布候选（2027-01-01）**：v2026.12.75 统一发版之拾遗仓——Stage B sync-kit 投影同步（PR #128）：同步根仓 kit #94 投影 `lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts` 与 lock 哈希（generated=54，sourceCommit 保持 `2397956b`）；根仓 PR #95 O6 `sql-select-without-limit` 静态门禁（默认 warn + strict 开关）纳入生态基线。本仓 12.75 无业务源码改动，不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar（内容 `f7d1036e458b145e6955f457d66cb46750e84a2c3ca180430675715a6f6a8709  package.zip`）。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.75`；正式产物与集市授权口径保持不变。
+>
+
 > **v2026.12.74 发布候选（2027-01-01）**：v2026.12.74 统一发版之拾遗仓——WP2 共享 kit 收尾：同步根仓 PR #90 与 Stage B sync-kit（本仓 PR #125，lv-ui 浅色 muted `#26262ea3 → #26262eb0` 对比度 4.48→5.23，notice-kit 7 处小字号统一 12px，lock generated=54 哈希更新）；根仓 wp2 白名单 8→4。不改用户原始 Markdown、业务代码与预算阈值；tracked `package.zip.sha256` 已按 v2026.12.74 Release 实际资产回写（78 B asset SHA-256 `53f326a49b00a1785db93008fb5bdead357d9b0f99dfd4f1b216326a73539033`；内容 `f7d1036e458b145e6955f457d66cb46750e84a2c3ca180430675715a6f6a8709  package.zip`）。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2026.12.74`；正式产物与集市授权口径保持不变。
 >
 

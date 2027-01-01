@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.74** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.75** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,18 +28,20 @@
 
 ---
 
-## 📝 最近更新｜2026.12.74 WP2 共享 kit 收尾：lv-ui 浅色 muted 对比度与 notice-kit 12px
+## 📝 最近更新｜2026.12.75 Stage B sync-kit（kit #94）：共享底座投影与 lock 同步
 
-**v2026.12.74（2027-01-01）**
+**v2026.12.75（2027-01-01）**
 
-> 本版为 2026.12.74 统一发版之拾遗仓：同步根仓 WP2 共享 kit 修复（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`、notice-kit 7 处 <12px 字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希更新（PR #125）；根仓 wp2 白名单清到剩 4 条已批准例外。不改用户原始 Markdown、业务代码与预算阈值；tracked `package.zip.sha256` 已按 Release 实际资产回写。
+> 本版为 2026.12.75 统一发版之拾遗仓：同步根仓 kit #94 投影（`lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts`）与 `.lv-kit.lock.json`（PR #128，generated=54 不变）；根仓 PR #95 O6 `sql-select-without-limit` 静态门禁（默认 warn + strict 开关）纳入 12.75 生态基线。本仓 12.75 无业务源码改动，不改用户原始 Markdown、预算阈值与 tracked `package.zip.sha256`（保持 v2026.12.74 Release 值）。
 
-- **WP2 共享 kit 同步（根仓 PR #90 / 本仓 PR #125）**：lv-ui 浅色 muted 对比度由 4.48→5.23（surface 4.63→5.44、sunken 4.30→4.99；暗色 `#ececf3a8` 不变）；notice-kit `.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / capsule-action / `.lv-entry-moon` 7 处小字号统一 12px；`.lv-kit.lock.json` 同步 3 个投影哈希（generated=54）。
-- **WP2 白名单收口**：根仓 `scripts/gates/wp2-whitelist.json` 8→4（清 4 条打卡 B 类项，保留 4 条已批准例外）；本仓 `wp2-gates` 0 failures / 0 unused。
-- **实测体积与验证**：`dist/index.js` 780,676 raw / 258,724 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.74` tag CI Release 实际资产为准，tracked `package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
+- **Stage B sync-kit 投影同步（PR #128）**：同步根仓 kit #94 的 `lv-batch-write.ts`（默认/错误处理加固）、`lv-http.ts`（clone 超时竞争修复）、`lv-sync-safe-persist.ts`（B1 dispose/卸载前冲刷能力）与 `.lv-kit.lock.json` 3 个投影哈希（generated=54，sourceCommit 保持 `2397956b`）；不新增 public 文件名，`publish.resources` 不变。
+- **O6 SQL 无 LIMIT 静态门禁（根仓 PR #95）**：生态级 `sql-select-without-limit` 默认 warn + `--sql-limit-strict` / `XIAOLV_SQL_LIMIT_MODE=strict` 开关上线；本仓 12.75 无新增业务代码，复扫存量命中（含 highlightQuery IN≤200、listQuoteRoots batch 200 等）已在根仓复扫报告登记，留待后续清理/白名单。
+- **实测体积与验证**：`dist/index.js` 780,719 raw / 258,721 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`dist/plugin.json` 3,599 B（version 2026.12.75）；`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.75` tag CI Release 实际资产为准，tracked `package.zip.sha256` 保持 v2026.12.74 Release 值）；chunk-budget 33 文件 PASS；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.74（2027-01-01）**：WP2 共享 kit 收尾——lv-ui 浅色 muted 对比度 `#26262ea3 → #26262eb0`、notice-kit 7 处小字号统一 12px 与 Stage B sync-kit（PR #125）。
 
 - **v2026.12.72（2027-01-01）**：共享原语全收口、39 处无 key `{#each}` 清零、WP2 热区与确定性审计。
 

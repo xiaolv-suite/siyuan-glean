@@ -1,4 +1,15 @@
-当前发布状态：`v2026.12.74` 已发布 GitHub Release（2027-01-01，release id 506137266，published 2027-01-01T04:49:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.75` 为本地发版准备候选（2027-01-01，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.74` 已发布 GitHub Release（2027-01-01，release id 506137266，published 2027-01-01T04:49:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+
+
+## v2026.12.75 本地候选快照（2027-01-01，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2026.12.75`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | Stage B sync-kit（PR #128）：同步根仓 kit #94 投影 `lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts` 与 lock 3 个哈希（generated=54）；根仓 PR #95 O6 SQL 无 LIMIT 静态门禁纳入生态基线；本仓无业务源码改动 |
+| 本地快照 | `dist/index.js` 780,719 B（gzip 258,721 B）、`dist/index.css` 569,422 B、`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（Windows TZ=UTC） |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+
 
 
 ## v2026.12.74 已发布资产与门禁（Release 回写）
