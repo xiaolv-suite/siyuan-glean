@@ -1,14 +1,18 @@
-当前发布状态：`v2026.12.72` 为本地发版准备候选（2027-01-01，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.71` 已发布 GitHub Release（2026-12-31，release id 505420664，published 2026-12-31T13:52:23Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.72` 已发布 GitHub Release（2027-01-01，release id 505958150，published 2027-01-01T00:07:13Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
-## v2026.12.72 本地候选快照（2027-01-01，未发布）
+## v2026.12.72 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.72`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | 无 key `{#each}` 39→0（PR #115）、`isImeComposing`/fetch/外链/`lv-ial`/`lv-http`（PR #116/#118/#121）、可靠性测试 5 分片（PR #117，lock=54）、WP2 热区（PR #119）、`repro:audit`（PR #120）、`kernel-readonly`/`isKernel38Host` 薄壳（PR #122） |
-| 本地快照 | `dist/index.js` 780,680 B（gzip 258,730 B）、`package.zip` 2,228,169 B / SHA-256 `b7433477e7010ca450562ee0f6f12b505f99e3028c747afeee0e48702a7941fe`（Windows TZ=UTC） |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,228,169 B / SHA-256 `b7433477e7010ca450562ee0f6f12b505f99e3028c747afeee0e48702a7941fe` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `5fda5da15bac1b359e24f65a82a658516a79b8cd710b62c5115a57d8b3fee0f8`；内容已按 Release 实际资产回写（`b7433477e7010ca450562ee0f6f12b505f99e3028c747afeee0e48702a7941fe  package.zip`） |
+| Release `release-provenance.json` | 14,846 B / SHA-256 `b79e14d4bf9a5622fb8a1b4ddcff810985f244be67050444c0399bfcac403d45` |
+| Release `index.css` / `index.js` | 569,422 B / digest `e18db821190472ff0e301c9aa8c97182b75e0686d1e073d549d733730436d6f1`；780,680 B / digest `67bf852ffba50e09925d965d01b504f78ddb887a4e2a650aeaed0bff7d3bc09d` |
+| Release `plugin.json` | 3,599 B / digest `58e36b5ea32869b609f8e7aa4303f0092df804e06bf50d333b1a11f0fe95408f` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；预算配置未改动（仅经批准的 `chunks/settings.js` 例外） |
 
 ## v2026.12.71 已发布资产与门禁（Release 回写）
 
