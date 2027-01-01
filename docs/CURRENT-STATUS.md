@@ -1,10 +1,11 @@
 # 小驴拾遗当前状态
 
-## v2027.1.0 发版准备记录（2027-01-01，未发布）
+## v2027.1.0 发布记录（2027-01-01，已发布，live 待同步）
 
-- 源码版本：`2027.1.0`（发版准备，未发布）。
-- 变更范围：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict（PR #132，8 仓实跑 0 命中）；四原语首批接入（PR #134）：`clip-store.ts` / `ReaderTab.svelte` 宿主只读统一 `isHostReadOnly(window)`，`enrich-service.ts` ai-log 50、`diagnostic-ring.ts` capacity 1..200、`backup-service.ts` 每日备份 7 份轮转、`inbox-recovery.ts` 50 槽接 `trimBoundedLogEntries`；同步 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影（PR #132/#133，generated=54 不变）；`!important` 基线同步 6,697/138（PR #131）。不改用户原始 Markdown/预算阈值，tracked `package.zip.sha256` 保持 v2026.12.75 Release 值。
-- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 784,913 B（gzip 260,064 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,597 B（version 2027.1.0）、`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）。
+- 源码版本：`2027.1.0`（已发布；live 待同步）。
+- 变更范围：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict（PR #132，8 仓实跑 0 命中）；四原语首批接入（PR #134）：`clip-store.ts` / `ReaderTab.svelte` 宿主只读统一 `isHostReadOnly(window)`，`enrich-service.ts` ai-log 50、`diagnostic-ring.ts` capacity 1..200、`backup-service.ts` 每日备份 7 份轮转、`inbox-recovery.ts` 50 槽接 `trimBoundedLogEntries`；同步 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影（PR #132/#133，generated=54 不变）；`!important` 基线同步 6,697/138（PR #131）。不改用户原始 Markdown/预算阈值，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2027-01-01，v2027.1.0 tag CI Linux，release id 506655805，published 2027-01-01T16:20:03Z）：`package.zip` 2234628 B / SHA-256 `d8a3a37ebbc220754318bf8cb2988ef36d2dd832aaa7d473d961f86f6c7aad60`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `a821e1f73e9310589f72699cbb6364acbc07c7fdc8851ecf2c89c62fd2b25234`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14842 B / SHA-256 `219082b6e35d9a5bff53c897420936b64730fb16ff2941bf500832726e7b853a`；Release 另附 `index.css` 569422 B / digest `e18db821190472ff0e301c9aa8c97182b75e0686d1e073d549d733730436d6f1`、`index.js` 784913 B / digest `6b31c169208eeb9a6a411047ee2427d738de94e4d0bbf42688ea7f289095c934`、`plugin.json` 3597 B / digest `c09a550860cbf4f677b22d80dc996f3bb6afd34f8841b8307a3a9a3a7f7e61ab`。
+- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 784,913 B（gzip 260,064 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,597 B（version 2027.1.0）、`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（本地 Windows TZ=UTC 快照，与 Release 字节数差 7 B、散列不同，以 Release 为准；`package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）。
 - 验证口径：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 GH CI 以实际执行日志为准。
 
 ## v2026.12.75 发布记录（2027-01-01，已发布，live 待同步）

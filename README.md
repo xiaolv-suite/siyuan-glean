@@ -32,14 +32,14 @@
 
 **v2027.1.0（2027-01-01）**
 
-> 本版为 2027.1.0 统一发版之拾遗仓：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict；四原语首批接入（宿主只读判断统一 `isHostReadOnly(window)`，ai-log / 诊断环 / 备份轮转 / inbox 回收槽接 `trimBoundedLogEntries`）；同步根仓 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影；同步 `!important` 基线 6,697/138。不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 保持 v2026.12.75 Release 值。
+> 本版为 2027.1.0 统一发版之拾遗仓：O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict；四原语首批接入（宿主只读判断统一 `isHostReadOnly(window)`，ai-log / 诊断环 / 备份轮转 / inbox 回收槽接 `trimBoundedLogEntries`）；同步根仓 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影；同步 `!important` 基线 6,697/138。不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **O6 SQL 无 LIMIT 清零（PR #132）**：`av.ts`、`client.ts`、`dead-link-audit-service.ts`、`enrich-service.ts`、`excerpt-service.ts`、`highlights.ts`、`library-paged-reader.ts`、`lifecycle-service.ts` 等 9 处改分片/分页 ≤64 或显式 `LIMIT`，新增 `tests/o6-sql-limit-202710.test.mjs`；根仓 O6 门禁默认 strict，8 仓实跑 0 命中。
 - **四原语首批接入（PR #134）**：`clip-store.ts` 与 `ReaderTab.svelte` 宿主只读检查改 `isHostReadOnly(window)`（保留文档 IAL / Protyle disabled 语义）；`enrich-service.ts` ai-log（50 条）、`diagnostic-ring.ts`（capacity 1..200）、`backup-service.ts`（每日备份 7 份轮转）、`inbox-recovery.ts`（50 槽保护当前保存项）接 `trimBoundedLogEntries`。
 - **kit 投影同步（PR #132 / #133）**：同步 `lv-boundary-schema`/`lv-bounded-log`/`lv-host-readonly`/`lv-window-bus`、B8 `ecosystem-bridge-kit` unknown fail-closed 与 `lv-ai-router`/`lv-secret-host` host-readonly 收口投影；`.lv-kit.lock.json` 刷新（generated=54 不变）。
 - **红线基线（PR #131）**：`scripts/important-baseline.json` 同步 `!important` 6,697/138。
 - **生态同发版（2027.1.0）**：SQL 无 LIMIT 清零 + O6 默认 strict、B8 unknown fail-closed、四原语加固与 8 仓首批接入、雷切 JS→TS 70/70、T-W4-07 PR4 共享契约 fixture 与 speed 首仓接入、`!important` 6,697/138、lv-cards kernel timeout 清理。
-- **实测体积与验证**：`dist/index.js` 784,913 raw / 260,064 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`dist/plugin.json` 3,597 B（version 2027.1.0）；`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2027.1.0` tag CI Release 实际资产为准，tracked `package.zip.sha256` 保持 v2026.12.75 Release 值）；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
+- **实测体积与验证**：`dist/index.js` 784,913 raw / 260,064 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`dist/plugin.json` 3,597 B（version 2027.1.0）；`package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2027.1.0` tag CI Release 实际资产为准，tracked `package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS（raw 3,518,566 / gzip 901,602）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
