@@ -1,10 +1,11 @@
 # 小驴拾遗当前状态
 
-## v2026.12.74 发版准备记录（2027-01-01，未发布）
+## v2026.12.74 发布记录（2027-01-01，已发布，live 待同步）
 
-- 源码版本：`2026.12.74`（发版准备，未发布）。
-- 变更范围：WP2 共享 kit 收尾——同步根仓 PR #90（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`，notice-kit 7 处小字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希（本仓 PR #125，generated=54）；根仓 wp2 白名单 8→4；不改用户原始 Markdown、业务代码与预算阈值，tracked `package.zip.sha256` 保持 v2026.12.72 Release 值。
-- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 780,676 B（gzip 258,724 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,599 B（version 2026.12.74）、`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）。
+- 源码版本：`2026.12.74`（已发布；live 待同步）。
+- 变更范围：WP2 共享 kit 收尾——同步根仓 PR #90（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`，notice-kit 7 处小字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希（本仓 PR #125，generated=54）；根仓 wp2 白名单 8→4；不改用户原始 Markdown、业务代码与预算阈值，tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2027-01-01，v2026.12.74 tag CI Linux，release id 506137266，published 2027-01-01T04:49:53Z）：`package.zip` 2228363 B / SHA-256 `f7d1036e458b145e6955f457d66cb46750e84a2c3ca180430675715a6f6a8709`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `53f326a49b00a1785db93008fb5bdead357d9b0f99dfd4f1b216326a73539033`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14846 B / SHA-256 `295eb661717b6b4dd808d5ceea1f4fb707d5df8ccfc3333f437026cb8f09a2cb`；Release 另附 `index.css` 569422 B / digest `e18db821190472ff0e301c9aa8c97182b75e0686d1e073d549d733730436d6f1`、`index.js` 780676 B / digest `0bd2ad8f62f884cc1b6c0e546042d31261e47498b016327b57636ebf1ebdd935`、`plugin.json` 3599 B / digest `1313ee455ffd1ef4f772ffe6cfc16fa40254e33685e9c17cc626b90c9d454102`。
+- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 780,676 B（gzip 258,724 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,599 B（version 2026.12.74）、`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（本地 Windows TZ=UTC 快照，与 Release 字节数差 206 B、散列不同，以 Release 为准；`package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）。
 - 验证口径：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 GH CI 以实际执行日志为准。
 ## v2026.12.72 发布记录（2027-01-01，已发布，live 待同步）
 

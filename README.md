@@ -32,11 +32,11 @@
 
 **v2026.12.74（2027-01-01）**
 
-> 本版为 2026.12.74 统一发版之拾遗仓：同步根仓 WP2 共享 kit 修复（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`、notice-kit 7 处 <12px 字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希更新（PR #125）；根仓 wp2 白名单清到剩 4 条已批准例外。不改用户原始 Markdown、业务代码、预算阈值与 tracked `package.zip.sha256`（保持 v2026.12.72 Release 值直至正式发版回写）。
+> 本版为 2026.12.74 统一发版之拾遗仓：同步根仓 WP2 共享 kit 修复（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`、notice-kit 7 处 <12px 字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希更新（PR #125）；根仓 wp2 白名单清到剩 4 条已批准例外。不改用户原始 Markdown、业务代码与预算阈值；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **WP2 共享 kit 同步（根仓 PR #90 / 本仓 PR #125）**：lv-ui 浅色 muted 对比度由 4.48→5.23（surface 4.63→5.44、sunken 4.30→4.99；暗色 `#ececf3a8` 不变）；notice-kit `.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / capsule-action / `.lv-entry-moon` 7 处小字号统一 12px；`.lv-kit.lock.json` 同步 3 个投影哈希（generated=54）。
 - **WP2 白名单收口**：根仓 `scripts/gates/wp2-whitelist.json` 8→4（清 4 条打卡 B 类项，保留 4 条已批准例外）；本仓 `wp2-gates` 0 failures / 0 unused。
-- **实测体积与验证**：`dist/index.js` 780,676 raw / 258,724 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.74` tag CI Release 实际资产为准，tracked sidecar 保持 v2026.12.72 官方值）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
+- **实测体积与验证**：`dist/index.js` 780,676 raw / 258,724 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.74` tag CI Release 实际资产为准，tracked `package.zip.sha256` 已按 Release 实际资产回写）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
