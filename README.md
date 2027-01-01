@@ -8,7 +8,7 @@
 
 100% 数据主权 · 结构化阅读生命周期 · 视线同焦注记 · 划词金句海报 · 学术文献著录
 
-**当前版本：v2026.12.72** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.74** ｜ [📖 官网文档](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) ｜ [English Documentation](README.en-US.md) ｜ [更新日志](CHANGELOG.md)
 
 [![Quality gates](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaolv-suite/siyuan-glean/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
@@ -28,19 +28,20 @@
 
 ---
 
-## 📝 最近更新｜2026.12.72 共享原语全收口、无 key 清零、WP2 热区与确定性审计
+## 📝 最近更新｜2026.12.74 WP2 共享 kit 收尾：lv-ui 浅色 muted 对比度与 notice-kit 12px
 
-**v2026.12.72（2027-01-01）**
+**v2026.12.74（2027-01-01）**
 
-> 本版为 2026.12.72 统一发版之拾遗仓：清零 39 处无 key Svelte `{#each}` 并补守门（PR #115）；统一 `isImeComposing`、fetch 超时与外链安全并接入 `lv-ial`/`lv-http`（PR #116/#118/#121）；同步 `ecosystem-reliability` 5 分片 + 薄 shim（PR #117，lock generated=54）；2 个胶囊 `::after` 热区扩至 `-8px` 清掉 2 条 WP2 白名单（PR #119）；补 `repro:audit` 双构建审计与确定性回归（PR #120）；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳（PR #122）。不改用户原始 Markdown 与预算阈值，tracked `package.zip.sha256` 保持上一版官方 sidecar。
+> 本版为 2026.12.74 统一发版之拾遗仓：同步根仓 WP2 共享 kit 修复（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`、notice-kit 7 处 <12px 字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希更新（PR #125）；根仓 wp2 白名单清到剩 4 条已批准例外。不改用户原始 Markdown、业务代码、预算阈值与 tracked `package.zip.sha256`（保持 v2026.12.72 Release 值直至正式发版回写）。
 
-- **无 key 列表与可靠性测试分片（PR #115/#117）**：`src/**/*.svelte` 39→0 并补守门测试；同步 5 分片可靠性测试与薄 shim（81/81）。
-- **IME / fetch 超时 / 外链安全 / 共享 HTTP/IAL（PR #116/#118/#121）**：keydown IME 守卫统一走 `isImeComposing`；资产检查 fetch 加超时 abort，外链补 `noopener,noreferrer`；接入共享 `lv-ial` / `lv-http`。
-- **WP2 热区、确定性审计与只读/3.8 薄壳（PR #119/#120/#122）**：胶囊热区扩至 `-8px`；新增 `repro:audit` 接 CI post-test；`kernel-readonly` 与 `isKernel38Host` 收敛为共享薄壳，lock generated=54。
-- **实测体积与验证**：`dist/index.js` 780,680 raw / 258,730 gzip；`package.zip` 最终大小与 SHA-256 以 `v2026.12.72` tag CI Release 实际资产为准（tracked sidecar 保持上一版官方值）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.72` tag CI Release 为准。
+- **WP2 共享 kit 同步（根仓 PR #90 / 本仓 PR #125）**：lv-ui 浅色 muted 对比度由 4.48→5.23（surface 4.63→5.44、sunken 4.30→4.99；暗色 `#ececf3a8` 不变）；notice-kit `.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / capsule-action / `.lv-entry-moon` 7 处小字号统一 12px；`.lv-kit.lock.json` 同步 3 个投影哈希（generated=54）。
+- **WP2 白名单收口**：根仓 `scripts/gates/wp2-whitelist.json` 8→4（清 4 条打卡 B 类项，保留 4 条已批准例外）；本仓 `wp2-gates` 0 failures / 0 unused。
+- **实测体积与验证**：`dist/index.js` 780,676 raw / 258,724 gzip；`dist/index.css` 569,422 B；`dist/kernel.js` 37,442 B；`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（本地 Windows TZ=UTC 快照；最终大小与 SHA-256 以 `v2026.12.74` tag CI Release 实际资产为准，tracked sidecar 保持 v2026.12.72 官方值）；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）；`pnpm check`、全量 `pnpm test`、`build`、`check:bundle`、`check:release`、`repro:audit`、`test:ui`（axe 0 critical/serious）、`check-redlines`、`bazaar-release-preflight` 与 `bazaar-check` 见 `docs/CURRENT-STATUS.md`。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
+
+- **v2026.12.72（2027-01-01）**：共享原语全收口、39 处无 key `{#each}` 清零、WP2 热区与确定性审计。
 
 - **v2026.12.71（2026-12-31）**：P3 公共底座同步与 12.71 Stage B 同步。
 
