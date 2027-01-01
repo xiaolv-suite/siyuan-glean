@@ -1,14 +1,18 @@
-当前发布状态：`v2026.12.75` 为本地发版准备候选（2027-01-01，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.74` 已发布 GitHub Release（2027-01-01，release id 506137266，published 2027-01-01T04:49:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.75` 已发布 GitHub Release（2027-01-01，release id 506316930，published 2027-01-01T09:31:34Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
 
-## v2026.12.75 本地候选快照（2027-01-01，未发布）
+## v2026.12.75 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2026.12.75`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | Stage B sync-kit（PR #128）：同步根仓 kit #94 投影 `lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts` 与 lock 3 个哈希（generated=54）；根仓 PR #95 O6 SQL 无 LIMIT 静态门禁纳入生态基线；本仓无业务源码改动 |
-| 本地快照 | `dist/index.js` 780,719 B（gzip 258,721 B）、`dist/index.css` 569,422 B、`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（Windows TZ=UTC） |
-| 说明 | tracked `package.zip.sha256` 保持 v2026.12.74 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,228,663 B / SHA-256 `c3076d5c6188b2b2c23291bf1769cac9d71f24d3a9dfba82cd0b677caa8cf764` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `11af25de98b0dfdeda82eaa505b06ca054f70add0d15263a7a2043113ba9ba89`；内容已按 Release 实际资产回写（`c3076d5c6188b2b2c23291bf1769cac9d71f24d3a9dfba82cd0b677caa8cf764  package.zip`） |
+| Release `release-provenance.json` | 14,846 B / SHA-256 `6b59caf64dacb5982fc31cf8eb34bc6b28b704d6490e6f976c93be0c99cbd15e` |
+| Release `index.css` / `index.js` | 569,422 B / digest `e18db821190472ff0e301c9aa8c97182b75e0686d1e073d549d733730436d6f1`；780,719 B / digest `8a71f7946f1522b43c318b3b76b7d37ae6b15a417c83ef5712ceb67919c3cc37` |
+| Release `plugin.json` | 3,599 B / digest `9932f0a4e7eab9dc6407307db0bbdaf555224c22e91c6169d22d123a7df9293f` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；本地 Windows TZ=UTC 快照 `package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`（与 Release 字节数差 292 B、散列不同，以 Release 为准）；预算配置未改动（仅经批准的 `chunks/settings.js` 例外） |
 
 
 
