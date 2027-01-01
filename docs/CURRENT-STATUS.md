@@ -1,5 +1,12 @@
 # 小驴拾遗当前状态
 
+## v2026.12.75 发版准备记录（2027-01-01，未发布）
+
+- 源码版本：`2026.12.75`（发版准备，未发布）。
+- 变更范围：Stage B sync-kit 投影同步（PR #128）——同步根仓 kit #94 投影 `src/libs/core/lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts` 与 `.lv-kit.lock.json`（generated=54，sourceCommit 保持 `2397956b`；含 B1 sync-safe dispose/卸载前冲刷能力、B9 lv-http clone 超时竞争修复、B10 batch-write 默认/错误处理加固）；根仓 PR #95 O6 `sql-select-without-limit` 静态门禁（默认 warn + strict 开关）纳入 12.75 生态基线；本仓 12.75 无业务源码改动，不改用户原始 Markdown/预算阈值，tracked `package.zip.sha256` 保持 v2026.12.74 Release 值。
+- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 780,719 B（gzip 258,721 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,599 B（version 2026.12.75）、`package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7`；chunk-budget 33 文件 PASS。
+- 验证口径：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 GH CI 以实际执行日志为准。
+
 ## v2026.12.74 发布记录（2027-01-01，已发布，live 待同步）
 
 - 源码版本：`2026.12.74`（已发布；live 待同步）。

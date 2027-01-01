@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.74**
+**Current version: v2026.12.75**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,18 +28,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.74 WP2 Shared-Kit Closeout: lv-ui Light Muted Contrast & Notice-Kit 12px
+## 📝 Recent Updates · 2026.12.75 Stage B sync-kit (kit #94): Shared Base Projections & Lock Sync
 
-**v2026.12.74 (2027-01-01)**
+**v2026.12.75 (2027-01-01)**
 
-> This 2026.12.74 unified release for Lv Glean syncs the root WP2 shared-kit fix (lv-ui light `--lvx-text-muted` `#26262ea3 → #26262eb0`, seven notice-kit sub-12px sizes unified to 12px) and Stage B `sync-kit` projection/lock hashes (PR #125); the root wp2 whitelist shrinks to the 4 approved exceptions. User Markdown, business code and budget thresholds stay unchanged; tracked `package.zip.sha256` has been written back from the actual Release assets.
+> This 2026.12.75 unified release for Lv Glean syncs root kit #94 projections (`lv-batch-write.ts` / `lv-http.ts` / `lv-sync-safe-persist.ts`) and `.lv-kit.lock.json` (PR #128, `generated=54` unchanged); the root PR #95 O6 `sql-select-without-limit` static gate (default warn plus strict switches) lands in the 12.75 ecosystem baseline. This repo has no business-source changes in 12.75; user Markdown, budget thresholds and tracked `package.zip.sha256` (kept at the v2026.12.74 Release value) stay unchanged.
 
-- **WP2 shared-kit sync (root PR #90 / this repo PR #125)**: lv-ui light muted contrast rises from 4.48→5.23 (surface 4.63→5.44, sunken 4.30→4.99; dark `#ececf3a8` unchanged); `.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / capsule-action / `.lv-entry-moon` now use 12px; `.lv-kit.lock.json` updates 3 projection hashes (`generated=54`).
-- **WP2 whitelist closeout**: root `scripts/gates/wp2-whitelist.json` 8→4 (four checkin B-class entries removed, four approved exceptions kept); this repo passes `wp2-gates` with 0 failures / 0 unused.
-- **Measured sizes & verification**: `dist/index.js` 780,676 raw / 258,724 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2026.12.74` tag CI Release, tracked `package.zip.sha256` has been written back from the actual Release assets); chunk-budget 33 files PASS (raw 3,505,330 / gzip 897,616); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
+- **Stage B sync-kit projection sync (PR #128)**: syncs root kit #94 `lv-batch-write.ts` (default/error-handling hardening), `lv-http.ts` (clone timeout race fix), `lv-sync-safe-persist.ts` (B1 dispose/pre-unload flush capability) and 3 `.lv-kit.lock.json` projection hashes (`generated=54`, sourceCommit remains `2397956b`); no new public filenames and `publish.resources` unchanged.
+- **O6 SQL-without-LIMIT static gate (root PR #95)**: ecosystem-level `sql-select-without-limit` ships with default warn plus `--sql-limit-strict` / `XIAOLV_SQL_LIMIT_MODE=strict` switches; this repo adds no business code in 12.75 and its existing rescan hits (including highlightQuery IN≤200 and listQuoteRoots batch 200) are recorded in the root rescan report for later cleanup/allowlisting.
+- **Measured sizes & verification**: `dist/index.js` 780,719 raw / 258,721 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `dist/plugin.json` 3,599 B (version 2026.12.75); `package.zip` 2,228,371 B / SHA-256 `ce825193ad6bc270405ba78ff2dd1e5740173d8b3b1e086d1fec4ac13d39e9f7` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2026.12.75` tag CI Release, tracked `package.zip.sha256` keeps the v2026.12.74 Release value); chunk-budget 33 files PASS; `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.74 (2027-01-01)**: WP2 shared-kit closeout — lv-ui light muted contrast `#26262ea3 → #26262eb0`, seven notice-kit sub-12px sizes unified to 12px and Stage B sync-kit (PR #125).
 
 - **v2026.12.72 (2027-01-01)**: Shared primitives closeout, 39 unkeyed `{#each}` cleared, WP2 hit-targets and deterministic audit.
 
