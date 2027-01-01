@@ -2,7 +2,7 @@
   "description": "懒分包与全局 CSS 体积预算（GL-07 首版基线，2026-12-16 隔离构建实测；含 chunk-loader 登记 dock-panel 后的完整构建口径）：统计 dist/chunks/*.js + dist/chunks/*.css + dist/index.css 的 raw/gzip；主包 dist/index.js 仍由 bundle-budget.json 门禁约束。2026-12-20 经孙堃批准一次性上调 6 个条目（2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；policy 仍为只降不升。",
   "metric": "raw bytes + node:zlib gzipSync(bytes, { level: 6 }).length",
   "policy": "只降不升：任何分包或 index.css 的 raw/gzip 均不得超过本基线；--update-baseline 只允许下调已有条目、登记新分包或清理已删除分包，拒绝任何上调。新增能力一律进既有懒包/新分包，绝不进 index.ts 主入口。2026-12-20 经孙堃批准一次性上调 6 个条目（dock-panel/onboarding/settings/reader-dialogs/import-dialog/stats-view，用于 2026.12.31 发版，P1 GL/KIT-02 共享代码增长）；一次性例外，policy 仍为只降不升。",
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-01",
   "budgetExceptions": [
     {
       "file": "chunks/settings.js",
@@ -16,136 +16,136 @@
   ],
   "files": {
     "chunks/ai-batch.css": {
-      "raw": 9138,
-      "gzip": 1888
+      "raw": 9137,
+      "gzip": 1885
     },
     "chunks/ai-batch.js": {
-      "raw": 81622,
-      "gzip": 25463
+      "raw": 71759,
+      "gzip": 22927
     },
     "chunks/annotation-editor.css": {
-      "raw": 9289,
-      "gzip": 1873
+      "raw": 9288,
+      "gzip": 1870
     },
     "chunks/annotation-editor.js": {
-      "raw": 27280,
-      "gzip": 8147
+      "raw": 27034,
+      "gzip": 8114
     },
     "chunks/dock-panel.css": {
-      "raw": 8750,
-      "gzip": 1639
+      "raw": 8749,
+      "gzip": 1636
     },
     "chunks/dock-panel.js": {
-      "raw": 504532,
-      "gzip": 133009
+      "raw": 493800,
+      "gzip": 130186
     },
     "chunks/highlight-view.css": {
-      "raw": 20820,
-      "gzip": 3715
+      "raw": 20819,
+      "gzip": 3712
     },
     "chunks/highlight-view.js": {
-      "raw": 240969,
-      "gzip": 65320
+      "raw": 228876,
+      "gzip": 62087
     },
     "chunks/import-dialog.css": {
-      "raw": 1830,
-      "gzip": 548
+      "raw": 1829,
+      "gzip": 545
     },
     "chunks/import-dialog.js": {
-      "raw": 117706,
-      "gzip": 36888
+      "raw": 107464,
+      "gzip": 34080
     },
     "chunks/library-qa.css": {
-      "raw": 3185,
-      "gzip": 824
+      "raw": 3184,
+      "gzip": 821
     },
     "chunks/library-qa.js": {
-      "raw": 78515,
-      "gzip": 27145
+      "raw": 72120,
+      "gzip": 25141
     },
     "chunks/lifecycle-dialogs.css": {
-      "raw": 6973,
-      "gzip": 1435
+      "raw": 6972,
+      "gzip": 1432
     },
     "chunks/lifecycle-dialogs.js": {
-      "raw": 98443,
-      "gzip": 30868
+      "raw": 88899,
+      "gzip": 28283
     },
     "chunks/migrate.css": {
-      "raw": 765,
-      "gzip": 367
+      "raw": 764,
+      "gzip": 364
     },
     "chunks/migrate.js": {
-      "raw": 114361,
-      "gzip": 32642
+      "raw": 107447,
+      "gzip": 30908
     },
     "chunks/onboarding.css": {
-      "raw": 2379,
-      "gzip": 663
+      "raw": 2378,
+      "gzip": 660
     },
     "chunks/onboarding.js": {
-      "raw": 77761,
-      "gzip": 24843
+      "raw": 65847,
+      "gzip": 21498
     },
     "chunks/quote-card.css": {
-      "raw": 8992,
-      "gzip": 1726
+      "raw": 8991,
+      "gzip": 1723
     },
     "chunks/quote-card.js": {
-      "raw": 34137,
-      "gzip": 10287
+      "raw": 28557,
+      "gzip": 8357
     },
     "chunks/reader-dialogs.css": {
-      "raw": 21023,
-      "gzip": 3162
+      "raw": 21022,
+      "gzip": 3159
     },
     "chunks/reader-dialogs.js": {
-      "raw": 192596,
-      "gzip": 58851
+      "raw": 186782,
+      "gzip": 57078
     },
     "chunks/reader-tab.css": {
-      "raw": 12651,
-      "gzip": 2737
+      "raw": 12650,
+      "gzip": 2733
     },
     "chunks/reader-tab.js": {
-      "raw": 519924,
-      "gzip": 143454
+      "raw": 512105,
+      "gzip": 141107
     },
     "chunks/roaming-dialog.css": {
       "raw": 51,
       "gzip": 71
     },
     "chunks/roaming-dialog.js": {
-      "raw": 62483,
-      "gzip": 18194
+      "raw": 53730,
+      "gzip": 15369
     },
     "chunks/settings.css": {
-      "raw": 33068,
-      "gzip": 5074
+      "raw": 33066,
+      "gzip": 5066
     },
     "chunks/settings.js": {
-      "raw": 234551,
-      "gzip": 64680
+      "raw": 234344,
+      "gzip": 64617
     },
     "chunks/stats-view.css": {
-      "raw": 20986,
-      "gzip": 3566
+      "raw": 20985,
+      "gzip": 3563
     },
     "chunks/stats-view.js": {
-      "raw": 198793,
-      "gzip": 54837
+      "raw": 187948,
+      "gzip": 51644
     },
     "chunks/workbench-preview.css": {
-      "raw": 15642,
-      "gzip": 2995
+      "raw": 15641,
+      "gzip": 2992
     },
     "chunks/workbench-preview.js": {
-      "raw": 315520,
-      "gzip": 93816
+      "raw": 306891,
+      "gzip": 90967
     },
     "index.css": {
-      "raw": 570603,
-      "gzip": 76969
+      "raw": 569319,
+      "gzip": 76909
     }
   }
 }

@@ -332,7 +332,15 @@ function stripCssHashUpdateMarker(): Plugin {
         generateBundle(_options, bundle) {
             for (const asset of Object.values(bundle)) {
                 if (asset.type === "asset" && asset.fileName.endsWith(".css") && typeof asset.source === "string") {
-                    asset.source = asset.source.replace(/\/\*\$vite\$:\d+\*\//g, "");
+                    let css = asset.source.replace(/\/\*\$vite\$:\d+\*\//g, "");
+                    // 等价瘦身（2027.1.1 预算收口）：Lightning CSS 会为 color-scheme 作用域注入
+                    // --lightningcss-light/--lightningcss-dark 兼容变量；仅当产物确实使用
+                    // light-dark()/var(--lightningcss-*) 时保留，否则这两段是零引用死代码，移除不改变视觉。
+                    if (!/var\(--lightningcss-|light-dark\(/.test(css)) {
+                        css = css.replace(/--lightningcss-light:\s*;--lightningcss-dark:initial;/g, "");
+                    }
+                    // CSS 末尾换行对解析/渲染无语义影响，统一去除以稳定预算字节。
+                    asset.source = css.replace(/\s+$/, "");
                 }
             }
         },
