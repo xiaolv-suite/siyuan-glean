@@ -846,3 +846,31 @@ test("runDailyAutoBackup 按实际目录保留最新 7 份、清理旧孤儿并 
     assert.equal(fixture.files.has("daily-backup-2026-10-03.json"), true);
     assert.equal(fixture.files.has("settings.json"), true, "清理仅限每日备份文件");
 });
+
+test("runDailyAutoBackup 以日期有界裁剪保留 7 份时仍保护当日备份", async () => {
+    const fixture = harness();
+    const removed = [];
+    fixture.plugin.removeData = async (name) => {
+        removed.push(name);
+        fixture.files.delete(name);
+    };
+    const existingSnapshots = [];
+    for (let i = 1; i <= 7; i += 1) {
+        const date = `2099-01-0${i}`;
+        const filename = `daily-backup-${date}.json`;
+        fixture.files.set(filename, "{}");
+        existingSnapshots.push({ date, filename, count: 1, createdAt: `${date}T00:00:00.000Z` });
+    }
+    fixture.files.set("daily-backup-index.json", { snapshots: existingSnapshots });
+
+    const res = await runDailyAutoBackup(fixture.plugin, normalizeSettings(DEFAULT_SETTINGS));
+    assert.equal(res.ok, true);
+    assert.ok(res.filename);
+    const updatedIndex = fixture.files.get("daily-backup-index.json");
+    assert.equal(updatedIndex.snapshots.length, 7);
+    assert.equal(updatedIndex.snapshots[0].filename, "daily-backup-2099-01-07.json");
+    assert.equal(updatedIndex.snapshots.at(-1).filename, res.filename);
+    assert.equal(new Set(updatedIndex.snapshots.map((snapshot) => snapshot.filename)).size, 7);
+    assert.deepEqual(removed, ["daily-backup-2099-01-01.json"]);
+    assert.equal(fixture.files.has(res.filename), true);
+});

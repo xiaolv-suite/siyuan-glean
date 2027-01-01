@@ -1,4 +1,5 @@
 /** 轻量崩溃面包屑/诊断环：纯函数层，有界、脱敏、绝不记录正文或密钥。 */
+import { trimBoundedLogEntries } from "../libs/core/lv-bounded-log";
 
 export const DIAGNOSTIC_RING_VERSION = 1;
 export const DIAGNOSTIC_RING_CAPACITY = 60;
@@ -140,8 +141,18 @@ export function appendDiagnosticEntry(
         detail: input?.detail,
         memory: input?.memory ?? readDiagnosticMemory(),
     }, now.toISOString());
-    if (!entry) return { ...base, capacity: cap, entries: [...base.entries].slice(-cap) };
-    const entries = [...base.entries, entry].slice(-cap);
+    if (!entry) {
+        return {
+            ...base,
+            capacity: cap,
+            entries: trimBoundedLogEntries(base.entries, { maxEntries: cap, order: "oldest-first", timestampKeys: ["at"] }),
+        };
+    }
+    const entries = trimBoundedLogEntries([...base.entries, entry], {
+        maxEntries: cap,
+        order: "oldest-first",
+        timestampKeys: ["at"],
+    });
     return {
         schema: 1,
         version: DIAGNOSTIC_RING_VERSION,
@@ -158,10 +169,10 @@ export function normalizeDiagnosticRing(raw: unknown, fallbackCapacity = DIAGNOS
     const cap = clampCapacity(value.capacity, clampCapacity(fallbackCapacity));
     const fallbackAt = normalizeIsoTime(value.updatedAt, new Date(0).toISOString());
     const rawEntries = Array.isArray(value.entries) ? value.entries : [];
-    const entries = rawEntries
-        .map((item) => normalizeEntry(item, fallbackAt))
-        .filter((item): item is DiagnosticEntry => Boolean(item))
-        .slice(-cap);
+    const entries = trimBoundedLogEntries(
+        rawEntries.map((item) => normalizeEntry(item, fallbackAt)).filter((item): item is DiagnosticEntry => Boolean(item)),
+        { maxEntries: cap, order: "oldest-first", timestampKeys: ["at"] },
+    );
     return {
         schema: 1,
         version: DIAGNOSTIC_RING_VERSION,

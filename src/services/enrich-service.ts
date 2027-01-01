@@ -6,6 +6,7 @@
  */
 import type { Plugin } from "siyuan";
 import { dispatchUnifiedAiChat } from "./ai-gateway.ts";
+import { trimBoundedLogEntries } from "../libs/core/lv-bounded-log";
 import { embeddingStat, exportMdContent, querySql, semanticSearchBlock, type SemanticSearchHit } from "../api/client";
 import { isInternalDocument } from "../domain/candidate-policy";
 import { stripMarkdown } from "../domain/migrate";
@@ -108,7 +109,11 @@ async function appendLog(plugin: Plugin, docId: string, stage: string, message: 
         const raw = await plugin.loadData(LOG_FILE);
         const entries: LogEntry[] = Array.isArray(raw) ? raw : [];
         entries.push({ at: new Date().toISOString(), docId, stage, message: message.slice(0, 200) });
-        await plugin.saveData(LOG_FILE, entries.slice(-LOG_LIMIT));
+        await plugin.saveData(LOG_FILE, trimBoundedLogEntries(entries, {
+            maxEntries: LOG_LIMIT,
+            order: "oldest-first",
+            timestampKeys: ["at"],
+        }));
     } catch {
         // 日志本身失败就放弃，不影响主流程
     }

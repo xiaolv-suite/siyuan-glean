@@ -475,8 +475,10 @@ test("v3.1 同类真机与电脑端镜像修复: back-to-top避让/移动端去�
     assert.match(apiAi, /getSharedAiRouter/);
     assert.match(aiGateway, /getSharedAiRouter/);
 
-    // 4. Global readonly detection in isCurrentDocReadonly()
-    assert.match(readerTab, /sy\?\.isReadOnly === true \|\| sy\?\.isPublish === true \|\| sy\?\.config\?\.readonly === true/);
+    // 4. Global readonly detection in isCurrentDocReadonly() reuses kit primitive
+    assert.match(readerTab, /import \{ isHostReadOnly \} from "\.\.\/libs\/core\/lv-host-readonly";/);
+    assert.match(readerTab, /isHostReadOnly\(window\)/);
+    assert.doesNotMatch(readerTab, /sy\?\.isReadOnly === true/);
 
     // 5. Desktop .glean-preview__header 100% opaque background
     assert.match(styles, /\.glean-preview__header\s*\{[^}]*background:\s*var\(--glean-card-surface\);/);
