@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2026.12.74 发版准备记录（2027-01-01，未发布）
+
+- 源码版本：`2026.12.74`（发版准备，未发布）。
+- 变更范围：WP2 共享 kit 收尾——同步根仓 PR #90（lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`，notice-kit 7 处小字号统一 12px）与 Stage B `sync-kit` 投影/lock 哈希（本仓 PR #125，generated=54）；根仓 wp2 白名单 8→4；不改用户原始 Markdown、业务代码与预算阈值，tracked `package.zip.sha256` 保持 v2026.12.72 Release 值。
+- 本地构建（2027-01-01，Windows TZ=UTC）：`dist/index.js` 780,676 B（gzip 258,724 B）、`dist/index.css` 569,422 B、`dist/kernel.js` 37,442 B、`dist/plugin.json` 3,599 B（version 2026.12.74）、`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`；chunk-budget 33 文件 PASS（raw 3,505,330 / gzip 897,616）。
+- 验证口径：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release`、`pnpm test:ecosystem:reliability`、`pnpm run repro:audit`、`pnpm test:ui`、`bazaar-release-preflight`、`bazaar-check` 与 GH CI 以实际执行日志为准。
 ## v2026.12.72 发布记录（2027-01-01，已发布，live 待同步）
 
 - 源码版本：`2026.12.72`（已发布；live 待同步）。

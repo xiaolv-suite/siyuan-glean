@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2026.12.72**
+**Current version: v2026.12.74**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,19 +28,20 @@
 
 ---
 
-## 📝 Recent Updates · 2026.12.72 Shared Primitives, Keyed Each, WP2 Touch & Deterministic Audit
+## 📝 Recent Updates · 2026.12.74 WP2 Shared-Kit Closeout: lv-ui Light Muted Contrast & Notice-Kit 12px
 
-**v2026.12.72 (2027-01-01)**
+**v2026.12.74 (2027-01-01)**
 
-> This 2026.12.72 unified release for Lv Glean clears all 39 unkeyed Svelte `{#each}` blocks with a guard test (PR #115); unifies `isImeComposing`, fetch timeout aborts, link safety and shared `lv-ial` / `lv-http` (PR #116/#118/#121); syncs the 5-shard `ecosystem-reliability` suite (PR #117, `generated=54`); expands two capsule `::after` hit areas to `-8px` to clear 2 WP2 whitelist entries (PR #119); adds `repro:audit` deterministic double-build checks (PR #120); and thins `kernel-readonly` / `isKernel38Host` adapters over shared lv-kit (PR #122). User Markdown, budget thresholds and tracked `package.zip.sha256` (previous official sidecar) remain unchanged.
+> This 2026.12.74 unified release for Lv Glean syncs the root WP2 shared-kit fix (lv-ui light `--lvx-text-muted` `#26262ea3 → #26262eb0`, seven notice-kit sub-12px sizes unified to 12px) and Stage B `sync-kit` projection/lock hashes (PR #125); the root wp2 whitelist shrinks to the 4 approved exceptions. User Markdown, business code, budget thresholds and tracked `package.zip.sha256` (kept at the v2026.12.72 Release value) stay unchanged.
 
-- **Keyed each & sharded reliability suite (PR #115/#117)**: `src/**/*.svelte` 39→0 with guard test; syncs 5-shard reliability suite + thin shim (81/81).
-- **IME, fetch timeout, link safety & HTTP/IAL (PR #116/#118/#121)**: unifies keydown IME guards on `isImeComposing`; adds timeout abort on asset check fetch and `noopener,noreferrer` on external links; adopts shared `lv-ial` / `lv-http`.
-- **WP2 hit-targets, deterministic audit & thin adapters (PR #119/#120/#122)**: expands capsule hit areas to `-8px`; wires `repro:audit` in CI post-test; thins `kernel-readonly` and `isKernel38Host` over shared lv-kit (`generated=54`).
-- **Measured sizes & verification**: `dist/index.js` 780,680 raw / 258,730 gzip; final `package.zip` size and SHA-256 follow the actual `v2026.12.72` tag CI Release (tracked sidecar stays at the previous official release); chunk-budget 33 files PASS (raw 3,505,330 / gzip 897,616); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.72` tag CI Release.
+- **WP2 shared-kit sync (root PR #90 / this repo PR #125)**: lv-ui light muted contrast rises from 4.48→5.23 (surface 4.63→5.44, sunken 4.30→4.99; dark `#ececf3a8` unchanged); `.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / capsule-action / `.lv-entry-moon` now use 12px; `.lv-kit.lock.json` updates 3 projection hashes (`generated=54`).
+- **WP2 whitelist closeout**: root `scripts/gates/wp2-whitelist.json` 8→4 (four checkin B-class entries removed, four approved exceptions kept); this repo passes `wp2-gates` with 0 failures / 0 unused.
+- **Measured sizes & verification**: `dist/index.js` 780,676 raw / 258,724 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2026.12.74` tag CI Release, tracked sidecar stays at the v2026.12.72 official value); chunk-budget 33 files PASS (raw 3,505,330 / gzip 897,616); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.72 (2027-01-01)**: Shared primitives closeout, 39 unkeyed `{#each}` cleared, WP2 hit-targets and deterministic audit.
 
 - **v2026.12.71 (2026-12-31)**: P3 shared base and 12.71 Stage B sync.
 

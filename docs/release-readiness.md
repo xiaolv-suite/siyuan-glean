@@ -1,4 +1,15 @@
-当前发布状态：`v2026.12.72` 已发布 GitHub Release（2027-01-01，release id 505958150，published 2027-01-01T00:07:13Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2026.12.74` 为本地发版准备候选（2027-01-01，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2026.12.72` 已发布 GitHub Release（2027-01-01，release id 505958150，published 2027-01-01T00:07:13Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+
+
+## v2026.12.74 本地候选快照（2027-01-01，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2026.12.74`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | WP2 共享 kit 收尾：lv-ui 浅色 `--lvx-text-muted` `#26262ea3 → #26262eb0`（对比度 4.48→5.23）、notice-kit 7 处小字号统一 12px、Stage B sync-kit（PR #125，lock generated=54）；wp2 白名单 8→4 |
+| 本地快照 | `dist/index.js` 780,676 B（gzip 258,724 B）、`dist/index.css` 569,422 B、`package.zip` 2,228,157 B / SHA-256 `22d304d689c60f1429beea9f141cd8228c6581a5c2c7ff5542d51c48655df86f`（Windows TZ=UTC） |
+| 说明 | tracked `package.zip.sha256` 保持 v2026.12.72 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+
 
 
 ## v2026.12.72 已发布资产与门禁（Release 回写）
