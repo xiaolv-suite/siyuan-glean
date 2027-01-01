@@ -303,7 +303,7 @@ export async function exportQuotesToDoc(entries: QuoteEntry[], notebookId: strin
 async function findQuoteExport(notebookId: string, hpath: string): Promise<Array<{ id: unknown; box: unknown; hpath: unknown }>> {
     const safe = (value: string) => value.replace(/'/g, "''");
     const rows = await querySql<{ id: unknown; box: unknown; hpath: unknown }>(
-        `SELECT id, box, hpath FROM blocks WHERE type = 'd' AND box = '${safe(notebookId)}' AND hpath = '${safe(hpath)}'`
+        `SELECT id, box, hpath FROM blocks WHERE type = 'd' AND box = '${safe(notebookId)}' AND hpath = '${safe(hpath)}' LIMIT 2`
     );
     return rows.filter((row) => row.box === notebookId && row.hpath === hpath);
 }

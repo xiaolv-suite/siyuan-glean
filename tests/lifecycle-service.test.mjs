@@ -99,6 +99,7 @@ test("同一目标已有多个宿主时拒绝任取其中一个", async () => {
     current.docs.set("20261014120001-second1", { id: "20261014120001-second1", path: "/folder/【归档】.sy", hpath: "/folder/【归档】", box: "box-ambiguous", title: "【归档】" });
     await assert.rejects(ensureHost(current.plugin, "box-ambiguous", "/folder/article", "archive"), /多个宿主文档/);
     assert.equal(current.calls.filter((call) => call[0] === "create").length, 0);
+    assert.ok(current.calls.filter((call) => call[0] === "sql").every((call) => /LIMIT 2$/.test(call[1])), "宿主查找查询必须显式 LIMIT 2");
 });
 
 test("unresolved create response is not blindly submitted again in the same session", async () => {

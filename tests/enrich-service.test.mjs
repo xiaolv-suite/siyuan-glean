@@ -306,6 +306,8 @@ test("语义查重仅返回真实属性确认的非内部文档，候选、普�
     assert.deepEqual(await findDuplicates(fixture.plugin, fixture.ids.self, fixture.query), [{ id: fixture.ids.confirmed, title: fixture.query }]);
     assert.equal(fixture.calls.some((call) => call.route === "/api/attr/getBlockAttrs"), false);
     assert.equal(fixture.calls.some((call) => call.route === "/api/attr/batchGetBlockAttrs"), true);
+    const sqlCalls = fixture.calls.filter((call) => call.route === "/api/query/sql" && /id IN \(/.test(String(call.body?.stmt)));
+    assert.ok(sqlCalls.length > 0 && sqlCalls.every((call) => /LIMIT \d+$/.test(String(call.body.stmt))), "语义查重 id IN 查询必须显式 LIMIT");
     assert.equal(await usageToday(fixture.plugin), 0);
 });
 

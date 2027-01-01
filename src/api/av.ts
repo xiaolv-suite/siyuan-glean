@@ -404,10 +404,18 @@ export async function findDocByTitle(notebookId: string, title: string): Promise
 
 /** 同名文档全集（T-1987）：宿主身份验证需要逐候选核对属性，不能 LIMIT 1 碰运气。 */
 export async function findDocsByTitle(notebookId: string, title: string): Promise<DocRow[]> {
-    return querySql<DocRow>(
-        `SELECT id, content, hpath, box, updated FROM blocks
-         WHERE type = 'd' AND box = '${sqlQuote(notebookId)}' AND content = '${sqlQuote(title)}'`
-    );
+    const rows: DocRow[] = [];
+    // 分页读取全部同名文档（单页 ≤64 且显式 LIMIT/OFFSET，避免内核默认 64 行截断）。
+    for (let offset = 0; ; offset += 50) {
+        const page = await querySql<DocRow>(
+            `SELECT id, content, hpath, box, updated FROM blocks
+             WHERE type = 'd' AND box = '${sqlQuote(notebookId)}' AND content = '${sqlQuote(title)}'
+             ORDER BY id ASC LIMIT 50 OFFSET ${offset}`
+        );
+        rows.push(...page);
+        if (page.length < 50) break;
+    }
+    return rows;
 }
 
 export { ID_PATTERN };

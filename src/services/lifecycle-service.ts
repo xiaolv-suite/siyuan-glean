@@ -46,7 +46,7 @@ async function untilSettled<T>(probe: () => Promise<T | undefined | null>, timeo
 /** 同目录同名宿主查找（T-1869：同路径 createDocWithMd 静默新建不幂等，必须先 SQL 查）。 */
 async function findHost(box: string, hostHpath: string): Promise<DocRow | null> {
     const rows = await querySql<DocRow>(
-        `SELECT id, path, hpath, box, content AS title FROM blocks WHERE type = 'd' AND box = '${sqlSafe(box)}' AND hpath = '${sqlSafe(hostHpath)}'`
+        `SELECT id, path, hpath, box, content AS title FROM blocks WHERE type = 'd' AND box = '${sqlSafe(box)}' AND hpath = '${sqlSafe(hostHpath)}' LIMIT 2`
     );
     if (rows.length > 1) throw new Error("同一路径存在多个宿主文档，无法安全确认");
     return rows[0] ?? null;

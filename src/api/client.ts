@@ -1110,10 +1110,17 @@ export async function listChildBlocks(id: string): Promise<ChildBlockRow[]> {
     });
 }
 
-function highlightSqlIds(ids: readonly string[]): string {
+function highlightSqlIdList(ids: readonly string[]): string[] {
     if (ids.length > 200 || ids.some((id) => !/^\d{14}-[0-9a-z]{7}$/.test(id))) throw new Error("Invalid highlight IDs");
-    return [...new Set(ids)].map((id) => `'${id}'`).join(",");
+    return [...new Set(ids)];
 }
+
+function highlightSqlIds(ids: readonly string[]): string {
+    return highlightSqlIdList(ids).map((id) => `'${id}'`).join(",");
+}
+
+/** 高亮块/文档批量读取的分片大小：≤64 且带显式 LIMIT，避免内核默认 64 行截断。 */
+const HIGHLIGHT_SQL_ID_CHUNK_SIZE = 50;
 
 async function highlightQuery<T>(stmt: string): Promise<T[]> {
     const data = await kernelPost<T[]>("/api/query/sql", { stmt }, {
@@ -1146,14 +1153,38 @@ export async function listHighlightBlocks(rootDocIds: readonly string[], afterId
     );
 }
 
+async function queryHighlightBlocksByChunks(ids: readonly string[]): Promise<BlockRow[]> {
+    const unique = highlightSqlIdList(ids);
+    if (unique.length === 0) return [];
+    const rows: BlockRow[] = [];
+    for (let offset = 0; offset < unique.length; offset += HIGHLIGHT_SQL_ID_CHUNK_SIZE) {
+        const chunk = unique.slice(offset, offset + HIGHLIGHT_SQL_ID_CHUNK_SIZE);
+        const inList = chunk.map((id) => `'${id}'`).join(",");
+        const part = await highlightQuery<BlockRow>(
+            `SELECT id, content, markdown, type, root_id, box, ial FROM blocks WHERE id IN (${inList}) ORDER BY id ASC LIMIT ${chunk.length}`,
+        );
+        rows.push(...part);
+    }
+    return rows.sort((a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+}
+
 export async function getHighlightBlocks(ids: readonly string[]): Promise<BlockRow[]> {
-    const blocks = highlightSqlIds(ids);
-    return blocks ? highlightQuery<BlockRow>(`SELECT id, content, markdown, type, root_id, box, ial FROM blocks WHERE id IN (${blocks}) ORDER BY id ASC`) : [];
+    return queryHighlightBlocksByChunks(ids);
 }
 
 export async function listHighlightDocuments(ids: readonly string[]): Promise<DocRow[]> {
-    const roots = highlightSqlIds(ids);
-    return roots ? highlightQuery<DocRow>(`SELECT id, content, hpath, box, updated FROM blocks WHERE type = 'd' AND id IN (${roots}) ORDER BY id ASC`) : [];
+    const unique = highlightSqlIdList(ids);
+    if (unique.length === 0) return [];
+    const rows: DocRow[] = [];
+    for (let offset = 0; offset < unique.length; offset += HIGHLIGHT_SQL_ID_CHUNK_SIZE) {
+        const chunk = unique.slice(offset, offset + HIGHLIGHT_SQL_ID_CHUNK_SIZE);
+        const inList = chunk.map((id) => `'${id}'`).join(",");
+        const part = await highlightQuery<DocRow>(
+            `SELECT id, content, hpath, box, updated FROM blocks WHERE type = 'd' AND id IN (${inList}) ORDER BY id ASC LIMIT ${chunk.length}`,
+        );
+        rows.push(...part);
+    }
+    return rows.sort((a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 }
 
 export async function listQuoteBlocks(rootDocId: string, limit = 200): Promise<BlockRow[]> {

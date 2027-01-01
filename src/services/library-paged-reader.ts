@@ -26,7 +26,7 @@ export async function openLibraryPagedReader(settings: GleanSettings): Promise<L
     if (anchorNotebooks.length === 0) return null;
     const boxes = anchorNotebooks.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
     const avRows = await querySql<{ id: string; markdown: string }>(
-        `SELECT id,markdown FROM blocks WHERE type='av' AND parent_id IN(SELECT id FROM blocks WHERE type='d' AND box IN (${boxes}) AND content='读库数据库')`,
+        `SELECT id,markdown FROM blocks WHERE type='av' AND parent_id IN(SELECT id FROM blocks WHERE type='d' AND box IN (${boxes}) AND content='读库数据库') LIMIT 2`,
     ).catch(() => []);
     const avId = avRows.length === 1 ? avRows[0].markdown.match(/data-av-id="([^"]+)"/)?.[1] ?? "" : "";
     if (!avId || !avRows.length || !isValidBlockId(avId)) return null;

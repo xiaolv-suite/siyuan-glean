@@ -256,7 +256,7 @@ async function confirmedSemanticHits(hits: SemanticSearchHit[]): Promise<Duplica
     const [pairs, docs] = await Promise.all([
         batchReadClipAttrs(ids),
         querySql<{ id: string; content: string; hpath: string; type: string }>(
-            `SELECT id, content, hpath, type FROM blocks WHERE type = 'd' AND id IN (${ids.map((id) => `'${id}'`).join(",")})`
+            `SELECT id, content, hpath, type FROM blocks WHERE type = 'd' AND id IN (${ids.map((id) => `'${id}'`).join(",")}) LIMIT ${ids.length}`
         ),
     ]);
     const attrsById = new Map(pairs.map((pair) => [pair.id, parseClipAttrs(pair.attrs)]));

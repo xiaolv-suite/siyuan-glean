@@ -247,6 +247,7 @@ test("创建响应丢失时按确切目标路径对账，找到唯一文档则�
         }
         if (route === "/api/query/sql") {
             assert.ok(body.stmt.includes(`hpath = '${targetPath}'`));
+            assert.match(body.stmt, /LIMIT 2$/);
             return { code: 0, data: [{ id: "20261014120002-eeeeeee", box: "box-export-reconcile", hpath: targetPath }] };
         }
         assert.fail(`Unexpected route ${route}`);

@@ -41,8 +41,18 @@ const BLOCK_ID = /^\d{14}-[0-9a-z]{7}$/i;
 
 async function defaultQueryBlocks(ids: string[]): Promise<Set<string> | null> {
     try {
-        const rows = await querySql<{ id?: unknown }>(`SELECT id FROM blocks WHERE id IN (${ids.map((id) => `'${id}'`).join(",")})`);
-        return new Set(rows.map((row) => String(row?.id ?? "")).filter(Boolean));
+        const found = new Set<string>();
+        const unique = [...new Set(ids.map((id) => String(id ?? "")).filter(Boolean))];
+        // 单块 ≤64 且带显式 LIMIT，避免整库死链，块数 >64 时被内核默认 64 行截断误判 dead。
+        for (let offset = 0; offset < unique.length; offset += 50) {
+            const chunk = unique.slice(offset, offset + 50);
+            const inList = chunk.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+            const rows = await querySql<{ id?: unknown }>(`SELECT id FROM blocks WHERE id IN (${inList}) LIMIT ${chunk.length}`);
+            for (const row of rows) {
+                if (row?.id) found.add(String(row.id));
+            }
+        }
+        return found;
     } catch {
         return null;
     }
