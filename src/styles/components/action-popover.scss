@@ -81,7 +81,7 @@
 }
 
 .glean-action-popover__body .glean-action-popover__icon--text {
-    font-family: ui-serif, Georgia, serif;
+    font-family: var(--b3-font-family, Georgia, serif);
     font-size: 12px;
     font-weight: 700;
     line-height: 1;
@@ -130,7 +130,7 @@
     border-radius: 6px;
     background: var(--glean-inset-surface);
     color: var(--glean-ink-3);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--b3-font-family-code, monospace);
     font-size: 12px;
     line-height: 1.2;
     white-space: nowrap;

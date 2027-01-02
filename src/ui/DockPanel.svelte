@@ -5646,17 +5646,17 @@ $effect(() => {
             }
 
             .glean-panel--mobile .glean-mobile-filter-summary {
-                height: 40px;
-                min-height: 40px;
-                padding: 3px calc(10px + var(--glean-safe-right, 0px)) 3px calc(10px + var(--glean-safe-left, 0px)) !important;
+                height: auto;
+                min-height: 48px;
+                padding: 2px calc(10px + var(--glean-safe-right, 0px)) 2px calc(10px + var(--glean-safe-left, 0px)) !important;
                 gap: 8px !important;
                 box-sizing: border-box;
             }
 
             .glean-panel--mobile .glean-mobile-filter-trigger {
                 position: relative;
-                height: 34px !important;
-                min-height: 34px !important;
+                height: 44px !important;
+                min-height: 44px !important;
                 padding: 0 10px !important;
                 gap: 6px !important;
                 box-sizing: border-box;
