@@ -1,4 +1,15 @@
-当前发布状态：`v2027.1.0` 已发布 GitHub Release（2027-01-01，release id 506655805，published 2027-01-01T16:20:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2027.1.1` 为本地发版准备候选（2027-01-02，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2027.1.0` 已发布 GitHub Release（2027-01-01，release id 506655805，published 2027-01-01T16:20:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+
+## v2027.1.1 本地候选快照（2027-01-02，未发布）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 版本 | `2027.1.1`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
+| 变更 | T-W4-07 PR4 共享契约（#138）；四原语第二批 window-bus + 兼容读门禁（#139）；`index.css` 569,319 B / gzip 76,909 B + chunk-budget 33 文件只降收紧（#140/#142）；kit PR2 投影（#141）；playwright 1.66.1（#137） |
+| 本地门禁 | `pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test` 2345/2345、ecosystem reliability 81/81、`repro:audit`、`perf:check`、`visual:check`、`check:release`、`test:ui` |
+| 说明 | tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+
+
 
 
 ## v2027.1.0 已发布资产与门禁（Release 回写）

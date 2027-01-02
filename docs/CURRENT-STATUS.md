@@ -1,5 +1,11 @@
 # 小驴拾遗当前状态
 
+## v2027.1.1 发版准备记录（2027-01-02，未发布）
+
+- 源码版本：`2027.1.1`（发版准备，未发布）。
+- 变更范围（PR #137–#142）：T-W4-07 PR4 共享内核端点契约（#138）；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus` + settings / migrate-progress / index / backup 兼容读门禁（6 份真实历史快照 fixtures + 未知/未来版本 fail-closed 隔离，#139）；`index.css` 等价瘦身 569,422→569,319 B / gzip 76,962→76,909 B + `chunk-budget` 33 文件按实测只降收紧（#140），最终 main 修正 `migrate.js` 107,757/31,002、`workbench-preview.js` 308,718/91,592（#142，仍低于 #140 前旧基线）；根仓 #109 kit PR2 投影同步（#141，6 文件 +28/-11，lock 同步）；`playwright` 1.66.1 对齐（#137）。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，待 `v2027.1.1` Release 后回写。
+- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test`（2345/2345）、`pnpm test:ecosystem:reliability`（81/81）、`repro:audit`、`perf:check`、`visual:check`、`pnpm check:release`、`GLEAN_UI_REGRESSION_STRICT=1 pnpm run test:ui`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 以实际执行日志为准。
+
 ## v2027.1.0 发布记录（2027-01-01，已发布，live 待同步）
 
 - 源码版本：`2027.1.0`（已发布；live 待同步）。

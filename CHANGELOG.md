@@ -1,5 +1,18 @@
 # 更新日志（CHANGELOG）
 
+## v2027.1.1 - 2027-01-02
+
+### 2027.1.1 · 全线收尾版：T-W4-07 共享契约 + window-bus/兼容读门禁 + CSS/预算收紧 + kit PR2 投影
+
+> 承接 `v2027.1.0`。本版为 `v2027.1.1` 收尾发版之拾遗仓（PR #137–#142）：接入 T-W4-07 PR4 共享内核端点契约与 4.0 schema 字段级 diff（#138）；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus`（storage 降级 / dispose 真解绑），settings / migrate-progress / index / backup 兼容读门禁与真实历史快照、未知/未来版本 fail-closed 隔离（#139）；`index.css` 等价瘦身 569,422→569,319 B（gzip 76,962→76,909 B）并把 `chunk-budget` 33 文件按 v2027.1.0 实测只降收紧（#140/#142）；同步根仓 #109 kit PR2 投影（#141）；`playwright` 1.66.1 对齐（#137）。不改用户原始 Markdown、版本外预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，待 `v2027.1.1` Release 后回写。
+
+- **T-W4-07 PR4 共享内核端点契约（PR #138）**：`tests/kernel-endpoint-contract.test.mjs` + 契约 fixture；共享 39 端点 / 4 nonKernel、`subsetSha256` 封条、3.9 零 diff、4.0 七类字段级 diff，4 项新增测试。
+- **四原语第二批兼容读门禁 + window-bus（PR #139）**：`src/services/inbox-recovery.ts` 的 `BroadcastChannel` publish/subscribe 改走 `createWindowInvalidationBus`（信封 `reason` 保留 JSON 载荷、`senderId` 自回环过滤、storage 降级与 `dispose()` 真解绑）；`settings.ts` / `migrate-service.ts` / `index-store.ts` 接入 `parseLvBoundaryJson`（`compatVersions` + 串行 `migrate`；主档 settings v1 旧字段、migrate v1→v2、index 无 version v0→v1、backup v1 严格解析），未知/未来版本 fail-closed 并隔离 `settings.quarantine.json` / `migrate-progress.quarantine.json` / `glean-index.quarantine.json`；新增 `tests/fixtures/schema-history/`（6 份真实历史快照 + README）与 `tests/schema-history-compat.test.ts`、`tests/four-primitives-batch2.test.ts`，`tests/migrate.test.ts` 追加真实 v1/v2 快照用例。`src/` 业务代码无遗留 `callBridge(` 写调用。
+- **CSS 等价瘦身与 chunk-budget 只降收紧（PR #140 / #142）**：`vite.config.ts` 构建后处理移除零引用 `--lightningcss-*` 兼容变量与 CSS 末尾换行（不改任何选择器/颜色/布局）；`dist/index.css` 569,422 B / gzip 76,962 → 569,319 B / gzip 76,909（满足根 css-budget ≤569,419 / ≤76,955）；`chunk-budget.json` 33 文件按 v2027.1.0 实测只降收紧；#142 按合并 #139+#140 后最终 main 实测修正 `chunks/migrate.js` 107,757/31,002、`chunks/workbench-preview.js` 308,718/91,592（仍低于 #140 前旧基线 114,361/32,642 与 315,520/93,816）。
+- **kit PR2 投影同步（PR #141）**：同步根仓 #109 的 6 个投影/lock 文件（`src/ecosystem-bridge-kit.ts`、`src/render/lv-notice-kit.ts`、`lv-secret-host.ts`、`lv-kernel-mcp.ts`、`tests/ecosystem-reliability/_helpers.cjs`、`.lv-kit.lock.json`；每仓 +28/-11）；根仓 `check-kit --lock` 8/8 全绿。
+- **依赖升级（PR #137）**：`playwright` 1.66.0→1.66.1 对齐（`@playwright/test` 已为 1.66.1）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test`（2345/2345 passed）、`pnpm test:ecosystem:reliability`（81/81）、`repro:audit`、`perf:check`、`visual:check`、`pnpm check:release`、`GLEAN_UI_REGRESSION_STRICT=1 pnpm run test:ui`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.1` tag CI Release 为准。
+
 ## v2027.1.0 - 2027-01-01
 
 ### 2027.1.0 · 统一大版本：O6 SQL 无 LIMIT 清零 + 宿主只读/有界日志四原语接入 + kit #99/#100/#102 同步
