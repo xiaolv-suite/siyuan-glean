@@ -15,6 +15,8 @@ export type GleanChunkName =
     | "migrate"
     | "import-dialog"
     | "link-clip"
+    | "link-clip-ext"
+    | "link-clip-v2"
     | "ai-batch"
     | "onboarding"
     | "roaming-dialog"
@@ -85,6 +87,8 @@ export const APPROVED_GLEAN_CHUNK_NAMES: ReadonlySet<string> = new Set<GleanChun
     "migrate",
     "import-dialog",
     "link-clip",
+    "link-clip-ext",
+    "link-clip-v2",
     "ai-batch",
     "onboarding",
     "roaming-dialog",
@@ -272,7 +276,7 @@ function injectChunkScript(
         script.async = false;
         const timer = setTimeout(() => {
             script.remove();
-            reject(new Error(`拾遗分包加载超时（${src}）`));
+            reject(new Error(`分包超时（${src}）`));
         }, timeoutMs);
         script.onload = () => {
             clearTimeout(timer);

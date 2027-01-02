@@ -45,6 +45,7 @@ export const ATTR = {
     url: "custom-clip-url",
     site: "custom-clip-site",
     author: "custom-clip-author",
+    authorId: "custom-clip-author-id",
     readingPosition: "custom-clip-reading-position",
     /** 旧块级断点兼容读取字段；现行阅读服务只写 readingPosition 的 JSON 书签，不双写。 */
     readingPos: "custom-clip-reading-pos",
@@ -93,6 +94,7 @@ export interface ClipAttrs {
     url?: string;
     site?: string;
     author?: string;
+    authorId?: string;
     readingPosition?: ReadingPosition;
     readingPos?: string;
     readPoint?: string;
@@ -210,6 +212,7 @@ export function parseClipAttrs(ial: Record<string, string | undefined>): ClipAtt
         url: optionalString(ial[ATTR.url]),
         site: optionalString(ial[ATTR.site]),
         author: normalizeAuthor(ial[ATTR.author]) || undefined,
+        authorId: optionalString(ial[ATTR.authorId]),
         readingPosition: parseReadingPosition(ial[ATTR.readingPosition]) ?? undefined,
         readingPos: optionalString(ial[ATTR.readingPos]),
         readPoint: optionalString(ial[ATTR.readPoint]),
@@ -286,6 +289,7 @@ export function serializePatch(patch: ClipPatch): AttrPatch {
         if (author === null) throw new RangeError("Invalid author");
         put(ATTR.author, author || null);
     }
+    if (patch.authorId !== undefined) put(ATTR.authorId, patch.authorId || null);
     if (patch.time !== undefined) put(ATTR.time, patch.time || null);
     if (patch.readingPosition !== undefined) put(ATTR.readingPosition, patch.readingPosition === null ? null : serializeReadingPosition(patch.readingPosition));
     if (patch.readingPos !== undefined) put(ATTR.readingPos, patch.readingPos || null);
@@ -420,6 +424,9 @@ const WELL_KNOWN_SITE_NAMES: Record<string, string> = {
     "zhihu.com": "知乎",
     "zhuanlan.zhihu.com": "知乎专栏",
     "bilibili.com": "哔哩哔哩",
+    "b23.tv": "哔哩哔哩",
+    "xiaohongshu.com": "小红书",
+    "xhslink.com": "小红书",
     "sspai.com": "少数派",
     "juejin.cn": "掘金",
     "github.com": "GitHub",

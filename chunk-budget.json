@@ -36,16 +36,16 @@
       "gzip": 1636
     },
     "chunks/dock-panel.js": {
-      "raw": 489524,
-      "gzip": 130130
+      "raw": 489500,
+      "gzip": 130097
     },
     "chunks/highlight-view.css": {
       "raw": 20819,
       "gzip": 3712
     },
     "chunks/highlight-view.js": {
-      "raw": 228864,
-      "gzip": 62042
+      "raw": 228819,
+      "gzip": 61992
     },
     "chunks/import-dialog.css": {
       "raw": 1829,
@@ -70,6 +70,22 @@
     "chunks/lifecycle-dialogs.js": {
       "raw": 88899,
       "gzip": 28283
+    },
+    "chunks/link-clip-ext.css": {
+      "raw": 258,
+      "gzip": 179
+    },
+    "chunks/link-clip-ext.js": {
+      "raw": 22620,
+      "gzip": 9268
+    },
+    "chunks/link-clip-v2.css": {
+      "raw": 560,
+      "gzip": 249
+    },
+    "chunks/link-clip-v2.js": {
+      "raw": 83595,
+      "gzip": 28883
     },
     "chunks/link-clip.css": {
       "raw": 560,
@@ -116,8 +132,8 @@
       "gzip": 2733
     },
     "chunks/reader-tab.js": {
-      "raw": 511537,
-      "gzip": 141065
+      "raw": 511257,
+      "gzip": 140862
     },
     "chunks/roaming-dialog.css": {
       "raw": 51,
@@ -148,8 +164,8 @@
       "gzip": 2992
     },
     "chunks/workbench-preview.js": {
-      "raw": 308609,
-      "gzip": 91535
+      "raw": 308564,
+      "gzip": 91492
     },
     "index.css": {
       "raw": 569138,

@@ -181,7 +181,7 @@ import { clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
-import { batchSetStatusDetailed, reconcileIndex, registerAutoSnapshotHook, writeClip, writeClipUserTags } from "./services/clip-store.ts";
+import { batchReadClipAttrs, batchSetStatusDetailed, findClipUrlConflict, reconcileIndex, registerAutoSnapshotHook, writeClip, writeClipUserTags } from "./services/clip-store.ts";
 import { buildReadingReview } from "./services/stats-service.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
 import { canonicalUrlKey } from "./domain/url.ts";
@@ -210,6 +210,7 @@ import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
 import { lvTicker, lvLaunchpad, showMessage, showNotice, notifyClipSuccess } from "./libs/notice.ts";
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
 import { installDiagnosticErrorCapture, traceDiagnostic } from "./services/diagnostic-ring.ts";
+import { loadGleanChunk } from "./libs/chunk-loader.ts";
 import { deadLinkAuditController } from "./services/dead-link-audit-service.ts";
 import { aggregateTodayDiaryFootprint } from "./services/diary-footprint-service.ts";
 const DOCK_TYPE = "glean-dock"; const TAB_TYPE = "glean-library"; const READER_TAB_TYPE = "glean-reader";
@@ -271,6 +272,10 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     private openMigrateSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openImportSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openLinkClipSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
+    private openBiliSubtitleSettingsSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
+    private linkClipExtPromise?: Promise<any>;
+    private trustObserver?: MutationObserver;
+    private trustScanTimer?: ReturnType<typeof setTimeout>;
     private openSettingsSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
 
     constructor(options: { app: unknown; name: string; displayName: string; i18n: I18nBundle }) { super(options as never); }
@@ -367,6 +372,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         // T-P1-10：启动后非阻塞把今日日记里的全生态 LifeLog 汇总进唯一折叠原生 Callout。
         void aggregateTodayDiaryFootprint();
         registerAutoSnapshotHook(snapshotClip);
+        this.installTrustBadgeObserver();
         const frontend = getFrontend();
         this.isMobile = frontend === "mobile" || frontend === "browser-mobile";
         this.addIcons(GLEAN_SVG_ICONS);
@@ -549,6 +555,10 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.openMigrateSingleton?.close?.();
         this.openImportSingleton?.close?.();
         this.openLinkClipSingleton?.close?.();
+        this.openBiliSubtitleSettingsSingleton?.close?.();
+        this.trustObserver?.disconnect();
+        this.trustObserver = undefined;
+        if (this.trustScanTimer) { clearTimeout(this.trustScanTimer); this.trustScanTimer = undefined; }
         this.openSettingsSingleton?.close?.();
         clearThemePaletteFromDom();
         this.topBarElement = undefined;
@@ -974,7 +984,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.highlights"), click: () => this.openPanel("highlights") });
         menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.stats"), click: () => this.openPanel("stats") });
         menu.addSeparator(); menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.roaming"), click: () => void this.triggerRoamingPick() });
-        menu.addSeparator(); menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.settings"), click: () => this.openSettings() });
+        menu.addSeparator(); menu.addItem({ iconHTML: "", label: t(this.i18n, "biliSub.title"), click: () => this.openBiliSubtitleSettings() });
+        menu.addItem({ iconHTML: "", label: t(this.i18n, "topbarMenu.settings"), click: () => this.openSettings() });
     }
     openArchiveDialog(docId: string): void { this.readerActions.openArchiveDialog(docId); } openRestoreDialog(docId: string): void { this.readerActions.openRestoreDialog(docId); } openUnregisterDialog(docId: string): void { this.readerActions.openUnregisterDialog(docId); } openUnregisteredDocsDialog(): void { this.readerActions.openUnregisteredDocsDialog(); }
     addCurrentDocToLibrary(): Promise<void> { return this.inboxSync.addCurrentDocToLibrary(); }
@@ -998,7 +1009,91 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     openWorkbenchPopup(initialPreviewId?: string): void { this.openWorkbenchPopupSingleton(initialPreviewId); void this.maybePromptOnboardingOnWorkspaceOpen(); }
     openMigrate(): void { (this.openMigrateSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "migrate.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "migrate", title: t(this.i18n, "migrate.title"), loadingText: t(this.i18n, "chunk.loadingMigrate"), chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
     openImport(): void { (this.openImportSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "import.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "import-dialog", title: t(this.i18n, "import.title"), loadingText: t(this.i18n, "chunk.loadingImport"), chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
-    openLinkClip(): void { (this.openLinkClipSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "linkClip.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "link-clip", title: t(this.i18n, "linkClip.title"), loadingText: t(this.i18n, "chunk.loadingLinkClip"), chunkProps: { facade: this } }, width: "640px", height: "620px", callback: onClose })))(undefined); }
+    openLinkClip(): void { (this.openLinkClipSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "linkClip.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "link-clip-v2", title: t(this.i18n, "linkClip.title"), loadingText: t(this.i18n, "chunk.loadingLinkClip"), chunkProps: { facade: this } }, width: "640px", height: "620px", callback: onClose })))(undefined); }
+    openBiliSubtitleSettings(): void { (this.openBiliSubtitleSettingsSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "biliSub.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "link-clip-ext", title: t(this.i18n, "biliSub.title"), loadingText: t(this.i18n, "chunk.loadingDefault"), chunkProps: { facade: this } }, width: "520px", height: "420px", callback: onClose })))(undefined); }
+    private async linkClipExt(): Promise<any> {
+        if (!this.linkClipExtPromise) {
+            this.linkClipExtPromise = (async () => {
+                try { const mod: any = await loadGleanChunk("link-clip-ext" as any); return mod?.api ?? null; }
+                catch { return null; }
+            })();
+        }
+        const api = await this.linkClipExtPromise;
+        if (!api) this.linkClipExtPromise = undefined;
+        return api;
+    }
+    async linkClipExtPreview(raw: string, options: { signal?: AbortSignal } = {}): Promise<any> {
+        if (!/(?:xiaohongshu\.com|xhslink\.com|小红书)/i.test(String(raw || ""))) return null;
+        const api = await this.linkClipExt();
+        if (!api) return null;
+        const res = await api.xhsPreview(raw, { signal: options.signal });
+        if (res?.ok && res.preview) {
+            const conflict = await findClipUrlConflict(res.preview.url, undefined, this).catch(() => null);
+            res.duplicate = conflict ? { id: conflict.id, title: conflict.title || conflict.hpath || conflict.id, hpath: conflict.hpath || "" } : null;
+        }
+        return res;
+    }
+    async linkClipEnrichPreview(preview: any, options: { signal?: AbortSignal } = {}): Promise<any> {
+        const api = await this.linkClipExt();
+        return api ? api.enrichPreview(preview, { signal: options.signal }) : { preview, subtitle: null };
+    }
+    async linkClipTrustBadge(site: string, author: string, url: string, accountId?: string): Promise<any> {
+        const win = typeof window !== "undefined" ? (window as any) : null;
+        if (!win?.siyuanContacts || typeof win.siyuanContacts.lookupCreatorTrust !== "function") return null;
+        const api = await this.linkClipExt();
+        return api ? api.lookupTrust(site, author, url, accountId) : null;
+    }
+    private installTrustBadgeObserver(): void {
+        if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+        if (!this.trustObserver) {
+            this.trustObserver = new MutationObserver(() => this.scheduleTrustScan());
+            this.trustObserver.observe(document.body, {
+                childList: true, subtree: true, attributes: true,
+                attributeFilter: ["data-glean-trust-doc", "data-glean-trust-site", "data-glean-trust-author", "data-glean-trust-url"],
+            });
+        }
+        this.scheduleTrustScan();
+    }
+    private scheduleTrustScan(): void {
+        if (this.trustScanTimer) return;
+        this.trustScanTimer = setTimeout(() => {
+            this.trustScanTimer = undefined;
+            void this.scanTrustHosts();
+        }, 120);
+    }
+    private async scanTrustHosts(): Promise<void> {
+        if (typeof document === "undefined") return;
+        const win = typeof window !== "undefined" ? (window as any) : null;
+        if (!win?.siyuanContacts || typeof win.siyuanContacts.lookupCreatorTrust !== "function") return;
+        const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-glean-trust-host]")).slice(0, 80);
+        for (const node of nodes) {
+            const clipId = node.closest<HTMLElement>("[data-glean-clip-id]")?.dataset.gleanClipId || "";
+            const key = `${node.dataset.gleanTrustDoc || ""}|${node.dataset.gleanTrustSite || ""}|${node.dataset.gleanTrustAuthor || ""}|${node.dataset.gleanTrustUrl || ""}|${clipId}`;
+            if (node.dataset.gleanTrustKey === key) continue;
+            node.dataset.gleanTrustKey = key;
+            (node.querySelector(":scope > .glean-trust-badge") as HTMLElement | null)?.remove();
+            let info = { site: node.dataset.gleanTrustSite || "", author: node.dataset.gleanTrustAuthor || "", url: node.dataset.gleanTrustUrl || "", accountId: "" };
+            if (!info.site && !info.author) {
+                if (!/^\d{14}-[a-z0-9]{7}$/.test(clipId)) continue;
+                try {
+                    const pairs = await batchReadClipAttrs([clipId]);
+                    const ial = pairs.find((pair) => pair.id === clipId)?.attrs;
+                    if (!ial) continue;
+                    const attrs = parseClipAttrs(ial);
+                    info = { site: attrs.site || "", author: attrs.author || "", url: attrs.url || "", accountId: attrs.authorId || "" };
+                } catch { continue; }
+            }
+            const badge = await this.linkClipTrustBadge(info.site, info.author, info.url, info.accountId);
+            if (badge && node.isConnected && node.dataset.gleanTrustKey === key) {
+                const span = document.createElement("span");
+                span.className = "glean-badge glean-trust-badge";
+                span.dataset.gleanTrustBadge = badge.level;
+                span.textContent = badge.text;
+                span.title = t(this.i18n, "linkClip.trustHint");
+                node.appendChild(span);
+            }
+        }
+    }
     notifyImportDone(imported: number, skipped: number): void {
         if (imported <= 0) return;
         lvActivity.record({source: "拾遗", category: "clip", title: `批量导入 ${imported} 篇剪藏文章`});

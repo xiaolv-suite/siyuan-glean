@@ -596,7 +596,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             return true;
         } catch (error) {
             rollbackPendingReadingMinutes(id, pending);
-            console.debug("[g] read-min:", error);
+            void error;
             if (!options?.silent && mounted) {
                 showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
             }
@@ -629,7 +629,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 applySavedReadingMinutes(current.id, generation, outcome.reading);
             } else {
                 rollbackPendingReadingMinutes(current.id, pending);
-                console.debug("[g] read-min:", outcome.readingError ?? "missing");
+                void outcome;
                 if (mounted) {
                     showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
                 }
@@ -892,7 +892,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             }
         } catch (error) {
             if (!mounted || !isCurrent() || docId !== id) return;
-            console.debug("[g] ctx:", error);
+            void error;
             context = null;
             contextError = true;
         }
@@ -959,7 +959,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void loadOutline(id, retryAttempt + 1);
                 return;
             }
-            console.debug("[g] outline:", error);
+            void error;
             outline = [];
             outlineError = true;
         } finally {
@@ -1120,7 +1120,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 }
             }
         } catch (error) {
-            console.debug("[g] hl load:", error);
+            void error;
             if (docId === id && mounted) {
                 docHighlights = [];
             }
@@ -1537,7 +1537,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (docId) refreshWhaleDecorationsInProtyle(facade.pluginInstance.app, docId);
             facade.notifyDataChanged();
         } catch (error) {
-            console.debug("[glean] 切换批注颜色失败:", error);
+            void error;
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         }
     }
@@ -1631,7 +1631,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         try {
             await saveUiPrefs(facade.pluginInstance, { readerAppearance: next });
         } catch (error) {
-            console.debug("[glean] 阅读外观保存失败:", error);
+            void error;
             showMessage(t(i18n, "settings.saveFailed"), 3000);
         } finally {
             appearanceBusy = false;
@@ -1679,7 +1679,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         try {
             await saveUiPrefs(facade.pluginInstance, { readerAppearance: next });
         } catch (error) {
-            console.debug("[glean] 阅读外观保存失败:", error);
+            void error;
             showMessage(t(i18n, "settings.saveFailed"), 3000);
         } finally {
             appearanceBusy = false;
@@ -2709,7 +2709,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 if (manual) {
                     showMessage(t(i18n, "wechat.authorRecognized", { name: detected }), 2500);
                 } else {
-                    console.debug(`[LvGlean] 微信文章作者自动识别补全：${detected}`);
+                    void detected;
                 }
             } catch (error) {
                 console.warn("[LvGlean] 自动识别微信公众号失败:", error);
@@ -2814,7 +2814,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             try {
                 await markGleanHighlight(newBlockId, color);
             } catch (err) {
-                console.debug("[LvGlean] 高亮色彩与金句属性写入异常:", err);
+                void err;
             }
             showMessage(t(i18n, memo ? "reader.memoDone" : "reader.excerptDone"), 2500);
             if (docId) void loadDocHighlights(docId);
@@ -3833,7 +3833,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                         }}
                     >{context?.title || docTitle || t(i18n, "panel.untitled")}</button>
                     {#if context}
-                        <span class="glean-reader__toolbar-meta">
+                        <span class="glean-reader__toolbar-meta" data-glean-trust-host data-glean-trust-doc={context.id} data-glean-trust-site={context.site ?? ""} data-glean-trust-author={context.author ?? ""} data-glean-trust-url={context.url ?? ""}>
                             {carrierLabel(context.contentType)}{#if context.site} · {context.site}{/if}{#if context.author} · {#if authorPerson}<button type="button" class="glean-linkish glean-reader__author-contact-btn" title={t(i18n, "reader.authorContactHint", {name: authorPerson.name})} onclick={openAuthorContactDoc}><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanUser" /></svg> {context.author}</button>{:else}{context.author}{/if}{/if}{#if (context.words ?? 0) > 0} · {t(i18n, "panel.words", { n: context.words ?? 0 })}{/if}{#if estReadingMinutes} · {t(i18n, "reader.estMinutes", { n: estReadingMinutes })}{/if}{#if context.snapshot} <span class="glean-badge">{t(i18n, "sn.b")}</span>{/if}
                         </span>
                     {:else if !contextLoading && !contextError}
