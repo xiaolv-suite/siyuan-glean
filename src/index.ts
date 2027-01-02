@@ -182,6 +182,7 @@ import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
 import { batchReadClipAttrs, batchSetStatusDetailed, findClipUrlConflict, reconcileIndex, registerAutoSnapshotHook, writeClip, writeClipUserTags } from "./services/clip-store.ts";
+import { runLibraryFts } from "./api/library-fts.ts";
 import { buildReadingReview } from "./services/stats-service.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
 import { canonicalUrlKey } from "./domain/url.ts";
@@ -1104,6 +1105,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (!win?.siyuanContacts || typeof win.siyuanContacts.lookupCreatorTrust !== "function") return null;
         const api = await this.linkClipExt();
         return api ? api.lookupTrust(site, author, url, accountId) : null;
+    }
+    async searchLibraryBodyBlocksFts(docIds: readonly string[], terms: readonly string[], limit = 80, options: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<any[]> {
+        return (await runLibraryFts(docIds, String(terms[0] ?? ""), Math.max(1, Math.min(200, Math.floor(limit))), options)) ?? [];
     }
     private installTrustBadgeObserver(): void {
         if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
