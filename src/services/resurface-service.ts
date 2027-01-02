@@ -84,6 +84,8 @@ export function pickSurfaceReplacementFromIndex(
     return pick ? { ...pick, reasons: surfaceReasons(pick.item, recentTagSets) } : null;
 }
 
+export { groupSurfacePicks, type SurfacePickGroup, type SurfaceGroupMode } from "../domain/surface-groups";
+
 /** 兼容入口：先读当前缓存索引再投影；UI 主路径应使用 computeDailyFromIndex。 */
 export async function computeDaily(plugin: Plugin, settings: GleanSettings): Promise<DailySurfaces> {
     return computeDailyFromIndex(await loadIndex(plugin), settings);

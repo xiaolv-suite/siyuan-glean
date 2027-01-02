@@ -294,7 +294,7 @@ async function openOrTakePickSnapshot(pick: SurfaceDisplayPick): Promise<void> {
             showMessage(t(i18n, "snapshot.failed"), 3000);
         }
     } catch (error) {
-        console.warn("[glean] 今日拾遗拍摄快照失败:", error);
+        void error;
         showMessage(t(i18n, "snapshot.failed"), 3000);
     } finally {
         actingId = "";
@@ -332,7 +332,7 @@ async function togglePin(pick: SurfacePick): Promise<void> {
         if (disposed) return;
         onMutated();
     } catch (error) {
-        console.warn("[glean] 置顶失败:", error);
+        void error;
         if (!disposed) showMessage(t(i18n, "msg.actionFailed"), 4000);
     } finally {
         if (!disposed) actingId = "";
@@ -351,7 +351,7 @@ async function act(pick: SurfacePick, action: SurfaceAction) {
         try {
             result = await actOnSurface(facade.pluginInstance, pick.item.id, action);
         } catch (error) {
-            console.warn("[glean] 拾遗动作失败:", error);
+            void error;
             if (!disposed) showMessage(t(i18n, "msg.actionFailed"), 4000);
             return;
         }
@@ -383,7 +383,7 @@ async function act(pick: SurfacePick, action: SurfaceAction) {
             try {
                 openReading(pick);
             } catch (error) {
-                console.warn("[glean] 开始阅读后打开文章失败:", error);
+                void error;
                 if (!disposed) showMessage(t(i18n, "resurface.openFailed"), 4000);
             }
         }
@@ -811,7 +811,7 @@ async function setPickPriority(pick: SurfaceDisplayPick, value: number): Promise
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗优先级写入失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -827,7 +827,7 @@ async function setPickRating(pick: SurfaceDisplayPick, value: number): Promise<v
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗评分写入失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -845,7 +845,7 @@ async function togglePickFavorite(pick: SurfaceDisplayPick): Promise<void> {
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗收藏切换失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -884,7 +884,7 @@ async function exportPicksToDailyNote(): Promise<void> {
             showMessage(t(i18n, "dailyNote.failed"), 3000);
         }
     } catch (err) {
-        console.warn("[glean] 导出今日日记计划失败:", err);
+        void err;
         showMessage(t(i18n, "dailyNote.failed"), 3000);
     } finally {
         exportingDailyNote = false;
@@ -1194,7 +1194,7 @@ async function exportPicksToDailyNote(): Promise<void> {
         {/if}
         {#if picks.length > 0}
             <div class="glean-surf-ops-bar">
-                <span class="glean-surf-ops-bar__label">{t(i18n, "resurface.subtitle", { n: picks.length })}</span>
+                <span class="glean-surf-ops-bar__label">{t(i18n, "resurface.subtitle", { n: picks.length })}{#if (facade.pluginInstance as any)?.sg?.(picks, "status")} · {(facade.pluginInstance as any).sg(picks, "status")}{/if}</span>
                 <div class="glean-surf-ops-bar__actions" style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--glean-space-1-5);">
                     {#if cardsDueCount > 0}
                         <button

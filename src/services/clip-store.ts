@@ -209,27 +209,6 @@ export async function writeBlockMemo(blockId: string, memo: string): Promise<voi
 export const GLEAN_READING_BOOKMARK_TEXT = "📖 拾遗续读断点" as const;
 
 /** 同步思源原生 bookmark 属性（书签一等公民），并清理旧断点上的书签 */
-export async function syncReadingBookmark(targetBlockId: string, previousBlockId?: string): Promise<void> {
-    if (!/^\d{14}-[0-9a-z]{7}$/.test(targetBlockId)) return;
-    try {
-        await setBlockAttrs(targetBlockId, { bookmark: GLEAN_READING_BOOKMARK_TEXT });
-        if (previousBlockId && previousBlockId !== targetBlockId && /^\d{14}-[0-9a-z]{7}$/.test(previousBlockId)) {
-            // 获取旧块属性，如果旧块书签确实是拾遗书签，则清理
-            try {
-                const ial = await getBlockAttrs(previousBlockId);
-                if (ial?.bookmark === GLEAN_READING_BOOKMARK_TEXT) {
-                    await setBlockAttrs(previousBlockId, { bookmark: null });
-                }
-            } catch {
-                // 旧块若已被删除则忽略
-            }
-        }
-    } catch (e) {
-        console.debug("[g] bookmark fallback:", e);
-    }
-}
-
-/** 清理块上的拾遗原生书签 */
 export async function clearReadingBookmark(blockId: string): Promise<void> {
     if (!/^\d{14}-[0-9a-z]{7}$/.test(blockId)) return;
     try {
@@ -1083,6 +1062,13 @@ export async function captureClip(
         }
     }
     return { captured: true, attrs: result.attrs, indexSyncFailed: result.indexSyncFailed };
+}
+
+/** 收录/入库后写入用户标签；仅经 clip-store 统一封装，禁止组件直触属性写端点。 */
+export async function writeClipUserTags(docId: string, tags: readonly string[]): Promise<void> {
+    const clean = Array.from(new Set((tags || []).map((tag) => String(tag ?? "").trim()).filter(Boolean))).slice(0, 30);
+    if (!docId || clean.length === 0) return;
+    await setBlockAttrs(docId, {tags: clean.map((tag) => `#${tag}#`).join(" ")});
 }
 
 /** 显式收录入口：先取得导出的 Markdown，再进入统一属性写入管线。 */
