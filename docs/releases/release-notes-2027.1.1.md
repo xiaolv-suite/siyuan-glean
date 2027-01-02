@@ -15,7 +15,7 @@
 - **kit PR2 投影同步**（#141）：同步根仓 #109 的 `lv-notice-kit` host-readonly 收口、`lv-kernel-mcp`/`lv-secret-host`/`ecosystem-bridge-kit` 日志环迁 `trimBoundedLogEntries` 与 lock（6 文件 +28/-11）。
 - **依赖升级**（#137）：`playwright` 1.66.1 对齐。
 
-不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，发布后按 `v2027.1.1` Release 实际资产回写。
+不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 已按 `v2027.1.1` Release 实际资产回写。
 
 ## 生态同发版（2027.1.1）
 
@@ -23,7 +23,13 @@
 
 ## 产物
 
-- 正式发行资产大小与 SHA-256 以 `v2027.1.1` tag CI GitHub Release 及其 `package.zip.sha256` 为准。
+- 正式发行资产大小与 SHA-256 以 `v2027.1.1` tag CI GitHub Release 及其 `package.zip.sha256` 为准。Release：id `507092652`，published `2027-01-02T01:02:53Z`，tag `v2027.1.1`。
+- `package.zip` 2,238,785 B / SHA-256 `823a40d4a4d2ba634b6c34b69038fb2ec725913d66f2142497747bb88398392e`（已按实际资产回写 tracked `package.zip.sha256`）
+- `package.zip.sha256` 78 B / asset digest `c9ba03f8f7dcb6659bc1f94429c0535cd9eb41ccf613c6046e71cbe00469c0e0`
+- `release-provenance.json` 14,842 B / SHA-256 `13aaa0b64c373de31aa6f78e7dc9d293fd06b78a1184a7863d1dfdcf81291b49`
+- `index.css` 569,319 B / digest `6b246dcf735275439979697705df9e19249f0160e1ec37249b04ba9e1a81dd86`
+- `index.js` 794,805 B / digest `d47375b7c1863e15f2b866703305b163248be3361a94f6a6a16f8a01b0d0bd83`
+- `plugin.json` 3,597 B / digest `6cb5772b2de87950d9ef541a2525d9264aca4475f7fa17f9885eaaca99ed7557`
 
 ## 验证
 
