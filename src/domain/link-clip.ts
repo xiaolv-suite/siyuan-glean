@@ -398,7 +398,6 @@ export function parseBilibiliVideoPayload(payload: unknown, rawUrl: string): Lin
     }
     const data = (root.data && typeof root.data === "object" ? root.data : root) as Record<string, unknown>;
     const bvid = String(data.bvid ?? "").trim();
-    const aid = data.aid;
     const title = String(data.title ?? "").replace(/<[^>]+>/g, "").trim() || (bvid || "B 站视频");
     const owner = (data.owner && typeof data.owner === "object" ? data.owner : {}) as Record<string, unknown>;
     const author = String(owner.name ?? "").trim().slice(0, 80);
