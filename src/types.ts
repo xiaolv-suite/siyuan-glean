@@ -25,6 +25,9 @@ export interface GleanFacade {
     openOnboarding(): void;
     /** 打开迁移导入弹窗 */
     openImport(): void;
+    /** 打开 URL 链接剪藏对话框（T-P1-13 Phase 1）。 */
+    openLinkClip?(): void;
+    notifyImportDone?(imported: number, skipped: number): void;
     /** 归档后处理对话框（保留原位、移入归档、移入回收或彻底删除） */
     openArchiveDialog(docId: string): void;
     /** 从归档/回收宿主恢复文章的策略对话框 */

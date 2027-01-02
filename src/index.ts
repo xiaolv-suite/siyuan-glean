@@ -269,6 +269,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     private readonly openMobileWorkbenchSingleton = createDialogSingleton((initialView: string | undefined, onClose: () => void) => svelteDialog({ title: t(this.i18n, "pluginName"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "dock-panel", title: t(this.i18n, "pluginName"), chunkProps: { facade: this, initialView } }, width: "100vw", height: "100dvh", containerClass: "glean-mobile-fullscreen-dialog", callback: onClose }));
     private openMigrateSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openImportSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
+    private openLinkClipSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
     private openSettingsSingleton?: DialogSingleton<undefined, ReturnType<typeof svelteDialog>>;
 
     constructor(options: { app: unknown; name: string; displayName: string; i18n: I18nBundle }) { super(options as never); }
@@ -544,6 +545,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.openMobileWorkbenchSingleton?.close?.();
         this.openMigrateSingleton?.close?.();
         this.openImportSingleton?.close?.();
+        this.openLinkClipSingleton?.close?.();
         this.openSettingsSingleton?.close?.();
         clearThemePaletteFromDom();
         this.topBarElement = undefined;
@@ -993,6 +995,12 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     openWorkbenchPopup(initialPreviewId?: string): void { this.openWorkbenchPopupSingleton(initialPreviewId); void this.maybePromptOnboardingOnWorkspaceOpen(); }
     openMigrate(): void { (this.openMigrateSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "migrate.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "migrate", title: t(this.i18n, "migrate.title"), loadingText: t(this.i18n, "chunk.loadingMigrate"), chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
     openImport(): void { (this.openImportSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "import.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "import-dialog", title: t(this.i18n, "import.title"), loadingText: t(this.i18n, "chunk.loadingImport"), chunkProps: { facade: this } }, width: "720px", height: "560px", callback: onClose })))(undefined); }
+    openLinkClip(): void { (this.openLinkClipSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "linkClip.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "link-clip", title: t(this.i18n, "linkClip.title"), loadingText: t(this.i18n, "chunk.loadingLinkClip"), chunkProps: { facade: this } }, width: "640px", height: "620px", callback: onClose })))(undefined); }
+    notifyImportDone(imported: number, skipped: number): void {
+        if (imported <= 0) return;
+        lvActivity.record({source: "拾遗", category: "clip", title: `批量导入 ${imported} 篇剪藏文章`});
+        lvNotify.card({source: "小驴拾遗", category: "glean-import-done", title: "批量导入完成", message: `成功导入 ${imported} 篇剪藏文章${skipped > 0 ? `（已跳过 ${skipped} 篇重复）` : ""}`, level: "success", duration: 6000});
+    }
     openSetting(): void { this.openSettings(); } openSettings(): void { (this.openSettingsSingleton ??= createDialogSingleton((_args, onClose) => svelteDialog({ title: t(this.i18n, "settings.title"), closeLabel: t(this.i18n, "action.close"), component: LazyDialogChunkHost, props: { chunkName: "settings", title: t(this.i18n, "settings.title"), loadingText: t(this.i18n, "chunk.loadingSettings"), chunkProps: { facade: this } }, width: "920px", height: "720px", containerClass: "glean-dialog--inner-scroll", callback: onClose })))(undefined); }
     private registerAgentTools(): void {
         const schema = { type: "object", properties: {}, required: [] as string[] };
