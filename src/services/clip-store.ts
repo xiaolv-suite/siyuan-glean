@@ -1066,9 +1066,7 @@ export async function captureClip(
 
 /** 收录/入库后写入用户标签；仅经 clip-store 统一封装，禁止组件直触属性写端点。 */
 export async function writeClipUserTags(docId: string, tags: readonly string[]): Promise<void> {
-    const clean = Array.from(new Set((tags || [])
-        .map((tag) => String(tag ?? "").trim().replace(/^#+|#+$/g, ""))
-        .filter(Boolean))).slice(0, 30);
+    const clean = Array.from(new Set((tags || []).map((tag) => String(tag ?? "").trim()).filter(Boolean))).slice(0, 30);
     if (!docId || clean.length === 0) return;
     await setBlockAttrs(docId, {tags: clean.map((tag) => `#${tag}#`).join(" ")});
 }

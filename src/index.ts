@@ -603,7 +603,15 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
 
     async applyCaptureOptions(docId: string, options: {status?: string; tags?: string; snapshot?: boolean}): Promise<void> {
         if (options.status) await writeClip(this, docId, {status: options.status as never}, {forceStatus: true}).catch(() => undefined);
-        const tags = String(options.tags || "").split(/[,，\s#]+/u).map((tag) => tag.trim()).filter(Boolean);
+        const tags: string[] = [];
+        for (const raw of String(options.tags || "").split(/[,，\s]+/u)) {
+            let tag = raw.trim();
+            while (tag.startsWith("#")) tag = tag.slice(1);
+            while (tag.endsWith("#")) tag = tag.slice(0, -1);
+            tag = tag.trim();
+            if (tag && !tags.includes(tag)) tags.push(tag);
+            if (tags.length >= 30) break;
+        }
         if (tags.length > 0) await writeClipUserTags(docId, tags).catch(() => undefined);
         if (options.snapshot) await snapshotClip(this, docId).catch(() => undefined);
     }
