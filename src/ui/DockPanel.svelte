@@ -209,7 +209,7 @@ function triggerSilentWechatScan(): void {
                 triggerSilentWechatScan();
             }
         } catch (error) {
-            console.debug("[g] wx:", error);
+            void error;
         }
     }, 2500);
 }
@@ -4974,7 +4974,7 @@ $effect(() => {
                                         {/if}
                                         <div class="glean-drow__body">
                                             <button type="button" class="glean-drow__ti" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
-                                            <div class="glean-drow__meta glean-gm-row-sub">
+                                            <div class="glean-drow__meta glean-gm-row-sub" data-glean-trust-host>
                                                 {#if badge}
                                                     <span class="glean-badge glean-badge--match" title={badge}>{badge}</span>
                                                 {/if}
@@ -5283,7 +5283,7 @@ $effect(() => {
                         >
                             <div class="glean-card__body">
                                 <button type="button" class="glean-card__title" aria-label={articleActionLabel(entry.title, true)} title={`${entry.title || t(i18n, "panel.untitled")}${t(i18n, "preview.rightClickMenuHint")}`} onclick={() => selectPreview(entry.id)} oncontextmenu={(e) => void openDocContextMenu(e, entry)}>{entry.title || t(i18n, "panel.untitled")}</button>
-                                <div class="glean-card__meta">
+                                <div class="glean-card__meta" data-glean-trust-host>
                                     {#if badge}<span class="glean-badge glean-badge--match" title={badge}>{badge}</span>{/if}
                                     {#if entry.kind === "clip"}
                                         <button type="button" class="glean-card__site glean-card__site-btn" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>

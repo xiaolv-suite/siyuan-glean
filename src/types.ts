@@ -28,6 +28,11 @@ export interface GleanFacade {
     /** 打开 URL 链接剪藏对话框（T-P1-13 Phase 1）。 */
     openLinkClip?(): void;
     notifyImportDone?(imported: number, skipped: number): void;
+    /** Phase 2：小红书降级/字幕增强/只读信任角标与 SESSDATA 设置入口。 */
+    linkClipExtPreview?(raw: string, options?: { signal?: AbortSignal }): Promise<any>;
+    linkClipEnrichPreview?(preview: any, options?: { signal?: AbortSignal }): Promise<any>;
+    linkClipTrustBadge?(site: string, author: string, url: string, accountId?: string): Promise<any>;
+    openBiliSubtitleSettings?(): void;
     /** 归档后处理对话框（保留原位、移入归档、移入回收或彻底删除） */
     openArchiveDialog(docId: string): void;
     /** 从归档/回收宿主恢复文章的策略对话框 */
