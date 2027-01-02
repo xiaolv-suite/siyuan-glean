@@ -1,5 +1,5 @@
 /** 读库大列表虚拟窗口（T-P1-11 B）：投影 lv-kit 原语，不依赖 DOM / CSS。 */
-import { computeVirtualRange, createVirtualListState, type VirtualRange } from "../libs/core/lv-virtual-list";
+import { computeVirtualRange, createVirtualListState, type VirtualRange } from "./lv-virtual-list";
 
 export const LIBRARY_ROW_HEIGHT = 72;
 export const LIBRARY_CARD_HEIGHT = 128;
@@ -18,22 +18,9 @@ export function shouldVirtualizeLibrary(total: number): boolean {
 }
 
 export function libraryVirtualRange(options: LibraryVirtualOptions): VirtualRange {
-    return computeVirtualRange({
-        itemCount: options.total,
-        viewportHeight: options.viewportHeight,
-        rowHeight: options.rowHeight ?? LIBRARY_ROW_HEIGHT,
-        scrollTop: options.scrollTop ?? 0,
-        overscan: options.overscan ?? 6,
-    });
+    return computeVirtualRange({ itemCount: options.total, viewportHeight: options.viewportHeight, rowHeight: options.rowHeight ?? LIBRARY_ROW_HEIGHT, scrollTop: options.scrollTop ?? 0, overscan: options.overscan ?? 6 });
 }
 
 export function ensureLibraryRowVisible(options: LibraryVirtualOptions & { index: number }): number {
-    const state = createVirtualListState({
-        itemCount: options.total,
-        viewportHeight: options.viewportHeight,
-        rowHeight: options.rowHeight ?? LIBRARY_ROW_HEIGHT,
-        scrollTop: options.scrollTop ?? 0,
-        overscan: options.overscan ?? 6,
-    });
-    return state.ensureVisible(options.index, "nearest");
+    return createVirtualListState({ itemCount: options.total, viewportHeight: options.viewportHeight, rowHeight: options.rowHeight ?? LIBRARY_ROW_HEIGHT, scrollTop: options.scrollTop ?? 0, overscan: options.overscan ?? 6 }).ensureVisible(options.index, "nearest");
 }

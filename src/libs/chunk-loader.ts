@@ -276,7 +276,7 @@ function injectChunkScript(
         script.async = false;
         const timer = setTimeout(() => {
             script.remove();
-            reject(new Error(`拾遗分包加载超时（${src}）`));
+            reject(new Error(`分包超时（${src}）`));
         }, timeoutMs);
         script.onload = () => {
             clearTimeout(timer);

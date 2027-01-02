@@ -182,8 +182,7 @@ import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
 import { batchReadClipAttrs, batchSetStatusDetailed, findClipUrlConflict, reconcileIndex, registerAutoSnapshotHook, writeClip, writeClipUserTags } from "./services/clip-store.ts";
-import { registerLibraryFtsRunner } from "./api/client.ts";
-import { runLibraryFts } from "./services/library-fts.ts";
+import { runLibraryFts } from "./api/library-fts.ts";
 import { buildReadingReview } from "./services/stats-service.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
 import { canonicalUrlKey } from "./domain/url.ts";
@@ -376,7 +375,6 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         // T-P1-10：启动后非阻塞把今日日记里的全生态 LifeLog 汇总进唯一折叠原生 Callout。
         void aggregateTodayDiaryFootprint();
         registerAutoSnapshotHook(snapshotClip);
-        registerLibraryFtsRunner(runLibraryFts);
         this.installTrustBadgeObserver();
         const frontend = getFrontend();
         this.isMobile = frontend === "mobile" || frontend === "browser-mobile";
@@ -1107,6 +1105,9 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (!win?.siyuanContacts || typeof win.siyuanContacts.lookupCreatorTrust !== "function") return null;
         const api = await this.linkClipExt();
         return api ? api.lookupTrust(site, author, url, accountId) : null;
+    }
+    async searchLibraryBodyBlocksFts(docIds: readonly string[], terms: readonly string[], limit = 80, options: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<any[]> {
+        return (await runLibraryFts(docIds, String(terms[0] ?? ""), Math.max(1, Math.min(200, Math.floor(limit))), options)) ?? [];
     }
     private installTrustBadgeObserver(): void {
         if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;

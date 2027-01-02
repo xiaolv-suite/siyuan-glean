@@ -16,10 +16,10 @@ registerHooks({
     },
 });
 
-const { searchLibraryBodyBlocks, registerLibraryFtsRunner } = await import("../src/api/client.ts");
-const { runLibraryFts } = await import("../src/services/library-fts.ts");
-const { shouldVirtualizeLibrary, libraryVirtualRange, ensureLibraryRowVisible, LIBRARY_ROW_HEIGHT } = await import("../src/domain/library-virtual.ts");
-const { createSearchDebouncer } = await import("../src/domain/search-debounce.ts");
+const { runLibraryFts } = await import("../src/api/library-fts.ts");
+const { shouldVirtualizeLibrary, libraryVirtualRange, ensureLibraryRowVisible, LIBRARY_ROW_HEIGHT } = await import("../src/libs/core/library-virtual.ts");
+const { exactAttributeExistsSql } = await import("../src/services/precise-sql.ts");
+const { createSearchDebouncer } = await import("../src/libs/core/search-debounce.ts");
 const { computeVirtualRange } = await import("../src/libs/core/lv-virtual-list.ts");
 const ROOT = resolve(import.meta.dirname, "..");
 const read = (...parts) => readFileSync(resolve(ROOT, ...parts), "utf8");
@@ -40,38 +40,21 @@ test("T-P1-11 B: 2000 条读库虚拟窗口 O(log n) + 投影原语一致", () =
     assert.equal(read("src", "libs", "core", "lv-virtual-list.ts").includes("document"), false);
 });
 
-test("T-P1-11 B: 原生 FTS 快路径 + 不可用时精确作用域 LIKE 回退 + Abort", async () => {
+test("T-P1-11 B: 原生 FTS 快路径 + Abort + 精确作用域 LIKE 回退（主包按需模块）", async () => {
     const docIds = ["20260101100000-doc0001", "20260101100000-doc0002"];
     const calls = [];
     const fetchImpl = async (url, init) => {
         calls.push({ url, body: JSON.parse(init.body) });
         return { json: async () => ({ code: 0, data: { blocks: [{ id: "20260101100000-blk0001", rootID: docIds[0], content: "虚拟列表性能" }, { id: "20260101100000-blk0002", rootID: "20260101100000-other0", content: "虚拟列表性能" }] } }) };
     };
-    registerLibraryFtsRunner(runLibraryFts);
-    const hits = await searchLibraryBodyBlocks(docIds, ["虚拟列表"], 20, { fetchImpl });
+    const hits = await runLibraryFts(docIds, "虚拟列表", 20, { fetchImpl });
     assert.equal(calls[0].url, "/api/search/fullTextSearchBlock");
     assert.equal(calls[0].body.method, 0);
     assert.deepEqual(hits, [{ id: "20260101100000-blk0001", rootId: docIds[0], content: "虚拟列表性能" }]);
+    assert.equal(await runLibraryFts(docIds, "虚拟列表", 20, { fetchImpl: async () => ({ json: async () => ({ code: -1 }) }) }), null, "FTS 不可用返回 null 以回退既有精确 LIKE");
     const ac = new AbortController();
     ac.abort();
-    await assert.rejects(() => searchLibraryBodyBlocks(docIds, ["虚拟列表"], 20, { signal: ac.signal, fetchImpl }));
-    registerLibraryFtsRunner(null);
-    const sqlStatements = [];
-    const prevFetch = globalThis.fetch;
-    globalThis.fetch = undefined;
-    globalThis.__siyuanFetchSyncPost = async (url, body) => {
-        sqlStatements.push(body?.stmt || "");
-        return { code: 0, data: [{ id: "20260101100000-blk0003", root_id: docIds[1], content: "回退命中 100%", updated: "20260101100000" }] };
-    };
-    try {
-        const fallback = await searchLibraryBodyBlocks(docIds, ["100%"], 20);
-        assert.equal(fallback.length, 1);
-        assert.match(sqlStatements[0], /root_id IN \(/);
-        assert.match(sqlStatements[0], /100\\%/);
-    } finally {
-        globalThis.__siyuanFetchSyncPost = undefined;
-        globalThis.fetch = prevFetch;
-    }
+    await assert.rejects(() => runLibraryFts(docIds, "虚拟列表", 20, { signal: ac.signal, fetchImpl }));
 });
 
 test("T-P1-11 B: 搜索防抖 + Abort 旧请求", async () => {

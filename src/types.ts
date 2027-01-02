@@ -33,6 +33,8 @@ export interface GleanFacade {
     linkClipEnrichPreview?(preview: any, options?: { signal?: AbortSignal }): Promise<any>;
     linkClipTrustBadge?(site: string, author: string, url: string, accountId?: string): Promise<any>;
     openBiliSubtitleSettings?(): void;
+    /** Phase 2 性能：原生 FTS 快路径（仅在用户显式检索时调用）。 */
+    searchLibraryBodyBlocksFts?(docIds: readonly string[], terms: readonly string[], limit?: number, options?: { signal?: AbortSignal; fetchImpl?: typeof fetch }): Promise<any[]>;
     /** 归档后处理对话框（保留原位、移入归档、移入回收或彻底删除） */
     openArchiveDialog(docId: string): void;
     /** 从归档/回收宿主恢复文章的策略对话框 */

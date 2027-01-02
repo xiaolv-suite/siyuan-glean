@@ -77,11 +77,11 @@
     "en": "Lv Glean"
   },
   "description": {
-    "default": "Attribute reading library with triage, resurfacing and optional AI.",
-    "zh-CN": "小驴拾遗：属性读库，支持分拣/重浮与可选 AI。",
-    "zh_CN": "小驴拾遗：属性读库，支持分拣/重浮与可选 AI。",
-    "en_US": "Attribute reading library with triage, resurfacing and optional AI.",
-    "en": "Attribute reading library with triage, resurfacing and optional AI."
+    "default": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. AI enrichment is optional and manual.",
+    "zh-CN": "小驴拾遗：把思源剪藏和导入文章整理为基于文档属性的读库，支持状态分拣和每日重浮；AI 富化可选且手动。",
+    "zh_CN": "小驴拾遗：把思源剪藏和导入文章整理为基于文档属性的读库，支持状态分拣和每日重浮；AI 富化可选且手动。",
+    "en_US": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. AI enrichment is optional and manual.",
+    "en": "Organize SiYuan clippings and imports into a document-attribute reading library with status triage and daily resurfacing. AI enrichment is optional and manual."
   },
   "readme": {
     "default": "README.md",

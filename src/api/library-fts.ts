@@ -1,4 +1,4 @@
-import type { LibraryBodyBlockHit } from "../api/client";
+import type { LibraryBodyBlockHit } from "./client";
 
 /** 主包按需注册的原生 FTS 快路径；所有 chunk 仅通过 api/client 的轻量注册钩子消费。 */
 /** 原生 FTS 快路径（单关键词避免 OR/AND 语义分叉）；不可用/空结果回退下方精确作用域 SQL。 */

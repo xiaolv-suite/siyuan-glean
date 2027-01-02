@@ -105,21 +105,21 @@ function permissionCode(code: number, message: string): boolean {
         || /(?:401|403|unauthori[sz]ed|forbidden|permission|权限|未登录|登录过期|订阅)/i.test(message);
 }
 
-const SYNC_LOCK_ERROR_RE = /(?:Access is denied|locked|正在应用同步改动|同步过程中|同步中止|正在同步)/i;
+const SYNC_LOCK_ERROR_RE = /(?:Access is denied|document is locked|file is locked|locked|正在应用同步改动|同步过程中|同步中止|正在同步|database is locked|resource locked)/i;
 
 function isSyncLockMessage(message: string): boolean {
     return SYNC_LOCK_ERROR_RE.test(message);
 }
 
-export function formatKernelErrorForUser(error: unknown, fallback = "操作失败"): string {
+export function formatKernelErrorForUser(error: unknown, fallback = "操作未完成，请稍后重试"): string {
     const raw = error instanceof Error ? error.message : String(error ?? "");
     if (!raw.trim()) return fallback;
     if (isSyncLockMessage(raw)) return "思源正在同步数据，请稍候再试";
     if (isKernelRequestError(error)) {
         if (error.kind === "aborted") return "操作已取消";
-        if (error.kind === "timeout") return "请求超时，请重试";
-        if (error.kind === "network") return "网络异常，请重试";
-        if (error.kind === "permission") return "权限不足";
+        if (error.kind === "timeout") return "请求超时，请稍后重试";
+        if (error.kind === "network") return "网络连接异常，请检查后重试";
+        if (error.kind === "permission") return "当前权限不足或未授权，请检查设置";
     }
     const cleaned = raw
         .replace(/\[?\/api\/[a-z0-9_/-]+\]?/gi, "")
@@ -131,7 +131,7 @@ export function formatKernelErrorForUser(error: unknown, fallback = "操作失�
         .trim();
     if (!cleaned || /^(TypeError|Error|AbortError|NetworkError|Failed to fetch|HTTP\s+\d+)/i.test(cleaned)) {
         if (/abort/i.test(raw)) return "操作已取消";
-        if (/fetch|network|timeout/i.test(raw)) return "连接超时，请重试";
+        if (/fetch|network|timeout/i.test(raw)) return "连接服务超时，请稍后重试";
         return fallback;
     }
     return cleaned.length > 100 ? `${cleaned.slice(0, 97)}...` : cleaned;
@@ -1698,16 +1698,11 @@ export interface LibraryBodyBlockHit {
 }
 
 /** 本地读库全文检索：在指定读库文档集合内检索正文段落/标题/列表块，返回精确块 ID 与正文。 */
-export interface LibraryBodySearchOptions { priorityDocIds?: readonly string[]; signal?: AbortSignal; fetchImpl?: typeof fetch; }
-export type LibraryFtsRunner = (d: readonly string[], t: string, n: number, o: { signal?: AbortSignal; fetchImpl?: typeof fetch }) => Promise<LibraryBodyBlockHit[] | null>;
-let libraryFtsRunner: LibraryFtsRunner | null = null;
-export const registerLibraryFtsRunner = (r: LibraryFtsRunner | null): void => { libraryFtsRunner = r; };
-
 export async function searchLibraryBodyBlocks(
     docIds: readonly string[],
     terms: readonly string[],
     limit = 80,
-    options: LibraryBodySearchOptions = {},
+    options: { priorityDocIds?: readonly string[] } = {},
 ): Promise<LibraryBodyBlockHit[]> {
     const prioritySet = new Set(
         (options.priorityDocIds ?? []).filter((id) => /^\d{14}-[0-9a-z]{7}$/.test(id)),
@@ -1724,10 +1719,6 @@ export async function searchLibraryBodyBlocks(
     const cleanTerms = (multiChar.length > 0 ? multiChar : singleChar).slice(0, 12);
     if (validDocs.length === 0 || cleanTerms.length === 0) return [];
     const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
-    if (cleanTerms.length === 1) {
-        const fts = await libraryFtsRunner?.(validDocs, cleanTerms[0]!, safeLimit, options);
-        if (fts) return fts;
-    }
     const escapeSqlLike = (raw: string): string =>
         raw.toLowerCase().replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_").replace(/'/g, "''");
     const likeExpr = cleanTerms
