@@ -230,7 +230,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     vaultCleaner?: () => void; searchCleaner?: () => void; mobileEntryCleaner?: () => void; disposeSyncQueue?: () => void;
     tickerUnsubscribe?: () => void; unregisterRaikiri?: () => void;
     disposeReadingContext: (() => void) | null = null; disposeBridge: (() => void) | null = null;
-    cardsReviewedHandler?: () => void; onboardingTimer: number | null = null; private onboardingAutoPrompted = false;
+    cardsReviewedHandler?: () => void; cardsSessionDisposer?: () => void; onboardingTimer: number | null = null; private onboardingAutoPrompted = false;
     readonly knownClipDocIds = new Set<string>(); readonly pendingLibraryDocIds = new Map<string, string>();
     readonly destroyedLibraryTabIds = new Set<string>(); readonly pendingReaderDocIds = new Map<string, string>();
     /** 懒分包里的阅读页签可能晚于 glean:focus-reader 事件挂载：定位块随文档一起排队，onMount 再取。 */
@@ -547,6 +547,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             window.removeEventListener("lv-cards:reviewed", this.cardsReviewedHandler);
             window.removeEventListener("lv-exam:stats", this.cardsReviewedHandler);
             this.cardsReviewedHandler = undefined;
+            this.cardsSessionDisposer?.();
+            this.cardsSessionDisposer = undefined;
         }
         this.disposeBridge?.(); this.disposeBridge = null;
         this.unregisterRaikiri?.(); this.unregisterRaikiri = undefined;

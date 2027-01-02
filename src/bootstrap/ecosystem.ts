@@ -4,6 +4,7 @@
  */
 import type { I18nBundle } from "../libs/i18n.ts";
 import { registerRaikiriModuleSafely } from "../libs/ecosystem-bridge-kit.ts";
+import { getCardsSessionResultReadonly, queryCardsReadonly, subscribeCardsSessionEnded } from "../services/cardsReadonlyBridge.ts";
 import { lvNotify, lvBackup, lvOmnisearch } from "../libs/notice.ts";
 import { installGleanVaultAdapter } from "../services/vault-adapter.ts";
 
@@ -11,6 +12,7 @@ export interface EcosystemHost {
     i18n: I18nBundle;
     unregisterRaikiri?: () => void;
     cardsReviewedHandler?: () => void;
+    cardsSessionDisposer?: () => void;
     noticeHubCleaner?: () => void;
     backupCleaner?: () => void;
     vaultCleaner?: () => void;
@@ -55,6 +57,15 @@ export function installEcosystemBridges(plugin: EcosystemHost): void {
         plugin.cardsReviewedHandler = () => plugin.notifyDataChanged();
         window.addEventListener("lv-cards:reviewed", plugin.cardsReviewedHandler);
         window.addEventListener("lv-exam:stats", plugin.cardsReviewedHandler);
+        // T-P2-01 / T-NC-02：消费闪卡统一 session-ended（只读补齐会话计数，不写闪卡/人脉）
+        plugin.cardsSessionDisposer = subscribeCardsSessionEnded((detail) => {
+            const sessionID = String(detail?.sessionID ?? "").trim();
+            if (typeof detail?.reviewed !== "number" && sessionID) {
+                void getCardsSessionResultReadonly(sessionID).then(() => plugin.notifyDataChanged()).catch(() => undefined);
+            }
+            void queryCardsReadonly({ status: "new", pageSize: 1 }).catch(() => null);
+            plugin.notifyDataChanged();
+        });
     }
 
     plugin.noticeHubCleaner = typeof lvNotify?.registerPlugin === "function"
