@@ -6,12 +6,30 @@
   "budgetExceptions": [
     {
       "file": "chunks/settings.js",
-      "raw": 234551,
-      "gzip": 64680,
+      "raw": 234344,
+      "gzip": 64617,
       "approvedBy": "孙堃",
       "approvedAt": "2026-12-31",
       "reason": "12.71 Stage B 同步 P3-2a–2g sharedSlots 迁移后的共享底座增量（仅此单项按实测刷新，其他阈值不动）",
       "followUp": "后续 glean settings 瘦身待办"
+    },
+    {
+      "file": "chunks/dock-panel.js",
+      "raw": 495671,
+      "gzip": 131183,
+      "approvedBy": "待复核（T-P1-06b STOP-BEFORE-MERGE）",
+      "approvedAt": "2027-01-02",
+      "reason": "T-P1-06b 体验线新增：读库首屏离线快照一键开启/角标、三区确认弹窗与 URL 规范查重提示（dock-panel）；每日返场多篇按状态分组展示（stats-view）。新增能力均在既有懒包内，CSS 0 增长。",
+      "followUp": "上线前按批准补齐 chunk-budget 例外或后续瘦身回落；当前 PR 保持 STOP-BEFORE-MERGE 待复核"
+    },
+    {
+      "file": "chunks/stats-view.js",
+      "raw": 189440,
+      "gzip": 52050,
+      "approvedBy": "待复核（T-P1-06b STOP-BEFORE-MERGE）",
+      "approvedAt": "2027-01-02",
+      "reason": "T-P1-06b 体验线新增：读库首屏离线快照一键开启/角标、三区确认弹窗与 URL 规范查重提示（dock-panel）；每日返场多篇按状态分组展示（stats-view）。新增能力均在既有懒包内，CSS 0 增长。",
+      "followUp": "上线前按批准补齐 chunk-budget 例外或后续瘦身回落；当前 PR 保持 STOP-BEFORE-MERGE 待复核"
     }
   ],
   "files": {
@@ -36,8 +54,8 @@
       "gzip": 1636
     },
     "chunks/dock-panel.js": {
-      "raw": 493800,
-      "gzip": 130186
+      "raw": 495671,
+      "gzip": 131183
     },
     "chunks/highlight-view.css": {
       "raw": 20819,
@@ -108,8 +126,8 @@
       "gzip": 2733
     },
     "chunks/reader-tab.js": {
-      "raw": 512105,
-      "gzip": 141107
+      "raw": 511582,
+      "gzip": 141095
     },
     "chunks/roaming-dialog.css": {
       "raw": 51,
@@ -132,20 +150,20 @@
       "gzip": 3563
     },
     "chunks/stats-view.js": {
-      "raw": 187948,
-      "gzip": 51644
+      "raw": 189440,
+      "gzip": 52050
     },
     "chunks/workbench-preview.css": {
       "raw": 15641,
       "gzip": 2992
     },
     "chunks/workbench-preview.js": {
-      "raw": 308718,
-      "gzip": 91592
+      "raw": 308644,
+      "gzip": 91583
     },
     "index.css": {
-      "raw": 569319,
-      "gzip": 76909
+      "raw": 569138,
+      "gzip": 76907
     }
   }
 }

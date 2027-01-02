@@ -10,7 +10,7 @@ import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { formatCitation, citationSuccessKey, type CitationFormat, type CitationItem } from "../domain/citation";
 import { snapshotClip } from "../services/snapshot-service";
-import { actOnSurface, computeDailyFromIndex, pickSurfaceReplacementFromIndex, setSurfacePinned, undoSurfaceAction, type SurfaceAction, type SurfaceUndoToken } from "../services/resurface-service";
+import { actOnSurface, computeDailyFromIndex, groupSurfacePicks, pickSurfaceReplacementFromIndex, setSurfacePinned, undoSurfaceAction, type SurfaceAction, type SurfacePickGroup, type SurfaceUndoToken } from "../services/resurface-service";
 import type { GleanIndex } from "../services/index-store";
 import { todayStamp, type SurfacePick, type SurfaceReason, type SurfaceItem } from "../domain/resurface";
 import { computeRecent7DaysStatus } from "../domain/stats";
@@ -56,6 +56,8 @@ let sessionPicks = $state<SurfaceDisplayPick[] | null>(null);
 let replacementExcluded = $state<string[]>([]);
 let replacementNotice = $state<{ from: string; to: string } | null>(null);
     const picks = $derived(sessionPicks ?? daily.picks);
+    const surfaceGroups = $derived(typeof groupSurfacePicks === "function" ? groupSurfacePicks(picks, "status") : [{key: "all", picks} as SurfacePickGroup]);
+
     /** 今日拾遗卡片键盘光标（T-3400）：仅桌面端会话状态，不写文章属性与偏好。 */
     let cursorId = $state("");
     const pickIds = $derived(picks.map((pick) => pick.item.id));
@@ -1232,8 +1234,13 @@ async function exportPicksToDailyNote(): Promise<void> {
                 </div>
             </div>
         {/if}
-        <div class="glean-surf">
-            {#each picks as pick, pickIdx (pick.item.id)}
+        <div class="glean-surf" aria-label={t(i18n, "resurface.groupAria")}>
+            {#each surfaceGroups as group (group.key)}
+                <div class="glean-surf-ops-bar" data-glean-surf-group={group.key}>
+                    <span class="glean-surf-ops-bar__label">{group.status ? t(i18n, `status.${group.status}`) : (group.topic ? `✨ ${group.topic}` : t(i18n, "resurface.groupOther"))} · {t(i18n, "resurface.groupCount", { n: group.picks.length })}</span>
+                </div>
+                {#each group.picks as pick (pick.item.id)}
+                {@const pickIdx = picks.indexOf(pick)}
                 {@const clip = index.clips[pick.item.id]}
                 <div class="glean-surf-swipe">
                     <div class="glean-surf-swipe__action glean-surf-swipe__action--archive" aria-hidden="true"><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowLeft" /></svg> <span>{t(i18n, "resurface.swipeArchive")}</span></div>
@@ -1354,6 +1361,7 @@ async function exportPicksToDailyNote(): Promise<void> {
                     </div>
                     </article>
                 </div>
+                {/each}
             {/each}
             <div class="glean-surf-foot">{t(i18n, "resurface.calmNote")}</div>
         </div>

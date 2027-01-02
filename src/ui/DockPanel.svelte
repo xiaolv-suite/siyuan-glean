@@ -11,9 +11,9 @@ import { resolveEffectiveMotion } from "../libs/lv-ui-prefs";
 import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
-import { displaySiteName, type ClipStatus } from "../domain/schema";
-import { normalizeUrl } from "../domain/url";
-import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, type StatusWriteResult } from "../services/clip-store";
+import { CLIP_STATUSES, displaySiteName, type ClipStatus } from "../domain/schema";
+import { canonicalUrlKey, normalizeUrl } from "../domain/url";
+import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, writeClipUserTags, type StatusWriteResult } from "../services/clip-store";
 import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown } from "../services/library-export-service";
@@ -38,7 +38,7 @@ import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref,
 import { ageDays, todayStamp } from "../domain/resurface.ts";
 import { postCompleteClipSideEffects } from "../services/checkin-bridge";
 import { hasSourceAction, openTargetForCarrier, resolveCarrier, sourceUrlForCarrier } from "../domain/carrier";
-import { isWechatUrl, displayWechatAuthor } from "../domain/wechat";
+import { canonicalWechatUrlKey, isWechatUrl, displayWechatAuthor } from "../domain/wechat";
 import { calculateSnapshotHealth } from "../domain/snapshot-health";
 import { pickRoamingArticle } from "../domain/roaming";
 import { openRoamingDialog } from "./roaming-dialog";
@@ -138,6 +138,11 @@ let captureUrlInput = $state("");
 let captureTitleInput = $state("");
 let capturePasteInput = $state("");
 let captureUrlBusy = $state(false);
+let captureTagsInput = $state("");
+let captureStatusInput = $state<ClipStatus | "">("");
+let captureSnapshotInput = $state(false);
+let snapshotPromptBusy = $state(false);
+let snapshotPromptEnabled = $state(false);
 let captureModalEl = $state<HTMLElement | null>(null);
 let captureReturnFocus: HTMLElement | null = null;
 let disposeCaptureFocus = () => {};
@@ -456,10 +461,65 @@ async function quickCapture(): Promise<void> {
     }
 }
 
+function defaultCaptureTargetPath(): string {
+    const root = String(facade.settings.rootPath || "/04-小驴拾遗").replace(/\/+$/, "") || "/04-小驴拾遗";
+    return `${root}/剪藏`;
+}
+
+function findDuplicateClip(rawUrl: string): {id: string; title?: string; hpath?: string} | null {
+    const text = String(rawUrl ?? "").trim();
+    if (!text) return null;
+    const canonical = canonicalUrlKey(text);
+    const wechat = canonicalWechatUrlKey(text);
+    if (!canonical && !wechat) return null;
+    for (const clip of Object.values(index.clips || {})) {
+        const url = typeof (clip as any)?.url === "string" ? (clip as any).url : "";
+        if (!url) continue;
+        if ((canonical && canonicalUrlKey(url) === canonical) || (wechat && canonicalWechatUrlKey(url) === wechat)) {
+            return {id: clip.id, title: clip.title, hpath: (clip as any).hpath};
+        }
+    }
+    return null;
+}
+
+async function enableSnapshotOnCapture(): Promise<void> {
+    if (snapshotPromptBusy) return;
+    snapshotPromptBusy = true;
+    try {
+        await facade.updateSettings({snapshotOnCapture: true}, {expected: facade.settings});
+        snapshotPromptEnabled = true;
+        showNotice(t(i18n, "snapshot.enabled"), 2500, "info");
+    } catch {
+        showNotice(t(i18n, "msg.actionFailed"), 3000, "warn");
+    } finally {
+        snapshotPromptBusy = false;
+    }
+}
+
+function notifyCaptureDuplicate(duplicate: {id: string; title?: string; hpath?: string}): void {
+    lvNotify.card({
+        source: "小驴拾遗",
+        category: "clip-conflict",
+        title: t(i18n, "inbox.duplicate"),
+        message: t(i18n, "capture.duplicateFound", { title: duplicate.title || duplicate.hpath || duplicate.id }),
+        level: "warn",
+        duration: 6000,
+        actions: [{
+            label: t(i18n, "capture.openExisting"),
+            primary: true,
+            onClick: () => { closeCaptureModal(); facade.openReadingDocument(duplicate.id); },
+            dismissAfterClick: true,
+        }],
+    });
+}
+
 function openCaptureModal(): void {
     captureUrlInput = "";
     captureTitleInput = "";
     capturePasteInput = "";
+    captureTagsInput = "";
+    captureStatusInput = "";
+    captureSnapshotInput = Boolean(facade.settings.snapshotOnCapture);
     captureReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     captureModalOpen = true;
     void tick().then(() => {
@@ -492,12 +552,16 @@ async function submitCaptureUrl(): Promise<void> {
         showNotice(t(i18n, "msg.candidateInvalidUrl"), 3000, "warn");
         return;
     }
+    const preDuplicate = findDuplicateClip(url);
+    if (preDuplicate) {
+        notifyCaptureDuplicate(preDuplicate);
+        return;
+    }
     captureUrlBusy = true;
     try {
         const res = await captureUrlToTriage(facade.pluginInstance, facade.settings, url, captureTitleInput.trim(), capturePasteInput);
         if (res.conflict) {
-            const confTitle = res.conflict.title || res.conflict.hpath || "";
-            showNotice(confTitle ? t(i18n, "inbox.duplicateSameSource", { title: confTitle }) : t(i18n, "inbox.duplicateSameUrl"), 3500, "warn");
+            notifyCaptureDuplicate(res.conflict);
             return;
         }
         if (!res.ok) {
@@ -522,6 +586,18 @@ async function submitCaptureUrl(): Promise<void> {
             }
             showNotice(t(i18n, res.errorKey || "msg.captureFailed"), 3500, "error");
             return;
+        }
+        if (res.docId) {
+            if (captureStatusInput) {
+                await writeClip(facade.pluginInstance, res.docId, {status: captureStatusInput}, {forceStatus: true}).catch(() => undefined);
+            }
+            const tags = captureTagsInput.split(/[,，\s#]+/u).map((tag) => tag.trim()).filter(Boolean);
+            if (tags.length > 0) {
+                await writeClipUserTags(res.docId, tags).catch(() => undefined);
+            }
+            if (captureSnapshotInput) {
+                await snapshotClip(facade.pluginInstance, res.docId).catch(() => undefined);
+            }
         }
         lvActivity.record({
             source: "拾遗",
@@ -2562,12 +2638,12 @@ async function capture(entry: CandidateEntry) {
                 source: "小驴拾遗",
                 category: "clip-conflict",
                 title: t(i18n, "inbox.duplicate"),
-                message: confTitle ? t(i18n, "inbox.duplicateSameSource", { title: confTitle }) : t(i18n, "inbox.duplicateSameUrl"),
+                message: t(i18n, "capture.duplicateFound", { title: confTitle || result.conflict.id }),
                 level: "warn",
                 duration: 6000,
                 actions: [
                     {
-                        label: t(i18n, "inbox.viewExistingDoc"),
+                        label: t(i18n, "capture.openExisting"),
                         primary: true,
                         onClick: () => facade.openReadingDocument(result.conflict!.id),
                         dismissAfterClick: true,
@@ -4956,6 +5032,12 @@ $effect(() => {
                     {/if}
                 {/if}
                 <div class="glean-lib__main glean-gm-list-pane">
+                    {#if navBucket === "list" && !facade.settings.snapshotOnCapture && !snapshotPromptEnabled}
+                        <div class="glean-empty__hint" role="status" data-glean-snapshot-prompt>
+                            <span>{t(i18n, "snapshot.enablePrompt")} · {t(i18n, "snapshot.enableHint")}</span>
+                            <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={snapshotPromptBusy} onclick={() => void enableSnapshotOnCapture()}>{t(i18n, "snapshot.enableOneClick")}</button>
+                        </div>
+                    {/if}
                     {#if rows.length === 0}
                         <div class="glean-empty" role="status">
                             <div class="glean-empty__art">
@@ -5033,6 +5115,9 @@ $effect(() => {
                                             <div class="glean-drow__meta glean-gm-row-sub">
                                                 {#if badge}
                                                     <span class="glean-badge glean-badge--match" title={badge}>{badge}</span>
+                                                {/if}
+                                                {#if entry.snapshot}
+                                                    <span class="glean-badge" data-glean-snapshot-badge title={t(i18n, "snapshot.badgeTitle")}>{t(i18n, "snapshot.badge")}</span>
                                                 {/if}
                                                 <span class="glean-drow__site" title={entry.site || sourceFallback(entry)}>
                                                     <button type="button" class="glean-source-site" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>{#if displayWechatAuthor(entry.author)}<button class="glean-source-author" onclick={(event) => { event.stopPropagation(); selectAuthor(entry.author!); }}>· {displayWechatAuthor(entry.author)}</button>{/if}
@@ -5581,29 +5666,56 @@ $effect(() => {
                         {t(i18n, "capture.currentDocBtn")}
                     </button>
                     <div class="glean-gm-modal__divider"></div>
-                    <input
-                        class="b3-text-field"
-                        type="url"
-                        bind:value={captureUrlInput}
-                        placeholder={t(i18n, "capture.urlPlaceholder")}
-                        aria-label={t(i18n, "capture.urlPlaceholder")}
-                        onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
-                    />
-                    <input
-                        class="b3-text-field"
-                        type="text"
-                        bind:value={captureTitleInput}
-                        placeholder={t(i18n, "panel.untitled")}
-                        aria-label={t(i18n, "panel.untitled")}
-                    />
-                    <textarea
-                        class="b3-text-field glean-gm-capture-paste"
-                        rows="3"
-                        bind:value={capturePasteInput}
-                        placeholder={t(i18n, "capture.pastePlaceholder")}
-                        aria-label={t(i18n, "capture.pastePlaceholder")}
-                    ></textarea>
-                    <p class="glean-gm-modal__desc">{t(i18n, "capture.pasteHint")}</p>
+                    <section data-capture-section="source">
+                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionSource")}</strong></div>
+                        <input
+                            class="b3-text-field"
+                            type="text"
+                            bind:value={captureTitleInput}
+                            placeholder={t(i18n, "capture.titlePlaceholder")}
+                            aria-label={t(i18n, "capture.titlePlaceholder")}
+                        />
+                        <input
+                            class="b3-text-field"
+                            type="url"
+                            bind:value={captureUrlInput}
+                            placeholder={t(i18n, "capture.urlPlaceholder")}
+                            aria-label={t(i18n, "capture.urlPlaceholder")}
+                            onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
+                        />
+                        <textarea
+                            class="b3-text-field glean-gm-capture-paste"
+                            rows="3"
+                            bind:value={capturePasteInput}
+                            placeholder={t(i18n, "capture.pastePlaceholder")}
+                            aria-label={t(i18n, "capture.pastePlaceholder")}
+                        ></textarea>
+                        <p class="glean-gm-modal__desc">{t(i18n, "capture.pasteHint")}</p>
+                    </section>
+                    <section data-capture-section="meta">
+                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionMeta")}</strong></div>
+                        <input
+                            class="b3-text-field"
+                            type="text"
+                            bind:value={captureTagsInput}
+                            placeholder={t(i18n, "capture.tagsPlaceholder")}
+                            aria-label={t(i18n, "capture.tagsPlaceholder")}
+                        />
+                        <select class="b3-select" bind:value={captureStatusInput} aria-label={t(i18n, "capture.statusLabel")}>
+                            <option value="">{t(i18n, "capture.statusAuto")}</option>
+                            {#each CLIP_STATUSES as status (status)}
+                                <option value={status}>{t(i18n, `status.${status}`)}</option>
+                            {/each}
+                        </select>
+                    </section>
+                    <section data-capture-section="target">
+                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionTarget")}</strong></div>
+                        <p class="glean-gm-modal__desc" data-glean-capture-target-path>{t(i18n, "capture.targetSummary", { path: defaultCaptureTargetPath() })}</p>
+                        <label class="glean-gm-modal__desc" style="display:flex;align-items:center;gap:8px;">
+                            <input type="checkbox" bind:checked={captureSnapshotInput} />
+                            <span>{t(i18n, "capture.snapshotToggle")}</span>
+                        </label>
+                    </section>
                     <div class="glean-gm-modal__foot">
                         <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" onclick={() => { closeCaptureModal(); facade.openImport(); }}>{t(i18n, "import.title")}</button>
                         <div class="glean-gm-modal__foot-right">
