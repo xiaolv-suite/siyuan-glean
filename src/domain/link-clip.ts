@@ -136,18 +136,59 @@ function extractMeta(html: string): Record<string, string> {
     return meta;
 }
 
+function stripComments(input: string): string {
+    let out = "";
+    let cursor = 0;
+    while (cursor < input.length) {
+        const start = input.indexOf("<!--", cursor);
+        if (start < 0) { out += input.slice(cursor); break; }
+        out += input.slice(cursor, start);
+        const end = input.indexOf("-->", start + 4);
+        if (end < 0) break;
+        cursor = end + 3;
+    }
+    return out;
+}
+
+function stripResidualTags(input: string): string {
+    let out = "";
+    let cursor = 0;
+    while (cursor < input.length) {
+        const ch = input[cursor]!;
+        if (ch === "<") {
+            const end = input.indexOf(">", cursor + 1);
+            if (end >= 0) { out += " "; cursor = end + 1; continue; }
+            out += "&lt;"; cursor += 1; continue;
+        }
+        if (ch === ">") { out += "&gt;"; cursor += 1; continue; }
+        out += ch; cursor += 1;
+    }
+    return out;
+}
+
+function removeBlockElements(input: string): string {
+    let text = stripComments(input);
+    const names = ["script", "style", "noscript", "template", "svg", "iframe", "object", "form", "button", "select"];
+    for (const name of names) {
+        let changed = true;
+        while (changed) {
+            const before = text;
+            const re = new RegExp(`<${name}\\b[^>]*>[\\s\\S]*?</${name}\\s*>`, "gi");
+            text = text.replace(re, " ");
+            changed = text !== before;
+        }
+    }
+    return text;
+}
+
 function stripTags(html: string): string {
-    return decodeEntities(String(html ?? "")
-        .replace(/<!--[\s\S]*?-->/g, " ")
-        .replace(/<(?:script|style|noscript|template|svg)\b[^>]*>[\s\S]*?<\/(?:script|style|noscript|template|svg)>/gi, " ")
-        .replace(/<[^>]+>/g, " "))
-        .replace(/\s+/g, " ")
-        .trim();
+    const cleaned = stripResidualTags(decodeEntities(removeBlockElements(String(html ?? ""))));
+    return cleaned.replace(/\s+/g, " ").trim();
 }
 
 function safeHttpUrl(raw: string | undefined, baseUrl: string): string {
     const value = String(raw ?? "").trim();
-    if (!value || value.startsWith("data:") || value.startsWith("javascript:") || value.startsWith("blob:")) return "";
+    if (!value) return "";
     try {
         const resolved = new URL(value, baseUrl);
         if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return "";
@@ -196,9 +237,7 @@ export function htmlToMarkdown(html: string, baseUrl: string, referer?: string):
     const images: LinkClipImage[] = [];
     const seen = new Set<string>();
     const imageReferer = referer || (() => { try { return new URL(baseUrl).origin + "/"; } catch { return undefined; } })();
-    let text = String(html ?? "")
-        .replace(/<!--[\s\S]*?-->/g, "")
-        .replace(/<(script|style|noscript|template|svg|iframe|object|form|button|select)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+    let text = removeBlockElements(String(html ?? ""));
     text = text.replace(/<img\b[^>]*>/gi, (tag) => {
         const attrs = parseTagAttrs(tag);
         const src = safeHttpUrl(attrs["data-src"] || attrs["data-original"] || attrs["data-lazy-src"] || attrs["src"], baseUrl);
@@ -222,8 +261,7 @@ export function htmlToMarkdown(html: string, baseUrl: string, referer?: string):
     text = text.replace(/<(?:br|hr)\b[^>]*\/?>/gi, "\n");
     text = text.replace(/<\/(?:p|div|section|article|main|tr|table|ul|ol|pre|figure|figcaption)>/gi, "\n\n");
     text = text.replace(/<(?:p|div|section|article|main|tr|table|ul|ol|figure|figcaption)\b[^>]*>/gi, "\n");
-    text = text.replace(/<[^>]+>/g, "");
-    text = decodeEntities(text)
+    text = stripResidualTags(decodeEntities(text))
         .replace(/\r\n?/g, "\n")
         .replace(/[ \t]+\n/g, "\n")
         .replace(/\n[ \t]+/g, "\n")
@@ -398,7 +436,7 @@ export function parseBilibiliVideoPayload(payload: unknown, rawUrl: string): Lin
     }
     const data = (root.data && typeof root.data === "object" ? root.data : root) as Record<string, unknown>;
     const bvid = String(data.bvid ?? "").trim();
-    const title = String(data.title ?? "").replace(/<[^>]+>/g, "").trim() || (bvid || "B 站视频");
+    const title = stripTags(String(data.title ?? "")) || (bvid || "B 站视频");
     const owner = (data.owner && typeof data.owner === "object" ? data.owner : {}) as Record<string, unknown>;
     const author = String(owner.name ?? "").trim().slice(0, 80);
     const desc = String(data.desc ?? "").trim();
