@@ -4,6 +4,7 @@
     import ChunkHostMount from "./ChunkHostMount.svelte";
     import ReaderSearch from "./ReaderSearch.svelte";
     import { createReaderSpeechController } from "./reader/reader-speech";
+    import { installMobileViewportVars } from "../libs/mobile-viewport";
     import { handleReaderKey, type ReaderKeyContext } from "./reader/reader-keyboard";
     import { joinHPath, splitHPath } from "../domain/hpath.ts";
     /**
@@ -595,7 +596,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             return true;
         } catch (error) {
             rollbackPendingReadingMinutes(id, pending);
-            console.debug("[glean] 真实阅读分钟写回失败:", error);
+            console.debug("[g] read-min:", error);
             if (!options?.silent && mounted) {
                 showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
             }
@@ -628,7 +629,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 applySavedReadingMinutes(current.id, generation, outcome.reading);
             } else {
                 rollbackPendingReadingMinutes(current.id, pending);
-                console.debug("[glean] 真实阅读分钟写回失败:", outcome.readingError ?? "missing read minutes in commit");
+                console.debug("[g] read-min:", outcome.readingError ?? "missing");
                 if (mounted) {
                     showMessage(t(i18n, "reader.readMinutesSaveFailed"), 3500);
                 }
@@ -663,6 +664,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             if (!speechRateTouched && prefs.speechRate) speechRate = prefs.speechRate;
         }).catch(() => undefined);
         const root = readerRoot;
+        const cleanupViewport = installMobileViewportVars(root, facade.isMobile);
         root?.addEventListener("keydown", onReaderKey);
         // 打开阅读页签即把焦点交给阅读器，让 README 与按钮提示里的快捷键首按即生效；
         // 仅在存在阅读内容时执行，避免空页签抢焦点。
@@ -702,6 +704,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             selectionBarLockTimer = null;
             root?.removeEventListener("keydown", onReaderKey);
             window.removeEventListener("resize", checkShortHeight);
+            cleanupViewport();
             facade.clearReaderTabContext?.(tabId);
         };
     });
@@ -889,7 +892,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             }
         } catch (error) {
             if (!mounted || !isCurrent() || docId !== id) return;
-            console.debug("[glean] 阅读页签读取上下文失败:", error);
+            console.debug("[g] ctx:", error);
             context = null;
             contextError = true;
         }
@@ -956,7 +959,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 void loadOutline(id, retryAttempt + 1);
                 return;
             }
-            console.debug("[glean] 阅读大纲读取失败:", error);
+            console.debug("[g] outline:", error);
             outline = [];
             outlineError = true;
         } finally {
@@ -994,18 +997,26 @@ import { aiFailureKey } from "../libs/ai-feedback";
             ?? null;
     }
 
+    function prefersReducedMotion(): boolean {
+        return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function focusAndPulseBlock(target: HTMLElement): void {
+        target.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+        target.focus({ preventScroll: true });
+        if (isInWysiwygEditor(target)) {
+            showDetachedPulseOverlay(target, 1200, "glean-pulse-highlight");
+        } else {
+            target.classList.add("glean-pulse-highlight");
+            setTimeout(() => target.classList.remove("glean-pulse-highlight"), 1200);
+        }
+    }
+
     function scrollToOutline(item: OutlineItem): void {
         revealReaderToolbar(900);
         const target = findReaderBlockElement(item.id);
         if (target) {
-            target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
-            target.focus({ preventScroll: true });
-            if (isInWysiwygEditor(target)) {
-                showDetachedPulseOverlay(target, 1200, "glean-pulse-highlight");
-            } else {
-                target.classList.add("glean-pulse-highlight");
-                window.setTimeout(() => target.classList.remove("glean-pulse-highlight"), 1200);
-            }
+            focusAndPulseBlock(target);
             return;
         }
         if (docId) void openTab({ app: facade.pluginInstance.app, doc: { id: item.id }, keepCursor: false });
@@ -1055,7 +1066,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 showMessage(res.error ? formatKernelErrorForUser(res.error, t(i18n, "msg.actionFailed")) : t(i18n, "msg.actionFailed"), 3000);
             }
         } catch (error) {
-            console.warn("[glean] 创建脑图失败:", error);
+            console.warn("[g] mindmap:", error);
             showMessage(t(i18n, "msg.actionFailed"), 3000);
         } finally {
             mindmapBusy = false;
@@ -1109,7 +1120,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
                 }
             }
         } catch (error) {
-            console.debug("[glean] 载入本文批注失败:", error);
+            console.debug("[g] hl load:", error);
             if (docId === id && mounted) {
                 docHighlights = [];
             }
@@ -1139,14 +1150,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         for (const candidate of candidates) {
             const target = findReaderBlockElement(candidate);
             if (target) {
-                target.scrollIntoView({ block: "center", behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
-                target.focus({ preventScroll: true });
-                if (isInWysiwygEditor(target)) {
-                    showDetachedPulseOverlay(target, 1200, "glean-pulse-highlight");
-                } else {
-                    target.classList.add("glean-pulse-highlight");
-                    setTimeout(() => target?.classList.remove("glean-pulse-highlight"), 1200);
-                }
+                focusAndPulseBlock(target);
                 return;
             }
         }
@@ -1187,7 +1191,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.memoSaved"), 2000);
         } catch (error) {
-            console.warn("[glean] 更新批注想法失败:", error);
+            console.warn("[g] hl note:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             editingMemoBusy = false;
@@ -1205,7 +1209,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.tagUpdated"), 1800);
         } catch (error) {
-            console.warn("[glean] 更新批注标记失败:", error);
+            console.warn("[g] hl flag:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         }
     }
@@ -1223,7 +1227,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             facade.notifyDataChanged();
             showMessage(t(i18n, "highlight.replyAdded"), 2000);
         } catch (error) {
-            console.warn("[glean] 追加批注追记失败:", error);
+            console.warn("[g] hl append:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             replyBusy = false;
@@ -1247,7 +1251,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             showMessage(t(i18n, "highlight.deleted"), 2000);
             facade.notifyDataChanged();
         } catch (error) {
-            console.warn("[glean] 删除批注失败:", error);
+            console.warn("[g] hl del:", error);
             showMessage(t(i18n, "msg.actionFailed"), 2500);
         } finally {
             deletingHighlightId = "";
@@ -1365,7 +1369,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
         const scroller = resolveActiveScrollContainer(protyleHost, mode)
             ?? protyleHost?.querySelector<HTMLElement>(".protyle-preview:not(.fn__none), .protyle-content:not(.fn__none), .protyle-wysiwyg:not(.fn__none)")
             ?? protyleHost;
-        scroller?.scrollTo({ top: 0, behavior: (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" });
+        scroller?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }
 
     function quoteCardFromHighlight(item: HighlightItem): void {
@@ -2131,8 +2135,7 @@ import { aiFailureKey } from "../libs/ai-feedback";
             toolbarRafId = null;
             const scroller = resolveScroller(lastScrollTarget);
             const top = scroller?.scrollTop ?? 0;
-            const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function"
-                && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const reducedMotion = prefersReducedMotion();
             let hovered = false;
             try { hovered = Boolean(toolbarEl?.matches?.(":hover")); } catch { hovered = false; }
             const active = typeof document !== "undefined" ? document.activeElement : null;

@@ -25,6 +25,8 @@ export interface InboxSyncHost {
     openSettings: () => void;
     cardSelection: () => { quote: string; docId: string; blockId: string } | null;
     makeCardFromSelection: () => Promise<void>;
+    excerptQuoteFromSelection?: () => Promise<void>;
+    speakSelectionText?: (text: string) => void;
 }
 
 export class InboxSyncCoordinator {
@@ -252,12 +254,29 @@ export class InboxSyncCoordinator {
         const selected = this.plugin.cardSelection();
         const selectionText = selected?.docId === rootId ? selected.quote : "";
         if (selectionText) {
+            const pluginName = t(this.plugin.i18n, "pluginName");
             event.detail.menu.addItem({
                 id: "glean-make-card",
                 iconHTML: "",
                 label: t(this.plugin.i18n, "flashcard.menuMake", { n: [...selectionText.trim()].length }),
                 click: () => void this.plugin.makeCardFromSelection(),
             });
+            if (this.plugin.excerptQuoteFromSelection) {
+                event.detail.menu.addItem({
+                    id: "glean-excerpt-quote",
+                    iconHTML: "",
+                    label: `${pluginName}：${t(this.plugin.i18n, "reader.excerptQuote")}`,
+                    click: () => void this.plugin.excerptQuoteFromSelection?.(),
+                });
+            }
+            if (this.plugin.speakSelectionText && typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function") {
+                event.detail.menu.addItem({
+                    id: "glean-speak-selection",
+                    iconHTML: "",
+                    label: `${pluginName}：${t(this.plugin.i18n, "reader.speechSelection")}`,
+                    click: () => this.plugin.speakSelectionText?.(selectionText),
+                });
+            }
         }
         event.detail.menu.addItem({
             id: "glean-add-to-library",

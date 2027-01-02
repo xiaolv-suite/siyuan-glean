@@ -31,6 +31,8 @@ export interface LibraryReturnState {
     selection: string[];
     filterKey: string;
     filter: LibraryReturnFilter;
+    focusedId?: string;
+    renderLimit?: number;
 }
 
 let saved: LibraryReturnState | null = null;

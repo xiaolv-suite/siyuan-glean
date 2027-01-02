@@ -9,6 +9,7 @@ import { showMessage, showNotice } from "../libs/notice.ts";
 import { batchSetStatusDetailed, readClip, readClipContext } from "../services/clip-store.ts";
 import { postCompleteClipSideEffects } from "../services/checkin-bridge.ts";
 import { sourceUrlForCarrier } from "../domain/carrier.ts";
+import { chunkSpeechText, speechLanguage } from "../domain/speech.ts";
 import { excerptFromSelection, insertQuoteExcerpt } from "../services/excerpt-service.ts";
 import { pickNextUnread } from "../services/resurface-service.ts";
 import { makeQuoteCardPreview } from "../ui/flashcard-dialog.ts";
@@ -42,6 +43,7 @@ export class ReaderActionsCoordinator {
     private readonly openDialogDocIds = new Set<string>();
     private readonly readerModels = new Map<string, ReaderTabModelLike>();
     private readonly readerContexts = new Map<string, ReaderTabContextEntry>();
+    private selectionSpeechGeneration = 0;
 
     constructor(plugin: ReaderActionsHost) {
         this.plugin = plugin;
@@ -162,6 +164,42 @@ export class ReaderActionsCoordinator {
             console.warn("[glean] 摘录引述块失败:", error);
             showMessage(t(this.plugin.i18n, "reader.actionFailed"), 3000);
         }
+    }
+
+    stopSelectionSpeech(): void {
+        this.selectionSpeechGeneration += 1;
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis?.cancel();
+        }
+    }
+
+    speakSelectionText(rawText: string): void {
+        const chunks = chunkSpeechText(rawText);
+        if (chunks.length === 0) {
+            showMessage(t(this.plugin.i18n, "reader.speechNoText"), 2500);
+            return;
+        }
+        if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function") {
+            showMessage(t(this.plugin.i18n, "reader.speechFailed"), 3000);
+            return;
+        }
+        const api = window.speechSynthesis;
+        api.cancel();
+        const gen = ++this.selectionSpeechGeneration;
+        let idx = 0;
+        const speakNext = () => {
+            if (gen !== this.selectionSpeechGeneration || idx >= chunks.length) return;
+            const chunk = chunks[idx++];
+            const utterance = new SpeechSynthesisUtterance(chunk);
+            utterance.lang = speechLanguage(chunk);
+            utterance.onend = () => speakNext();
+            utterance.onerror = (event) => {
+                if (gen !== this.selectionSpeechGeneration || event.error === "canceled" || event.error === "interrupted") return;
+                showMessage(t(this.plugin.i18n, "reader.speechFailed"), 3000);
+            };
+            api.speak(utterance);
+        };
+        speakNext();
     }
 
     async readNextArticle(): Promise<void> {

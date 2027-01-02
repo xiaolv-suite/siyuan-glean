@@ -202,7 +202,6 @@ function triggerSilentWechatScan(): void {
             const knownWithAuthors = libraryItems.filter((entry) => isWechatEntry(entry) && Boolean(displayWechatAuthor(entry.author)));
             const result = await batchRecognizeWechatAuthors(facade.pluginInstance, [...knownWithAuthors, ...batch]);
             if (result.detectedCount > 0 && !disposed && rootEl) {
-                console.debug(`[g] wechat authors ${result.detectedCount}`);
                 facade.notifyDataChanged();
                 await reload();
             }
@@ -210,7 +209,7 @@ function triggerSilentWechatScan(): void {
                 triggerSilentWechatScan();
             }
         } catch (error) {
-            console.debug("[g] wechat scan:", error);
+            console.debug("[g] wx:", error);
         }
     }, 2500);
 }
@@ -322,7 +321,10 @@ onMount(() => {
         const visible = root.getClientRects().length > 0;
         if (visible && returnHidden) {
             const saved = libraryReturnState();
-            if (saved) void tick().then(() => restoreReturnScroll(saved, activeFilterKey));
+            if (saved) {
+                restoreReturnView(saved);
+                void tick().then(() => restoreReturnScroll(saved, activeFilterKey));
+            }
         }
         returnHidden = !visible;
     }) : null;
@@ -537,7 +539,7 @@ async function submitCaptureUrl(): Promise<void> {
         openBucket("triage");
         await reload();
     } catch (error) {
-        console.warn("[g] capture fail:", error);
+        console.warn("[g]", error);
         showNotice(t(i18n, "msg.captureFailed"), 3500, "error");
     } finally {
         captureUrlBusy = false;
@@ -866,7 +868,7 @@ async function startBatchWechatScan(): Promise<void> {
             duration: 5000,
         });
     } catch (error) {
-        console.warn("[g] batch wechat fail:", error);
+        console.warn("[g]", error);
         showNotice(t(i18n, "reader.actionFailed"), 3000, "error");
     } finally {
         wechatScanning = false;
@@ -881,15 +883,11 @@ function loadMoreRows(): void {
 $effect(() => {
     if (activeFilterKey !== "") {
         untrack(cancelActiveLibraryReader);
-        renderLimit = LIBRARY_RENDER_PAGE;
-        kanbanColLimits = {
-            inbox: KANBAN_INITIAL_LIMIT,
-            later: KANBAN_INITIAL_LIMIT,
-            reading: KANBAN_INITIAL_LIMIT,
-            reference: KANBAN_INITIAL_LIMIT,
-            done: KANBAN_INITIAL_LIMIT,
-            archived: KANBAN_INITIAL_LIMIT,
-        };
+        const pendingReturn = libraryReturnState();
+        if (!pendingReturn || pendingReturn.filterKey !== activeFilterKey) {
+            renderLimit = LIBRARY_RENDER_PAGE;
+        }
+        kanbanColLimits = initKanbanLimits();
     }
 });
 
@@ -1001,7 +999,7 @@ async function doArchiveStale() {
         if (result.ok > 0) facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g] archive fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, "msg.actionFailed"), 4000);
     } finally {
         archivingStale = false;
@@ -1337,7 +1335,7 @@ const kanbanCols = $derived.by(() => {
 });
 
 const KANBAN_INITIAL_LIMIT = 50;
-let kanbanColLimits = $state<Record<string, number>>({
+const initKanbanLimits = (): Record<string, number> => ({
     inbox: KANBAN_INITIAL_LIMIT,
     later: KANBAN_INITIAL_LIMIT,
     reading: KANBAN_INITIAL_LIMIT,
@@ -1345,6 +1343,7 @@ let kanbanColLimits = $state<Record<string, number>>({
     done: KANBAN_INITIAL_LIMIT,
     archived: KANBAN_INITIAL_LIMIT,
 });
+let kanbanColLimits = $state<Record<string, number>>(initKanbanLimits());
 
 function loadMoreCol(status: string): void {
     const current = kanbanColLimits[status] ?? KANBAN_INITIAL_LIMIT;
@@ -1453,7 +1452,7 @@ async function markGroupArticlesDone(group: RailGroupKey, value: string): Promis
     try {
         res = await batchSetStatusDetailed(facade.pluginInstance, ids, "done");
     } catch (error) {
-        console.warn("[g] mark read fail:", error);
+        console.warn("[g]", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
     }
@@ -1523,7 +1522,7 @@ async function batchAddTag(tag: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchTagsApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[g] batch tag fail:", err);
+        console.warn("[g]", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1553,72 +1552,36 @@ const {
     reload: () => reload(),
 });
 async function batchFavorite(nextFav: boolean): Promise<void> {
-    if (batchBusy || selection.size === 0) return;
-    batchBusy = true;
-    const ids = Array.from(selection);
-    let count = 0;
-    try {
-        for (const id of ids) {
-            const clip = index.clips[id];
-            if (!clip || clip.favorite === nextFav) continue;
-            await writeClip(facade.pluginInstance, id, { favorite: nextFav }, { force: true });
-            count += 1;
-        }
-        showMessage(t(i18n, nextFav ? "library.batchFavoriteAdded" : "library.batchFavoriteRemoved", { n: count }), 2500);
-    } catch (err) {
-        console.warn("[g] batch fav fail:", err);
-        showMessage(t(i18n, "msg.actionFailed"), 3000);
-    } finally {
-        if (count > 0) {
-            selection = new Set();
-            facade.notifyDataChanged();
-            await reload();
-        }
-        batchBusy = false;
-    }
+    await batchSetClipField("favorite", nextFav, nextFav ? "library.batchFavoriteAdded" : "library.batchFavoriteRemoved", (n) => ({ n }));
 }
 
 async function batchSetPriority(priority: number): Promise<void> {
-    if (batchBusy || selection.size === 0) return;
-    batchBusy = true;
-    const ids = Array.from(selection);
-    let count = 0;
-    try {
-        for (const id of ids) {
-            const clip = index.clips[id];
-            if (!clip || clip.priority === priority) continue;
-            await writeClip(facade.pluginInstance, id, { priority }, { force: true });
-            count += 1;
-        }
-        showMessage(t(i18n, "library.batchPrioritySet", { n: count, p: priority }), 2500);
-    } catch (err) {
-        console.warn("[g] batch prio fail:", err);
-        showMessage(t(i18n, "msg.actionFailed"), 3000);
-    } finally {
-        if (count > 0) {
-            selection = new Set();
-            facade.notifyDataChanged();
-            await reload();
-        }
-        batchBusy = false;
-    }
+    await batchSetClipField("priority", priority, "library.batchPrioritySet", (n) => ({ n, p: priority }));
 }
 
 async function batchSetRating(rating: number): Promise<void> {
+    await batchSetClipField("rating", rating, "library.batchRatingSet", (n) => ({ n, r: rating }));
+}
+
+async function batchSetClipField(
+    field: "favorite" | "priority" | "rating",
+    value: boolean | number,
+    msgKey: string,
+    params: (n: number) => Record<string, string | number>,
+): Promise<void> {
     if (batchBusy || selection.size === 0) return;
     batchBusy = true;
-    const ids = Array.from(selection);
     let count = 0;
     try {
-        for (const id of ids) {
+        for (const id of selection) {
             const clip = index.clips[id];
-            if (!clip || clip.rating === rating) continue;
-            await writeClip(facade.pluginInstance, id, { rating }, { force: true });
+            if (!clip || clip[field] === value) continue;
+            await writeClip(facade.pluginInstance, id, { [field]: value }, { force: true });
             count += 1;
         }
-        showMessage(t(i18n, "library.batchRatingSet", { n: count, r: rating }), 2500);
+        showMessage(t(i18n, msgKey, params(count)), 2500);
     } catch (err) {
-        console.warn("[g] batch rating fail:", err);
+        console.warn("[g]", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1684,7 +1647,7 @@ async function batchPurifyWechat(): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "wechat.batchPurifyMetadataDone", { count }), 3500);
     } catch (err) {
-        console.warn("[g] batch enrich fail:", err);
+        console.warn("[g]", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1708,7 +1671,7 @@ async function batchSetAuthor(author: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchAuthorApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[g] batch author fail:", err);
+        console.warn("[g]", err);
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1804,7 +1767,7 @@ const reload = createRefreshQueue(async () => {
         }).catch(() => undefined);
     } catch (error) {
         if (seq !== reloadSeq) return;
-        console.warn("[g] reconcile fail:", error);
+        console.warn("[g]", error);
         loadError = true;
     } finally {
         if (seq === reloadSeq) loading = false;
@@ -1995,7 +1958,7 @@ $effect(() => {
     // 读取失败时拒绝写回（T-3317）；视图条目的增删改由各操作精确写回（T-3318），此处只同步 lastView
     if (prefsLoading || prefsLoadFailed) return;
     void saveLastViewPref(facade.pluginInstance, view).catch((error) => {
-        console.warn("[g] prefs save fail:", error);
+        console.warn("[g]", error);
     });
 });
 
@@ -2105,7 +2068,7 @@ function saveCurrentView(): void {
     savedViewId = created.id;
     savedViewName = "";
     void upsertSavedViewPref(facade.pluginInstance, created).catch((error) => {
-        console.warn("[g] view write fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2229,7 +2192,7 @@ function removeSavedView(): void {
     const removedId = savedViewId;
     savedViewId = "";
     void deleteSavedViewPref(facade.pluginInstance, removedId).catch((error) => {
-        console.warn("[g] view delete fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2237,7 +2200,7 @@ function removeSavedView(): void {
 function makeDefaultSavedView(): void {
     defaultSavedViewId = setDefaultSavedView(savedViews, savedViewId);
     void setDefaultSavedViewPref(facade.pluginInstance, defaultSavedViewId).catch((error) => {
-        console.warn("[g] default view fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2276,7 +2239,7 @@ async function collapseAllGroups(): Promise<void> {
     try {
         await saveUiPrefs(facade.pluginInstance, { libraryRailGroups: next });
     } catch (error) {
-        console.debug("[g] collapse fail:", error);
+        console.debug("[g]", error);
     }
 }
 
@@ -2294,7 +2257,7 @@ async function expandAllGroups(): Promise<void> {
             libraryRailGroups: next,
         });
     } catch (error) {
-        console.debug("[g] expand fail:", error);
+        console.debug("[g]", error);
     }
 }
 
@@ -2371,13 +2334,17 @@ function listScroller(): HTMLElement | null {
     return rootEl?.querySelector<HTMLElement>(".glean-lib__main, .glean-kanban, .glean-list") ?? null;
 }
 
-/** 打开详情前记住筛选、滚动与选中项；移动端工作台会被销毁，必须存在组件外。 */
+/** 打开详情前记住筛选、滚动、选中项、键盘焦点行与渲染页数；移动端工作台会被销毁，必须存在组件外。 */
 function captureLibraryReturn(): void {
     if (!isTabCanvas && !facade.isMobile) return;
+    const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+    const focusedId = activeEl?.closest?.("[data-glean-clip-id]")?.getAttribute?.("data-glean-clip-id") || keyboardCursorId || "";
     rememberLibraryReturn({
         scrollTop: listScroller()?.scrollTop ?? 0,
         selection: [...selection],
         filterKey: activeFilterKey,
+        ...(focusedId ? { focusedId } : {}),
+        renderLimit,
         filter: {
             site: selectedSite, author: selectedAuthor, tag: selectedTag, aiTag: selectedAiTag,
             src: selectedSource, timeSource: selectedTimeSource, contentType: selectedContentType,
@@ -2393,19 +2360,7 @@ function restoreReturnSelection(saved: LibraryReturnState): void {
     if (ids.length) selection = new Set(ids);
 }
 
-/** 只在筛选未变时补回滚动位置；条目已移出当前筛选时交给定位逻辑。 */
-function restoreReturnScroll(saved: LibraryReturnState | null, filter: string): void {
-    if (!saved) return;
-    const scroller = listScroller();
-    if (saved.filterKey === filter && scroller) scroller.scrollTop = saved.scrollTop;
-    clearLibraryReturn();
-}
-
-/** 移动端重新挂载：恢复整套筛选后再补选中与滚动。 */
-function applyLibraryReturn(): void {
-    const saved = libraryReturnState();
-    if (!saved) return;
-    const next = saved.filter;
+function applyReturnFilter(next: LibraryReturnState["filter"]): void {
     prefsUserTouched = true;
     view = "library";
     navBucket = next.bucket; listSubFilter = next.listSub; archivedSubFilter = next.archivedSub;
@@ -2414,7 +2369,39 @@ function applyLibraryReturn(): void {
     selectedReadingTimeTier = next.readingTimeTier; selectedFavoriteOnly = next.favoriteOnly;
     keyword = next.keyword; sortBy = next.sortBy; sortDirection = next.direction;
     activeQueue = next.queue; authorTimeline = next.authorTimeline; layoutMode = next.layoutMode;
+}
+
+/** 恢复筛选、选中项、键盘焦点行并预扩 renderLimit，保证返回第 40+ 篇时 DOM 已挂载且无滚动偏移。 */
+function restoreReturnView(saved: LibraryReturnState): void {
+    if (saved.filterKey !== activeFilterKey) applyReturnFilter(saved.filter);
     restoreReturnSelection(saved);
+    if (saved.focusedId) keyboardCursorId = saved.focusedId;
+    const rowIdx = saved.focusedId ? focusRowIndex(saved.focusedId) : -1;
+    const neededLimit = Math.max(saved.renderLimit ?? 0, rowIdx >= 0 ? rowIdx + 1 : 0);
+    if (neededLimit > renderLimit) renderLimit = neededLimit;
+}
+
+/** 只在筛选未变时补回滚动位置与键盘焦点行；条目已移出当前筛选时交给定位逻辑。 */
+function restoreReturnScroll(saved: LibraryReturnState | null, filter: string): void {
+    if (!saved) return;
+    const scroller = listScroller();
+    if (saved.filterKey === filter && scroller) scroller.scrollTop = saved.scrollTop;
+    if (saved.filterKey === filter && saved.focusedId) {
+        keyboardCursorId = saved.focusedId;
+        const esc = typeof CSS !== "undefined" ? CSS.escape(saved.focusedId) : saved.focusedId;
+        rootEl?.querySelector?.<HTMLElement>(`[data-glean-clip-id="${esc}"]`)
+            ?.querySelector<HTMLElement>(".glean-drow__ti, .glean-kcard__t, .glean-card__title")
+            ?.focus({ preventScroll: true });
+    }
+    clearLibraryReturn();
+}
+
+/** 移动端重新挂载：恢复整套筛选后再补选中、焦点行与滚动。 */
+function applyLibraryReturn(): void {
+    const saved = libraryReturnState();
+    if (!saved) return;
+    applyReturnFilter(saved.filter);
+    restoreReturnView(saved);
     void tick().then(() => restoreReturnScroll(saved, activeFilterKey));
 }
 
@@ -2592,7 +2579,7 @@ async function capture(entry: CandidateEntry) {
         }
         await reload();
     } catch (error) {
-        console.warn("[g] capture fail:", error);
+        console.warn("[g]", error);
         showNotice(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500, "error");
     } finally {
         candidateBusyId = "";
@@ -2622,7 +2609,7 @@ async function captureAsLocal(entry: CandidateEntry) {
         }
         await reload();
     } catch (error) {
-        console.warn("[g] local capture fail:", error);
+        console.warn("[g]", error);
         showNotice(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500, "error");
     } finally {
         candidateBusyId = "";
@@ -2638,7 +2625,7 @@ async function excludeCandidate(entry: CandidateEntry) {
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g] dismiss fail:", error);
+        console.warn("[g]", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500);
     } finally {
         candidateBusyId = "";
@@ -2670,7 +2657,7 @@ async function saveCandidateUrl(entry: CandidateEntry) {
         if (result.indexSyncFailed) showMessage(t(i18n, "msg.writeIndexPending"), 3500);
         await reload();
     } catch (error) {
-        console.warn("[g] fix source fail:", error);
+        console.warn("[g]", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500);
     } finally {
         candidateBusyId = "";
@@ -2769,7 +2756,7 @@ async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
             notifyLocalDataChange();
         }
     } catch (error) {
-        console.warn("[g] status fail:", error);
+        console.warn("[g]", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         statusActionId = "";
         return false;
@@ -2864,7 +2851,7 @@ async function applySelectedStatus(status: ClipStatus) {
         result = await batchSetStatusDetailed(facade.pluginInstance, ids, status);
         if (result.ok > 0) facade.notifyDataChanged();
     } catch (error) {
-        console.warn("[g] batch status fail:", error);
+        console.warn("[g]", error);
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
     }
@@ -2965,7 +2952,7 @@ async function exportMarkdown(entry: ClipIndexEntry): Promise<void> {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         showMessage(t(i18n, "export.markdownDone"), 2500);
     } catch (error) {
-        console.warn("[g] md export fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, "export.markdownFailed"), 4000);
     } finally {
         exportingMarkdownId = "";
@@ -3197,7 +3184,7 @@ async function toggleEntryFavorite(entry: ClipIndexEntry): Promise<void> {
     try {
         await reload();
     } catch (error) {
-        console.warn("[g] fav refresh fail:", error);
+        console.warn("[g]", error);
     } finally {
         statusActionId = "";
     }
@@ -3214,7 +3201,7 @@ async function recognizeSingleWechatAuthor(entry: ClipIndexEntry): Promise<void>
         res = await scanAndFillWechatAuthor(facade.pluginInstance, entry.id, { url: entry.url, site: entry.site });
         markWechatAttempted([entry.id]);
     } catch (error) {
-        console.warn("[g] wechat author fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, "msg.actionFailed"), 2500);
         statusActionId = "";
         return;
@@ -3224,7 +3211,7 @@ async function recognizeSingleWechatAuthor(entry: ClipIndexEntry): Promise<void>
         try {
             await reload();
         } catch (error) {
-            console.warn("[g] wechat author refresh fail:", error);
+            console.warn("[g]", error);
         } finally {
             statusActionId = "";
         }
@@ -3690,42 +3677,31 @@ async function toggleSurfacePin(entry: ClipIndexEntry) {
     }
 }
 
-async function setPriority(entry: ClipIndexEntry, value: number) {
+async function setRankField(entry: ClipIndexEntry, field: "priority" | "rating", value: number) {
     if (statusActionId) {
-        showMessage(t(i18n, 'msg.statusBusy'), 2500);
+        showMessage(t(i18n, "msg.statusBusy"), 2500);
         return;
     }
     statusActionId = entry.id;
     try {
-        const result = await writeClip(facade.pluginInstance, entry.id, { priority: value }, { force: true });
+        const result = await writeClip(facade.pluginInstance, entry.id, { [field]: value }, { force: true });
         showMessage(t(i18n, result.indexSyncFailed ? "msg.writeIndexPending" : "msg.rankSaved"), result.indexSyncFailed ? 4000 : 2500);
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g] priority fail:", error);
+        console.warn("[g]", error);
         showMessage(t(i18n, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3000);
     } finally {
         statusActionId = "";
     }
 }
 
+async function setPriority(entry: ClipIndexEntry, value: number) {
+    await setRankField(entry, "priority", value);
+}
+
 async function setRating(entry: ClipIndexEntry, value: number) {
-    if (statusActionId) {
-        showMessage(t(i18n, 'msg.statusBusy'), 2500);
-        return;
-    }
-    statusActionId = entry.id;
-    try {
-        const result = await writeClip(facade.pluginInstance, entry.id, { rating: value }, { force: true });
-        showMessage(t(i18n, result.indexSyncFailed ? "msg.writeIndexPending" : "msg.rankSaved"), result.indexSyncFailed ? 4000 : 2500);
-        facade.notifyDataChanged();
-        await reload();
-    } catch (error) {
-        console.warn("[g] rating fail:", error);
-        showMessage(t(i18n, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3000);
-    } finally {
-        statusActionId = "";
-    }
+    await setRankField(entry, "rating", value);
 }
 
 /** 来源列的兜底文案：本地文档本无来源，显示"本地笔记"而不是"未知来源"（T-3314 用户走查反馈）。 */
@@ -3883,7 +3859,7 @@ async function handleExternalDrop(e: DragEvent): Promise<void> {
                 }
             }
         } catch (error) {
-            console.warn("[g] dropzone check fail:", error);
+            console.warn("[g]", error);
         }
     }
 
@@ -4498,17 +4474,17 @@ $effect(() => {
             {#if navBucket === "list"}
                 <div class="glean-gm-mobile-subbar">
                     <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.readingList")}>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "active"} onclick={() => selectReadingListSub("active")}>{t(i18n, "library.bucketAllUnread")} ({readingListCount})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "later"} onclick={() => selectReadingListSub("later")}>{t(i18n, "library.bucketLater")} ({queueStats.counts.later})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
+                        {#each ([["active", "library.bucketAllUnread", readingListCount], ["reading", "library.bucketReading", queueStats.counts.reading], ["later", "library.bucketLater", queueStats.counts.later], ["done", "library.bucketDone", doneCount]] as const) as [sub, key, count] (sub)}
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === sub} onclick={() => selectReadingListSub(sub)}>{t(i18n, key)} ({count})</button>
+                        {/each}
                     </div>
                 </div>
             {:else if navBucket === "archived"}
                 <div class="glean-gm-mobile-subbar">
                     <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.archived")}>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "reference"} onclick={() => selectArchivedSub("reference")}>{t(i18n, "library.bucketReference")} ({referenceCount})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "archived"} onclick={() => selectArchivedSub("archived")}>{t(i18n, "library.bucketArchived")} ({archivedCount})</button>
+                        {#each ([["reference", "library.bucketReference", referenceCount], ["archived", "library.bucketArchived", archivedCount]] as const) as [sub, key, count] (sub)}
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === sub} onclick={() => selectArchivedSub(sub)}>{t(i18n, key)} ({count})</button>
+                        {/each}
                     </div>
                 </div>
             {/if}
@@ -4534,17 +4510,17 @@ $effect(() => {
             {#if navBucket === "list"}
                 <div class="glean-gm-dock-subbar">
                     <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.readingList")}>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "active"} aria-pressed={!authorTimeline && listSubFilter === "active"} onclick={() => selectReadingListSub("active")}>{t(i18n, "library.bucketAllUnread")} ({readingListCount})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "reading"} aria-pressed={!authorTimeline && listSubFilter === "reading"} onclick={() => selectReadingListSub("reading")}>{t(i18n, "library.bucketReading")} ({queueStats.counts.reading})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "later"} aria-pressed={!authorTimeline && listSubFilter === "later"} onclick={() => selectReadingListSub("later")}>{t(i18n, "library.bucketLater")} ({queueStats.counts.later})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === "done"} aria-pressed={!authorTimeline && listSubFilter === "done"} onclick={() => selectReadingListSub("done")}>{t(i18n, "library.bucketDone")} ({doneCount})</button>
+                        {#each ([["active", "library.bucketAllUnread", readingListCount], ["reading", "library.bucketReading", queueStats.counts.reading], ["later", "library.bucketLater", queueStats.counts.later], ["done", "library.bucketDone", doneCount]] as const) as [sub, key, count] (sub)}
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && listSubFilter === sub} aria-pressed={!authorTimeline && listSubFilter === sub} onclick={() => selectReadingListSub(sub)}>{t(i18n, key)} ({count})</button>
+                        {/each}
                     </div>
                 </div>
             {:else if navBucket === "archived"}
                 <div class="glean-gm-dock-subbar">
                     <div class="glean-gm-seg" role="group" aria-label={t(i18n, "nav.archived")}>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "reference"} aria-pressed={!authorTimeline && archivedSubFilter === "reference"} onclick={() => selectArchivedSub("reference")}>{t(i18n, "library.bucketReference")} ({referenceCount})</button>
-                        <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === "archived"} aria-pressed={!authorTimeline && archivedSubFilter === "archived"} onclick={() => selectArchivedSub("archived")}>{t(i18n, "library.bucketArchived")} ({archivedCount})</button>
+                        {#each ([["reference", "library.bucketReference", referenceCount], ["archived", "library.bucketArchived", archivedCount]] as const) as [sub, key, count] (sub)}
+                            <button type="button" class="glean-gm-seg-btn" class:is-active={!authorTimeline && archivedSubFilter === sub} aria-pressed={!authorTimeline && archivedSubFilter === sub} onclick={() => selectArchivedSub(sub)}>{t(i18n, key)} ({count})</button>
+                        {/each}
                     </div>
                 </div>
             {/if}

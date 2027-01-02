@@ -519,6 +519,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.backupCleaner?.(); this.backupCleaner = undefined; this.vaultCleaner?.(); this.vaultCleaner = undefined;
         this.tickerUnsubscribe?.(); this.tickerUnsubscribe = undefined;
         this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined;
+        this.readerActions?.stopSelectionSpeech?.();
         this.readerOpenRequest += 1; this.libraryOpenRequest += 1; this.pendingLibraryDocIds.clear(); this.destroyedLibraryTabIds.clear();
         this.pendingReaderDocIds.clear(); this.pendingReaderFocusBlocks.clear(); this.destroyedReaderTabIds.clear(); this.readerActions?.clearAllReaderTabs?.();
         if (this.onboardingTimer !== null) { clearTimeout(this.onboardingTimer); this.onboardingTimer = null; }
@@ -761,6 +762,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     markCurrentStatus(status: "done" | "later" | "archived"): Promise<void> { return this.readerActions.markCurrentStatus(status); }
     openCurrentSource(): Promise<void> { return this.readerActions.openCurrentSource(); }
     excerptQuoteFromSelection(): Promise<void> { return this.readerActions.excerptQuoteFromSelection(); }
+    speakSelectionText(text: string): void { this.readerActions.speakSelectionText(text); }
     readNextArticle(): Promise<void> { return this.readerActions.readNextArticle(); }
     showReaderHelp(): void {
         const actions: Array<[string, string]> = [
