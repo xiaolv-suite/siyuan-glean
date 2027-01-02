@@ -1214,8 +1214,8 @@
        applied to the rendered mobile controls instead of relying on a stale
        direct-child structure. */
     .glean-panel__head {
-        padding-top: calc(var(--glean-space-3) + var(--glean-safe-top, var(--glean-space-0)));
-        padding-right: calc(var(--glean-space-3) + var(--glean-safe-right, var(--glean-space-0)));
+        padding-top: calc(var(--glean-space-3) + var(--glean-safe-top));
+        padding-right: calc(var(--glean-space-3) + var(--glean-safe-right));
         padding-left: calc(var(--glean-space-3) + var(--glean-safe-left, var(--glean-space-0)));
     }
 
@@ -1229,7 +1229,7 @@
         gap: var(--glean-space-1);
         max-height: calc(74px + max(var(--glean-safe-bottom, 0px), 16px));
         box-sizing: border-box;
-        padding: var(--glean-space-1-5) calc(var(--glean-space-2) + var(--glean-safe-right, var(--glean-space-0))) calc(var(--glean-space-1-5) + max(var(--glean-safe-bottom, 0px), 16px)) calc(var(--glean-space-2) + var(--glean-safe-left, var(--glean-space-0)));
+        padding: var(--glean-space-1-5) calc(var(--glean-space-2) + var(--glean-safe-right)) calc(var(--glean-space-1-5) + max(var(--glean-safe-bottom, 0px), 16px)) calc(var(--glean-space-2) + var(--glean-safe-left, var(--glean-space-0)));
         border-top: 1px solid var(--glean-border-soft);
         background: color-mix(in srgb, var(--glean-card-surface) 92%, transparent);
         -webkit-backdrop-filter: blur(12px) saturate(1.15);
@@ -1248,7 +1248,7 @@
 .glean-panel--mobile .glean-list,
 .glean-panel--mobile .glean-stats,
 .glean-panel--mobile .glean-surf {
-    padding-right: calc(var(--glean-space-3) + var(--glean-safe-right, var(--glean-space-0)));
+    padding-right: calc(var(--glean-space-3) + var(--glean-safe-right));
     padding-left: calc(var(--glean-space-3) + var(--glean-safe-left, var(--glean-space-0)));
 }
 
@@ -1976,7 +1976,7 @@
     z-index: var(--glean-z-modal);
     display: grid;
     place-items: center;
-    padding: max(var(--glean-space-4), var(--glean-safe-top, var(--glean-space-0))) max(var(--glean-space-4), var(--glean-safe-right, var(--glean-space-0))) max(var(--glean-space-4), var(--glean-safe-bottom, var(--glean-space-0))) max(var(--glean-space-4), var(--glean-safe-left, var(--glean-space-0)));
+    padding: max(var(--glean-space-4), var(--glean-safe-top)) max(var(--glean-space-4), var(--glean-safe-right, var(--glean-space-0))) max(var(--glean-space-4), var(--glean-safe-bottom, var(--glean-space-0))) max(var(--glean-space-4), var(--glean-safe-left, var(--glean-space-0)));
     background: color-mix(in srgb, var(--glean-ink) 38%, transparent);
 }
 
@@ -8970,7 +8970,7 @@ svg.glean-empty__mascot,
 
 @media (orientation: landscape) and (max-height: 560px) {
     .glean-panel--mobile .glean-panel__head {
-        padding-top: calc(var(--glean-space-1) + var(--glean-safe-top, var(--glean-space-0)));
+        padding-top: calc(var(--glean-space-1) + var(--glean-safe-top));
     }
 
     .glean-panel--mobile .glean-mobile-topbar {
@@ -10143,7 +10143,7 @@ svg.glean-empty__mascot,
 
 @media (max-width: 560px) {
     .glean-panel--mobile .glean-mobile-topbar {
-        padding-top: calc(var(--glean-space-1) + var(--glean-safe-top, var(--glean-space-0)));
+        padding-top: calc(var(--glean-space-1) + var(--glean-safe-top));
         padding-right: calc(var(--glean-space-1) + var(--glean-safe-right, var(--glean-space-0)));
         padding-left: calc(var(--glean-space-1) + var(--glean-safe-left, var(--glean-space-0)));
         background: color-mix(in srgb, var(--glean-card-surface) 96%, transparent);
@@ -14644,7 +14644,7 @@ body.b3-theme-dark .glean-panel--mobile,
 }
 
 .glean-dialog--fullscreen .glean-panel--mobile .glean-panel__head {
-    padding-top: calc(var(--glean-space-0-5) + var(--glean-safe-top, var(--glean-space-0)));
+    padding-top: calc(var(--glean-space-0-5) + var(--glean-safe-top));
 }
 
 .glean-panel--mobile[data-glean-keyboard-open],
