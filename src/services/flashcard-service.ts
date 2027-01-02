@@ -6,6 +6,7 @@
 import type { Plugin } from "siyuan";
 import { insertBlockDomIds, createDocWithMd, newNodeId, querySql } from "../api/client";
 import { addRiffCards, createRiffDeck, getRiffDecks, type RiffDeck } from "../api/riff";
+import { queryCardsReadonly } from "./cardsReadonlyBridge.ts";
 import {
     buildFlashcardDom, buildInPlaceFlashcardAttrs, buildQuoteCard, buildQuestionCardPrompt,
     canUseInPlaceFlashcard, parseQuestionCard, validateFlashcard, validateInPlaceRiffTitle,
@@ -396,6 +397,9 @@ export async function confirmFlashcard(
                 await clearFlashcardRecovery(plugin, true);
             } catch {
                 // 登记已成功；保留已登记检查点供设置页清理，避免把成功误报为失败。
+            }
+            if (session.source?.docId) {
+                void queryCardsReadonly({ docID: session.source.docId, pageSize: 20 }).catch(() => null);
             }
             return { ok: true, cardBlockId: session.cardBlockId, hostDocId: session.hostDocId };
         } catch {
