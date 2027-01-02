@@ -14,7 +14,7 @@
 
 100% data sovereignty · structured reading lifecycle · eye-level margin notes · quote-card posters · four academic citation formats
 
-**Current version: v2027.1.0**
+**Current version: v2027.1.1**
 
 [📖 Official Docs](https://docs.68298100.xyz/21-拾遗/21.1-拾遗-介绍篇) · [中文说明](README.md) · [Latest Release](https://github.com/xiaolv-suite/siyuan-glean/releases/latest) · [Capability Matrix](docs/CAPABILITY-MATRIX.md) · [Feedback](https://github.com/xiaolv-suite/siyuan-glean/issues/new/choose)
 
@@ -28,21 +28,22 @@
 
 ---
 
-## 📝 Recent Updates · 2027.1.0 Unified Release: O6 SQL Cleanup + Host Read-Only & Bounded-Log Primitives + Kit #99/#100/#102 Sync
+## 📝 Recent Updates · 2027.1.1 Closeout: Shared Contract, Window-Bus/Compat-Read Gate, CSS/Budget Tightening & Kit PR2 Projections
 
-**v2027.1.0 (2027-01-01)**
+**v2027.1.1 (2027-01-02)**
 
-> This 2027.1.0 unified release for Lv Glean clears 9 SQL-without-LIMIT queries and joins the root O6 default-strict gate; integrates the first four-primitives batch (host read-only via `isHostReadOnly(window)`, ai-log / diagnostic ring / backup rotation / inbox recovery via `trimBoundedLogEntries`); syncs root kit #99/#100 (four primitives hardening + B8 bridge unknown fail-closed) and kit #102 host-readonly projections; and syncs the `!important` baseline to 6,697/138. User Markdown and budget thresholds stay unchanged; tracked `package.zip.sha256` has been written back from the actual Release assets.
+> This 2027.1.1 closeout release for Lv Glean (PR #137–#142) integrates the T-W4-07 PR4 shared kernel endpoint contract and 4.0 field-level diff; adds the second-wave primitives — `inbox-recovery` BroadcastChannel moves to `lv-window-bus` (storage fallback + true dispose unbind), and settings / migrate-progress / index / backup compat-read gates with real historical fixtures and fail-closed quarantine for unknown/future versions; slims `index.css` from 569,422 to 569,319 B (gzip 76,962 to 76,909 B) with `chunk-budget` tightened downward for all 33 files; syncs root #109 kit PR2 projections; and aligns `playwright` 1.66.1. User Markdown and budget thresholds/tags stay unchanged; tracked `package.zip.sha256` keeps the v2027.1.0 official sidecar until the v2027.1.1 Release writeback.
 
-- **O6 SQL-without-LIMIT cleanup (PR #132)**: 9 queries in `av.ts`, `client.ts`, `dead-link-audit-service.ts`, `enrich-service.ts`, `excerpt-service.ts`, `highlights.ts`, `library-paged-reader.ts` and `lifecycle-service.ts` now use ≤64 sharding / paging or explicit `LIMIT`, with a new `tests/o6-sql-limit-202710.test.mjs`; the root O6 gate defaults to strict and all 8 repos scan with 0 hits.
-- **Four primitives batch 1 (PR #134)**: `clip-store.ts` and `ReaderTab.svelte` host read-only checks now use `isHostReadOnly(window)` (preserving document IAL / Protyle disabled semantics); `enrich-service.ts` ai-log (50), `diagnostic-ring.ts` (capacity 1..200), `backup-service.ts` (daily backup 7-copy rotation) and `inbox-recovery.ts` (50 slots, current item protected) use `trimBoundedLogEntries`.
-- **Kit projection sync (PR #132 / #133)**: syncs `lv-boundary-schema` / `lv-bounded-log` / `lv-host-readonly` / `lv-window-bus`, B8 `ecosystem-bridge-kit` unknown fail-closed and `lv-ai-router` / `lv-secret-host` host-readonly projections; `.lv-kit.lock.json` refreshed (`generated=54` unchanged).
-- **Redlines baseline (PR #131)**: syncs `scripts/important-baseline.json` to `!important` 6,697/138.
-- **Ecosystem release (2027.1.0)**: SQL-without-LIMIT cleanup + O6 default strict, B8 unknown fail-closed, four-primitives hardening and 8-repo batch-1 integration, speed JS→TS 70/70, T-W4-07 PR4 shared kernel contract fixture and speed first integration, `!important` 6,697/138 and lv-cards kernel timeout cleanup.
-- **Measured sizes & verification**: `dist/index.js` 784,913 raw / 260,064 gzip; `dist/index.css` 569,422 B; `dist/kernel.js` 37,442 B; `dist/plugin.json` 3,597 B (version 2027.1.0); `package.zip` 2,234,635 B / SHA-256 `b8672ef910c8f52c6cfef1387a859f487a64cb37961539cbc6875bbad0098817` (local Windows TZ=UTC snapshot; final size and SHA-256 follow the actual `v2027.1.0` tag CI Release, tracked `package.zip.sha256` has been written back from the actual Release assets); chunk-budget 33 files PASS (raw 3,518,566 / gzip 901,602); `pnpm check`, full `pnpm test`, `build`, `check:bundle`, `check:release`, `repro:audit`, `test:ui` (axe 0 critical/serious), `check-redlines`, `bazaar-release-preflight` and `bazaar-check` are recorded in `docs/CURRENT-STATUS.md`.
+- **T-W4-07 shared kernel contract (PR #138)**: 39 endpoints / 4 nonKernel, `subsetSha256` seal, 3.9 zero diff, 4.0 seven-category field diff (4 tests).
+- **Second-wave primitives (PR #139)**: `lv-window-bus` adoption (preserving `saved/cleared` payloads, storage fallback and true dispose unbind); compat-read gate covering legacy settings v1, migrate v1→v2, index v0→v1 and backup v1, with unknown/future versions failing closed and quarantined; 6 real historical fixtures and regression tests; no legacy `callBridge` writes remain.
+- **CSS slim-down and budget tightening (PR #140 / #142)**: `vite.config.ts` strips zero-reference lightningcss compatibility vars and trailing newline; `chunk-budget` tightened downward across 33 files (#142 corrects migrate/workbench-preview to final-main measurements, still below the old baseline).
+- **Kit PR2 projections (PR #141)**: syncs root #109 `lv-notice-kit` host-readonly consolidation and three log rings onto `trimBoundedLogEntries` (6 files +28/-11, lock synced).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, `GLEAN_REQUIRE_DIST=1 pnpm test` (2345/2345), `pnpm test:ecosystem:reliability` (81/81), `repro:audit`, `perf:check`, `visual:check`, `pnpm check:release`, `test:ui`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2027.1.1` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2027.1.0 (2027-01-01)**: Unified release — O6 SQL no-LIMIT cleanup, host read-only/bounded-log first-wave primitives and kit #99/#100/#102 sync (PR #131–#134).
 
 - **v2026.12.75 (2027-01-01)**: Stage B sync-kit (kit #94) shared base projections and lock sync (PR #128), no business-source changes.
 

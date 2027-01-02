@@ -1,5 +1,8 @@
 # 发布候选复核
 
+> **v2027.1.1 发布候选（2027-01-02）**：v2027.1.1 收尾发版之拾遗仓（PR #137–#142）：T-W4-07 PR4 共享内核端点契约（#138）；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus`（storage 降级 / dispose 真解绑）+ settings / migrate-progress / index / backup 兼容读门禁（6 份真实历史快照 + 未知/未来版本 fail-closed 隔离，#139）；`index.css` 等价瘦身 569,422→569,319 B / gzip 76,962→76,909 B + `chunk-budget` 33 文件按实测只降收紧（#140/#142）；根仓 #109 kit PR2 投影同步（#141）；`playwright` 1.66.1 对齐（#137）。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar（78 B asset SHA-256 `a821e1f73e9310589f72699cbb6364acbc07c7fdc8851ecf2c89c62fd2b25234`；内容 `d8a3a37ebbc220754318bf8cb2988ef36d2dd832aaa7d473d961f86f6c7aad60  package.zip`），待 `v2027.1.1` Release 后回写。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2027.1.1`；正式产物与集市授权口径保持不变。
+>
+
 > **v2027.1.0 发布候选（2027-01-01）**：v2027.1.0 统一发版之拾遗仓——O6 SQL 无 LIMIT 9 处清零并纳入根仓 O6 默认 strict（PR #132）；四原语首批接入（PR #134）：`clip-store.ts` / `ReaderTab.svelte` 宿主只读统一 `isHostReadOnly(window)`，`enrich-service.ts` ai-log、`diagnostic-ring.ts`、`backup-service.ts`、`inbox-recovery.ts` 接 `trimBoundedLogEntries`；同步 kit #99/#100 四原语加固 + B8 bridge fail-closed 与 kit #102 host-readonly 收口投影（PR #132/#133，generated=54 不变）；`!important` 基线同步 6,697/138（PR #131）。不改用户原始 Markdown、预算阈值；tracked `package.zip.sha256` 已按 v2027.1.0 Release 实际资产回写（78 B asset SHA-256 `a821e1f73e9310589f72699cbb6364acbc07c7fdc8851ecf2c89c62fd2b25234`；内容 `d8a3a37ebbc220754318bf8cb2988ef36d2dd832aaa7d473d961f86f6c7aad60  package.zip`）。`package.json`、`plugin.json`、`PLUGIN_VERSION`、中英文 README、根目录与 docs 下的 CHANGELOG 及发布候选材料统一为 `2027.1.0`；正式产物与集市授权口径保持不变。
 >
 
