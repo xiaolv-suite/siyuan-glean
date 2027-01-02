@@ -10,7 +10,7 @@ import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { formatCitation, citationSuccessKey, type CitationFormat, type CitationItem } from "../domain/citation";
 import { snapshotClip } from "../services/snapshot-service";
-import { actOnSurface, computeDailyFromIndex, groupSurfacePicks, pickSurfaceReplacementFromIndex, setSurfacePinned, undoSurfaceAction, type SurfaceAction, type SurfacePickGroup, type SurfaceUndoToken } from "../services/resurface-service";
+import { actOnSurface, computeDailyFromIndex, pickSurfaceReplacementFromIndex, setSurfacePinned, undoSurfaceAction, type SurfaceAction, type SurfaceUndoToken } from "../services/resurface-service";
 import type { GleanIndex } from "../services/index-store";
 import { todayStamp, type SurfacePick, type SurfaceReason, type SurfaceItem } from "../domain/resurface";
 import { computeRecent7DaysStatus } from "../domain/stats";
@@ -56,8 +56,6 @@ let sessionPicks = $state<SurfaceDisplayPick[] | null>(null);
 let replacementExcluded = $state<string[]>([]);
 let replacementNotice = $state<{ from: string; to: string } | null>(null);
     const picks = $derived(sessionPicks ?? daily.picks);
-    const surfaceGroups = $derived(typeof groupSurfacePicks === "function" ? groupSurfacePicks(picks, "status") : [{key: "all", picks} as SurfacePickGroup]);
-
     /** 今日拾遗卡片键盘光标（T-3400）：仅桌面端会话状态，不写文章属性与偏好。 */
     let cursorId = $state("");
     const pickIds = $derived(picks.map((pick) => pick.item.id));
@@ -296,7 +294,7 @@ async function openOrTakePickSnapshot(pick: SurfaceDisplayPick): Promise<void> {
             showMessage(t(i18n, "snapshot.failed"), 3000);
         }
     } catch (error) {
-        console.warn("[glean] 今日拾遗拍摄快照失败:", error);
+        void error;
         showMessage(t(i18n, "snapshot.failed"), 3000);
     } finally {
         actingId = "";
@@ -334,7 +332,7 @@ async function togglePin(pick: SurfacePick): Promise<void> {
         if (disposed) return;
         onMutated();
     } catch (error) {
-        console.warn("[glean] 置顶失败:", error);
+        void error;
         if (!disposed) showMessage(t(i18n, "msg.actionFailed"), 4000);
     } finally {
         if (!disposed) actingId = "";
@@ -353,7 +351,7 @@ async function act(pick: SurfacePick, action: SurfaceAction) {
         try {
             result = await actOnSurface(facade.pluginInstance, pick.item.id, action);
         } catch (error) {
-            console.warn("[glean] 拾遗动作失败:", error);
+            void error;
             if (!disposed) showMessage(t(i18n, "msg.actionFailed"), 4000);
             return;
         }
@@ -385,7 +383,7 @@ async function act(pick: SurfacePick, action: SurfaceAction) {
             try {
                 openReading(pick);
             } catch (error) {
-                console.warn("[glean] 开始阅读后打开文章失败:", error);
+                void error;
                 if (!disposed) showMessage(t(i18n, "resurface.openFailed"), 4000);
             }
         }
@@ -813,7 +811,7 @@ async function setPickPriority(pick: SurfaceDisplayPick, value: number): Promise
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗优先级写入失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -829,7 +827,7 @@ async function setPickRating(pick: SurfaceDisplayPick, value: number): Promise<v
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗评分写入失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -847,7 +845,7 @@ async function togglePickFavorite(pick: SurfaceDisplayPick): Promise<void> {
         facade.notifyDataChanged();
         onMutated();
     } catch (error) {
-        console.warn("[glean] 今日拾遗收藏切换失败:", error);
+        void error;
         showMessage(t(i18n, "msg.statusFailed"), 3000);
     } finally {
         actingId = "";
@@ -886,7 +884,7 @@ async function exportPicksToDailyNote(): Promise<void> {
             showMessage(t(i18n, "dailyNote.failed"), 3000);
         }
     } catch (err) {
-        console.warn("[glean] 导出今日日记计划失败:", err);
+        void err;
         showMessage(t(i18n, "dailyNote.failed"), 3000);
     } finally {
         exportingDailyNote = false;
@@ -1196,7 +1194,7 @@ async function exportPicksToDailyNote(): Promise<void> {
         {/if}
         {#if picks.length > 0}
             <div class="glean-surf-ops-bar">
-                <span class="glean-surf-ops-bar__label">{t(i18n, "resurface.subtitle", { n: picks.length })}</span>
+                <span class="glean-surf-ops-bar__label">{t(i18n, "resurface.subtitle", { n: picks.length })}{#if (facade.pluginInstance as any)?.sg?.(picks, "status")} · {(facade.pluginInstance as any).sg(picks, "status")}{/if}</span>
                 <div class="glean-surf-ops-bar__actions" style="display: flex; align-items: center; flex-wrap: wrap; gap: var(--glean-space-1-5);">
                     {#if cardsDueCount > 0}
                         <button
@@ -1234,13 +1232,8 @@ async function exportPicksToDailyNote(): Promise<void> {
                 </div>
             </div>
         {/if}
-        <div class="glean-surf" aria-label={t(i18n, "resurface.groupAria")}>
-            {#each surfaceGroups as group (group.key)}
-                <div class="glean-surf-ops-bar" data-glean-surf-group={group.key}>
-                    <span class="glean-surf-ops-bar__label">{group.status ? t(i18n, `status.${group.status}`) : (group.topic ? `✨ ${group.topic}` : t(i18n, "resurface.groupOther"))} · {t(i18n, "resurface.groupCount", { n: group.picks.length })}</span>
-                </div>
-                {#each group.picks as pick (pick.item.id)}
-                {@const pickIdx = picks.indexOf(pick)}
+        <div class="glean-surf">
+            {#each picks as pick, pickIdx (pick.item.id)}
                 {@const clip = index.clips[pick.item.id]}
                 <div class="glean-surf-swipe">
                     <div class="glean-surf-swipe__action glean-surf-swipe__action--archive" aria-hidden="true"><svg class="glean-icon glean-icon--xs" aria-hidden="true"><use href="#iconGleanArrowLeft" /></svg> <span>{t(i18n, "resurface.swipeArchive")}</span></div>
@@ -1361,7 +1354,6 @@ async function exportPicksToDailyNote(): Promise<void> {
                     </div>
                     </article>
                 </div>
-                {/each}
             {/each}
             <div class="glean-surf-foot">{t(i18n, "resurface.calmNote")}</div>
         </div>

@@ -84,48 +84,7 @@ export function pickSurfaceReplacementFromIndex(
     return pick ? { ...pick, reasons: surfaceReasons(pick.item, recentTagSets) } : null;
 }
 
-export type SurfaceGroupMode = "status" | "topic";
-
-export interface SurfacePickGroup {
-    key: string;
-    status?: ClipStatus;
-    topic?: string;
-    picks: DailySurfaces["picks"];
-}
-
-/** 多篇返场轻量分组（R-拾遗-09 / T-P1-06b）：按状态或主题分组，不改写任何文章属性。 */
-export function groupSurfacePicks(
-    picks: DailySurfaces["picks"],
-    mode: SurfaceGroupMode = "status",
-): SurfacePickGroup[] {
-    if (!Array.isArray(picks) || picks.length === 0) return [];
-    const groups = new Map<string, SurfacePickGroup>();
-    if (mode === "topic") {
-        for (const pick of picks) {
-            const topic = (pick.item.aiTags ?? []).map((tag) => String(tag ?? "").trim()).find(Boolean);
-            const key = topic ? `topic:${topic.toLocaleLowerCase()}` : "topic:__other";
-            let group = groups.get(key);
-            if (!group) {
-                group = {key, topic: topic || undefined, picks: []};
-                groups.set(key, group);
-            }
-            group.picks.push(pick);
-        }
-        return [...groups.values()].sort((a, b) => b.picks.length - a.picks.length || a.key.localeCompare(b.key));
-    }
-    const order: Record<string, number> = {inbox: 0, later: 1, reading: 2, done: 3, reference: 4, archived: 5};
-    for (const pick of picks) {
-        const status = (pick.item.status || "inbox") as ClipStatus;
-        const key = `status:${status}`;
-        let group = groups.get(key);
-        if (!group) {
-            group = {key, status, picks: []};
-            groups.set(key, group);
-        }
-        group.picks.push(pick);
-    }
-    return [...groups.values()].sort((a, b) => (order[a.status ?? ""] ?? 9) - (order[b.status ?? ""] ?? 9));
-}
+export { groupSurfacePicks, type SurfacePickGroup, type SurfaceGroupMode } from "../domain/surface-groups";
 
 /** 兼容入口：先读当前缓存索引再投影；UI 主路径应使用 computeDailyFromIndex。 */
 export async function computeDaily(plugin: Plugin, settings: GleanSettings): Promise<DailySurfaces> {

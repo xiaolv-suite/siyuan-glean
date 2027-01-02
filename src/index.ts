@@ -181,9 +181,12 @@ import { clearThemePaletteFromDom } from "./libs/theme-palette-controller.ts";
 import { svelteDialog } from "./libs/dialog.ts";
 import { createDialogSingleton, type DialogSingleton } from "./libs/dialog-singleton.ts";
 import { t, type I18nBundle } from "./libs/i18n.ts";
-import { batchSetStatusDetailed, reconcileIndex, registerAutoSnapshotHook } from "./services/clip-store.ts";
+import { batchSetStatusDetailed, reconcileIndex, registerAutoSnapshotHook, writeClip, writeClipUserTags } from "./services/clip-store.ts";
 import { buildReadingReview } from "./services/stats-service.ts";
 import { snapshotClip } from "./services/snapshot-service.ts";
+import { canonicalUrlKey } from "./domain/url.ts";
+import { canonicalWechatUrlKey } from "./domain/wechat.ts";
+import { groupSurfacePicks, type SurfaceGroupMode, type SurfacePickGroup } from "./domain/surface-groups.ts";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GleanSettings } from "./services/settings";
 import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds } from "./services/index-store.ts";
 import { installBridge } from "./services/bridge";
@@ -204,7 +207,7 @@ import { clearGleanBridgeCallerProof, initGleanBridgeCallerProof } from "./servi
 import { addRecentReading, type RecentReadingEntry } from "./domain/recent-reading.ts";
 import { docTitleFromHPath } from "./domain/hpath.ts";
 import { makeQuoteCardPreview } from "./ui/flashcard-dialog.ts";
-import { lvTicker, lvLaunchpad, showMessage, showNotice } from "./libs/notice.ts";
+import { lvTicker, lvLaunchpad, showMessage, showNotice, notifyClipSuccess } from "./libs/notice.ts";
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
 import { installDiagnosticErrorCapture, traceDiagnostic } from "./services/diagnostic-ring.ts";
 import { deadLinkAuditController } from "./services/dead-link-audit-service.ts";
@@ -557,6 +560,166 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     cancelDeferredBackupSchedule(): void { this.backupRotation?.cancelDeferredBackupSchedule(); }
     scheduleDeferredBackup(delayMs = 60000): void { this.backupRotation?.scheduleDeferredBackup(delayMs); }
     triggerDailyAutoBackup(options?: { internalSchedule?: boolean }) { return this.backupRotation?.triggerDailyAutoBackup(options) ?? Promise.resolve(); }
+    fd(rawUrl: string, clips: Record<string, {id: string; url?: string; title?: string; hpath?: string}>): {id: string; title?: string; hpath?: string} | null {
+        const text = String(rawUrl ?? "").trim();
+        const canonical = canonicalUrlKey(text);
+        const wechat = canonicalWechatUrlKey(text);
+        if (!text || (!canonical && !wechat)) return null;
+        for (const clip of Object.values(clips || {})) {
+            const url = clip.url || "";
+            if (url && ((canonical && canonicalUrlKey(url) === canonical) || (wechat && canonicalWechatUrlKey(url) === wechat))) return clip;
+        }
+        return null;
+    }
+
+    nd(duplicate: {id: string; title?: string; hpath?: string}, onOpen: (id: string) => void): void {
+        lvNotify.card({
+            source: "小驴拾遗",
+            category: "clip-conflict",
+            title: t(this.i18n, "inbox.duplicate"),
+            message: t(this.i18n, "capture.duplicateFound", { title: duplicate.title || duplicate.hpath || duplicate.id }),
+            level: "warn",
+            duration: 6000,
+            actions: [{label: t(this.i18n, "capture.openExisting"), primary: true, onClick: () => onOpen(duplicate.id), dismissAfterClick: true}],
+        });
+    }
+
+    async enableSnapshotOnCapture(): Promise<boolean> {
+        try {
+            await this.updateSettings({snapshotOnCapture: true}, {expected: this.settings});
+            showMessage(t(this.i18n, "snapshot.enabled"));
+            return true;
+        } catch {
+            showNotice(t(this.i18n, "msg.actionFailed"), 3000, "warn");
+            return false;
+        }
+    }
+
+    recordClipSuccess(docId: string, title: string): void {
+        lvActivity.record({source: "拾遗", category: "clip", title: t(this.i18n, "capture.activityClipTitle", { title }), linkBlockId: docId});
+        notifyClipSuccess({docId, title, openAction: () => this.openReadingDocument(docId)});
+        this.notifyDataChanged();
+    }
+
+    async applyCaptureOptions(docId: string, options: {status?: string; tags?: string; snapshot?: boolean}): Promise<void> {
+        if (options.status) await writeClip(this, docId, {status: options.status as never}, {forceStatus: true}).catch(() => undefined);
+        const tags = String(options.tags || "").split(/[,，\s#]+/u).map((tag) => tag.trim()).filter(Boolean);
+        if (tags.length > 0) await writeClipUserTags(docId, tags).catch(() => undefined);
+        if (options.snapshot) await snapshotClip(this, docId).catch(() => undefined);
+    }
+
+    surfaceGroupPicks(picks: any[], mode: SurfaceGroupMode = "status"): SurfacePickGroup[] {
+        return groupSurfacePicks(picks, mode);
+    }
+
+    sg(picks: any[], mode: SurfaceGroupMode = "status"): string {
+        return groupSurfacePicks(picks, mode).map((group) => {
+            const label = group.status ? t(this.i18n, `status.${group.status}`) : group.topic || t(this.i18n, "resurface.groupOther");
+            return `${label} ${group.picks.length}`;
+        }).join(" · ");
+    }
+
+    du(node: HTMLElement | null): void {
+        if (!node || typeof document === "undefined") return;
+        if (node.dataset.gleanSnapshotBadge !== undefined) {
+            node.textContent = t(this.i18n, "sn.b");
+            node.title = t(this.i18n, "sn.bt");
+            return;
+        }
+        if (node.dataset.snapshotPromptHost !== undefined) {
+            node.textContent = "";
+            if (this.settings.snapshotOnCapture) return;
+            const box = document.createElement("div");
+            box.className = "glean-empty__hint";
+            box.setAttribute("role", "status");
+            box.dataset.gleanSnapshotPrompt = "true";
+            box.textContent = t(this.i18n, "sn.p");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "glean-btn glean-btn--pri glean-btn--sm";
+            btn.textContent = t(this.i18n, "sn.a");
+            btn.addEventListener("click", () => { void this.enableSnapshotOnCapture().then((ok) => { if (ok) node.textContent = ""; }); });
+            box.appendChild(btn);
+            node.appendChild(box);
+            return;
+        }
+        const source = node.querySelector<HTMLElement>('[data-capture-section="source"]');
+        if (source && !source.querySelector("strong")) {
+            const head = document.createElement("div");
+            head.className = "glean-gm-modal__desc";
+            const strong = document.createElement("strong");
+            strong.textContent = t(this.i18n, "cp.s");
+            head.appendChild(strong);
+            source.prepend(head);
+        }
+        const host = node.querySelector<HTMLElement>("[data-capture-extras]");
+        if (!host) return;
+        host.textContent = "";
+        const section = (name: string, heading: string) => {
+            const sec = document.createElement("section");
+            sec.dataset.captureSection = name;
+            const title = document.createElement("div");
+            title.className = "glean-gm-modal__desc";
+            const strong = document.createElement("strong");
+            strong.textContent = heading;
+            title.appendChild(strong);
+            sec.appendChild(title);
+            host.appendChild(sec);
+            return sec;
+        };
+        const input = (cls: string, type: string) => {
+            const el = document.createElement("input");
+            el.className = cls;
+            el.type = type;
+            return el;
+        };
+        const meta = section("meta", t(this.i18n, "capture.sectionMeta"));
+        const tagsLabel = document.createElement("label");
+        tagsLabel.className = "glean-gm-modal__desc";
+        const tagsStrong = document.createElement("strong");
+        tagsStrong.textContent = t(this.i18n, "capture.tagsPlaceholder");
+        const tagsInput = input("b3-text-field", "text");
+        tagsInput.dataset.captureTags = "true";
+        tagsLabel.append(tagsStrong, tagsInput);
+        const statusLabel = document.createElement("label");
+        statusLabel.className = "glean-gm-modal__desc";
+        statusLabel.textContent = t(this.i18n, "capture.statusLabel");
+        const status = document.createElement("select");
+        status.className = "b3-select";
+        status.dataset.captureStatus = "true";
+        const auto = document.createElement("option");
+        auto.value = "";
+        auto.textContent = t(this.i18n, "capture.statusAuto");
+        status.appendChild(auto);
+        for (const st of CLIP_STATUSES) {
+            const opt = document.createElement("option");
+            opt.value = st;
+            opt.textContent = t(this.i18n, `status.${st}`);
+            status.appendChild(opt);
+        }
+        statusLabel.appendChild(status);
+        meta.append(tagsLabel, statusLabel);
+        const target = section("target", t(this.i18n, "capture.sectionTarget"));
+        const path = document.createElement("p");
+        path.className = "glean-gm-modal__desc";
+        path.dataset.gleanCaptureTargetPath = "true";
+        const rootPath = String(this.settings.rootPath || "/04-小驴拾遗").replace(/\/+$/, "") || "/04-小驴拾遗";
+        path.textContent = t(this.i18n, "capture.targetSummary", { path: `${rootPath}/剪藏` });
+        const snapLabel = document.createElement("label");
+        snapLabel.className = "glean-gm-modal__desc";
+        const snap = input("", "checkbox");
+        snap.dataset.captureSnapshot = "true";
+        snapLabel.append(snap, document.createTextNode(` ${t(this.i18n, "capture.snapshotToggle")}`));
+        target.append(path, snapLabel);
+    }
+
+    async ao(docId: string, modal: HTMLElement | null): Promise<void> {
+        const status = modal?.querySelector<HTMLSelectElement>("[data-capture-status]")?.value || "";
+        const tags = modal?.querySelector<HTMLInputElement>("[data-capture-tags]")?.value || "";
+        const snapshot = Boolean(modal?.querySelector<HTMLInputElement>("[data-capture-snapshot]")?.checked);
+        await this.applyCaptureOptions(docId, {status, tags, snapshot});
+    }
+
     async updateSettings(patch: Partial<GleanSettings>, options: { expected?: GleanSettings } = {}): Promise<void> {
         this.settings = await saveSettings(this, { ...this.settings, ...patch }, options);
         if (this.settings.ai.presetActions && this.settings.ai.enrichMode !== "off") {

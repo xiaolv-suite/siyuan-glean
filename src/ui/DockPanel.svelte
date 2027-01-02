@@ -11,9 +11,9 @@ import { resolveEffectiveMotion } from "../libs/lv-ui-prefs";
 import type { GleanFacade } from "../types";
 import { t } from "../libs/i18n";
 import { aiFailureKey } from "../libs/ai-feedback";
-import { CLIP_STATUSES, displaySiteName, type ClipStatus } from "../domain/schema";
-import { canonicalUrlKey, normalizeUrl } from "../domain/url";
-import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, writeClipUserTags, type StatusWriteResult } from "../services/clip-store";
+import { displaySiteName, type ClipStatus } from "../domain/schema";
+import { normalizeUrl } from "../domain/url";
+import { batchSetStatusDetailed, captureDocument, captureUrlToTriage, findClipUrlConflict, listUnregisteredDocs, reconcileIndex, writeClip, type StatusWriteResult } from "../services/clip-store";
 import { autoEnrich, enrichClip } from "../services/enrich-service";
 import { snapshotClip } from "../services/snapshot-service";
 import { exportArticleMarkdown } from "../services/library-export-service";
@@ -38,7 +38,7 @@ import { deleteSavedViewPref, deleteTagAliasPref, loadUiPrefs, saveLastViewPref,
 import { ageDays, todayStamp } from "../domain/resurface.ts";
 import { postCompleteClipSideEffects } from "../services/checkin-bridge";
 import { hasSourceAction, openTargetForCarrier, resolveCarrier, sourceUrlForCarrier } from "../domain/carrier";
-import { canonicalWechatUrlKey, isWechatUrl, displayWechatAuthor } from "../domain/wechat";
+import { isWechatUrl, displayWechatAuthor } from "../domain/wechat";
 import { calculateSnapshotHealth } from "../domain/snapshot-health";
 import { pickRoamingArticle } from "../domain/roaming";
 import { openRoamingDialog } from "./roaming-dialog";
@@ -138,11 +138,6 @@ let captureUrlInput = $state("");
 let captureTitleInput = $state("");
 let capturePasteInput = $state("");
 let captureUrlBusy = $state(false);
-let captureTagsInput = $state("");
-let captureStatusInput = $state<ClipStatus | "">("");
-let captureSnapshotInput = $state(false);
-let snapshotPromptBusy = $state(false);
-let snapshotPromptEnabled = $state(false);
 let captureModalEl = $state<HTMLElement | null>(null);
 let captureReturnFocus: HTMLElement | null = null;
 let disposeCaptureFocus = () => {};
@@ -461,55 +456,14 @@ async function quickCapture(): Promise<void> {
     }
 }
 
-function defaultCaptureTargetPath(): string {
-    const root = String(facade.settings.rootPath || "/04-小驴拾遗").replace(/\/+$/, "") || "/04-小驴拾遗";
-    return `${root}/剪藏`;
+function du(node: HTMLElement): void {
+    (facade.pluginInstance as any).du?.(node);
 }
 
-function findDuplicateClip(rawUrl: string): {id: string; title?: string; hpath?: string} | null {
-    const text = String(rawUrl ?? "").trim();
-    if (!text) return null;
-    const canonical = canonicalUrlKey(text);
-    const wechat = canonicalWechatUrlKey(text);
-    if (!canonical && !wechat) return null;
-    for (const clip of Object.values(index.clips || {})) {
-        const url = typeof (clip as any)?.url === "string" ? (clip as any).url : "";
-        if (!url) continue;
-        if ((canonical && canonicalUrlKey(url) === canonical) || (wechat && canonicalWechatUrlKey(url) === wechat)) {
-            return {id: clip.id, title: clip.title, hpath: (clip as any).hpath};
-        }
-    }
-    return null;
-}
-
-async function enableSnapshotOnCapture(): Promise<void> {
-    if (snapshotPromptBusy) return;
-    snapshotPromptBusy = true;
-    try {
-        await facade.updateSettings({snapshotOnCapture: true}, {expected: facade.settings});
-        snapshotPromptEnabled = true;
-        showNotice(t(i18n, "snapshot.enabled"), 2500, "info");
-    } catch {
-        showNotice(t(i18n, "msg.actionFailed"), 3000, "warn");
-    } finally {
-        snapshotPromptBusy = false;
-    }
-}
-
-function notifyCaptureDuplicate(duplicate: {id: string; title?: string; hpath?: string}): void {
-    lvNotify.card({
-        source: "小驴拾遗",
-        category: "clip-conflict",
-        title: t(i18n, "inbox.duplicate"),
-        message: t(i18n, "capture.duplicateFound", { title: duplicate.title || duplicate.hpath || duplicate.id }),
-        level: "warn",
-        duration: 6000,
-        actions: [{
-            label: t(i18n, "capture.openExisting"),
-            primary: true,
-            onClick: () => { closeCaptureModal(); facade.openReadingDocument(duplicate.id); },
-            dismissAfterClick: true,
-        }],
+function notifyDuplicate(duplicate: {id: string; title?: string; hpath?: string}, closeModal = false): void {
+    (facade.pluginInstance as any).nd?.(duplicate, (id: string) => {
+        if (closeModal) closeCaptureModal();
+        facade.openReadingDocument(id);
     });
 }
 
@@ -517,13 +471,11 @@ function openCaptureModal(): void {
     captureUrlInput = "";
     captureTitleInput = "";
     capturePasteInput = "";
-    captureTagsInput = "";
-    captureStatusInput = "";
-    captureSnapshotInput = Boolean(facade.settings.snapshotOnCapture);
     captureReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     captureModalOpen = true;
     void tick().then(() => {
         if (!captureModalOpen || !captureModalEl) return;
+        (facade.pluginInstance as any).du?.(captureModalEl);
         disposeCaptureFocus = installModalFocus(captureModalEl, {
             onClose: closeCaptureModal,
             returnFocus: captureReturnFocus,
@@ -552,16 +504,16 @@ async function submitCaptureUrl(): Promise<void> {
         showNotice(t(i18n, "msg.candidateInvalidUrl"), 3000, "warn");
         return;
     }
-    const preDuplicate = findDuplicateClip(url);
+    const preDuplicate = (facade.pluginInstance as any).fd?.(url, index.clips) ?? null;
     if (preDuplicate) {
-        notifyCaptureDuplicate(preDuplicate);
+        notifyDuplicate(preDuplicate, true);
         return;
     }
     captureUrlBusy = true;
     try {
         const res = await captureUrlToTriage(facade.pluginInstance, facade.settings, url, captureTitleInput.trim(), capturePasteInput);
         if (res.conflict) {
-            notifyCaptureDuplicate(res.conflict);
+            notifyDuplicate(res.conflict, true);
             return;
         }
         if (!res.ok) {
@@ -588,34 +540,14 @@ async function submitCaptureUrl(): Promise<void> {
             return;
         }
         if (res.docId) {
-            if (captureStatusInput) {
-                await writeClip(facade.pluginInstance, res.docId, {status: captureStatusInput}, {forceStatus: true}).catch(() => undefined);
-            }
-            const tags = captureTagsInput.split(/[,，\s#]+/u).map((tag) => tag.trim()).filter(Boolean);
-            if (tags.length > 0) {
-                await writeClipUserTags(res.docId, tags).catch(() => undefined);
-            }
-            if (captureSnapshotInput) {
-                await snapshotClip(facade.pluginInstance, res.docId).catch(() => undefined);
-            }
+            await (facade.pluginInstance as any).ao?.(res.docId, captureModalEl).catch(() => undefined);
         }
-        lvActivity.record({
-            source: "拾遗",
-            category: "clip",
-            title: t(i18n, "capture.activityClipTitle", { title: res.title || url }),
-            linkBlockId: res.docId,
-        });
-        notifyClipSuccess({
-            docId: res.docId!,
-            title: res.title,
-            openAction: () => facade.openReadingDocument(res.docId!),
-        });
-        facade.notifyDataChanged();
+        (facade.pluginInstance as any).recordClipSuccess?.(res.docId!, res.title || url);
         closeCaptureModal();
         openBucket("triage");
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showNotice(t(i18n, "msg.captureFailed"), 3500, "error");
     } finally {
         captureUrlBusy = false;
@@ -944,7 +876,7 @@ async function startBatchWechatScan(): Promise<void> {
             duration: 5000,
         });
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showNotice(t(i18n, "reader.actionFailed"), 3000, "error");
     } finally {
         wechatScanning = false;
@@ -1075,7 +1007,7 @@ async function doArchiveStale() {
         if (result.ok > 0) facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, "msg.actionFailed"), 4000);
     } finally {
         archivingStale = false;
@@ -1446,6 +1378,14 @@ function handleRailItemContextMenu(event: MouseEvent, group: RailGroupKey, value
     event.preventDefault();
     event.stopPropagation();
     const menu = new Menu("glean-rail-item-menu");
+    const addMarkDone = () => {
+        menu.addSeparator();
+        menu.addItem({
+            iconHTML: "",
+            label: t(i18n, "railMenu.markGroupDone"),
+            click: () => void markGroupArticlesDone(group, value),
+        });
+    };
 
     if (group === "tags" || group === "aiTags") {
         menu.addItem({
@@ -1462,24 +1402,14 @@ function handleRailItemContextMenu(event: MouseEvent, group: RailGroupKey, value
             label: t(i18n, "railMenu.setAlias"),
             click: () => openTagAliasManager(),
         });
-        menu.addSeparator();
-        menu.addItem({
-            iconHTML: "",
-            label: t(i18n, "railMenu.markGroupDone"),
-            click: () => void markGroupArticlesDone(group, value),
-        });
+        addMarkDone();
     } else if (group === "authors") {
         menu.addItem({
             iconHTML: "",
             label: t(i18n, "railMenu.filterAuthor", { author: value }),
             click: () => selectAuthor(value),
         });
-        menu.addSeparator();
-        menu.addItem({
-            iconHTML: "",
-            label: t(i18n, "railMenu.markGroupDone"),
-            click: () => void markGroupArticlesDone(group, value),
-        });
+        addMarkDone();
     } else if (group === "sites") {
         menu.addItem({
             iconHTML: "",
@@ -1499,12 +1429,7 @@ function handleRailItemContextMenu(event: MouseEvent, group: RailGroupKey, value
                 },
             });
         }
-        menu.addSeparator();
-        menu.addItem({
-            iconHTML: "",
-            label: t(i18n, "railMenu.markGroupDone"),
-            click: () => void markGroupArticlesDone(group, value),
-        });
+        addMarkDone();
     }
 
     menu.open({ x: event.clientX, y: event.clientY });
@@ -1528,7 +1453,7 @@ async function markGroupArticlesDone(group: RailGroupKey, value: string): Promis
     try {
         res = await batchSetStatusDetailed(facade.pluginInstance, ids, "done");
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
     }
@@ -1551,12 +1476,16 @@ function restoreLibrarySelectionFocus(): void {
     (searchInput ?? searchToggle)?.focus({ preventScroll: true });
 }
 
-function keepFilteredArticles(origin: Element | null = document.activeElement): void {
-    if (batchBusy) return;
-    selection = retainFilteredSelection(selection, filteredSelectionIds);
+function restoreLibraryFocusSoon(origin: Element | null): void {
     void tick().then(() => {
         if (!disposed && rootEl?.getClientRects().length && canRestoreLibraryFocus(origin)) restoreLibrarySelectionFocus();
     });
+}
+
+function keepFilteredArticles(origin: Element | null = document.activeElement): void {
+    if (batchBusy) return;
+    selection = retainFilteredSelection(selection, filteredSelectionIds);
+    restoreLibraryFocusSoon(origin);
 }
 
 function computeBatchDiff(mode: "tag" | "author", text: string): { update: number; skip: number } {
@@ -1598,7 +1527,7 @@ async function batchAddTag(tag: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchTagsApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[g]", err);
+        void err;
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1657,7 +1586,7 @@ async function batchSetClipField(
         }
         showMessage(t(i18n, msgKey, params(count)), 2500);
     } catch (err) {
-        console.warn("[g]", err);
+        void err;
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1723,7 +1652,7 @@ async function batchPurifyWechat(): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "wechat.batchPurifyMetadataDone", { count }), 3500);
     } catch (err) {
-        console.warn("[g]", err);
+        void err;
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1747,7 +1676,7 @@ async function batchSetAuthor(author: string): Promise<void> {
         selection = new Set();
         showMessage(t(i18n, "library.batchAuthorApplied", { count }), 3000);
     } catch (err) {
-        console.warn("[g]", err);
+        void err;
         showMessage(t(i18n, "msg.actionFailed"), 3000);
     } finally {
         if (count > 0) {
@@ -1762,9 +1691,7 @@ function clearSelection(): void {
     if (batchBusy) return;
     const origin = document.activeElement;
     selection = new Set();
-    void tick().then(() => {
-        if (!disposed && rootEl?.getClientRects().length && canRestoreLibraryFocus(origin)) restoreLibrarySelectionFocus();
-    });
+    restoreLibraryFocusSoon(origin);
 }
 
 function openSelectedAi(): void {
@@ -1843,7 +1770,7 @@ const reload = createRefreshQueue(async () => {
         }).catch(() => undefined);
     } catch (error) {
         if (seq !== reloadSeq) return;
-        console.warn("[g]", error);
+        void error;
         loadError = true;
     } finally {
         if (seq === reloadSeq) loading = false;
@@ -2034,7 +1961,7 @@ $effect(() => {
     // 读取失败时拒绝写回（T-3317）；视图条目的增删改由各操作精确写回（T-3318），此处只同步 lastView
     if (prefsLoading || prefsLoadFailed) return;
     void saveLastViewPref(facade.pluginInstance, view).catch((error) => {
-        console.warn("[g]", error);
+        void error;
     });
 });
 
@@ -2144,7 +2071,7 @@ function saveCurrentView(): void {
     savedViewId = created.id;
     savedViewName = "";
     void upsertSavedViewPref(facade.pluginInstance, created).catch((error) => {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2268,7 +2195,7 @@ function removeSavedView(): void {
     const removedId = savedViewId;
     savedViewId = "";
     void deleteSavedViewPref(facade.pluginInstance, removedId).catch((error) => {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2276,7 +2203,7 @@ function removeSavedView(): void {
 function makeDefaultSavedView(): void {
     defaultSavedViewId = setDefaultSavedView(savedViews, savedViewId);
     void setDefaultSavedViewPref(facade.pluginInstance, defaultSavedViewId).catch((error) => {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, 'settings.saveFailed'), 3000);
     });
 }
@@ -2609,87 +2536,39 @@ $effect(() => {
     return () => document.removeEventListener("glean:focus-clip", handler);
 });
 
-async function capture(entry: CandidateEntry) {
+async function runCandidateCapture(entry: CandidateEntry, options: {url?: string; contentType?: "local"}): Promise<void> {
     if (candidateBusyId) return;
-    if (!normalizeUrl(entry.url)) {
-        showNotice(t(i18n, "msg.candidateNeedsUrl"), 3500, "warn");
-        return;
-    }
     candidateBusyId = entry.id;
     try {
-        const result = await captureDocument(facade.pluginInstance, entry.id, { url: entry.url || undefined });
+        const result = await captureDocument(facade.pluginInstance, entry.id, options);
         if (result.captured) {
-            lvActivity.record({
-                source: "拾遗",
-                category: "clip",
-                title: t(i18n, "capture.activityClipTitle", { title: entry.title || t(i18n, "panel.untitled") }),
-                linkBlockId: entry.id,
-            });
-            notifyClipSuccess({
-                docId: entry.id,
-                title: entry.title,
-                openAction: () => facade.openReadingDocument(entry.id),
-            });
-            autoEnrich(facade.pluginInstance, entry.id, facade.settings, () => facade.notifyDataChanged());
-            facade.notifyDataChanged();
+            (facade.pluginInstance as any).recordClipSuccess?.(entry.id, entry.title || t(i18n, "panel.untitled"));
+            if (options.url) autoEnrich(facade.pluginInstance, entry.id, facade.settings, () => facade.notifyDataChanged());
         } else if (result.conflict) {
-            const confTitle = result.conflict.title || result.conflict.hpath || "";
-            lvNotify.card({
-                source: "小驴拾遗",
-                category: "clip-conflict",
-                title: t(i18n, "inbox.duplicate"),
-                message: t(i18n, "capture.duplicateFound", { title: confTitle || result.conflict.id }),
-                level: "warn",
-                duration: 6000,
-                actions: [
-                    {
-                        label: t(i18n, "capture.openExisting"),
-                        primary: true,
-                        onClick: () => facade.openReadingDocument(result.conflict!.id),
-                        dismissAfterClick: true,
-                    },
-                ],
-            });
+            notifyDuplicate(result.conflict);
         } else {
             showNotice(t(i18n, "msg.alreadyIn"), 2500, "info");
         }
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showNotice(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500, "error");
     } finally {
         candidateBusyId = "";
     }
 }
 
-async function captureAsLocal(entry: CandidateEntry) {
-    if (candidateBusyId || entry.url) return;
-    candidateBusyId = entry.id;
-    try {
-        const result = await captureDocument(facade.pluginInstance, entry.id, { contentType: "local" });
-        if (result.captured) {
-            lvActivity.record({
-                source: "拾遗",
-                category: "clip",
-                title: t(i18n, "capture.activityClipTitle", { title: entry.title || t(i18n, "panel.untitled") }),
-                linkBlockId: entry.id,
-            });
-            notifyClipSuccess({
-                docId: entry.id,
-                title: entry.title,
-                openAction: () => facade.openReadingDocument(entry.id),
-            });
-            facade.notifyDataChanged();
-        } else {
-            showNotice(t(i18n, "msg.alreadyIn"), 2500, "info");
-        }
-        await reload();
-    } catch (error) {
-        console.warn("[g]", error);
-        showNotice(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500, "error");
-    } finally {
-        candidateBusyId = "";
+async function capture(entry: CandidateEntry) {
+    if (!normalizeUrl(entry.url)) {
+        showNotice(t(i18n, "msg.candidateNeedsUrl"), 3500, "warn");
+        return;
     }
+    await runCandidateCapture(entry, {url: entry.url || undefined});
+}
+
+async function captureAsLocal(entry: CandidateEntry) {
+    if (entry.url) return;
+    await runCandidateCapture(entry, {contentType: "local"});
 }
 
 async function excludeCandidate(entry: CandidateEntry) {
@@ -2701,7 +2580,7 @@ async function excludeCandidate(entry: CandidateEntry) {
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500);
     } finally {
         candidateBusyId = "";
@@ -2733,7 +2612,7 @@ async function saveCandidateUrl(entry: CandidateEntry) {
         if (result.indexSyncFailed) showMessage(t(i18n, "msg.writeIndexPending"), 3500);
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.captureFailed"), 3500);
     } finally {
         candidateBusyId = "";
@@ -2832,7 +2711,7 @@ async function setStatus(entry: ClipIndexEntry, status: ClipStatus) {
             notifyLocalDataChange();
         }
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         statusActionId = "";
         return false;
@@ -2927,7 +2806,7 @@ async function applySelectedStatus(status: ClipStatus) {
         result = await batchSetStatusDetailed(facade.pluginInstance, ids, status);
         if (result.ok > 0) facade.notifyDataChanged();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(writeFailureMessage(error, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3500);
         return;
     }
@@ -3028,7 +2907,7 @@ async function exportMarkdown(entry: ClipIndexEntry): Promise<void> {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         showMessage(t(i18n, "export.markdownDone"), 2500);
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, "export.markdownFailed"), 4000);
     } finally {
         exportingMarkdownId = "";
@@ -3232,6 +3111,7 @@ function setKeyboardCursor(id: string): void {
 }
 
 /** 状态动作让行离开当前队列后，光标顺势落到原位置的下一条。 */
+
 function cursorAfterRemoval(id: string): string {
     const index = keyboardIds.indexOf(id);
     if (index < 0) return "";
@@ -3260,7 +3140,7 @@ async function toggleEntryFavorite(entry: ClipIndexEntry): Promise<void> {
     try {
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
     } finally {
         statusActionId = "";
     }
@@ -3277,7 +3157,7 @@ async function recognizeSingleWechatAuthor(entry: ClipIndexEntry): Promise<void>
         res = await scanAndFillWechatAuthor(facade.pluginInstance, entry.id, { url: entry.url, site: entry.site });
         markWechatAttempted([entry.id]);
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, "msg.actionFailed"), 2500);
         statusActionId = "";
         return;
@@ -3287,7 +3167,7 @@ async function recognizeSingleWechatAuthor(entry: ClipIndexEntry): Promise<void>
         try {
             await reload();
         } catch (error) {
-            console.warn("[g]", error);
+            void error;
         } finally {
             statusActionId = "";
         }
@@ -3421,12 +3301,7 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
                         duration: 5000,
                         onUndo: async () => {
                             try {
-                                await writeClip(
-                                    facade.pluginInstance,
-                                    targetId,
-                                    { status: prevStatus },
-                                    { force: true, expectedAttrs: { "custom-clip-status": "later" } },
-                                );
+                                await writeClip(facade.pluginInstance, targetId, { status: prevStatus }, { force: true, expectedAttrs: { "custom-clip-status": "later" } });
                                 facade.notifyDataChanged();
                                 await reload();
                             } catch {
@@ -3454,12 +3329,7 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
                         duration: 5000,
                         onUndo: async () => {
                             try {
-                                await writeClip(
-                                    facade.pluginInstance,
-                                    targetId,
-                                    { status: prevStatus },
-                                    { force: true, expectedAttrs: { "custom-clip-status": "reference" } },
-                                );
+                                await writeClip(facade.pluginInstance, targetId, { status: prevStatus }, { force: true, expectedAttrs: { "custom-clip-status": "reference" } });
                                 facade.notifyDataChanged();
                                 await reload();
                             } catch {
@@ -3487,12 +3357,7 @@ async function runKeyboardAction(action: LibraryKeyboardAction): Promise<void> {
                         duration: 5000,
                         onUndo: async () => {
                             try {
-                                await writeClip(
-                                    facade.pluginInstance,
-                                    targetId,
-                                    { status: prevStatus },
-                                    { force: true, expectedAttrs: { "custom-clip-status": "done" } },
-                                );
+                                await writeClip(facade.pluginInstance, targetId, { status: prevStatus }, { force: true, expectedAttrs: { "custom-clip-status": "done" } });
                                 facade.notifyDataChanged();
                                 await reload();
                             } catch {
@@ -3746,7 +3611,7 @@ async function toggleSurfacePin(entry: ClipIndexEntry) {
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g] pin fail:", error);
+        void error;
         showMessage(t(i18n, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3000);
     } finally {
         statusActionId = "";
@@ -3765,7 +3630,7 @@ async function setRankField(entry: ClipIndexEntry, field: "priority" | "rating",
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g]", error);
+        void error;
         showMessage(t(i18n, offline ? "msg.offlineRetry" : "msg.statusFailed"), 3000);
     } finally {
         statusActionId = "";
@@ -3835,7 +3700,7 @@ async function takeSnapshot(entry: ClipIndexEntry) {
         facade.notifyDataChanged();
         await reload();
     } catch (error) {
-        console.warn("[g] snapshot fail:", error);
+        void error;
         showMessage(t(i18n, "snapshot.failed"), 5000);
     } finally {
         snappingId = "";
@@ -3935,7 +3800,7 @@ async function handleExternalDrop(e: DragEvent): Promise<void> {
                 }
             }
         } catch (error) {
-            console.warn("[g]", error);
+            void error;
         }
     }
 
@@ -5032,11 +4897,8 @@ $effect(() => {
                     {/if}
                 {/if}
                 <div class="glean-lib__main glean-gm-list-pane">
-                    {#if navBucket === "list" && !facade.settings.snapshotOnCapture && !snapshotPromptEnabled}
-                        <div class="glean-empty__hint" role="status" data-glean-snapshot-prompt>
-                            <span>{t(i18n, "snapshot.enablePrompt")} · {t(i18n, "snapshot.enableHint")}</span>
-                            <button type="button" class="glean-btn glean-btn--pri glean-btn--sm" disabled={snapshotPromptBusy} onclick={() => void enableSnapshotOnCapture()}>{t(i18n, "snapshot.enableOneClick")}</button>
-                        </div>
+                    {#if navBucket === "list" && !facade.settings.snapshotOnCapture}
+                        <div data-snapshot-prompt-host use:du></div>
                     {/if}
                     {#if rows.length === 0}
                         <div class="glean-empty" role="status">
@@ -5117,7 +4979,7 @@ $effect(() => {
                                                     <span class="glean-badge glean-badge--match" title={badge}>{badge}</span>
                                                 {/if}
                                                 {#if entry.snapshot}
-                                                    <span class="glean-badge" data-glean-snapshot-badge title={t(i18n, "snapshot.badgeTitle")}>{t(i18n, "snapshot.badge")}</span>
+                                                    <span class="glean-badge" data-glean-snapshot-badge use:du></span>
                                                 {/if}
                                                 <span class="glean-drow__site" title={entry.site || sourceFallback(entry)}>
                                                     <button type="button" class="glean-source-site" onclick={(event) => { event.stopPropagation(); handleSiteClick(entry); }}>{siteDisplayLabel(entry)}</button>{#if displayWechatAuthor(entry.author)}<button class="glean-source-author" onclick={(event) => { event.stopPropagation(); selectAuthor(entry.author!); }}>· {displayWechatAuthor(entry.author)}</button>{/if}
@@ -5667,22 +5529,8 @@ $effect(() => {
                     </button>
                     <div class="glean-gm-modal__divider"></div>
                     <section data-capture-section="source">
-                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionSource")}</strong></div>
-                        <input
-                            class="b3-text-field"
-                            type="text"
-                            bind:value={captureTitleInput}
-                            placeholder={t(i18n, "capture.titlePlaceholder")}
-                            aria-label={t(i18n, "capture.titlePlaceholder")}
-                        />
-                        <input
-                            class="b3-text-field"
-                            type="url"
-                            bind:value={captureUrlInput}
-                            placeholder={t(i18n, "capture.urlPlaceholder")}
-                            aria-label={t(i18n, "capture.urlPlaceholder")}
-                            onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }}
-                        />
+                        <input class="b3-text-field" type="text" bind:value={captureTitleInput} placeholder={t(i18n, "panel.untitled")} aria-label={t(i18n, "panel.untitled")} />
+                        <input class="b3-text-field" type="url" bind:value={captureUrlInput} placeholder={t(i18n, "capture.urlPlaceholder")} aria-label={t(i18n, "capture.urlPlaceholder")} onkeydown={(e) => { if (isImeComposing(e)) return; if (e.key === "Enter") { e.preventDefault(); void submitCaptureUrl(); } }} />
                         <textarea
                             class="b3-text-field glean-gm-capture-paste"
                             rows="3"
@@ -5692,30 +5540,7 @@ $effect(() => {
                         ></textarea>
                         <p class="glean-gm-modal__desc">{t(i18n, "capture.pasteHint")}</p>
                     </section>
-                    <section data-capture-section="meta">
-                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionMeta")}</strong></div>
-                        <input
-                            class="b3-text-field"
-                            type="text"
-                            bind:value={captureTagsInput}
-                            placeholder={t(i18n, "capture.tagsPlaceholder")}
-                            aria-label={t(i18n, "capture.tagsPlaceholder")}
-                        />
-                        <select class="b3-select" bind:value={captureStatusInput} aria-label={t(i18n, "capture.statusLabel")}>
-                            <option value="">{t(i18n, "capture.statusAuto")}</option>
-                            {#each CLIP_STATUSES as status (status)}
-                                <option value={status}>{t(i18n, `status.${status}`)}</option>
-                            {/each}
-                        </select>
-                    </section>
-                    <section data-capture-section="target">
-                        <div class="glean-gm-modal__desc"><strong>{t(i18n, "capture.sectionTarget")}</strong></div>
-                        <p class="glean-gm-modal__desc" data-glean-capture-target-path>{t(i18n, "capture.targetSummary", { path: defaultCaptureTargetPath() })}</p>
-                        <label class="glean-gm-modal__desc" style="display:flex;align-items:center;gap:8px;">
-                            <input type="checkbox" bind:checked={captureSnapshotInput} />
-                            <span>{t(i18n, "capture.snapshotToggle")}</span>
-                        </label>
-                    </section>
+                    <div data-capture-extras></div>
                     <div class="glean-gm-modal__foot">
                         <button type="button" class="glean-btn glean-btn--ghost glean-btn--xs" onclick={() => { closeCaptureModal(); facade.openImport(); }}>{t(i18n, "import.title")}</button>
                         <div class="glean-gm-modal__foot-right">
