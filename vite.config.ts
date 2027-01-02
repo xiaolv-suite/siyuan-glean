@@ -20,6 +20,7 @@ const ALLOWED_CHUNKS = [
     "settings",
     "migrate",
     "import-dialog",
+    "link-clip",
     "ai-batch",
     "onboarding",
     "roaming-dialog",

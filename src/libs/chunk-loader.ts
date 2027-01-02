@@ -14,6 +14,7 @@ export type GleanChunkName =
     | "settings"
     | "migrate"
     | "import-dialog"
+    | "link-clip"
     | "ai-batch"
     | "onboarding"
     | "roaming-dialog"
@@ -83,6 +84,7 @@ export const APPROVED_GLEAN_CHUNK_NAMES: ReadonlySet<string> = new Set<GleanChun
     "settings",
     "migrate",
     "import-dialog",
+    "link-clip",
     "ai-batch",
     "onboarding",
     "roaming-dialog",
@@ -235,12 +237,12 @@ function injectChunkScript(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         if (typeof document === "undefined" || typeof document.getElementById !== "function") {
-            reject(new Error(`当前运行环境无 DOM，无法加载分包：${name}`));
+            reject(new Error(`无 DOM：${name}`));
             return;
         }
         const parent = document.head || document.body;
         if (!parent || typeof parent.appendChild !== "function") {
-            reject(new Error(`页面容器不可用，无法挂载分包脚本：${name}`));
+            reject(new Error(`无容器：${name}`));
             return;
         }
         const id = gleanChunkDomId("js", name);

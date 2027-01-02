@@ -23,7 +23,7 @@ import type { GleanFacade } from "../types";
 import { ImportProgressError, summarizeImportProgress, type ImportProgress } from "../domain/import-progress";
 import { discardImportProgress, fingerprintImportSource, loadImportProgress } from "../services/import-progress";
 import { IMPORT_PROGRESS_FILE } from "../domain/import-progress";
-import { lvNotify, lvActivity, notifyClipProgress } from "../libs/notice";
+import { notifyClipProgress } from "../libs/notice";
 
 /** 导入文件读取上限（32 MiB，与备份同数量级）：整文件解码/指纹/解析都在主线程。 */
 const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
@@ -302,21 +302,8 @@ async function startImport(rowsOverride?: ImportPreviewRow[]) {
                 resumeConfirmed = false;
             }
         }
-        // 导入已完成的场合，提示卡片回执
         if (result && result.imported > 0) {
-            lvActivity.record({
-                source: "拾遗",
-                category: "clip",
-                title: `批量导入 ${result.imported} 篇剪藏文章`,
-            });
-            lvNotify.card({
-                source: "小驴拾遗",
-                category: "glean-import-done",
-                title: "批量导入完成",
-                message: `成功导入 ${result.imported} 篇剪藏文章${result.skippedDuplicate > 0 ? `（已跳过 ${result.skippedDuplicate} 篇重复）` : ""}`,
-                level: "success",
-                duration: 6000,
-            });
+            (facade as any).notifyImportDone?.(result.imported, result.skippedDuplicate);
         } else if (!mounted && result) {
             showMessage(t(i18n, "import.progress.closed", { n: result.imported }), 5000);
         }
@@ -395,6 +382,7 @@ $effect(() => {
             <h2 id={titleId} class="glean-dlg-head__t">{t(i18n, "import.title")}</h2>
             <div id={descId} class="glean-dlg-head__sub">{t(i18n, "import.intro")}</div>
         </div>
+        <button class="glean-btn glean-btn--ghost" data-glean-open-link-clip onclick={() => { onClose(); facade.openLinkClip?.(); }}>{t(i18n, "lc.o")}</button>
     </div>
 
     {#if progressError}<p class="glean-import-progress__error" role="alert">{progressError}</p>{/if}

@@ -29,6 +29,8 @@ const REQUIRED_CHUNK_FILES = [
     "chunks/migrate.css",
     "chunks/import-dialog.js",
     "chunks/import-dialog.css",
+    "chunks/link-clip.js",
+    "chunks/link-clip.css",
     "chunks/ai-batch.js",
     "chunks/ai-batch.css",
     "chunks/onboarding.js",
