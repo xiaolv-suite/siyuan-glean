@@ -320,7 +320,7 @@
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    font-family: monospace;
+    font-family: var(--b3-font-family-code, monospace);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

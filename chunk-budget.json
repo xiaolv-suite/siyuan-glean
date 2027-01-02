@@ -32,16 +32,16 @@
       "gzip": 8114
     },
     "chunks/dock-panel.css": {
-      "raw": 8749,
-      "gzip": 1636
+      "raw": 8747,
+      "gzip": 1615
     },
     "chunks/dock-panel.js": {
-      "raw": 489500,
-      "gzip": 130097
+      "raw": 482785,
+      "gzip": 126522
     },
     "chunks/highlight-view.css": {
-      "raw": 20819,
-      "gzip": 3712
+      "raw": 20817,
+      "gzip": 3687
     },
     "chunks/highlight-view.js": {
       "raw": 228819,
@@ -112,8 +112,8 @@
       "gzip": 21498
     },
     "chunks/quote-card.css": {
-      "raw": 8991,
-      "gzip": 1723
+      "raw": 8986,
+      "gzip": 1708
     },
     "chunks/quote-card.js": {
       "raw": 28557,
@@ -128,8 +128,8 @@
       "gzip": 57078
     },
     "chunks/reader-tab.css": {
-      "raw": 12650,
-      "gzip": 2733
+      "raw": 12648,
+      "gzip": 2710
     },
     "chunks/reader-tab.js": {
       "raw": 511257,
@@ -152,24 +152,24 @@
       "gzip": 64617
     },
     "chunks/stats-view.css": {
-      "raw": 20985,
-      "gzip": 3563
+      "raw": 20983,
+      "gzip": 3539
     },
     "chunks/stats-view.js": {
       "raw": 187744,
       "gzip": 51542
     },
     "chunks/workbench-preview.css": {
-      "raw": 15641,
-      "gzip": 2992
+      "raw": 15639,
+      "gzip": 2966
     },
     "chunks/workbench-preview.js": {
       "raw": 308564,
       "gzip": 91492
     },
     "index.css": {
-      "raw": 569138,
-      "gzip": 76907
+      "raw": 569114,
+      "gzip": 76800
     }
   }
 }

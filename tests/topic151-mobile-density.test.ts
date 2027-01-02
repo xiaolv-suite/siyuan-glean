@@ -25,10 +25,10 @@ test("topic#151 拾遗移动端密度：仅 dock-panel 分包媒体块，热区�
     assert.doesNotMatch(style, /:root\b/, "不得写入 :root");
     assert.doesNotMatch(style, /inset\s*:\s*-5px\s+0/, "1px 边框 border-box 下禁止 inset:-5px 0（实际只有 42px）");
 
-    // 顶栏 48 / 筛选摘要 40 / 触发器视觉 34 + 伪元素 44 热区
+    // 顶栏 48 / 筛选摘要 ≥48 / 触发器真实 44（T-P1-12 收口 doc#280）
     assert.match(style, /\.glean-panel--mobile\.glean-gm-shell \.glean-mobile-topbar\s*\{[^}]*height:\s*48px !important;[^}]*min-height:\s*48px !important;[^}]*box-sizing:\s*border-box;/s);
-    assert.match(style, /\.glean-panel--mobile \.glean-mobile-filter-summary\s*\{[^}]*height:\s*40px;[^}]*min-height:\s*40px;/s);
-    assert.match(style, /\.glean-panel--mobile \.glean-mobile-filter-trigger\s*\{[^}]*height:\s*34px !important;[^}]*min-height:\s*34px !important;/s);
+    assert.match(style, /\.glean-panel--mobile \.glean-mobile-filter-summary\s*\{[^}]*height:\s*auto;[^}]*min-height:\s*48px;/s);
+    assert.match(style, /\.glean-panel--mobile \.glean-mobile-filter-trigger\s*\{[^}]*height:\s*44px !important;[^}]*min-height:\s*44px !important;/s);
     assert.match(style, /\.glean-panel--mobile \.glean-mobile-filter-trigger::after\s*\{[^}]*top:\s*50%;[^}]*left:\s*-1px;[^}]*right:\s*-1px;[^}]*height:\s*var\(--lv-m-hit,\s*44px\);[^}]*transform:\s*translateY\(-50%\);/s);
 
     // 卡片 padding 8 10 / gap 6 / 标题两行截断且真实命中 44 / 底部按钮视觉 34 + 44 伪元素

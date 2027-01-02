@@ -861,7 +861,7 @@
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        border: 1px solid var(--glean-line, rgba(125, 125, 125, 0.25));
+        border: 1px solid var(--glean-line);
     }
 
     .glean-quote-card-theme-preview--teal { background: #064E3B; }
@@ -878,7 +878,7 @@
         overflow-y: auto;
         padding: var(--glean-space-3);
         background: color-mix(in srgb, var(--glean-app-background) 75%, var(--glean-card-surface));
-        border-radius: var(--glean-radius-lg, 16px);
+        border-radius: var(--glean-radius-lg);
         border: 1px solid var(--glean-border-soft);
     }
 
@@ -904,7 +904,7 @@
     }
 
     .glean-quote-card-quote-mark {
-        font-family: Georgia, serif;
+        font-family: var(--b3-font-family, serif);
         font-size: 32px;
         line-height: 1;
         font-weight: bold;
@@ -990,7 +990,7 @@
         border-radius: var(--glean-radius-pill);
         display: inline-flex;
         align-items: center;
-        gap: var(--glean-space-1-5, 6px);
+        gap: var(--glean-space-1-5);
         justify-content: center;
         transition: transform var(--glean-duration-fast) var(--glean-ease-out), background var(--glean-duration-fast) var(--glean-ease-out), border-color var(--glean-duration-fast) var(--glean-ease-out), box-shadow var(--glean-duration-fast) var(--glean-ease-out), color var(--glean-duration-fast) var(--glean-ease-out), opacity var(--glean-duration-fast) var(--glean-ease-out);
     }

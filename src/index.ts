@@ -197,6 +197,7 @@ import type { GleanFacade, IGleanContext } from "./types.ts";
 import { DisposerRegistry, createDisposer } from "./core/disposer.ts";
 import { createBackupRotation } from "./coordinators/backup-rotation.ts";
 import { createLaunchpadBadge } from "./coordinators/launchpad-badge.ts";
+import { maybePromptCompassConvergence } from "./compass-prompt.ts";
 import { createReaderActions, type ReaderActionsCoordinator } from "./coordinators/reader-actions.ts";
 import { createInboxSync, type InboxSyncCoordinator } from "./coordinators/inbox-sync.ts";
 import { registerCommands } from "./bootstrap/commands.ts";
@@ -509,6 +510,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
             callback: () => this.openPanel(), contextMenu: (menu) => this.appendTopBarContextMenuItems(menu),
         });
         this.registerLaunchpad();
+        try { maybePromptCompassConvergence(); } catch { /* ignore */ }
         safePerfMark("lv:siyuan-glean:onLayoutReady:end");
         safePerfMeasure("lv:siyuan-glean:onLayoutReady", "lv:siyuan-glean:onLayoutReady:start", "lv:siyuan-glean:onLayoutReady:end");
         safePerfMeasure("lv:siyuan-glean:startup:total", "lv:siyuan-glean:onload:start", "lv:siyuan-glean:onLayoutReady:end");
