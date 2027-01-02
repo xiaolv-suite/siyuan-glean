@@ -32,7 +32,7 @@
 
 **v2027.1.1（2027-01-02）**
 
-> 本版为 2027.1.1 收尾发版之拾遗仓（PR #137–#142）：接入 T-W4-07 PR4 共享内核端点契约与 4.0 字段级 diff；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus`（storage 降级 / dispose 真解绑），settings / migrate-progress / index / backup 兼容读门禁 + 真实历史快照 + 未知/未来版本 fail-closed 隔离；`index.css` 等价瘦身 569,422→569,319 B（gzip 76,962→76,909 B）并按 v2027.1.0 实测只降收紧 `chunk-budget` 33 文件；同步根仓 #109 kit PR2 投影；`playwright` 1.66.1 对齐。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，待 `v2027.1.1` Release 后回写。
+> 本版为 2027.1.1 收尾发版之拾遗仓（PR #137–#142）：接入 T-W4-07 PR4 共享内核端点契约与 4.0 字段级 diff；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus`（storage 降级 / dispose 真解绑），settings / migrate-progress / index / backup 兼容读门禁 + 真实历史快照 + 未知/未来版本 fail-closed 隔离；`index.css` 等价瘦身 569,422→569,319 B（gzip 76,962→76,909 B）并按 v2027.1.0 实测只降收紧 `chunk-budget` 33 文件；同步根仓 #109 kit PR2 投影；`playwright` 1.66.1 对齐。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 已按 Release 实际资产回写。
 
 - **T-W4-07 共享内核契约（PR #138）**：39 端点 / 4 nonKernel、`subsetSha256` 封条、3.9 零 diff、4.0 七类字段级 diff（4 项测试）。
 - **四原语第二批（PR #139）**：`lv-window-bus` 接入（保留 `saved/cleared` 载荷、storage 降级、dispose 真解绑）；兼容读门禁覆盖 settings v1 旧字段 / migrate v1→v2 / index v0→v1 / backup v1，未知/未来版本 fail-closed 并隔离原文；新增 6 份真实历史快照与回归测试；`callBridge` 审计无遗留写调用。

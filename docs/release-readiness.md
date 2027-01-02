@@ -1,13 +1,17 @@
-当前发布状态：`v2027.1.1` 为本地发版准备候选（2027-01-02，未发布，详情见 `docs/CURRENT-STATUS.md` 与 `docs/CHANGELOG.md`）；上一版 `v2027.1.0` 已发布 GitHub Release（2027-01-01，release id 506655805，published 2027-01-01T16:20:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
+当前发布状态：`v2027.1.1` 已发布 GitHub Release（2027-01-02，release id 507092652，published 2027-01-02T01:02:53Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；上一版 `v2027.1.0` 已发布 GitHub Release（2027-01-01，release id 506655805，published 2027-01-01T16:20:03Z；tag CI Linux），`package.zip.sha256` 已按 Release 实际资产回写；本机 live 待同步。发行校验以 GitHub Release 实际资产为准。
 
-## v2027.1.1 本地候选快照（2027-01-02，未发布）
+## v2027.1.1 已发布资产与门禁（Release 回写）
+
+## 产物快照
 
 | 项目 | 实测值 |
 | --- | --- |
-| 版本 | `2027.1.1`（package.json / plugin.json / PLUGIN_VERSION / 双语 README / CHANGELOG） |
-| 变更 | T-W4-07 PR4 共享契约（#138）；四原语第二批 window-bus + 兼容读门禁（#139）；`index.css` 569,319 B / gzip 76,909 B + chunk-budget 33 文件只降收紧（#140/#142）；kit PR2 投影（#141）；playwright 1.66.1（#137） |
-| 本地门禁 | `pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test` 2345/2345、ecosystem reliability 81/81、`repro:audit`、`perf:check`、`visual:check`、`check:release`、`test:ui` |
-| 说明 | tracked `package.zip.sha256` 保持 v2027.1.0 官方 sidecar，Release 实际资产以 tag CI 为准并回写 |
+| Release `package.zip` | 2,238,785 B / SHA-256 `823a40d4a4d2ba634b6c34b69038fb2ec725913d66f2142497747bb88398392e` |
+| Release `package.zip.sha256` | 78 B，asset SHA-256 `c9ba03f8f7dcb6659bc1f94429c0535cd9eb41ccf613c6046e71cbe00469c0e0`；内容已按 Release 实际资产回写（`823a40d4a4d2ba634b6c34b69038fb2ec725913d66f2142497747bb88398392e  package.zip`） |
+| Release `release-provenance.json` | 14,842 B / SHA-256 `13aaa0b64c373de31aa6f78e7dc9d293fd06b78a1184a7863d1dfdcf81291b49` |
+| Release `index.css` / `index.js` | 569,319 B / digest `6b246dcf735275439979697705df9e19249f0160e1ec37249b04ba9e1a81dd86`；794,805 B / digest `d47375b7c1863e15f2b866703305b163248be3361a94f6a6a16f8a01b0d0bd83` |
+| Release `plugin.json` | 3,597 B / digest `6cb5772b2de87950d9ef541a2525d9264aca4475f7fa17f9885eaaca99ed7557` |
+| 说明 | Release 实际资产与 `package.zip.sha256` 已回写；本地门禁：`pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test` 2345/2345、ecosystem reliability 81/81、`repro:audit`、`perf:check`、`visual:check`、`check:release`、`test:ui`；预算配置未改动 |
 
 
 

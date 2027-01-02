@@ -1,10 +1,11 @@
 # 小驴拾遗当前状态
 
-## v2027.1.1 发版准备记录（2027-01-02，未发布）
+## v2027.1.1 发布记录（2027-01-02，已发布，live 待同步）
 
-- 源码版本：`2027.1.1`（发版准备，未发布）。
-- 变更范围（PR #137–#142）：T-W4-07 PR4 共享内核端点契约（#138）；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus` + settings / migrate-progress / index / backup 兼容读门禁（6 份真实历史快照 fixtures + 未知/未来版本 fail-closed 隔离，#139）；`index.css` 等价瘦身 569,422→569,319 B / gzip 76,962→76,909 B + `chunk-budget` 33 文件按实测只降收紧（#140），最终 main 修正 `migrate.js` 107,757/31,002、`workbench-preview.js` 308,718/91,592（#142，仍低于 #140 前旧基线）；根仓 #109 kit PR2 投影同步（#141，6 文件 +28/-11，lock 同步）；`playwright` 1.66.1 对齐（#137）。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，待 `v2027.1.1` Release 后回写。
-- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test`（2345/2345）、`pnpm test:ecosystem:reliability`（81/81）、`repro:audit`、`perf:check`、`visual:check`、`pnpm check:release`、`GLEAN_UI_REGRESSION_STRICT=1 pnpm run test:ui`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 以实际执行日志为准。
+- 源码版本：`2027.1.1`（已发布；live 待同步）。
+- 变更范围（PR #137–#142）：T-W4-07 PR4 共享内核端点契约（#138）；四原语第二批——`inbox-recovery` 手写 `BroadcastChannel` 迁 `lv-window-bus` + settings / migrate-progress / index / backup 兼容读门禁（6 份真实历史快照 fixtures + 未知/未来版本 fail-closed 隔离，#139）；`index.css` 等价瘦身 569,422→569,319 B / gzip 76,962→76,909 B + `chunk-budget` 33 文件按实测只降收紧（#140），最终 main 修正 `migrate.js` 107,757/31,002、`workbench-preview.js` 308,718/91,592（#142，仍低于 #140 前旧基线）；根仓 #109 kit PR2 投影同步（#141，6 文件 +28/-11，lock 同步）；`playwright` 1.66.1 对齐（#137）。不改用户原始 Markdown、预算阈值/tag；tracked `package.zip.sha256` 与 `docs/release-readiness.md` 已按 Release 实际资产回写。
+- Release 实际构建（2027-01-02，v2027.1.1 tag CI Linux，release id 507092652，published 2027-01-02T01:02:53Z）：`package.zip` 2238785 B / SHA-256 `823a40d4a4d2ba634b6c34b69038fb2ec725913d66f2142497747bb88398392e`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset SHA-256 `c9ba03f8f7dcb6659bc1f94429c0535cd9eb41ccf613c6046e71cbe00469c0e0`），发行校验以 GitHub Release 实际资产为准；provenance `release-provenance.json` 14842 B / SHA-256 `13aaa0b64c373de31aa6f78e7dc9d293fd06b78a1184a7863d1dfdcf81291b49`；Release 另附 `index.css` 569319 B / digest `6b246dcf735275439979697705df9e19249f0160e1ec37249b04ba9e1a81dd86`、`index.js` 794805 B / digest `d47375b7c1863e15f2b866703305b163248be3361a94f6a6a16f8a01b0d0bd83`、`plugin.json` 3597 B / digest `6cb5772b2de87950d9ef541a2525d9264aca4475f7fa17f9885eaaca99ed7557`。
+- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`（chunk-budget 33 文件 PASS，raw 3,520,585 / gzip 902,223；bundle gzip 263,493 ≤ 277,868）、`GLEAN_REQUIRE_DIST=1 pnpm test`（2345/2345 pass）、`pnpm test:ecosystem:reliability`（81/81）、`repro:audit`、`perf:check`、`visual:check`、`pnpm check:release`、`GLEAN_UI_REGRESSION_STRICT=1 pnpm run test:ui`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 以实际执行日志为准。
 
 ## v2027.1.0 发布记录（2027-01-01，已发布，live 待同步）
 
