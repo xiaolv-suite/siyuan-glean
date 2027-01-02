@@ -2288,5 +2288,16 @@
   "linkClip.subtitle.network": "字幕获取失败，已保留公开元信息",
   "linkClip.subtitle.timeout": "字幕获取超时，已保留公开元信息",
   "linkClip.subtitle.blocked": "字幕域名被安全策略拦截，已保留公开元信息",
-  "linkClip.subtitle.no-cid": "未取得 B 站 cid，已保留公开元信息"
+  "linkClip.subtitle.no-cid": "未取得 B 站 cid，已保留公开元信息",
+  "sandbox.enter": "进入 30 秒体验沙盒",
+  "sandbox.enterTitle": "进入 30 秒体验沙盒",
+  "sandbox.enterDesc": "一键放入 2 篇示范长文（含导读档案卡与反链），可随时一键清空零残留",
+  "sandbox.activeBanner": "30 秒体验沙盒进行中：以下示范文章可随时一键彻底清空，真实读库数据不受影响",
+  "sandbox.clear": "一键清空沙盒",
+  "sandbox.clearing": "正在清空…",
+  "sandbox.entered": "已进入 30 秒体验沙盒",
+  "sandbox.cleared": "体验沙盒已彻底清空，真实数据未受影响",
+  "sandbox.failed": "进入体验沙盒失败，请重试",
+  "sandbox.clearFailed": "清空体验沙盒失败，请重试",
+  "sandbox.topbarClear": "30 秒体验沙盒进行中 · 点击一键彻底清空"
 }

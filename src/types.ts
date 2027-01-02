@@ -83,6 +83,12 @@ export interface GleanFacade {
     dumpData?(): Promise<Record<string, unknown>>;
     /** 全生态联合灾备数据导入恢复切面 */
     restoreData?(data: Record<string, unknown>): Promise<boolean>;
+    /** T-P1-09：是否处于 30 秒体验沙盒（默认关闭）。 */
+    isSandboxActive?(): Promise<boolean>;
+    /** T-P1-09：一键进入 30 秒体验沙盒（只创建带沙盒标记的示范文章，幂等）。 */
+    enterExperienceSandbox?(notebookId?: string): Promise<import("./services/sandbox-service").SandboxEnterResult>;
+    /** T-P1-09：一键彻底清空体验沙盒（零残留，不触碰真实读库数据）。 */
+    clearExperienceSandbox?(): Promise<import("./services/sandbox-service").SandboxClearResult>;
     /** 打开未读文章收件箱（工作台读库） */
     openInbox?(): void;
     /** 获取未读文章数量（用于小驴罗盘等生态角标） */

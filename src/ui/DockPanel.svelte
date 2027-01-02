@@ -1086,28 +1086,48 @@ function clearUserFilters(): void {
 }
 
 let seedingDemoArticles = $state(false);
+let sandboxActive = $state(false);
+let sandboxBusy = $state(false);
+
+async function refreshSandboxState(): Promise<void> {
+    try {
+        sandboxActive = await facade.isSandboxActive?.() ?? false;
+    } catch {
+        sandboxActive = false;
+    }
+}
 
 async function handleSeedDemoArticles(): Promise<void> {
-    if (seedingDemoArticles) return;
-    const notebookId = facade.settings.anchorNotebooks?.[0];
-    if (!notebookId) {
-        facade.openOnboarding();
-        return;
-    }
+    if (seedingDemoArticles || sandboxBusy) return;
     seedingDemoArticles = true;
     try {
-        const { createStarterArticles } = await import("../services/starter-service");
-        const res = await createStarterArticles(facade.pluginInstance, notebookId);
-        if (res.ok) {
-            showMessage(t(i18n, "dailyNote.entryCreated"), 2500);
-            await reload();
-        } else {
-            showMessage(t(i18n, "msg.actionFailed"), 2500);
+        const res = await facade.enterExperienceSandbox?.();
+        if (!res || res.needNotebook) {
+            facade.openOnboarding();
+            return;
         }
+        showMessage(t(i18n, res.ok ? "sandbox.entered" : "sandbox.failed"), 2500);
+        await refreshSandboxState();
+        if (res.ok) await reload();
     } catch {
-        showMessage(t(i18n, "msg.actionFailed"), 2500);
+        showMessage(t(i18n, "sandbox.failed"), 2500);
     } finally {
         seedingDemoArticles = false;
+    }
+}
+
+async function handleClearSandbox(): Promise<void> {
+    if (sandboxBusy) return;
+    sandboxBusy = true;
+    try {
+        const res = await facade.clearExperienceSandbox?.();
+        showMessage(t(i18n, res?.ok ? "sandbox.cleared" : "sandbox.clearFailed"), 2500);
+        await refreshSandboxState();
+        await reload();
+    } catch {
+        showMessage(t(i18n, "sandbox.clearFailed"), 2500);
+    } finally {
+        sandboxBusy = false;
     }
 }
 
@@ -1734,6 +1754,7 @@ const reload = createRefreshQueue(async () => {
     // 旧对账晚到不得覆盖新筛选/刚写入的单行状态。
     const seq = ++reloadSeq;
     cancelActiveLibraryReader();
+    void refreshSandboxState();
     if (!index.updatedAt) loading = true;
     try {
         const cached = await loadIndex(facade.pluginInstance);
@@ -4618,6 +4639,15 @@ $effect(() => {
         {/if}
 
         {#snippet libraryContextBanners()}
+            {#if sandboxActive}
+                <div class="glean-quota" role="status" data-testid="sandbox-active-banner">
+                    <svg class="glean-icon glean-icon--sm" aria-hidden="true"><use href="#iconGleanShield" /></svg>
+                    <span class="glean-banner__text">{t(i18n, "sandbox.activeBanner")}</span>
+                    <button type="button" class="glean-cap-btn glean-cap-btn--pri" data-testid="sandbox-clear" disabled={sandboxBusy} onclick={() => void handleClearSandbox()}>
+                        {sandboxBusy ? t(i18n, "sandbox.clearing") : t(i18n, "sandbox.clear")}
+                    </button>
+                </div>
+            {/if}
             {#if authorTimeline && selectedAuthor}<p class="glean-author-timeline" role="status">{t(i18n, "author.timeline", { author: selectedAuthor })}</p>{/if}
             {#if kbdHelpOpen && !facade.isMobile && isTabCanvas}
                 <div class="glean-kbdhint" class:glean-kbdhint--active={Boolean(keyboardEntry)}>
@@ -4922,11 +4952,11 @@ $effect(() => {
                                 </div>
                             {:else if !hasFilters && totalClips === 0}
                                 <div class="glean-empty__quick-cards" role="region" aria-label={t(i18n, "library.quickStart")}>
-                                    <button type="button" class="glean-empty__card" disabled={seedingDemoArticles} onclick={() => void handleSeedDemoArticles()}>
+                                    <button type="button" class="glean-empty__card" data-testid="sandbox-enter" disabled={seedingDemoArticles || sandboxBusy} onclick={() => void handleSeedDemoArticles()}>
                                         <div class="glean-empty__card-icon"><svg class="glean-icon" aria-hidden="true"><use href="#iconGleanNews" /></svg></div>
                                         <div class="glean-empty__card-text">
-                                            <div class="glean-empty__card-title">{t(i18n, "library.seedDemoTitle")}</div>
-                                            <div class="glean-empty__card-desc">{t(i18n, "library.seedDemoDesc")}</div>
+                                            <div class="glean-empty__card-title">{t(i18n, "sandbox.enterTitle")}</div>
+                                            <div class="glean-empty__card-desc">{t(i18n, "sandbox.enterDesc")}</div>
                                         </div>
                                     </button>
                                     <button type="button" class="glean-empty__card" onclick={() => facade.openImport()}>
@@ -5265,6 +5295,7 @@ $effect(() => {
                         {:else if !hasFilters && totalClips === 0}
                             <div class="glean-empty__actions">
                                 <button class="glean-btn glean-btn--pri glean-empty__action" onclick={emptyPrimaryAction}>{emptyPrimaryText()}</button>
+                                <button class="glean-btn glean-btn--ghost glean-empty__action" data-testid="sandbox-enter-mobile" disabled={seedingDemoArticles || sandboxBusy} onclick={() => void handleSeedDemoArticles()}>{t(i18n, "sandbox.enter")}</button>
                             </div>
                         {:else if hasFilters}
                             <button class="glean-btn glean-btn--ghost glean-empty__action" onclick={clearUserFilters}>{t(i18n, "library.clearFilters")}</button>
