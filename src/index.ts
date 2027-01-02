@@ -190,6 +190,7 @@ import { groupSurfacePicks, type SurfaceGroupMode, type SurfacePickGroup } from 
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GleanSettings } from "./services/settings";
 import { addClipDocId, isKnownClipDocId, removeClipDocId, syncClipDocIds } from "./services/index-store.ts";
 import { installBridge } from "./services/bridge";
+import { clearSandbox, enterSandbox, isSandboxActive, type SandboxClearResult, type SandboxEnterResult } from "./services/sandbox-service.ts";
 import pluginManifest from "../plugin.json";
 import type { GleanFacade, IGleanContext } from "./types.ts";
 import { DisposerRegistry, createDisposer } from "./core/disposer.ts";
@@ -223,6 +224,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
     isMobile = false; loaded = false; lastReadingDocId = ""; libraryOpenRequest = 0; readerOpenRequest = 0;
     settings: GleanSettings = DEFAULT_SETTINGS; recentReadings: RecentReadingEntry[] = [];
     private topBarElement?: HTMLElement; noticeHubCleaner?: () => void; backupCleaner?: () => void;
+    private sandboxTopBarElement?: HTMLElement;
     vaultCleaner?: () => void; searchCleaner?: () => void; mobileEntryCleaner?: () => void; disposeSyncQueue?: () => void;
     tickerUnsubscribe?: () => void; unregisterRaikiri?: () => void;
     disposeReadingContext: (() => void) | null = null; disposeBridge: (() => void) | null = null;
@@ -498,6 +500,7 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (this.settings.ai.presetActions && this.settings.ai.enrichMode !== "off") {
             void import("./services/ai-actions.ts").then(({ ensurePresetActions }) => ensurePresetActions()).catch(() => undefined);
         }
+        void this.syncSandboxTopbar();
         if (this.isMobile) return;
         if (this.topBarElement) return;
         this.topBarElement = this.addTopBar({
@@ -561,6 +564,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         if (this.trustScanTimer) { clearTimeout(this.trustScanTimer); this.trustScanTimer = undefined; }
         this.openSettingsSingleton?.close?.();
         clearThemePaletteFromDom();
+        try { this.sandboxTopBarElement?.remove?.(); } catch { /* ignore */ }
+        this.sandboxTopBarElement = undefined;
         this.topBarElement = undefined;
     }
 
@@ -762,6 +767,63 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         void this.refreshUnreadCount();
     }
 
+    /** T-P1-09：30 秒体验沙盒（默认关闭；一键进入 / 顶栏常驻一键清空零残留）。 */
+    async isSandboxActive(): Promise<boolean> { return isSandboxActive(this); }
+    async enterExperienceSandbox(notebookId?: string): Promise<SandboxEnterResult> {
+        const target = (notebookId || this.settings?.anchorNotebooks?.[0] || "").trim();
+        if (!target) {
+            this.openOnboarding();
+            return { ok: false, needNotebook: true, createdCount: 0, docIds: [] };
+        }
+        const res = await enterSandbox(this, target);
+        if (res.ok) {
+            await this.syncSandboxTopbar();
+            this.notifyDataChanged();
+        }
+        return res;
+    }
+    async clearExperienceSandbox(): Promise<SandboxClearResult> {
+        const res = await clearSandbox(this);
+        if (res.removedDocIds.length > 0) {
+            const removed = new Set(res.removedDocIds);
+            this.recentReadings = this.recentReadings.filter((entry) => !removed.has(entry.id));
+            if (removed.has(this.lastReadingDocId)) this.lastReadingDocId = "";
+            for (const id of removed) {
+                this.pendingReaderDocIds.delete(id);
+                this.pendingReaderFocusBlocks.delete(id);
+            }
+        }
+        await this.syncSandboxTopbar();
+        this.notifyDataChanged();
+        return res;
+    }
+    /** 沙盒激活时在宿主顶栏常驻「一键清空」入口，未激活时移除。 */
+    async syncSandboxTopbar(): Promise<void> {
+        try {
+            const active = await isSandboxActive(this);
+            if (active && !this.sandboxTopBarElement && !this.isMobile) {
+                this.sandboxTopBarElement = this.addTopBar({
+                    icon: "iconGleanTrash",
+                    title: t(this.i18n, "sandbox.topbarClear"),
+                    position: "right",
+                    callback: () => { void this.clearSandboxFromTopbar(); },
+                });
+                this.sandboxTopBarElement?.setAttribute?.("data-glean-sandbox-clear", "true");
+            } else if (!active && this.sandboxTopBarElement) {
+                try { this.sandboxTopBarElement.remove?.(); } catch { /* ignore */ }
+                this.sandboxTopBarElement = undefined;
+            }
+        } catch { /* 顶栏同步失败不影响沙盒主流程 */ }
+    }
+    private async clearSandboxFromTopbar(): Promise<void> {
+        try {
+            const res = await this.clearExperienceSandbox();
+            if (res.ok) showMessage(t(this.i18n, "sandbox.cleared"), 2600);
+            else showMessage(t(this.i18n, "sandbox.clearFailed"), 3600);
+        } catch {
+            showMessage(t(this.i18n, "sandbox.clearFailed"), 3600);
+        }
+    }
     openInbox(): void { this.openPanel("library"); }
     getUnreadCount(): number { return this.launchpadBadge?.getUnreadCount() ?? 0; }
     refreshUnreadCount(): Promise<void> { return this.launchpadBadge?.refreshUnreadCount() ?? Promise.resolve(); }

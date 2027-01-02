@@ -2288,5 +2288,16 @@
   "linkClip.subtitle.network": "Subtitle fetch failed; kept public metadata",
   "linkClip.subtitle.timeout": "Subtitle fetch timed out; kept public metadata",
   "linkClip.subtitle.blocked": "Subtitle host blocked by security policy; kept public metadata",
-  "linkClip.subtitle.no-cid": "No Bilibili cid available; kept public metadata"
+  "linkClip.subtitle.no-cid": "No Bilibili cid available; kept public metadata",
+  "sandbox.enter": "Enter 30-second sandbox",
+  "sandbox.enterTitle": "Enter 30-second sandbox",
+  "sandbox.enterDesc": "Add 2 sample articles with dossiers and backlinks; clear them in one click with zero residue",
+  "sandbox.activeBanner": "30-second sandbox active: sample articles below can be cleared in one click; your real library is untouched",
+  "sandbox.clear": "Clear sandbox",
+  "sandbox.clearing": "Clearing…",
+  "sandbox.entered": "Entered 30-second sandbox",
+  "sandbox.cleared": "Sandbox cleared completely; real data untouched",
+  "sandbox.failed": "Failed to enter sandbox, please retry",
+  "sandbox.clearFailed": "Failed to clear sandbox, please retry",
+  "sandbox.topbarClear": "30-second sandbox active · click to clear completely"
 }
