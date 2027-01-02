@@ -88,7 +88,7 @@ export function parseXhsPublicHtml(html: string, _rawUrl: string): { ok: true; p
         const tag = re.exec(source)?.[0] || "";
         return decodeHtml((/content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] || "").trim());
     };
-    const title = meta("og:title") || decodeHtml((/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1] || "").replace(/<[^>]+>/g, "").trim());
+    const title = meta("og:title") || decodeHtml(stripTagScanner(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1] || "").trim());
     const description = meta("og:description") || meta("description");
     const author = meta("author") || meta("og:article:author") || meta("og:xhs:note_author") || "";
     const cover = meta("og:image") || "";
@@ -99,11 +99,34 @@ export function parseXhsPublicHtml(html: string, _rawUrl: string): { ok: true; p
     return { ok: true, page: { title: (title || "小红书笔记").slice(0, 200), description: description.slice(0, 1200), author: author.slice(0, 80), cover, tags } };
 }
 
+function stripTagScanner(input: string): string {
+    let out = "";
+    let cursor = 0;
+    while (cursor < input.length) {
+        const ch = input[cursor]!;
+        if (ch === "<") {
+            const end = input.indexOf(">", cursor + 1);
+            if (end >= 0) { cursor = end + 1; continue; }
+            break;
+        }
+        out += ch;
+        cursor += 1;
+    }
+    return out;
+}
+
 function decodeHtml(value: string): string {
+    // 保留 &lt; &gt; &amp; 原样，避免反斜杠/实体双重解码还原出 HTML 标签。
     return String(value ?? "")
-        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16) || 0))
-        .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10) || 0))
-        .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ");
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+            const code = parseInt(hex, 16);
+            return code > 31 && code < 0x110000 && code !== 60 && code !== 62 && code !== 38 ? String.fromCodePoint(code) : "";
+        })
+        .replace(/&#(\d+);/g, (_, dec: string) => {
+            const code = parseInt(dec, 10);
+            return code > 31 && code < 0x110000 && code !== 60 && code !== 62 && code !== 38 ? String.fromCodePoint(code) : "";
+        })
+        .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&nbsp;/gi, " ");
 }
 
 function escapeMdLine(text: string): string {
