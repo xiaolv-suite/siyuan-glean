@@ -211,6 +211,7 @@ import { lvTicker, lvLaunchpad, showMessage, showNotice, notifyClipSuccess } fro
 import { scheduleVaultAutoBackup } from "./services/vault-schedule.ts";
 import { installDiagnosticErrorCapture, traceDiagnostic } from "./services/diagnostic-ring.ts";
 import { deadLinkAuditController } from "./services/dead-link-audit-service.ts";
+import { aggregateTodayDiaryFootprint } from "./services/diary-footprint-service.ts";
 const DOCK_TYPE = "glean-dock"; const TAB_TYPE = "glean-library"; const READER_TAB_TYPE = "glean-reader";
 function safePerfMark(name: string): void { if (typeof performance !== "undefined" && typeof performance.mark === "function") { try { performance.mark(name); } catch {} } }
 function safePerfMeasure(name: string, startMark: string, endMark: string): void { if (typeof performance !== "undefined" && typeof performance.measure === "function") { try { performance.measure(name, startMark, endMark); } catch {} } }
@@ -362,6 +363,8 @@ export default class LvGleanPlugin extends Plugin implements GleanFacade, IGlean
         this.disposer.add(() => disposeWave4CanaryShim());
         deadLinkAuditController();
         this.loaded = true;
+        // T-P1-10：启动后非阻塞把今日日记里的全生态 LifeLog 汇总进唯一折叠原生 Callout。
+        void aggregateTodayDiaryFootprint();
         registerAutoSnapshotHook(snapshotClip);
         const frontend = getFrontend();
         this.isMobile = frontend === "mobile" || frontend === "browser-mobile";

@@ -22,6 +22,7 @@ test("文章属性底层写端点只能由 clip-store 统一封装", () => {
         "/src/libs/lv-safe-mode.ts",
         "/src/libs/core/lv-doctor.ts",
         "/src/libs/core/lv-migration-dr.ts",
+        "/src/libs/core/lv-diary-callout.ts",
     ];
     const srcFiles = [...walk(resolve(root, "src"))].filter((file) => /\.(ts|svelte)$/.test(file));
     for (const file of srcFiles) {
