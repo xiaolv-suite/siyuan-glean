@@ -3017,26 +3017,18 @@ mark.glean-search-highlight {
     animation: glean-slide-up 0.18s var(--glean-ease-spring);
 
     @media (max-width: 640px) {
-        bottom: max(16px, calc(12px + env(safe-area-inset-bottom))) !important;
+        bottom: max(16px, calc(12px + env(safe-area-inset-bottom, 0px) + var(--glean-keyboard-inset, 0px))) !important;
         max-width: calc(100% - 16px) !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        scrollbar-width: none !important;
         padding: 6px 10px !important;
         justify-content: flex-start !important;
         -webkit-overflow-scrolling: touch;
         .glean-btn, .glean-reader__selection-btn {
-            min-height: 38px !important;
-            min-width: 38px !important;
             flex-shrink: 0 !important;
         }
     }
 
     @container glean-reader-main (max-width: 760px) {
         max-width: calc(100% - 16px) !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        scrollbar-width: none !important;
         padding: 6px 10px !important;
         justify-content: flex-start !important;
         .glean-btn, .glean-reader__selection-btn {
